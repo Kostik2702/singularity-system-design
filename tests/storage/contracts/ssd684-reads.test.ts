@@ -55,7 +55,9 @@ it('reads of project.json per write of C', async () => {
       );
 
       expect(outcome.ok).toBe(true);
-      out[kind] = adapter.reads.filter((x) => path.basename(x) === 'project.json').length;
+      out[kind] = adapter.reads.filter(
+        (filePath) => path.basename(filePath) === 'project.json',
+      ).length;
     }
 
     expect(out).toEqual({ absent: 2, ours: 2 });

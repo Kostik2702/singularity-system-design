@@ -16,8 +16,8 @@ function text(notice: Parameters<typeof noticeText>[1]) {
   return noticeText(i18n.t as TFunction, notice);
 }
 
-describe.each(['en', 'ru', 'uk'] as const)('noticeText in %s', (lang) => {
-  beforeAll(() => setLanguage(lang));
+describe.each(['en', 'ru', 'uk'] as const)('noticeText in %s', (language) => {
+  beforeAll(() => setLanguage(language));
 
   it('note_edge has its own text, different from the general refusal and from the empty name one', () => {
     const noteEdge = text(rejected('note_edge'));
@@ -86,8 +86,8 @@ describe('the plural of the dropped edges text', () => {
     ['uk', 1, 'прибрано 1 зв’язок'],
     ['uk', 3, 'прибрано 3 зв’язки'],
     ['uk', 5, 'прибрано 5 зв’язків'],
-  ] as const)('%s, %i', async (lang, count, expected) => {
-    await setLanguage(lang);
+  ] as const)('%s, %i', async (language, count, expected) => {
+    await setLanguage(language);
     expect(text({ kind: 'noteEdgesDropped', count })).toContain(expected);
   });
 });
@@ -103,8 +103,8 @@ describe('the plural of the removed layout entries text (SSD-186)', () => {
     ['uk', 1, 'прибрано 1 запис '],
     ['uk', 2, 'прибрано 2 записи'],
     ['uk', 5, 'прибрано 5 записів'],
-  ] as const)('%s, %i', async (lang, count, expected) => {
-    await setLanguage(lang);
+  ] as const)('%s, %i', async (language, count, expected) => {
+    await setLanguage(language);
     expect(text({ kind: 'orphanLayout', count })).toContain(expected);
   });
 });
@@ -162,8 +162,8 @@ describe('no repeated "failed" in a notice, any language', () => {
     uk: /Не вдалося.*Не вдалося/,
   };
 
-  it.each(['en', 'ru', 'uk'] as const)('%s', async (lang) => {
-    await setLanguage(lang);
+  it.each(['en', 'ru', 'uk'] as const)('%s', async (language) => {
+    await setLanguage(language);
 
     for (const code of ['io', 'not_found', 'corrupt', 'newer_version'] as const) {
       const error = { code, path: PATH } as const;
@@ -177,12 +177,12 @@ describe('no repeated "failed" in a notice, any language', () => {
       for (const notice of notices) {
         const out = text(notice);
 
-        expect(out, `${lang} ${notice.kind} ${code}`).not.toMatch(repeat[lang]);
+        expect(out, `${language} ${notice.kind} ${code}`).not.toMatch(repeat[language]);
         expect(out.endsWith(PATH)).toBe(true);
       }
 
       expect(saveErrorText(i18n.t as TFunction, new ProjectOpError(error))).not.toMatch(
-        repeat[lang],
+        repeat[language],
       );
     }
   });
@@ -359,8 +359,8 @@ describe('contractsBlockOf: every error of loadContracts is one reason of a bloc
 describe('the one-time message about the copy of the contracts file (С-21)', () => {
   it.each(['en', 'ru', 'uk'] as const)(
     '%s: carries the path of the copy, no raw key or placeholder',
-    async (lang) => {
-      await setLanguage(lang);
+    async (language) => {
+      await setLanguage(language);
       const out = text({
         kind: 'contractsAside',
         path: '/p/schemas/a.contracts.20261218T102030Z.bak.json',
@@ -373,8 +373,8 @@ describe('the one-time message about the copy of the contracts file (С-21)', ()
 });
 
 describe('the message about contracts of edges that are not in the schema (SSD-893)', () => {
-  it.each(['en', 'ru', 'uk'] as const)('%s: a text of its own with the path', async (lang) => {
-    await setLanguage(lang);
+  it.each(['en', 'ru', 'uk'] as const)('%s: a text of its own with the path', async (language) => {
+    await setLanguage(language);
     const path = '/p/schemas/a.contracts.20261218T102030Z.bak.json';
     const out = text({ kind: 'contractsAside', path, hasDropped: true });
 
@@ -387,8 +387,8 @@ describe('the message about contracts of edges that are not in the schema (SSD-8
 describe('the one-time message about "Start over" of a corrupt or foreign file (С-21)', () => {
   it.each(['en', 'ru', 'uk'] as const)(
     '%s: the path of the copy, no raw key or placeholder',
-    async (lang) => {
-      await setLanguage(lang);
+    async (language) => {
+      await setLanguage(language);
       const path = '/p/schemas/a.contracts.20261218T102030Z.bak.json';
       const out = text({ kind: 'contractsStartedOver', path });
 
@@ -400,8 +400,8 @@ describe('the one-time message about "Start over" of a corrupt or foreign file (
 });
 
 describe('the notice of a view that failed (R-07)', () => {
-  it.each(['en', 'ru', 'uk'] as const)('%s: a text of its own, no raw key', async (lang) => {
-    await setLanguage(lang);
+  it.each(['en', 'ru', 'uk'] as const)('%s: a text of its own, no raw key', async (language) => {
+    await setLanguage(language);
     const out = text({ kind: 'viewFailed' });
 
     expect(out).not.toBe('');
@@ -413,8 +413,8 @@ describe('the messages about a copy of another file (SSD-968)', () => {
   const path = '/p/schemas/b.contracts.20261218T102030Z.bak.json';
   const other = { owner: 'Orders', file: 'a.contracts.json' };
 
-  it.each(['en', 'ru', 'uk'] as const)('%s: the owner, the path and the name', async (lang) => {
-    await setLanguage(lang);
+  it.each(['en', 'ru', 'uk'] as const)('%s: the owner, the path and the name', async (language) => {
+    await setLanguage(language);
     const written = text({ kind: 'contractsAside', path, other });
     const started = text({ kind: 'contractsStartedOver', path, other });
 

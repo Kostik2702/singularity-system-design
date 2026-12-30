@@ -17,7 +17,7 @@ import {
   releaseWrites,
   serveBuilt,
 } from '@tests/e2e/platform/support';
-import { tid } from './support';
+import { byTestId } from './support';
 
 const DIR = '/home/user/Documents/singularity-system-design/shop';
 const SETTINGS = '/home/user/.config/com.singularity.systemdesign/settings.json';
@@ -193,12 +193,12 @@ async function open(page: Page, world: World): Promise<Item[]> {
   );
   await page.setViewportSize(ROOMY);
   await page.goto(APP_URL);
-  await tid(page, 'project-row').click();
+  await byTestId(page, 'project-row').click();
 
   if (world.unreadable) {
     await expect(page.getByRole('alert')).toHaveCount(1);
   } else {
-    await expect(tid(page, 'canvas-node')).toHaveCount(2);
+    await expect(byTestId(page, 'canvas-node')).toHaveCount(2);
   }
 
   await expect(bars(page, world.language)).toHaveCount(world.bars + (world.beyond === 0 ? 1 : 0));
@@ -223,31 +223,31 @@ function cross(bar: Locator, language: Language = 'en'): Locator {
 }
 
 function area(page: Page): Locator {
-  return tid(page, 'warning-bars');
+  return byTestId(page, 'warning-bars');
 }
 
 function scrolled(page: Page): Promise<number> {
-  return area(page).evaluate((el) => el.scrollTop);
+  return area(page).evaluate((element) => element.scrollTop);
 }
 
 function node(page: Page, i: number): Locator {
-  return tid(page, 'canvas-node').nth(i);
+  return byTestId(page, 'canvas-node').nth(i);
 }
 
 function placeOf(page: Page, i: number): Promise<string> {
   return node(page, i).evaluate(
-    (el) => el.closest<HTMLElement>('.react-flow__node')!.style.transform,
+    (element) => element.closest<HTMLElement>('.react-flow__node')!.style.transform,
   );
 }
 
 /** Every corner and the middle of the element are in the window, and what is on top there is the element itself. */
 function whole(one: Locator): Promise<boolean> {
-  return one.evaluate((el) => {
-    const box = el.getBoundingClientRect();
+  return one.evaluate((element) => {
+    const box = element.getBoundingClientRect();
     const xs = [box.left + 2, (box.left + box.right) / 2, box.right - 2];
     const ys = [box.top + 2, (box.top + box.bottom) / 2, box.bottom - 2];
 
-    return xs.every((x) => ys.every((y) => el.contains(document.elementFromPoint(x, y))));
+    return xs.every((x) => ys.every((y) => element.contains(document.elementFromPoint(x, y))));
   });
 }
 
@@ -258,8 +258,8 @@ function frame(page: Page) {
     const main = document.querySelector('main')!;
     const rect = main.getBoundingClientRect();
     const bounds = main.lastElementChild!.getBoundingClientRect();
-    const alerts = [...main.querySelectorAll('[role=alert]')].map((el) =>
-      el.getBoundingClientRect(),
+    const alerts = [...main.querySelectorAll('[role=alert]')].map((element) =>
+      element.getBoundingClientRect(),
     );
 
     return {
@@ -283,7 +283,10 @@ async function overBars(page: Page): Promise<void> {
 /** The wheel over the area until it ends, and three turns more. */
 async function wheelToEnd(page: Page): Promise<void> {
   await overBars(page);
-  const left = () => area(page).evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+  const left = () =>
+    area(page).evaluate(
+      (element) => element.scrollHeight - element.clientHeight - element.scrollTop,
+    );
 
   await expect
     .poll(async () => {
@@ -301,15 +304,15 @@ async function wheelToEnd(page: Page): Promise<void> {
 /** The disk refuses every write from now on. */
 function refuseWrites(page: Page) {
   return page.evaluate(() => {
-    type Invoke = (cmd: string, args: unknown, options: unknown) => Promise<unknown>;
+    type Invoke = (command: string, args: unknown, options: unknown) => Promise<unknown>;
     const tauri = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
       .__TAURI_INTERNALS__;
     const real = tauri.invoke;
 
-    tauri.invoke = (cmd, args, options) =>
-      cmd === 'write_file_atomic'
+    tauri.invoke = (command, args, options) =>
+      command === 'write_file_atomic'
         ? Promise.reject(new Error('Permission denied (os error 13)'))
-        : real(cmd, args, options);
+        : real(command, args, options);
   });
 }
 
@@ -372,7 +375,7 @@ test.describe('S-1: eight bars scroll in their area, the page stands', () => {
       expect(await frame(page)).toEqual(before);
 
       if (where !== 'no schema open') {
-        expect(await whole(tid(page, 'save-status'))).toBe(true);
+        expect(await whole(byTestId(page, 'save-status'))).toBe(true);
       } else {
         expect(await whole(red(page))).toBe(true);
       }
@@ -466,16 +469,16 @@ for (const where of ['the sheet', 'the contracts']) {
 /** The focused close button with its ring, all inside the area, and on top there. */
 function ringInside(page: Page): Promise<boolean> {
   return page.evaluate(() => {
-    const el = document.activeElement as HTMLElement;
-    const areaRect = el.closest('[data-testid="warning-bars"]')?.getBoundingClientRect();
-    const style = getComputedStyle(el);
+    const element = document.activeElement as HTMLElement;
+    const areaRect = element.closest('[data-testid="warning-bars"]')?.getBoundingClientRect();
+    const style = getComputedStyle(element);
 
     if (!areaRect || style.outlineStyle === 'none' || parseFloat(style.outlineWidth) === 0) {
       return false;
     }
 
     const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
-    const bounds = el.getBoundingClientRect();
+    const bounds = element.getBoundingClientRect();
 
     return bounds.top - ring >= areaRect.top && bounds.bottom + ring <= areaRect.bottom;
   });
@@ -513,7 +516,7 @@ test('S-4: Tab passes every close button in turn, each is seen with its ring; En
     await expect(bars(page).nth(i)).toContainText(`f${i}.json`);
   }
 
-  const row = tid(page, 'schema-item').filter({ hasText: 'Kept 0' });
+  const row = byTestId(page, 'schema-item').filter({ hasText: 'Kept 0' });
 
   await expect(row).toHaveAttribute('data-active', 'true');
   await expect(row.getByRole('button').first()).toBeFocused();
@@ -570,9 +573,11 @@ test.describe('S-5: the area and the sheet do not take the keys and the wheel fr
   test('S-5 the wheel over the sheet moves the sheet only', async ({ page }) => {
     await page.setViewportSize(SMALL);
     const view = () =>
-      page.locator('.react-flow__viewport').evaluate((el) => (el as HTMLElement).style.transform);
+      page
+        .locator('.react-flow__viewport')
+        .evaluate((element) => (element as HTMLElement).style.transform);
     const before = await view();
-    const box = (await tid(page, 'canvas').boundingBox())!;
+    const box = (await byTestId(page, 'canvas').boundingBox())!;
 
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.wheel(0, 120);
@@ -614,7 +619,7 @@ async function loseOpen(page: Page, schemas: Item[], meanwhile: () => Promise<vo
   );
   await page.evaluate(
     async (paths) => {
-      type Invoke = (cmd: string, args: unknown) => Promise<unknown>;
+      type Invoke = (command: string, args: unknown) => Promise<unknown>;
       const { invoke } = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
         .__TAURI_INTERNALS__;
 
@@ -625,7 +630,7 @@ async function loseOpen(page: Page, schemas: Item[], meanwhile: () => Promise<vo
     [`${DIR}/${open.file}`, `${DIR}/${open.file.replace('.json', '.contracts.json')}`],
   );
   await holdWrites(page);
-  await tid(page, 'schema-item').nth(1).getByRole('button', { name: 'Rename' }).click();
+  await byTestId(page, 'schema-item').nth(1).getByRole('button', { name: 'Rename' }).click();
   await page.getByRole('textbox', { name: 'Diagram name' }).fill('Shipping');
   await page.keyboard.press('Enter');
   await meanwhile();
@@ -635,13 +640,13 @@ async function loseOpen(page: Page, schemas: Item[], meanwhile: () => Promise<vo
 /** Remembers what has the focus, outside the bars; `focusKept`: it still has it. */
 function markFocus(page: Page): Promise<void> {
   return page.evaluate(() => {
-    const el = document.activeElement!;
+    const element = document.activeElement!;
 
-    if (el === document.body || el.closest('main [role=status]')) {
+    if (element === document.body || element.closest('main [role=status]')) {
       throw new Error('no focus');
     }
 
-    el.setAttribute('data-had-focus', '');
+    element.setAttribute('data-had-focus', '');
   });
 }
 
@@ -659,9 +664,9 @@ function saveIt(page: Page): Locator {
 
 /** The start of the bar is at the top of the area, or as near to it as the scroll goes. */
 function atStart(bar: Locator): Promise<boolean> {
-  return bar.evaluate((el) => {
-    const element = el.closest('[data-testid="warning-bars"]')!;
-    const off = el.getBoundingClientRect().top - element.getBoundingClientRect().top;
+  return bar.evaluate((barElement) => {
+    const element = barElement.closest('[data-testid="warning-bars"]')!;
+    const off = barElement.getBoundingClientRect().top - element.getBoundingClientRect().top;
     const left = element.scrollHeight - element.clientHeight - element.scrollTop;
 
     return Math.abs(off) <= 1 || (off > 0 && left <= 1);
@@ -702,13 +707,15 @@ test.describe('S-6: a bar that appears later is seen at once', () => {
       await expect(lost(page)).toHaveCount(1);
       expect(await atStart(lost(page))).toBe(true);
       expect(await whole(saveIt(page))).toBe(true);
-      const top = await lost(page).evaluate((el) => {
+      const top = await lost(page).evaluate((element) => {
         const text = document.createRange();
 
-        text.selectNodeContents(el.querySelector('span')!);
+        text.selectNodeContents(element.querySelector('span')!);
         const line = text.getClientRects()[0]!;
 
-        return el.contains(document.elementFromPoint(line.left + 5, line.top + line.height / 2));
+        return element.contains(
+          document.elementFromPoint(line.left + 5, line.top + line.height / 2),
+        );
       });
 
       expect(top, 'the first line').toBe(true);
@@ -823,8 +830,8 @@ test('S-7: another schema opens with the area at its start, and no bar is lost',
   await open(page, { bars: 3, long: 2, beyond: 1 });
   await page.setViewportSize(SMALL);
   await wheelToEnd(page);
-  await tid(page, 'schema-item').nth(1).getByRole('button').first().click();
-  await expect(tid(page, 'schema-item').nth(1)).toHaveAttribute('data-active', 'true');
+  await byTestId(page, 'schema-item').nth(1).getByRole('button').first().click();
+  await expect(byTestId(page, 'schema-item').nth(1)).toHaveAttribute('data-active', 'true');
   await expect(bars(page)).toHaveCount(4);
   expect(await scrolled(page)).toBe(0);
   const areaBox = (await area(page).boundingBox())!;
@@ -864,7 +871,7 @@ test('S-8: without bars the area takes no place, no stop of Tab and says nothing
   expect(now.yellow).toBe(0);
   expect(now.center.top).toBe((await page.locator('main').boundingBox())!.y);
   // a full round of Tab: from the first schema of the list to it again
-  const start = tid(page, 'schema-item').first().getByRole('button').first();
+  const start = byTestId(page, 'schema-item').first().getByRole('button').first();
 
   await start.focus();
   const stops: (string | null)[] = [];
@@ -872,7 +879,10 @@ test('S-8: without bars the area takes no place, no stop of Tab and says nothing
   do {
     await page.keyboard.press('Tab');
     stops.push(await page.evaluate(() => document.activeElement!.getAttribute('data-testid')));
-  } while (stops.length < 150 && !(await start.evaluate((el) => el === document.activeElement)));
+  } while (
+    stops.length < 150 &&
+    !(await start.evaluate((element) => element === document.activeElement))
+  );
 
   expect(stops.length).toBeLessThan(150);
   expect(stops.length).toBeGreaterThan(10);
@@ -901,9 +911,9 @@ test('the height of the window changes: the area follows it, the last bar is sti
  * must lie inside the area with the text on top of it at its start, middle and end. Returns the lines that do not.
  */
 function linesHidden(bar: Locator): Promise<string[]> {
-  return bar.evaluate((el) => {
-    const text = el.querySelector('span')!;
-    const box = el.closest<HTMLElement>('[data-testid="warning-bars"]')!;
+  return bar.evaluate((element) => {
+    const text = element.querySelector('span')!;
+    const box = element.closest<HTMLElement>('[data-testid="warning-bars"]')!;
     const range = document.createRange();
 
     range.selectNodeContents(text);
@@ -950,7 +960,7 @@ function linesHidden(bar: Locator): Promise<string[]> {
 
 /** The area has nothing to scroll sideways to: `frame` measures `main` and does not see this. */
 function areaSideways(page: Page): Promise<number> {
-  return area(page).evaluate((el) => el.scrollWidth - el.clientWidth);
+  return area(page).evaluate((element) => element.scrollWidth - element.clientWidth);
 }
 
 /** Everything the criterion says about a bar with a long word. Soft: a red run tells which parts failed. */

@@ -487,8 +487,8 @@ describe('exportElementToSvg', () => {
   });
 
   it('returns equal bytes for two library runs that differ only in the random pseudo class and custom property order', async () => {
-    const run = (cls: string, custom: string): string =>
-      `<svg><div class="a ${cls}" style="color: red; ${custom};"></div><style>.${cls}::before{content: ''; ${custom};}</style></svg>`;
+    const run = (className: string, custom: string): string =>
+      `<svg><div class="a ${className}" style="color: red; ${custom};"></div><style>.${className}::before{content: ''; ${custom};}</style></svg>`;
     const dataUrl = (svg: string): string =>
       `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 

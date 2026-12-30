@@ -30,9 +30,11 @@ export function writtenBy(
   schemaId: string,
   unreadable: boolean,
 ): { path: string; is: boolean | undefined } {
-  const isC = (event: Event) => event.path.endsWith('.contracts.json');
+  const isContractsPath = (event: Event) => event.path.endsWith('.contracts.json');
   const mine = events.filter((event) => event.who === 'window');
-  const wrote = mine.findLast((event) => event.op === 'writeText' && isC(event) && !event.failed);
+  const wrote = mine.findLast(
+    (event) => event.op === 'writeText' && isContractsPath(event) && !event.failed,
+  );
 
   if (wrote === undefined) {
     return { path: '', is: false };

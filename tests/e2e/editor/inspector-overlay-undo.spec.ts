@@ -19,7 +19,7 @@ import {
   reloadAndReopen,
   saveButton,
   startPersistent,
-  tid,
+  byTestId,
 } from '@tests/e2e/save/support';
 import { blank } from './support';
 
@@ -30,18 +30,18 @@ test.beforeEach(({ page }) => {
 
 const UNDO = 'ControlOrMeta+z';
 const NAME = 'Under';
-const DESC = 'Behind the window';
+const DESCRIPTION = 'Behind the window';
 
 function name(page: Page) {
-  return tid(page, 'inspector-name');
+  return byTestId(page, 'inspector-name');
 }
 
-function desc(page: Page) {
-  return tid(page, 'inspector-description');
+function description(page: Page) {
+  return byTestId(page, 'inspector-description');
 }
 
-function winInput(page: Page) {
-  return tid(page, 'acc-window-input');
+function testWindowInput(page: Page) {
+  return byTestId(page, 'acc-window-input');
 }
 
 /**
@@ -51,18 +51,18 @@ function winInput(page: Page) {
 async function withHistory(page: Page): Promise<void> {
   await startPersistent(page, false);
   await addSelectedNode(page, NAME);
-  await desc(page).fill(DESC);
-  await expect(desc(page)).toHaveValue(DESC);
+  await description(page).fill(DESCRIPTION);
+  await expect(description(page)).toHaveValue(DESCRIPTION);
 }
 
 /** Поля инспектора и узел на листе прежние. */
 async function expectUnchanged(page: Page): Promise<void> {
   await expect(name(page)).toHaveValue(NAME);
-  await expect(desc(page)).toHaveValue(DESC);
+  await expect(description(page)).toHaveValue(DESCRIPTION);
   await expect(nodeByName(page, NAME)).toHaveCount(1);
 }
 
-type Win = {
+type TestWindow = {
   title: string;
   open: (page: Page) => Promise<void>;
   close: (page: Page) => Promise<void>;
@@ -82,13 +82,13 @@ async function addHost(page: Page): Promise<void> {
   });
 }
 
-async function setOverlay(page: Page, attrs: { host: string[]; root: string }, on: boolean) {
+async function setOverlay(page: Page, attributes: { host: string[]; root: string }, on: boolean) {
   await page.evaluate(
-    ({ attrs, on }) => {
+    ({ attributes, on }) => {
       const host = document.getElementById('acc-host')!;
       const root = document.getElementById('root')!;
 
-      for (const attribute of attrs.host) {
+      for (const attribute of attributes.host) {
         const [key, value] = attribute.split('=') as [string, string];
 
         if (on) {
@@ -98,36 +98,39 @@ async function setOverlay(page: Page, attrs: { host: string[]; root: string }, o
         }
       }
 
-      const [rk, rv] = attrs.root.split('=') as [string, string];
+      const [rootKey, rootValue] = attributes.root.split('=') as [string, string];
 
       if (on) {
-        root.setAttribute(rk, rv);
+        root.setAttribute(rootKey, rootValue);
       } else {
-        root.removeAttribute(rk);
+        root.removeAttribute(rootKey);
       }
     },
-    { attrs, on },
+    { attributes, on },
   );
 }
 
-function syntheticWin(title: string, attrs: { host: string[]; root: string }): Win {
+function syntheticTestWindow(
+  title: string,
+  attributes: { host: string[]; root: string },
+): TestWindow {
   return {
     title,
     open: async (page) => {
       await addHost(page);
-      await setOverlay(page, attrs, true);
-      await winInput(page).focus();
-      await expect(winInput(page)).toBeFocused();
+      await setOverlay(page, attributes, true);
+      await testWindowInput(page).focus();
+      await expect(testWindowInput(page)).toBeFocused();
     },
     close: async (page) => {
-      await setOverlay(page, attrs, false);
+      await setOverlay(page, attributes, false);
       await page.evaluate(() => document.getElementById('acc-host')!.remove());
-      await expect(winInput(page)).toHaveCount(0);
+      await expect(testWindowInput(page)).toHaveCount(0);
     },
   };
 }
 
-const WINDOWS: Win[] = [
+const WINDOWS: TestWindow[] = [
   {
     title: 'окно настроек (Radix) с подложенным полем',
     open: async (page) => {
@@ -138,48 +141,51 @@ const WINDOWS: Win[] = [
         input.setAttribute('data-testid', 'acc-window-input');
         dialog.append(input);
       });
-      await winInput(page).click();
-      await expect(winInput(page)).toBeFocused();
+      await testWindowInput(page).click();
+      await expect(testWindowInput(page)).toBeFocused();
     },
     close: closeSettings,
   },
-  syntheticWin('окно по атрибутам (role=dialog, aria-modal, aria-hidden на #root)', {
+  syntheticTestWindow('окно по атрибутам (role=dialog, aria-modal, aria-hidden на #root)', {
     host: ['role=dialog', 'aria-modal=true'],
     root: 'aria-hidden=true',
   }),
-  syntheticWin('слой без роли (aria-hidden на #root)', { host: [], root: 'aria-hidden=true' }),
-  syntheticWin('слой без роли (inert на #root)', { host: [], root: 'inert=' }),
+  syntheticTestWindow('слой без роли (aria-hidden на #root)', {
+    host: [],
+    root: 'aria-hidden=true',
+  }),
+  syntheticTestWindow('слой без роли (inert на #root)', { host: [], root: 'inert=' }),
 ];
 
-for (const win of WINDOWS) {
-  test.describe(`Поля инспектора под окном — ${win.title}`, () => {
+for (const testWindow of WINDOWS) {
+  test.describe(`Поля инспектора под окном — ${testWindow.title}`, () => {
     test(`${UNDO} в пустом поле окна не меняет поля инспектора и модель`, async ({ page }) => {
       await withHistory(page);
-      await win.open(page);
+      await testWindow.open(page);
 
       for (let i = 0; i < 3; i++) {
         await page.keyboard.press(UNDO);
       }
 
       await expectUnchanged(page);
-      await expect(winInput(page)).toHaveValue('');
-      await win.close(page);
+      await expect(testWindowInput(page)).toHaveValue('');
+      await testWindow.close(page);
       await expectUnchanged(page);
     });
 
     test(`ввод в поле окна, затем ${UNDO} ×5: откатывается только поле окна`, async ({ page }) => {
       await withHistory(page);
-      await win.open(page);
+      await testWindow.open(page);
       await page.keyboard.type('abc');
-      await expect(winInput(page)).toHaveValue('abc');
+      await expect(testWindowInput(page)).toHaveValue('abc');
 
       for (let i = 0; i < 5; i++) {
         await page.keyboard.press(UNDO);
       }
 
-      await expect(winInput(page)).toHaveValue('');
+      await expect(testWindowInput(page)).toHaveValue('');
       await expectUnchanged(page);
-      await win.close(page);
+      await testWindow.close(page);
       await expectUnchanged(page);
     });
 
@@ -187,11 +193,11 @@ for (const win of WINDOWS) {
       page,
     }) => {
       await withHistory(page);
-      await win.open(page);
+      await testWindow.open(page);
       await page.keyboard.press(UNDO);
-      await win.close(page);
+      await testWindow.close(page);
       await expect(name(page)).not.toHaveAttribute('readonly');
-      await expect(desc(page)).not.toHaveAttribute('readonly');
+      await expect(description(page)).not.toHaveAttribute('readonly');
       // правка в поле доходит до модели
       await name(page).fill('After');
       await expect(nodeByName(page, 'After')).toHaveCount(1);
@@ -200,11 +206,11 @@ for (const win of WINDOWS) {
       await expect(name(page)).toHaveValue(NAME);
       await expect(nodeByName(page, NAME)).toHaveCount(1);
       // правка описания и отмена на листе
-      await desc(page).fill('Edited');
+      await description(page).fill('Edited');
       await blank(page);
       await page.keyboard.press(UNDO);
       await nodeByName(page, NAME).click();
-      await expect(desc(page)).toHaveValue(DESC);
+      await expect(description(page)).toHaveValue(DESCRIPTION);
     });
   });
 }
@@ -221,7 +227,7 @@ test('Окно без увода фокуса: поле теряет фокус,
   await page.keyboard.type('  ');
   // до окна поле показывает черновик, модель обрезает пробелы
   await expect(name(page)).toHaveValue(`${NAME}  `);
-  const win = WINDOWS[1]!;
+  const testWindow = WINDOWS[1]!;
 
   await addHost(page);
   await setOverlay(
@@ -234,7 +240,7 @@ test('Окно без увода фокуса: поле теряет фокус,
   // как при обычном уходе из поля: значение модели без хвостовых пробелов
   await expect(name(page)).toHaveValue(NAME);
   await expect(nodeByName(page, NAME)).toHaveCount(1);
-  await win.close(page);
+  await testWindow.close(page);
   await expect(name(page)).not.toHaveAttribute('readonly');
   await name(page).click();
   await page.keyboard.press('End');
@@ -258,7 +264,7 @@ test('Три отмены под окном настроек, сохранени
   await expectState(page, 'saved');
   await reloadAndReopen(page);
   // имя на диске: на листе один узел, и он называется NAME
-  await expect(tid(page, 'canvas-node')).toHaveCount(1);
+  await expect(byTestId(page, 'canvas-node')).toHaveCount(1);
   await expect(nodeByName(page, NAME)).toHaveCount(1);
   await nodeByName(page, NAME).click();
   await expectUnchanged(page);

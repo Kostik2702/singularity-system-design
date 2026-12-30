@@ -16,7 +16,7 @@ import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext, fakeUpdateSettings } from '@/features/app-context/test-support';
 import { ExportDialog } from './index';
 
-const nsFailure = vi.hoisted(() => ({ on: false }));
+const namespaceFailure = vi.hoisted(() => ({ on: false }));
 
 vi.mock('@/i18n', async (original) => {
   const actual = await original<typeof import('@/i18n')>();
@@ -24,7 +24,7 @@ vi.mock('@/i18n', async (original) => {
   return {
     ...actual,
     ensureContractsNamespace: () =>
-      nsFailure.on ? Promise.reject(new Error('chunk')) : actual.ensureContractsNamespace(),
+      namespaceFailure.on ? Promise.reject(new Error('chunk')) : actual.ensureContractsNamespace(),
   };
 });
 
@@ -46,7 +46,7 @@ vi.mock('./sheet-image', () => {
 const ROOT = '/projects';
 
 beforeEach(() => {
-  nsFailure.on = false;
+  namespaceFailure.on = false;
 
   return initI18n('en');
 });
@@ -206,7 +206,7 @@ function stems(project: Project) {
 }
 
 function listed() {
-  return screen.getAllByTestId('export-result-file').map((el) => el.textContent);
+  return screen.getAllByTestId('export-result-file').map((element) => element.textContent);
 }
 
 const PICKED = '/elsewhere/out';
@@ -260,7 +260,7 @@ describe('ExportDialog', () => {
     const recorder = recordingRenderer();
     const { storage, project, schema, user, dir } = await setup({ renderer: recorder.renderer });
     const [first, second] = stems(project) as [string, string];
-    const ext = { markdown: 'md', png: 'png', svg: 'svg' }[format];
+    const extension = { markdown: 'md', png: 'png', svg: 'svg' }[format];
 
     if (scope === 'wholeProject') {
       await user.click(screen.getByRole('radio', { name: 'Whole project' }));
@@ -271,7 +271,9 @@ describe('ExportDialog', () => {
     await screen.findByTestId('export-result');
 
     const names =
-      scope === 'currentDiagram' ? [`${first}.${ext}`] : [`${first}.${ext}`, `${second}.${ext}`];
+      scope === 'currentDiagram'
+        ? [`${first}.${extension}`]
+        : [`${first}.${extension}`, `${second}.${extension}`];
 
     if (format === 'markdown' && scope === 'wholeProject') {
       names.push('index.md');
@@ -322,7 +324,7 @@ describe('ExportDialog', () => {
         const drawn = recorder.answers.get(id);
 
         expect(drawn).toMatch(/^(PNG|SVG)-DRAWING-\d$/);
-        expect(await read(`${stem}.${ext}`)).toBe(drawn);
+        expect(await read(`${stem}.${extension}`)).toBe(drawn);
       }
 
       expect(new Set(recorder.answers.values()).size).toBe(wantedIds.length);
@@ -464,8 +466,8 @@ describe('ExportDialog', () => {
     await user.click(screen.getByTestId('export-run'));
     await screen.findByTestId('export-result');
     expect(screen.queryByTestId('export-error')).toBeNull();
-    const ext = { markdown: 'md', png: 'png', svg: 'svg' }[format];
-    const text = await storage.readText(`${dir}/${stems(project)[0]}.${ext}`);
+    const extension = { markdown: 'md', png: 'png', svg: 'svg' }[format];
+    const text = await storage.readText(`${dir}/${stems(project)[0]}.${extension}`);
 
     if (format === 'markdown') {
       expect(text).toBe('# Overview\n');
@@ -716,17 +718,17 @@ describe('ExportDialog when a part of the app does not load (SSD-566)', () => {
 
   it.each(['en', 'ru', 'uk'] as const)(
     'a strings chunk that fails while rendering says so in %s, writes nothing, and a retry succeeds',
-    async (lng) => {
-      await initI18n(lng);
-      nsFailure.on = true;
+    async (language) => {
+      await initI18n(language);
+      namespaceFailure.on = true;
       const { storage, user, dir, onClose } = await setup({ readContracts: withContract });
 
       await user.click(screen.getByTestId('export-run'));
-      expect((await screen.findByTestId('export-error')).textContent).toBe(TEXT[lng]);
+      expect((await screen.findByTestId('export-error')).textContent).toBe(TEXT[language]);
       expect(await storage.exists(dir)).toBe(false);
       expect(onClose).not.toHaveBeenCalled();
 
-      nsFailure.on = false;
+      namespaceFailure.on = false;
       await user.click(screen.getByTestId('export-run'));
       await screen.findByTestId('export-success');
       expect(screen.queryByTestId('export-error')).toBeNull();
@@ -734,7 +736,7 @@ describe('ExportDialog when a part of the app does not load (SSD-566)', () => {
   );
 
   it('a strings chunk that fails while wording a read failure gives the same text', async () => {
-    nsFailure.on = true;
+    namespaceFailure.on = true;
     const { storage, user, dir } = await setup({ readContracts: unreadable });
 
     await user.click(screen.getByTestId('export-run'));
@@ -743,7 +745,7 @@ describe('ExportDialog when a part of the app does not load (SSD-566)', () => {
   });
 
   it('a drawing failure names its file, not the chunk that did not load', async () => {
-    nsFailure.on = true;
+    namespaceFailure.on = true;
     const renderer: SheetRenderer = {
       png: async () => {
         throw new Error('boom');
@@ -768,7 +770,7 @@ describe('the read of the contracts throws: with and without the strings chunk',
   };
 
   it('T566-D3 failure + loadFailed, nothing written, the dialog stays open', async () => {
-    nsFailure.on = true;
+    namespaceFailure.on = true;
     const { storage, user, dir, onClose } = await setup({ readContracts: throwing });
 
     await user.click(screen.getByTestId('export-run'));

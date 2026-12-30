@@ -16,10 +16,10 @@ describe('S-17: asked while the chosen schema is being read, done after it (SSD-
     world.session.select(A.id);
     await arrive(gate, 'the read of A');
     const names = await world.onDisk();
-    const removed = what === 'remove' ? world.session.remove(world.b.id) : null;
+    const removed = what === 'remove' ? world.session.remove(world.entryB.id) : null;
 
     if (what === 'select') {
-      world.session.select(world.b.id);
+      world.session.select(world.entryB.id);
     }
 
     if (what === 'leave') {

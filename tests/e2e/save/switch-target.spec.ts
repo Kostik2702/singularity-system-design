@@ -27,7 +27,14 @@ import {
   pressPlus,
   trash,
 } from './held-support';
-import { expectState, reloadToProjects, schemaItem, setAutosave, setDelay, tid } from './support';
+import {
+  expectState,
+  reloadToProjects,
+  schemaItem,
+  setAutosave,
+  setDelay,
+  byTestId,
+} from './support';
 
 test.use({ locale: 'en-US' });
 const FLOW_THREE = 'Flow 3';
@@ -120,19 +127,19 @@ const WAYS: Record<string, [string, (page: Page) => Promise<void>]> = {
     DIAGRAM_ONE,
     async (page) => {
       await clickEdge(page, 'e_1');
-      await tid(page, 'contracts-entry').click();
-      await expect(tid(page, 'contracts-view')).toBeVisible();
-      await expect(tid(page, 'create-schema')).toHaveCount(0);
+      await byTestId(page, 'contracts-entry').click();
+      await expect(byTestId(page, 'contracts-view')).toBeVisible();
+      await expect(byTestId(page, 'create-schema')).toHaveCount(0);
       await page.keyboard.press('Escape');
-      await expect(tid(page, 'create-schema')).toHaveCount(1);
+      await expect(byTestId(page, 'create-schema')).toHaveCount(1);
     },
   ],
   '«Контракты», назад, выбрали Y': [
     DIAGRAM_TWO,
     async (page) => {
       await clickEdge(page, 'e_1');
-      await tid(page, 'contracts-entry').click();
-      await expect(tid(page, 'contracts-view')).toBeVisible();
+      await byTestId(page, 'contracts-entry').click();
+      await expect(byTestId(page, 'contracts-view')).toBeVisible();
       await page.keyboard.press('Escape');
       await choose(page, DIAGRAM_TWO);
     },
@@ -184,14 +191,14 @@ for (const ms of [0, 120]) {
       expect(
         await changed(
           page,
-          () => tid(page, 'btn-undo').click(),
+          () => byTestId(page, 'btn-undo').click(),
           () => has('queue', 'cache'),
         ),
       ).toEqual(only);
       expect(
         await changed(
           page,
-          () => tid(page, 'btn-redo').click(),
+          () => byTestId(page, 'btn-redo').click(),
           () => has('queue', 'cache', 'service'),
         ),
       ).toEqual(only);
@@ -203,13 +210,13 @@ for (const ms of [0, 120]) {
       expect(
         await changed(
           page,
-          () => tid(page, 'btn-save').click(),
+          () => byTestId(page, 'btn-save').click(),
           () => has('queue', 'cache', 'service', 'database'),
         ),
       ).toEqual(only);
       await setAutosave(page, true);
       // «Экспорт»
-      await tid(page, 'btn-export').click();
+      await byTestId(page, 'btn-export').click();
       await expect(exportWindow(page)).toBeVisible();
       expect(
         (
@@ -220,18 +227,18 @@ for (const ms of [0, 120]) {
           )
         ).files,
       ).toEqual([]);
-      await expect(tid(page, 'export-folder')).not.toBeEmpty();
-      await tid(page, 'export-scope').getByText('Current diagram', { exact: true }).click();
-      await tid(page, 'export-format-markdown').click();
-      await tid(page, 'export-run').click();
-      await expect(tid(page, 'export-result')).toBeVisible({ timeout: 15_000 });
-      const written = await tid(page, 'export-result').innerText();
+      await expect(byTestId(page, 'export-folder')).not.toBeEmpty();
+      await byTestId(page, 'export-scope').getByText('Current diagram', { exact: true }).click();
+      await byTestId(page, 'export-format-markdown').click();
+      await byTestId(page, 'export-run').click();
+      await expect(byTestId(page, 'export-result')).toBeVisible({ timeout: 15_000 });
+      const written = await byTestId(page, 'export-result').innerText();
 
       // файл выгрузки назван по файлу схемы
       expect(written.trim()).toBe(
         (await fileOf(page, open)).replace(/^schemas\/(.*)\.json$/, '$1.md'),
       );
-      await tid(page, 'export-cancel').click();
+      await byTestId(page, 'export-cancel').click();
       await expect(dialogs(page)).toHaveCount(0);
       // карандаш у другой и у открытой
       const other = open === FLOW_FOUR ? FLOW_THREE : FLOW_FOUR;
@@ -315,17 +322,17 @@ test('проект закрыли и открыли другой: из коло�
     sessionStorage.setItem(key, JSON.stringify(snap));
   });
   await reloadToProjects(page);
-  await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
-  await expect(tid(page, 'title-block')).toBeVisible();
+  await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
+  await expect(byTestId(page, 'title-block')).toBeVisible();
   await choose(page, FLOW_THREE);
   await getPaletteItem(page, 'queue').click();
   await expectState(page, 'saved');
   await pressPlus(page);
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.press('Backspace');
-  await tid(page, 'btn-back').click();
-  await tid(page, 'project-row').filter({ hasText: 'Second' }).click();
-  await expect(tid(page, 'title-block')).toBeVisible();
+  await byTestId(page, 'btn-back').click();
+  await byTestId(page, 'project-row').filter({ hasText: 'Second' }).click();
+  await expect(byTestId(page, 'title-block')).toBeVisible();
   await expect(field(page)).toHaveCount(0);
   await expect(dialogs(page)).toHaveCount(0);
   expect(await openName(page)).toBe(DIAGRAM_ONE);

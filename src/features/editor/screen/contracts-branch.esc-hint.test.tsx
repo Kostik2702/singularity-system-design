@@ -63,8 +63,8 @@ async function hintFor(next: ContractsFrameParts['level'], trail: number): Promi
       </EditorProvider>
     </AppContextProvider>,
   );
-  const el = await screen.findByTestId('esc-hint');
-  const text = el.textContent ?? '';
+  const element = await screen.findByTestId('esc-hint');
+  const text = element.textContent ?? '';
 
   cleanup();
 

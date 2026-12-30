@@ -16,7 +16,7 @@ import {
   setDelay,
   startPersistent,
   status,
-  tid,
+  byTestId,
 } from './support';
 
 // UX-11 (SSD-351), проверка SSD-367. Ожидания — из спеки docs/ux-review/2026-12-12-ux-epic.md, «### UX-11»
@@ -31,7 +31,7 @@ test.beforeEach(({ page }) => {
 const SECOND = 'Second';
 
 function dialog(page: Page) {
-  return tid(page, 'leave-dialog');
+  return byTestId(page, 'leave-dialog');
 }
 
 function back(page: Page) {
@@ -39,16 +39,16 @@ function back(page: Page) {
 }
 
 function projectRow(page: Page) {
-  return tid(page, 'project-row').filter({ hasText: PROJECT });
+  return byTestId(page, 'project-row').filter({ hasText: PROJECT });
 }
 
 /** Уход не случился: экран схемы на месте, списка проектов нет, вопрос открыт. */
 async function expectAsked(page: Page, schema: string) {
   await expect(dialog(page)).toBeVisible();
-  await expect(tid(page, 'title-block')).toBeVisible();
+  await expect(byTestId(page, 'title-block')).toBeVisible();
   await expect(projectRow(page)).toHaveCount(0);
   await expect(dialog(page).getByRole('heading')).toHaveText('Save changes?');
-  await expect(tid(page, 'leave-dialog-text')).toHaveText(
+  await expect(byTestId(page, 'leave-dialog-text')).toHaveText(
     `Diagram “${schema}” has unsaved changes.`,
   );
   // те же три ответа и тот же порядок, что у «Закрыть окно?»: Отмена, Не сохранять, Сохранить
@@ -60,13 +60,13 @@ async function expectAsked(page: Page, schema: string) {
 }
 
 async function answer(page: Page, which: 'cancel' | 'discard' | 'save') {
-  await tid(page, `leave-${which}`).click();
+  await byTestId(page, `leave-${which}`).click();
   await expect(dialog(page)).toHaveCount(0);
 }
 
 /** Новая схема через «+»: имя и Enter, без ожидания результата (может появиться вопрос). */
 async function startCreate(page: Page, name: string) {
-  await tid(page, 'create-schema').click();
+  await byTestId(page, 'create-schema').click();
   await page.getByRole('textbox', { name: 'Diagram name' }).fill(name);
   await page.keyboard.press('Enter');
 }
@@ -81,7 +81,7 @@ test.describe('UX-11 кр. 7: «К проектам» при выключенн�
       await expectAsked(page, FIRST_SCHEMA);
 
       if (how === 'cancel') {
-        await tid(page, 'leave-cancel').click();
+        await byTestId(page, 'leave-cancel').click();
       }
 
       if (how === 'esc') {
@@ -142,7 +142,7 @@ test.describe('UX-11 кр. 7: «К проектам» при выключенн�
 
     await reopen(page);
     await addSelectedNode(page, 'Written');
-    await tid(page, 'btn-save').click();
+    await byTestId(page, 'btn-save').click();
     await expectState(page, 'saved');
     await back(page).click();
     await expect(projectRow(page)).toHaveCount(1);
@@ -163,9 +163,9 @@ test.describe('UX-11 кр. 7: «К проектам» при выключенн�
 });
 
 test.describe('UX-11 кр. 8: смена схемы при выключенном автосохранении и правке', () => {
-  async function editOnB(page: Page) {
+  async function editOnSecondSchema(page: Page) {
     await startPersistent(page, false);
-    await tid(page, 'create-schema').click();
+    await byTestId(page, 'create-schema').click();
     await page.getByRole('textbox', { name: 'Diagram name' }).fill(SECOND);
     await page.keyboard.press('Enter');
     await expect(schemaItem(page, SECOND)).toHaveAttribute('data-active', 'true');
@@ -177,7 +177,7 @@ test.describe('UX-11 кр. 8: смена схемы при выключенно�
   }
 
   test('L6 «Отмена»: остаёмся на B с правкой, на диске её нет', async ({ page }) => {
-    await editOnB(page);
+    await editOnSecondSchema(page);
     await answer(page, 'cancel');
     await expect(schemaItem(page, SECOND)).toHaveAttribute('data-active', 'true');
     await expect(nodeByName(page, 'Beta')).toHaveCount(1);
@@ -189,7 +189,7 @@ test.describe('UX-11 кр. 8: смена схемы при выключенно�
   test('L7 «Не сохранять»: открыта первая схема, у B правки нет ни в редакторе, ни на диске', async ({
     page,
   }) => {
-    await editOnB(page);
+    await editOnSecondSchema(page);
     await answer(page, 'discard');
     await expect(schemaItem(page, FIRST_SCHEMA)).toHaveAttribute('data-active', 'true');
     await schemaItem(page, SECOND).click();
@@ -201,7 +201,7 @@ test.describe('UX-11 кр. 8: смена схемы при выключенно�
   });
 
   test('L8 «Сохранить»: открыта первая схема, правка B на диске', async ({ page }) => {
-    await editOnB(page);
+    await editOnSecondSchema(page);
     await answer(page, 'save');
     await expect(schemaItem(page, FIRST_SCHEMA)).toHaveAttribute('data-active', 'true');
     await reloadAndReopen(page, SECOND);
@@ -293,13 +293,13 @@ test.describe('UX-11, решение владельца C-02: автосохра
 
   async function expectNoLeftWindow(page: Page) {
     await expect(page.getByText('Changes were not saved')).toHaveCount(0);
-    await expect(tid(page, 'left-unsaved-dialog')).toHaveCount(0);
+    await expect(byTestId(page, 'left-unsaved-dialog')).toHaveCount(0);
   }
 
   test('L12 «Отмена»: остаёмся, правка на листе', async ({ page }) => {
     await failedThenLeave(page);
     await answer(page, 'cancel');
-    await expect(tid(page, 'title-block')).toBeVisible();
+    await expect(byTestId(page, 'title-block')).toBeVisible();
     await expect(projectRow(page)).toHaveCount(0);
     await expect(nodeByName(page, 'Two')).toHaveCount(1);
   });
@@ -344,9 +344,9 @@ async function pollStatus(page: Page, during: () => Promise<void>, tailMs: numbe
 
     testWindow.__poll = [];
     testWindow.__pollId = window.setInterval(() => {
-      const el = document.querySelector('[data-testid="save-status"]');
+      const element = document.querySelector('[data-testid="save-status"]');
 
-      testWindow.__poll.push(el?.textContent?.trim() ?? '<none>');
+      testWindow.__poll.push(element?.textContent?.trim() ?? '<none>');
     }, 100);
   });
   await during();
@@ -411,11 +411,12 @@ test.describe('UX-11 кр. 9–10: статус сохранения', () => {
       const label = page.locator('footer label').filter({ hasText: 'Autosave' });
 
       await expect(label).toHaveCount(1);
-      const color = (locator: typeof label) => locator.evaluate((el) => getComputedStyle(el).color);
+      const color = (locator: typeof label) =>
+        locator.evaluate((element) => getComputedStyle(element).color);
 
       expect(await color(status(page))).not.toBe(await color(label));
       // контроль: в «Saved» значок другой (галочка), а цвет текста — как у подписи (иначе сравнение ничего не значит)
-      await tid(page, 'btn-save').click();
+      await byTestId(page, 'btn-save').click();
       await expectState(page, 'saved');
       expect(await color(status(page))).toBe(await color(label));
 

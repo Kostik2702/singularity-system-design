@@ -28,8 +28,8 @@ it.each([
   const world = await makeWorld(new NodeFsAdapter(), root, [{ ...SCHEMA_X, file }, SCHEMA_Z]);
   const one = await world.open();
 
-  one.st.break('writeText', contractsFileOf(named));
-  one.st.before('readText', 'project.json', 2, () =>
+  one.storage.break('writeText', contractsFileOf(named));
+  one.storage.before('readText', 'project.json', 2, () =>
     world.edit((all) =>
       all.map((entry) => (entry.id === SCHEMA_X.id ? { ...entry, file: named } : entry)),
     ),

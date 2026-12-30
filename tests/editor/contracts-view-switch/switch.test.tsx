@@ -100,10 +100,13 @@ async function open(contracts?: string) {
   });
 
   project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now }));
-  const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
+  const contractsPath = storage.join(
+    project.dir,
+    contractsFileOf(project.manifest.schemas[0]!.file),
+  );
 
   await storage.writeText(
-    cPath,
+    contractsPath,
     contracts ??
       serializeContracts({
         formatVersion: 1,
@@ -123,7 +126,7 @@ async function open(contracts?: string) {
   );
   await screen.findByTestId('title-block');
 
-  return { storage, cPath, schemaId, store: () => probe.store! };
+  return { storage, contractsPath, schemaId, store: () => probe.store! };
 }
 
 function pickE1() {
@@ -243,7 +246,8 @@ describe('M13: Ctrl+S in the contracts view (FR-101)', () => {
     await enter();
     editTitle(world.store());
     const read = async () =>
-      JSON.parse(await world.storage.readText(world.cPath)).edges.e1[0].title as string | undefined;
+      JSON.parse(await world.storage.readText(world.contractsPath)).edges.e1[0].title as
+        string | undefined;
     const save = screen.getByTestId('btn-save');
 
     save.focus();

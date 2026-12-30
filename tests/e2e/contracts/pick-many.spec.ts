@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import { clickEdge, enterContracts, fileText, openWorld, QUEUE_WORLD } from './support/world';
 
 // SSD-906: окно «Добавить сообщение» при длинном списке - прокручивается только список (сценарии S-1, S-2, S-4..S-6).
@@ -12,9 +12,9 @@ const LONG = 'W'.repeat(200);
 const BIG = { width: 960, height: 600 };
 const SMALL = { width: 480, height: 300 };
 
-type Msg = Record<string, unknown>;
+type Message = Record<string, unknown>;
 
-function many(count: number): Msg[] {
+function many(count: number): Message[] {
   return Array.from({ length: count }, (_, i) => ({
     id: `p${i + 1}`,
     form: 'async',
@@ -33,9 +33,9 @@ function onScreen(count: number) {
 
 async function openPick(
   page: Page,
-  messages: Msg[],
+  messages: Message[],
   options: { viewport?: typeof BIG; queue?: string; small?: boolean } = {},
-): Promise<{ cPath: string }> {
+): Promise<{ contractsPath: string }> {
   const world = {
     ...QUEUE_WORLD,
     nodes: QUEUE_WORLD.nodes.map((node) =>
@@ -61,7 +61,7 @@ async function openPick(
 }
 
 function dialog(page: Page) {
-  return tid(page, 'pick-message-dialog');
+  return byTestId(page, 'pick-message-dialog');
 }
 
 function cards(page: Page) {
@@ -92,22 +92,25 @@ function textOf(page: Page) {
 
 /** `ring` - сколько пикселей вокруг рамки элемента тоже должно быть видно (рамка фокуса). */
 async function fullyVisible(target: Locator, ring = 0): Promise<boolean> {
-  return target.evaluate((el, pad) => {
-    const bounds = el.getBoundingClientRect();
+  return target.evaluate((host, pad) => {
+    const bounds = host.getBoundingClientRect();
     const box = {
-      l: bounds.left - pad,
-      t: bounds.top - pad,
-      r: bounds.right + pad,
-      b: bounds.bottom + pad,
+      left: bounds.left - pad,
+      top: bounds.top - pad,
+      right: bounds.right + pad,
+      bottom: bounds.bottom + pad,
     };
-    const inside = (left: number, top: number, rr: number, bottom: number) =>
-      box.l >= left - 0.5 && box.t >= top - 0.5 && box.r <= rr + 0.5 && box.b <= bottom + 0.5;
+    const inside = (left: number, top: number, right: number, bottom: number) =>
+      box.left >= left - 0.5 &&
+      box.top >= top - 0.5 &&
+      box.right <= right + 0.5 &&
+      box.bottom <= bottom + 0.5;
 
     if (!inside(0, 0, window.innerWidth, window.innerHeight)) {
       return false;
     }
 
-    for (let element = el.parentElement; element; element = element.parentElement) {
+    for (let element = host.parentElement; element; element = element.parentElement) {
       const style = getComputedStyle(element);
 
       if (style.overflowX === 'visible' && style.overflowY === 'visible') {
@@ -128,13 +131,16 @@ async function fullyVisible(target: Locator, ring = 0): Promise<boolean> {
       (bounds.top + bounds.bottom) / 2,
     );
 
-    return hit !== null && el.contains(hit);
+    return hit !== null && host.contains(hit);
   }, ring);
 }
 
 /** Окно прокручивается само (а не только список). */
 function overflow(target: Locator) {
-  return target.evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
+  return target.evaluate((element) => ({
+    scroll: element.scrollHeight,
+    client: element.clientHeight,
+  }));
 }
 
 /** Область прокрутки списка: ближайший прокручиваемый предок группы карточек (может оказаться всем окном). */
@@ -156,8 +162,8 @@ async function scroller(page: Page) {
         client: element!.clientHeight,
         inner:
           element!.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom),
-        scrollW: element!.scrollWidth,
-        clientW: element!.clientWidth,
+        scrollWidth: element!.scrollWidth,
+        clientWidth: element!.clientWidth,
       };
     });
 }
@@ -197,10 +203,10 @@ async function wheelTo(page: Page, over: Locator, target: Locator, dir = 1): Pro
     .toBe(true);
 }
 
-async function savedOnLink(page: Page, cPath: string, name: string): Promise<void> {
+async function savedOnLink(page: Page, contractsPath: string, name: string): Promise<void> {
   await expect
     .poll(async () => {
-      const text = await fileText(page, cPath);
+      const text = await fileText(page, contractsPath);
       const edges = JSON.parse(text ?? '{"edges":{}}').edges as Record<string, { name: string }[]>;
 
       return (edges.e_qb ?? []).map((message) => message.name);
@@ -213,20 +219,22 @@ async function pixels(page: Page, points: [number, number][]): Promise<string[]>
   const png = (await page.screenshot({ scale: 'css' })).toString('base64');
 
   return page.evaluate(
-    async ([data, pts]) => {
-      const img = new Image();
+    async ([data, probePoints]) => {
+      const image = new Image();
 
-      img.src = `data:image/png;base64,${data}`;
-      await img.decode();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
       const canvas = document.createElement('canvas');
 
-      canvas.width = img.width;
-      canvas.height = img.height;
-      const ctx = canvas.getContext('2d')!;
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext('2d')!;
 
-      ctx.drawImage(img, 0, 0);
+      context.drawImage(image, 0, 0);
 
-      return pts.map(([x, y]) => ctx.getImageData(x, y, 1, 1).data.slice(0, 3).join(','));
+      return probePoints.map(([x, y]) =>
+        context.getImageData(x, y, 1, 1).data.slice(0, 3).join(','),
+      );
     },
     [png, points] as const,
   );
@@ -234,9 +242,9 @@ async function pixels(page: Page, points: [number, number][]): Promise<string[]>
 
 /** Рамка фокуса карточки видна на снимке посередине каждой из четырёх сторон. */
 async function expectRingPainted(page: Page, target: Locator): Promise<void> {
-  const ring = await target.evaluate((el) => {
-    const style = getComputedStyle(el);
-    const bounds = el.getBoundingClientRect();
+  const ring = await target.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const bounds = element.getBoundingClientRect();
     const context = document.createElement('canvas').getContext('2d')!;
 
     context.fillStyle = style.outlineColor;
@@ -247,27 +255,27 @@ async function expectRingPainted(page: Page, target: Locator): Promise<void> {
       width: parseFloat(style.outlineWidth),
       offset: parseFloat(style.outlineOffset),
       style: style.outlineStyle,
-      r: { l: bounds.left, t: bounds.top, r: bounds.right, b: bounds.bottom },
+      rect: { left: bounds.left, top: bounds.top, right: bounds.right, bottom: bounds.bottom },
     };
   });
 
   expect(ring.style).not.toBe('none');
   const mid = ring.offset + ring.width / 2;
-  const x = Math.round((ring.r.l + ring.r.r) / 2);
-  const y = Math.round((ring.r.t + ring.r.b) / 2);
+  const x = Math.round((ring.rect.left + ring.rect.right) / 2);
+  const y = Math.round((ring.rect.top + ring.rect.bottom) / 2);
   const points: [number, number][] = [
-    [x, Math.floor(ring.r.t - mid)],
-    [x, Math.floor(ring.r.b + mid)],
-    [Math.floor(ring.r.l - mid), y],
-    [Math.floor(ring.r.r + mid), y],
+    [x, Math.floor(ring.rect.top - mid)],
+    [x, Math.floor(ring.rect.bottom + mid)],
+    [Math.floor(ring.rect.left - mid), y],
+    [Math.floor(ring.rect.right + mid), y],
   ];
 
   expect(await pixels(page, points)).toEqual(Array(4).fill(ring.color));
 }
 
 function ringSize(target: Locator) {
-  return target.evaluate((el) => {
-    const style = getComputedStyle(el);
+  return target.evaluate((element) => {
+    const style = getComputedStyle(element);
 
     return style.outlineStyle === 'none'
       ? 0
@@ -284,7 +292,7 @@ test.describe('SSD-906 окно выбора сообщения', () => {
 
   for (const [label, index] of PICKS) {
     test(`S-1 выбор мышью при 60 сообщениях: ${label}`, async ({ page }) => {
-      const { cPath } = await openPick(page, many(60));
+      const { contractsPath } = await openPick(page, many(60));
 
       await expect(cards(page).first()).toBeChecked();
       await expectFrameVisible(page);
@@ -304,7 +312,7 @@ test.describe('SSD-906 окно выбора сообщения', () => {
       await expectFrameVisible(page);
       expect(await places(page)).toEqual(before);
       await addButton(page).click();
-      await savedOnLink(page, cPath, name);
+      await savedOnLink(page, contractsPath, name);
     });
   }
 
@@ -312,7 +320,7 @@ test.describe('SSD-906 окно выбора сообщения', () => {
     page,
   }) => {
     test.setTimeout(120_000);
-    const { cPath } = await openPick(page, many(60));
+    const { contractsPath } = await openPick(page, many(60));
     const before = await places(page);
     const names = onScreen(60);
 
@@ -341,7 +349,7 @@ test.describe('SSD-906 окно выбора сообщения', () => {
     await page.keyboard.press('Tab');
     await expect(addButton(page)).toBeFocused();
     await page.keyboard.press('Enter');
-    await savedOnLink(page, cPath, names[59]!);
+    await savedOnLink(page, contractsPath, names[59]!);
   });
 
   for (const [count, scrolls] of [
@@ -389,11 +397,11 @@ test.describe('SSD-906 окно выбора сообщения', () => {
       const span = owner.getByText(long, { exact: true });
 
       await expect(span).toHaveCount(1);
-      const fits = await span.evaluate((el) => {
-        const own = el.closest('[role=radio]')!.getBoundingClientRect();
+      const fits = await span.evaluate((element) => {
+        const own = element.closest('[role=radio]')!.getBoundingClientRect();
         const range = document.createRange();
 
-        range.selectNodeContents(el);
+        range.selectNodeContents(element);
         const lines = [...range.getClientRects()];
 
         return {
@@ -412,10 +420,13 @@ test.describe('SSD-906 окно выбора сообщения', () => {
       expect(fits.lines).toBeGreaterThan(1);
       const list = await scroller(page);
 
-      expect(list.scrollW).toBeLessThanOrEqual(list.clientW);
+      expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
 
       for (const target of [dialog(page), page.locator('html')]) {
-        const widths = await target.evaluate((el) => [el.scrollWidth, el.clientWidth]);
+        const widths = await target.evaluate((element) => [
+          element.scrollWidth,
+          element.clientWidth,
+        ]);
 
         expect(widths[0]).toBeLessThanOrEqual(widths[1]!);
       }

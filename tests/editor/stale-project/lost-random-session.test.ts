@@ -5,7 +5,7 @@
 // and the file of the live Z never changes; "saved" means that the disk has what the screen shows.
 import { expect, it } from 'vitest';
 import { SCHEMA_X, SCHEMA_Z, contractsOf, toJsonText } from '@tests/storage/stale-project/support';
-import { XC, edited } from './stage';
+import { CONTRACTS_PATH_X, edited } from './stage';
 import type { Stage } from './stage';
 
 function mulberry32(seed: number): () => number {
@@ -23,7 +23,7 @@ function mulberry32(seed: number): () => number {
 
 const EDITS = ['contracts', 'contracts', 'sheet', 'both', 'nothing', 'rename Z'] as const;
 const THERE = ['nothing', 'nothing', 'Z', 'gone', 'junk', 'newer'] as const;
-const FAILS = [XC, 'project.json', SCHEMA_X.file] as const;
+const FAILS = [CONTRACTS_PATH_X, 'project.json', SCHEMA_X.file] as const;
 
 interface Step {
   edit: (typeof EDITS)[number];
@@ -35,14 +35,14 @@ interface Step {
   between: (typeof THERE)[number] | null;
 }
 
-function draw(rand: () => number): Step {
-  const pick = <Item>(all: readonly Item[]): Item => all[Math.floor(rand() * all.length)]!;
+function draw(random: () => number): Step {
+  const pick = <Item>(all: readonly Item[]): Item => all[Math.floor(random() * all.length)]!;
 
   return {
     edit: pick(EDITS),
-    after: [rand() < 0.6 ? pick(THERE) : null, rand() < 0.4 ? pick(THERE) : null],
-    fails: rand() < 0.2 ? pick(FAILS) : null,
-    between: rand() < 0.3 ? pick(THERE) : null,
+    after: [random() < 0.6 ? pick(THERE) : null, random() < 0.4 ? pick(THERE) : null],
+    fails: random() < 0.2 ? pick(FAILS) : null,
+    between: random() < 0.3 ? pick(THERE) : null,
   };
 }
 
@@ -80,7 +80,9 @@ async function run(steps: readonly Step[], counts: Record<string, number>): Prom
   };
   /** The other program takes away its own file with its own hand: that one is not looked for any more. */
   const put = async (what: (typeof THERE)[number]) => {
-    const was = (await stage.w.has(XC)) ? await stage.w.get(XC) : null;
+    const was = (await stage.world.has(CONTRACTS_PATH_X))
+      ? await stage.world.get(CONTRACTS_PATH_X)
+      : null;
 
     if (was !== null && foreign.includes(was)) {
       foreign.splice(foreign.indexOf(was), 1);
@@ -88,7 +90,7 @@ async function run(steps: readonly Step[], counts: Record<string, number>): Prom
 
     if (what === 'nothing') {
       if (was !== null) {
-        await stage.w.remove(XC);
+        await stage.world.remove(CONTRACTS_PATH_X);
       }
 
       return;
@@ -97,11 +99,11 @@ async function run(steps: readonly Step[], counts: Record<string, number>): Prom
     const content = texts[what]();
 
     foreign.push(content);
-    await stage.w.put(XC, content);
+    await stage.world.put(CONTRACTS_PATH_X, content);
   };
 
   const kept = async (): Promise<string | null> => {
-    const files = await stage.w.snap();
+    const files = await stage.world.snap();
     const bytes = (text: string) => Buffer.from(text).toString('latin1');
 
     for (const text of foreign) {
@@ -112,7 +114,7 @@ async function run(steps: readonly Step[], counts: Record<string, number>): Prom
         return `lost: ${text}`;
       }
 
-      if (live && !places.includes(XC)) {
+      if (live && !places.includes(CONTRACTS_PATH_X)) {
         return `moved away: ${text}`;
       }
     }
@@ -137,14 +139,14 @@ async function run(steps: readonly Step[], counts: Record<string, number>): Prom
         return;
       }
 
-      stage.st.before('writeText', XC, index + 1, () => {
-        stage.st.before('readText', 'project.json', 1, async () => {
+      stage.storage.before('writeText', CONTRACTS_PATH_X, index + 1, () => {
+        stage.storage.before('readText', 'project.json', 1, async () => {
           hit = true;
           await stage.dropEntry();
           await put(what);
 
           if (step.fails !== null) {
-            stage.st.break('writeText', step.fails);
+            stage.storage.break('writeText', step.fails);
           }
         });
       });
@@ -160,22 +162,28 @@ async function run(steps: readonly Step[], counts: Record<string, number>): Prom
 
     if (step.edit === 'rename Z') {
       // the entry of X may come back with it, and nothing else of X is touched
-      const before = (await stage.w.has(XC)) ? await stage.w.get(XC) : null;
+      const before = (await stage.world.has(CONTRACTS_PATH_X))
+        ? await stage.world.get(CONTRACTS_PATH_X)
+        : null;
 
       await stage.session.rename(SCHEMA_Z.id, `z${i}`);
 
-      if (((await stage.w.has(XC)) ? await stage.w.get(XC) : null) !== before) {
+      if (
+        ((await stage.world.has(CONTRACTS_PATH_X))
+          ? await stage.world.get(CONTRACTS_PATH_X)
+          : null) !== before
+      ) {
         return `step ${i}: rename`;
       }
     }
 
-    const from = stage.st.log.length;
+    const from = stage.storage.log.length;
 
     await stage.save();
-    stage.st.forget();
-    stage.st.mend();
+    stage.storage.forget();
+    stage.storage.mend();
 
-    if (stage.calls(from).filter((call) => call === `writeText ${XC}`).length > 2) {
+    if (stage.calls(from).filter((call) => call === `writeText ${CONTRACTS_PATH_X}`).length > 2) {
       return `step ${i}: writes`;
     }
 
@@ -194,7 +202,7 @@ async function run(steps: readonly Step[], counts: Record<string, number>): Prom
 
       note('saved after the interference');
 
-      if ((await stage.w.fileOf(SCHEMA_X.id)) !== SCHEMA_X.file) {
+      if ((await stage.world.fileOf(SCHEMA_X.id)) !== SCHEMA_X.file) {
         return `step ${i}: saved, no entry`;
       }
 
@@ -219,7 +227,10 @@ async function run(steps: readonly Step[], counts: Record<string, number>): Prom
   }
 
   // nobody is in the way any more: one save, and everything is there
-  if ((await stage.w.has(XC)) && foreign.includes(await stage.w.get(XC))) {
+  if (
+    (await stage.world.has(CONTRACTS_PATH_X)) &&
+    foreign.includes(await stage.world.get(CONTRACTS_PATH_X))
+  ) {
     await put('nothing');
   }
 
@@ -232,7 +243,7 @@ async function run(steps: readonly Step[], counts: Record<string, number>): Prom
 
   if (
     (await stage.titleOnDisk()) !== 'last' ||
-    (await stage.w.fileOf(SCHEMA_X.id)) !== SCHEMA_X.file
+    (await stage.world.fileOf(SCHEMA_X.id)) !== SCHEMA_X.file
   ) {
     return 'the end';
   }
@@ -243,11 +254,11 @@ async function run(steps: readonly Step[], counts: Record<string, number>): Prom
 const RUNS = Number(process.env.ACC_RUNS ?? 150);
 
 it(`${RUNS} random runs of the session keep every rule`, async () => {
-  const rand = mulberry32(Number(process.env.ACC_SEED ?? 798));
+  const random = mulberry32(Number(process.env.ACC_SEED ?? 798));
   const counts: Record<string, number> = {};
 
   for (let index = 0; index < RUNS; index += 1) {
-    let steps = Array.from({ length: 6 }, () => draw(rand));
+    let steps = Array.from({ length: 6 }, () => draw(random));
     let why = await run(steps, counts);
 
     if (why === null) {

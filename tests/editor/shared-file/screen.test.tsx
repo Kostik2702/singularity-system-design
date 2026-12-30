@@ -60,9 +60,9 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-type Lang = 'ru' | 'en' | 'uk';
+type Language = 'ru' | 'en' | 'uk';
 /** T-1 of SSD-836. */
-const BAR: Record<Lang, (file: string, kept: string, names: string) => string> = {
+const BAR: Record<Language, (file: string, kept: string, names: string) => string> = {
   ru: (file, kept, names) =>
     `В project.json на файл ${file} указывало несколько схем. Оставлена «${kept}»: в файле лежит она. Убрано из списка: ${names}. Файл схемы не изменён; project.json исправится при следующем сохранении.`,
   en: (file, kept, names) =>
@@ -71,10 +71,10 @@ const BAR: Record<Lang, (file: string, kept: string, names: string) => string> =
     `У project.json на файл ${file} вказувало кілька схем. Залишено «${kept}»: у файлі лежить саме вона. Прибрано зі списку: ${names}. Файл схеми не змінено; project.json виправиться під час наступного збереження.`,
 };
 const USUAL = BAR.ru(SHARED, SCHEMA_Y.name, SCHEMA_X.name);
-const CLOSE: Record<Lang, string> = { ru: 'Закрыть', en: 'Dismiss', uk: 'Закрити' };
+const CLOSE: Record<Language, string> = { ru: 'Закрыть', en: 'Dismiss', uk: 'Закрити' };
 
 interface Stage {
-  w: World;
+  world: World;
   tap: Tap;
   user: ReturnType<typeof userEvent.setup>;
 }
@@ -85,7 +85,7 @@ async function start(
   {
     language = 'ru',
     prepare,
-  }: { language?: Lang; prepare?: (world: World) => Promise<unknown> } = {},
+  }: { language?: Language; prepare?: (world: World) => Promise<unknown> } = {},
 ): Promise<Stage> {
   const world = await broken(shop);
 
@@ -107,7 +107,7 @@ async function start(
   render(<App platform={async () => platform} />);
   await screen.findAllByTestId('project-row');
 
-  return { w: world, tap, user: userEvent.setup() };
+  return { world, tap, user: userEvent.setup() };
 }
 
 function rowOf(name: string): HTMLElement {
@@ -155,7 +155,7 @@ function bars(): string[] {
     });
 }
 
-function closerOf(part: string, language: Lang = 'ru'): HTMLElement {
+function closerOf(part: string, language: Language = 'ru'): HTMLElement {
   const bar = [...document.querySelectorAll<HTMLElement>('[role=status],[role=alert]')].find(
     (one) => one.textContent!.includes(part),
   )!;
@@ -187,10 +187,10 @@ async function save(user: Stage['user'], end = 'saved') {
   await waitFor(() => expect(state()).toBe(end));
 }
 
-async function moved(world: World, rel: string): Promise<boolean> {
+async function moved(world: World, relativePath: string): Promise<boolean> {
   return (
-    (JSON.parse(await world.get(rel)) as { layout: { nodes: { n_1: { x: number } } } }).layout.nodes
-      .n_1.x === 40
+    (JSON.parse(await world.get(relativePath)) as { layout: { nodes: { n_1: { x: number } } } })
+      .layout.nodes.n_1.x === 40
   );
 }
 
@@ -242,13 +242,13 @@ function twoOwners(world: World) {
 
 describe('the list of projects', () => {
   it('S-5 the shared file cannot be read: the text of a project that was not read, and back again', async () => {
-    const { w, tap, user } = await start({}, { prepare: sound });
+    const { world, tap, user } = await start({}, { prepare: sound });
 
     expect(rowOf('Shop').textContent).toContain('2 схемы');
     // the same folder, read when it is refused
     cleanup();
     tap.break('readBytes', SHARED);
-    const before = await w.snap();
+    const before = await world.snap();
     const platform: Platform = {
       ...makePlatform(tap),
       onCloseRequested: async () => () => undefined,
@@ -259,7 +259,7 @@ describe('the list of projects', () => {
 
     expect(error.textContent).toBe('Не удалось прочитать проект. Проверьте доступ к папке.');
     expect(document.body.textContent).not.toMatch(/поврежд|удалите/i);
-    expect(await w.snap()).toEqual(before);
+    expect(await world.snap()).toEqual(before);
     cleanup();
     tap.mend();
     render(<App platform={async () => platform} />);
@@ -288,10 +288,10 @@ describe('the list of projects', () => {
 });
 
 it('S-10 looking, and a save without edits, writes nothing; the bar comes at every opening', async () => {
-  const { w, tap, user } = await start({}, { prepare: (at) => putContracts(at, SCHEMA_Y) });
+  const { world, tap, user } = await start({}, { prepare: (at) => putContracts(at, SCHEMA_Y) });
 
-  await w.put('schemas/.x.json.0123abcd.tmp', 'half');
-  const before = await w.snap();
+  await world.put('schemas/.x.json.0123abcd.tmp', 'half');
+  const before = await world.snap();
 
   delete before['schemas/.x.json.0123abcd.tmp'];
   await enter(user);
@@ -305,7 +305,7 @@ it('S-10 looking, and a save without edits, writes nothing; the bar comes at eve
   await reopen(user);
   expect(bars()).toEqual([USUAL]);
   await leave(user);
-  expect(await w.snap()).toEqual(before);
+  expect(await world.snap()).toEqual(before);
   expect(tap.log.filter((call) => /^write/.test(call.op))).toEqual([]);
   // the control: the same journal sees a write
   await enter(user);
@@ -316,13 +316,13 @@ it('S-10 looking, and a save without edits, writes nothing; the bar comes at eve
 });
 
 it('S-11 Y is saved: project.json is put right, the bar stays till the project is left and never comes again', async () => {
-  const { w, user } = await open();
+  const { world, user } = await open();
 
   await pick(user, SCHEMA_Y.name);
   move();
   await save(user);
-  expect(await ids(w)).toEqual([SCHEMA_Z.id, SCHEMA_Y.id]);
-  expect(await moved(w, SHARED)).toBe(true);
+  expect(await ids(world)).toEqual([SCHEMA_Z.id, SCHEMA_Y.id]);
+  expect(await moved(world, SHARED)).toBe(true);
   expect(bars()).toEqual([USUAL]);
   await reopen(user);
   expect(bars()).toEqual([]);
@@ -330,8 +330,8 @@ it('S-11 Y is saved: project.json is put right, the bar stays till the project i
 });
 
 it('S-13 the rename is refused: the common error beside the bar, and the bar at the next opening', async () => {
-  const { w, tap, user } = await open();
-  const before = await w.snap();
+  const { world, tap, user } = await open();
+  const before = await world.snap();
 
   tap.break('writeText', 'project.json');
   await user.click(within(item(SCHEMA_Z.name)).getByRole('button', { name: 'Переименовать' }));
@@ -341,7 +341,7 @@ it('S-13 the rename is refused: the common error beside the bar, and the bar at 
   await user.type(field, 'Новая{Enter}');
   await waitFor(() => expect(alerts().join()).toContain('Не удалось переименовать схему.'));
   expect(bars()).toEqual([USUAL]);
-  expect(await w.snap()).toEqual(before);
+  expect(await world.snap()).toEqual(before);
   tap.mend();
   await user.keyboard('{Escape}');
   await reopen(user);
@@ -362,22 +362,22 @@ it.each<[string, Seed, Seed, string[]]>([
     SCHEMA_Y,
     [SCHEMA_X.id, SCHEMA_Z.id, SCHEMA_Y.id],
   ],
-])('S-16 %s: the edits go to a schema of their own', async (_l, inside, held, left) => {
-  const { w, user } = await open({
+])('S-16 %s: the edits go to a schema of their own', async (_, inside, held, left) => {
+  const { world, user } = await open({
     entries: held === SCHEMA_X ? [SCHEMA_X, SCHEMA_Z] : [SCHEMA_Z, SCHEMA_Y],
     inside: held,
   });
 
   expect(bars()).toEqual([]);
   await pick(user, held.name);
-  await setEntries(w, [SCHEMA_X, SCHEMA_Z, SCHEMA_Y]);
-  await put(w, inside);
+  await setEntries(world, [SCHEMA_X, SCHEMA_Z, SCHEMA_Y]);
+  await put(world, inside);
   move();
   await save(user);
-  expect(await ids(w)).toEqual(left);
-  expect(await w.get(SHARED)).toBe(sheet(inside));
-  expect(await w.fileOf(held.id)).toBe('schemas/x-2.json');
-  expect(await moved(w, 'schemas/x-2.json')).toBe(true);
+  expect(await ids(world)).toEqual(left);
+  expect(await world.get(SHARED)).toBe(sheet(inside));
+  expect(await world.fileOf(held.id)).toBe('schemas/x-2.json');
+  expect(await moved(world, 'schemas/x-2.json')).toBe(true);
   expect(alerts()).toEqual([]);
   await reopen(user);
   expect(listed().sort()).toEqual([SCHEMA_X.name, SCHEMA_Y.name, SCHEMA_Z.name].sort());
@@ -386,7 +386,7 @@ it.each<[string, Seed, Seed, string[]]>([
 
 it('S-18 the contracts of Y beside the sheet of X: not shown, then in a copy told once, the bar stays', async () => {
   const theirs = `\uFEFF${toJsonText({ 'x-team': 'платежи', ...contractsOf(SCHEMA_Y.id, '/of/other') })}`;
-  const { w, user } = await open(
+  const { world, user } = await open(
     { inside: SCHEMA_X },
     { prepare: (at) => putBytes(at, 'schemas/x.contracts.json', theirs) },
   );
@@ -396,8 +396,8 @@ it('S-18 the contracts of Y beside the sheet of X: not shown, then in a copy tol
   await contracts(user);
   expect(screen.getByTestId('contracts-view').textContent).not.toContain('/of/other');
   expect(bars()).toEqual([bar]);
-  expect(await bytesAt(w, 'schemas/x.contracts.json')).toBe(latin(theirs));
-  expect(await copies(w)).toEqual([]);
+  expect(await bytesAt(world, 'schemas/x.contracts.json')).toBe(latin(theirs));
+  expect(await copies(world)).toEqual([]);
   const add = (id: string) =>
     act(() => {
       probe.store!.getState().dispatch({
@@ -409,19 +409,19 @@ it('S-18 the contracts of Y beside the sheet of X: not shown, then in a copy tol
 
   add('one');
   await save(user);
-  expect(await copies(w)).toEqual([latin(theirs)]);
+  expect(await copies(world)).toEqual([latin(theirs)]);
   expect(document.body.textContent).toContain('Он сохранён рядом как');
   expect(bars()).toEqual([bar]);
   await user.click(closerOf('Он сохранён рядом как'));
   add('two');
   await save(user);
-  expect(await copies(w)).toEqual([latin(theirs)]);
+  expect(await copies(world)).toEqual([latin(theirs)]);
   expect(document.body.textContent).not.toContain('Он сохранён рядом как');
   expect(bars()).toEqual([bar]);
 });
 
 describe('the bar', () => {
-  it.each<[Lang, string, string[]]>([
+  it.each<[Language, string, string[]]>([
     ['ru', 'Оплата', ['Заказы']],
     ['en', '<b>Pay</b> {{file}}', ['Orders', '$t(common.delete)']],
     ['uk', 'Замовлення', ['Замовлення', 'Замовлення']],
@@ -444,8 +444,8 @@ describe('the bar', () => {
     ['was closed', 0],
   ])(
     'S-21 the bar %s: no other action changes that; another project has none',
-    async (_l, count) => {
-      const { w, user } = await start({}, { prepare: sound });
+    async (_, count) => {
+      const { world, user } = await start({}, { prepare: sound });
 
       await enter(user);
       await screen.findByTestId('title-block');
@@ -472,7 +472,7 @@ describe('the bar', () => {
       same();
       move();
       await save(user);
-      expect(await moved(w, SCHEMA_Z.file)).toBe(true);
+      expect(await moved(world, SCHEMA_Z.file)).toBe(true);
       same();
       await contracts(user);
       same();
@@ -527,14 +527,14 @@ describe('the bar', () => {
   });
 
   it('S-22 the last schema is deleted: the offer to make the first one, the bar above it', async () => {
-    const { w, user } = await open({ entries: [SCHEMA_X, SCHEMA_Y] });
+    const { world, user } = await open({ entries: [SCHEMA_X, SCHEMA_Y] });
 
     await user.click(within(item(SCHEMA_Y.name)).getByRole('button', { name: 'Удалить схему' }));
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Удалить' }),
     );
     await screen.findByTestId('create-first-schema');
-    expect(await ids(w)).toEqual([]);
+    expect(await ids(world)).toEqual([]);
     expect(bars()).toEqual([USUAL]);
     closerOf('исправится').focus();
     await user.keyboard('{Enter}');
@@ -594,14 +594,14 @@ describe('the bar', () => {
   });
 
   it('S-27 the entry of X comes while the project is open: put right by the save, no bar', async () => {
-    const { w, user } = await open({ entries: [SCHEMA_Z, SCHEMA_Y] });
+    const { world, user } = await open({ entries: [SCHEMA_Z, SCHEMA_Y] });
 
-    await setEntries(w, [SCHEMA_Z, SCHEMA_Y, SCHEMA_X]);
+    await setEntries(world, [SCHEMA_Z, SCHEMA_Y, SCHEMA_X]);
     move();
     await save(user);
-    expect(await ids(w)).toEqual([SCHEMA_Z.id, SCHEMA_Y.id]);
-    expect(await moved(w, SCHEMA_Z.file)).toBe(true);
-    expect(await w.get(SHARED)).toBe(sheet(SCHEMA_Y));
+    expect(await ids(world)).toEqual([SCHEMA_Z.id, SCHEMA_Y.id]);
+    expect(await moved(world, SCHEMA_Z.file)).toBe(true);
+    expect(await world.get(SHARED)).toBe(sheet(SCHEMA_Y));
     expect(bars()).toEqual([]);
     await reopen(user);
     expect(listed()).toEqual([SCHEMA_Z.name, SCHEMA_Y.name]);

@@ -4,16 +4,16 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { chooseTheme, closeSettings, expectTheme, openSettings } from '@tests/e2e/projects/support';
-import { blank, connect, dropNode, edges, nodes, openEmptySheet, tid } from './support';
+import { blank, connect, dropNode, edges, nodes, openEmptySheet, byTestId } from './support';
 
 test.use({ locale: 'ru-RU' });
 
 function inspector(page: Page) {
-  return tid(page, 'inspector');
+  return byTestId(page, 'inspector');
 }
 
 function getCount(page: Page) {
-  return tid(page, 'inspector-count');
+  return byTestId(page, 'inspector-count');
 }
 
 const NO_EDGES = 'У узла нет связей. Протяните линию от его точки соединения.';
@@ -35,15 +35,15 @@ function accentRgb(page: Page): Promise<string> {
 
 /** Вычисленный стиль кольца и выделения у `canvas-node` внутри обёртки. */
 function ringOf(node: Locator) {
-  return node.evaluate((el) => {
-    const style = getComputedStyle(el);
+  return node.evaluate((element) => {
+    const style = getComputedStyle(element);
 
     return {
       style: style.outlineStyle,
       width: style.outlineWidth,
       color: style.outlineColor,
       shadow: style.boxShadow,
-      wrapperFocusVisible: el.closest('.react-flow__node')?.matches(':focus-visible') ?? false,
+      wrapperFocusVisible: element.closest('.react-flow__node')?.matches(':focus-visible') ?? false,
     };
   });
 }
@@ -55,9 +55,11 @@ async function tabToNode(page: Page): Promise<string> {
   for (let i = 0; i < 60; i += 1) {
     await page.keyboard.press('Tab');
     const id = await page.evaluate(() => {
-      const el = document.activeElement;
+      const element = document.activeElement;
 
-      return el?.classList.contains('react-flow__node') ? el.getAttribute('data-id') : null;
+      return element?.classList.contains('react-flow__node')
+        ? element.getAttribute('data-id')
+        : null;
     });
 
     if (id) {
@@ -134,14 +136,14 @@ test.describe('UX-13 п.3–4: панель узла и связи', () => {
     await first.click();
     await expect(inspector(page)).toHaveAttribute('data-mode', 'node');
     await expect(inspector(page).getByText(NO_EDGES, { exact: true })).toBeVisible();
-    await expect(tid(page, 'inspector-edge-row')).toHaveCount(0);
+    await expect(byTestId(page, 'inspector-edge-row')).toHaveCount(0);
 
     await dropNode(page, 'database', 650, 300);
     await connect(page, first, 'right', nodes(page).nth(1), 'left');
     await expect(edges(page)).toHaveCount(1);
     await blank(page);
     await nodes(page).first().click();
-    await expect(tid(page, 'inspector-edge-row')).toHaveCount(1);
+    await expect(byTestId(page, 'inspector-edge-row')).toHaveCount(1);
     await expect(inspector(page).getByText(NO_EDGES, { exact: true })).toHaveCount(0);
   });
 
@@ -166,7 +168,7 @@ test.describe('UX-13 п.3–4: панель узла и связи', () => {
     await expect(heading).toHaveAttribute('title', nodeId!);
     await expect(page.getByText(/^ID:/)).toHaveCount(0);
 
-    await tid(page, 'inspector-edge-row').first().click();
+    await byTestId(page, 'inspector-edge-row').first().click();
     await expect(inspector(page)).toHaveAttribute('data-mode', 'edge');
     const edgeId = await page.locator('.react-flow__edge').first().getAttribute('data-id');
 
@@ -174,11 +176,11 @@ test.describe('UX-13 п.3–4: панель узла и связи', () => {
     await expect(page.getByText(/^ID:/)).toHaveCount(0);
 
     // контроль запроса: тот же getByText находит подставленный образец
-    await inspector(page).evaluate((el) => {
+    await inspector(page).evaluate((panel) => {
       const element = document.createElement('span');
 
       element.textContent = 'ID: e_control';
-      el.append(element);
+      panel.append(element);
     });
     await expect(page.getByText(/^ID:/)).toHaveCount(1);
   });
@@ -203,27 +205,27 @@ test.describe('UX-13 п.5: разбивка множественного выд�
     await blank(page);
     const [n1, n2, n3] = await nodes(page).all();
     const [e1, e2] = await edges(page).all();
-    const add = (el: Locator) => el.click({ modifiers: ['ControlOrMeta'] });
+    const add = (element: Locator) => element.click({ modifiers: ['ControlOrMeta'] });
     // связь — тонкая линия: клик в середину её пути (по геометрии SVG), а не в центр рамки группы
-    const onEdge = async (el: Locator, withMod: boolean) => {
-      const measured = await el.evaluate((element) => {
+    const onEdge = async (panel: Locator, withModifier: boolean) => {
+      const measured = await panel.evaluate((element) => {
         const path = element.querySelector('path')!;
-        const pt = path.getPointAtLength(path.getTotalLength() / 2);
+        const point = path.getPointAtLength(path.getTotalLength() / 2);
         const matrix = path.getScreenCTM()!;
 
         return {
-          x: pt.x * matrix.a + pt.y * matrix.c + matrix.e,
-          y: pt.x * matrix.b + pt.y * matrix.d + matrix.f,
+          x: point.x * matrix.a + point.y * matrix.c + matrix.e,
+          y: point.x * matrix.b + point.y * matrix.d + matrix.f,
         };
       });
 
-      if (withMod) {
+      if (withModifier) {
         await page.keyboard.down('ControlOrMeta');
       }
 
       await page.mouse.click(measured.x, measured.y);
 
-      if (withMod) {
+      if (withModifier) {
         await page.keyboard.up('ControlOrMeta');
       }
     };
@@ -261,24 +263,24 @@ async function meanLuma(
 ): Promise<number> {
   return page.evaluate(
     async ({ b64, box }) => {
-      const img = new Image();
+      const image = new Image();
 
-      img.src = `data:image/png;base64,${b64}`;
-      await img.decode();
+      image.src = `data:image/png;base64,${b64}`;
+      await image.decode();
       const canvas = document.createElement('canvas');
 
-      canvas.width = img.width;
-      canvas.height = img.height;
-      const ctx = canvas.getContext('2d')!;
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext('2d')!;
 
-      ctx.drawImage(img, 0, 0);
-      const ratio = img.width / window.innerWidth;
-      const { data } = ctx.getImageData(0, 0, img.width, img.height);
+      context.drawImage(image, 0, 0);
+      const ratio = image.width / window.innerWidth;
+      const { data } = context.getImageData(0, 0, image.width, image.height);
       let sum = 0;
       let count = 0;
 
-      for (let y = 0; y < img.height; y += 1) {
-        for (let x = 0; x < img.width; x += 1) {
+      for (let y = 0; y < image.height; y += 1) {
+        for (let x = 0; x < image.width; x += 1) {
           const inside =
             x >= box.x * ratio &&
             x < (box.x + box.width) * ratio &&
@@ -289,7 +291,7 @@ async function meanLuma(
             continue;
           }
 
-          const i = (y * img.width + x) * 4;
+          const i = (y * image.width + x) * 4;
 
           sum += 0.2126 * data[i]! + 0.7152 * data[i + 1]! + 0.0722 * data[i + 2]!;
           count += 1;
@@ -310,7 +312,7 @@ async function scrimDrop(page: Page, theme: 'light' | 'dark'): Promise<number> {
   await openSettings(page, 'ru');
   await chooseTheme(page, 'ru', theme);
   await expectTheme(page, theme);
-  const dialog = tid(page, 'settings-dialog');
+  const dialog = byTestId(page, 'settings-dialog');
   const box = (await dialog.boundingBox())!;
   // подложка без анимации: ждём, пока её цвет устоится (два одинаковых снимка подряд)
   let shot = await page.screenshot({ animations: 'disabled' });

@@ -48,20 +48,20 @@ function bends(store: EditorStore) {
   return store.getState().schema.layout.edges['e_1']?.waypoints;
 }
 
-function handleEls() {
+function handleElements() {
   return screen.queryAllByTestId('canvas-waypoint');
 }
 
 function handleAt(index: number) {
-  return handleEls()[index] as unknown as SVGGElement;
+  return handleElements()[index] as unknown as SVGGElement;
 }
 
-function edgeEl() {
+function edgeElement() {
   return screen.getByTestId('canvas-edge');
 }
 
 function linePath() {
-  return edgeEl().querySelector('path.react-flow__edge-path') as SVGPathElement;
+  return edgeElement().querySelector('path.react-flow__edge-path') as SVGPathElement;
 }
 
 /** Where a point of the sheet is on the screen, whatever the view has been fitted to. */
@@ -75,28 +75,28 @@ function client(point: { x: number; y: number }) {
   return { clientX: point.x * zoom + x, clientY: point.y * zoom + y };
 }
 
-function dragTo(el: Element, ...points: { x: number; y: number }[]) {
-  fireEvent.pointerDown(el, { pointerId: 1, button: 0, buttons: 1, ...client(BENDS[0]!) });
+function dragTo(element: Element, ...points: { x: number; y: number }[]) {
+  fireEvent.pointerDown(element, { pointerId: 1, button: 0, buttons: 1, ...client(BENDS[0]!) });
 
   for (const point of points) {
-    fireEvent.pointerMove(el, { pointerId: 1, buttons: 1, ...client(point) });
+    fireEvent.pointerMove(element, { pointerId: 1, buttons: 1, ...client(point) });
   }
 
-  fireEvent.pointerUp(el, { pointerId: 1 });
+  fireEvent.pointerUp(element, { pointerId: 1 });
 }
 
 /** A drag that is not finished: the button goes down and the pointer moves, but no pointerup comes. */
-function dragWithoutEnd(el: Element, ...points: { x: number; y: number }[]) {
-  fireEvent.pointerDown(el, { pointerId: 1, button: 0, buttons: 1, ...client(BENDS[0]!) });
+function dragWithoutEnd(element: Element, ...points: { x: number; y: number }[]) {
+  fireEvent.pointerDown(element, { pointerId: 1, button: 0, buttons: 1, ...client(BENDS[0]!) });
 
   for (const point of points) {
-    fireEvent.pointerMove(el, { pointerId: 1, buttons: 1, ...client(point) });
+    fireEvent.pointerMove(element, { pointerId: 1, buttons: 1, ...client(point) });
   }
 }
 
 /** Every straight run of the drawn path, and both halves of each rounded corner, is horizontal or vertical. */
 function expectRightAngled(pathData: string) {
-  let prev: { x: number; y: number } | null = null;
+  let previous: { x: number; y: number } | null = null;
   let runs = 0;
 
   for (const match of pathData.matchAll(/([MLQ])((?: -?[\d.]+)+)/g)) {
@@ -108,15 +108,15 @@ function expectRightAngled(pathData: string) {
     }
 
     for (const point of points) {
-      if (prev !== null) {
+      if (previous !== null) {
         expect(
-          prev.x === point.x || prev.y === point.y,
-          `${pathData}: ${JSON.stringify(prev)} -> ${JSON.stringify(point)}`,
+          previous.x === point.x || previous.y === point.y,
+          `${pathData}: ${JSON.stringify(previous)} -> ${JSON.stringify(point)}`,
         ).toBe(true);
         runs++;
       }
 
-      prev = point;
+      previous = point;
     }
   }
 
@@ -126,43 +126,46 @@ function expectRightAngled(pathData: string) {
 describe('Canvas bend handles: who has them', () => {
   it('shows none on an edge that is not selected', () => {
     mount();
-    expect(handleEls()).toHaveLength(0);
+    expect(handleElements()).toHaveLength(0);
   });
 
   it('shows one per bend on the selected edge, at the bend, and takes them away with the selection', () => {
     const store = mount();
 
     select(store, ['e_1']);
-    expect(handleEls()).toHaveLength(2);
-    expect(handleEls().map((el) => el.getAttribute('transform'))).toEqual([
+    expect(handleElements()).toHaveLength(2);
+    expect(handleElements().map((element) => element.getAttribute('transform'))).toEqual([
       'translate(192 72)',
       'translate(216 72)',
     ]);
-    expect(handleEls().map((el) => el.getAttribute('data-edge-id'))).toEqual(['e_1', 'e_1']);
+    expect(handleElements().map((element) => element.getAttribute('data-edge-id'))).toEqual([
+      'e_1',
+      'e_1',
+    ]);
     select(store, []);
-    expect(handleEls()).toHaveLength(0);
+    expect(handleElements()).toHaveLength(0);
   });
 
   it('shows none on a selected edge that has no bends', () => {
     const store = mount(sampleSchema());
 
     select(store, ['e_1']);
-    expect(handleEls()).toHaveLength(0);
+    expect(handleElements()).toHaveLength(0);
   });
 
   it('shows none with handles={false}, the way the picture of the sheet is drawn', () => {
     const store = mount(bentSchema(), { shouldShowHandles: false });
 
     select(store, ['e_1']);
-    expect(handleEls()).toHaveLength(0);
-    expect(edgeEl().getAttribute('data-selected')).toBe('true');
+    expect(handleElements()).toHaveLength(0);
+    expect(edgeElement().getAttribute('data-selected')).toBe('true');
   });
 
   it('shows them after a click on the edge, and a click with the multi-select key on a handle keeps the edge selected', () => {
     const store = mount();
 
-    fireEvent.click(edgeEl());
-    expect(handleEls()).toHaveLength(2);
+    fireEvent.click(edgeElement());
+    expect(handleElements()).toHaveLength(2);
     fireEvent.click(handleAt(0), { metaKey: true, ctrlKey: true });
     expect(store.getState().selection.edges).toEqual(['e_1']);
   });
@@ -410,10 +413,10 @@ describe('Canvas bend handles: adding and removing by the mouse', () => {
   it('shows the handles of the edge that has got its first bend', () => {
     const store = mount(sampleSchema());
 
-    fireEvent.click(edgeEl());
-    expect(handleEls()).toHaveLength(0);
+    fireEvent.click(edgeElement());
+    expect(handleElements()).toHaveLength(0);
     fireEvent.doubleClick(linePath(), client({ x: 205, y: 32 }));
-    expect(handleEls()).toHaveLength(1);
+    expect(handleElements()).toHaveLength(1);
     expect(store.getState().selection.edges).toEqual(['e_1']);
   });
 
@@ -430,7 +433,7 @@ describe('Canvas bend handles: adding and removing by the mouse', () => {
     select(store, ['e_1']);
     fireEvent.doubleClick(handleAt(0));
     expect(bends(store)).toEqual([BENDS[1]]);
-    expect(handleEls()).toHaveLength(1);
+    expect(handleElements()).toHaveLength(1);
     expect(store.getState().schema.edges).toHaveLength(1);
     act(() => store.getState().undo());
     expect(bends(store)).toEqual(BENDS);
@@ -442,7 +445,7 @@ describe('Canvas bend handles: the keyboard', () => {
     const store = mount();
 
     select(store, ['e_1']);
-    edgeEl().focus();
+    edgeElement().focus();
     await userEvent.tab();
     expect(document.activeElement).toBe(handleAt(0));
     await userEvent.tab();
@@ -455,18 +458,18 @@ describe('Canvas bend handles: the keyboard', () => {
     const store = mount();
 
     select(store, ['e_1']);
-    expect(handleEls().map((el) => el.getAttribute('aria-label'))).toEqual([
+    expect(handleElements().map((element) => element.getAttribute('aria-label'))).toEqual([
       'Bend 1 of 2',
       'Bend 2 of 2',
     ]);
     expect(handleAt(0).getAttribute('role')).toBe('button');
     await act(() => setLanguage('ru'));
-    expect(handleEls().map((el) => el.getAttribute('aria-label'))).toEqual([
+    expect(handleElements().map((element) => element.getAttribute('aria-label'))).toEqual([
       'Излом 1 из 2',
       'Излом 2 из 2',
     ]);
     await act(() => setLanguage('uk'));
-    expect(handleEls().map((el) => el.getAttribute('aria-label'))).toEqual([
+    expect(handleElements().map((element) => element.getAttribute('aria-label'))).toEqual([
       'Злам 1 з 2',
       'Злам 2 з 2',
     ]);
@@ -565,7 +568,7 @@ describe('Canvas bend handles: the keyboard', () => {
     expect(document.activeElement).toBe(handleAt(0));
     await userEvent.keyboard('{Delete}');
     expect(bends(store)).toEqual([]);
-    expect(document.activeElement).toBe(edgeEl());
+    expect(document.activeElement).toBe(edgeElement());
     expect(store.getState().schema.edges).toHaveLength(1);
   });
 
@@ -573,7 +576,7 @@ describe('Canvas bend handles: the keyboard', () => {
     const store = mount();
 
     select(store, ['e_1']);
-    act(() => edgeEl().focus());
+    act(() => edgeElement().focus());
     await userEvent.keyboard('{Delete}');
     await waitFor(() => expect(store.getState().schema.edges).toEqual([]));
     expect(bends(store)).toBeUndefined();
@@ -610,7 +613,7 @@ describe('Canvas bend handles: a rejected command', () => {
   });
 });
 
-function ghostEls() {
+function ghostElements() {
   return screen.queryAllByTestId('canvas-waypoint-ghost');
 }
 
@@ -642,13 +645,13 @@ function sizeLabel(width: number, height: number) {
   });
 }
 
-function labelEl() {
+function labelElement() {
   return screen.getByTestId('canvas-edge-label');
 }
 
-function placeOf(el: Element) {
+function placeOf(element: Element) {
   const [x = NaN, y = NaN] =
-    (el.getAttribute('transform') ?? '').match(/-?\d+/g)?.map(Number) ?? [];
+    (element.getAttribute('transform') ?? '').match(/-?\d+/g)?.map(Number) ?? [];
 
   return { x, y };
 }
@@ -665,24 +668,24 @@ describe('Canvas bend ghosts', () => {
   it('shows none on an edge that is not selected, and none with handles={false}', () => {
     const store = mount(wideSchema());
 
-    expect(ghostEls()).toHaveLength(0);
+    expect(ghostElements()).toHaveLength(0);
     select(store, ['e_1']);
-    expect(ghostEls()).toHaveLength(1);
+    expect(ghostElements()).toHaveLength(1);
     select(store, []);
-    expect(ghostEls()).toHaveLength(0);
+    expect(ghostElements()).toHaveLength(0);
     cleanup();
     const plain = mount(wideSchema(), { shouldShowHandles: false });
 
     select(plain, ['e_1']);
-    expect(ghostEls()).toHaveLength(0);
+    expect(ghostElements()).toHaveLength(0);
   });
 
   it('shows one on a selected edge with no bends, off the name, on the grid, named for the screen reader', () => {
     const store = mount(wideSchema());
 
     select(store, ['e_1']);
-    expect(ghostEls()).toHaveLength(1);
-    const ghost = ghostEls()[0]!;
+    expect(ghostElements()).toHaveLength(1);
+    const ghost = ghostElements()[0]!;
     const place = placeOf(ghost);
 
     expect(place.y).toBe(32);
@@ -691,24 +694,24 @@ describe('Canvas bend ghosts', () => {
     expect(Math.abs(place.x - 332)).toBeGreaterThan(20);
     expect(ghost.getAttribute('aria-label')).toBe('Add bend');
     expect(ghost.getAttribute('tabindex')).toBeNull();
-    expect(handleEls()).toHaveLength(0);
+    expect(handleElements()).toHaveLength(0);
   });
 
   it('shows none on an edge whose only leg the name covers', () => {
     const store = mount(sampleSchema());
 
     select(store, ['e_1']);
-    expect(ghostEls()).toHaveLength(0);
+    expect(ghostElements()).toHaveLength(0);
   });
 
   it('shows one on each leg of an edge with bends, those between the handles included, and leaves the handles alone', () => {
     const store = mount(wideSchema(WIDE_BENDS));
 
     select(store, ['e_1']);
-    expect(handleEls()).toHaveLength(2);
-    expect(ghostEls()).toHaveLength(5);
+    expect(handleElements()).toHaveLength(2);
+    expect(ghostElements()).toHaveLength(5);
     // the leg between the two handles has one, and none stands on a handle
-    const places = ghostEls().map(placeOf);
+    const places = ghostElements().map(placeOf);
 
     expect(places.some((place) => place.y === 80 && place.x > 300 && place.x < 396)).toBe(true);
 
@@ -721,13 +724,13 @@ describe('Canvas bend ghosts', () => {
     const store = mount(wideSchema());
 
     select(store, ['e_1']);
-    const place = placeOf(ghostEls()[0]!);
+    const place = placeOf(ghostElements()[0]!);
 
-    fireEvent.click(ghostEls()[0]!);
+    fireEvent.click(ghostElements()[0]!);
     // the click waits for a second one, which would make it a double click on the line
     expect(bends(store)).toEqual([]);
     await waitFor(() => expect(bends(store)).toEqual([place]));
-    expect(handleEls()).toHaveLength(1);
+    expect(handleElements()).toHaveLength(1);
     expect(store.getState().selection.edges).toEqual(['e_1']);
     act(() => store.getState().undo());
     expect(bends(store)).toEqual([]);
@@ -739,8 +742,8 @@ describe('Canvas bend ghosts', () => {
 
     select(store, ['e_1']);
     const before = linePath().getAttribute('d');
-    const between = ghostEls().find((el) => {
-      const point = placeOf(el);
+    const between = ghostElements().find((element) => {
+      const point = placeOf(element);
 
       return point.y === 80 && point.x > 300 && point.x < 396;
     })!;
@@ -755,7 +758,7 @@ describe('Canvas bend ghosts', () => {
     const store = mount(wideSchema());
 
     select(store, ['e_1']);
-    const ghost = ghostEls()[0]!;
+    const ghost = ghostElements()[0]!;
     const { x } = placeOf(ghost);
 
     // what the browser sends for a double click: two clicks, then the double click
@@ -773,12 +776,12 @@ describe('Canvas bend ghosts', () => {
     const store = mount(wideSchema(WIDE_BENDS));
 
     select(store, ['e_1']);
-    const order = [...document.querySelectorAll('[data-testid^=canvas-waypoint]')].map((el) =>
-      el.getAttribute('data-testid'),
+    const order = [...document.querySelectorAll('[data-testid^=canvas-waypoint]')].map((element) =>
+      element.getAttribute('data-testid'),
     );
 
     expect(order).toEqual([
-      ...ghostEls().map(() => 'canvas-waypoint-ghost'),
+      ...ghostElements().map(() => 'canvas-waypoint-ghost'),
       'canvas-waypoint',
       'canvas-waypoint',
     ]);
@@ -789,7 +792,7 @@ describe('Canvas bend ghosts', () => {
 
     select(store, ['e_1']);
 
-    for (const ghost of ghostEls()) {
+    for (const ghost of ghostElements()) {
       const point = placeOf(ghost);
 
       expect(Math.hypot(point.x - 336, point.y - 32)).toBeGreaterThanOrEqual(HANDLE_SIZE);
@@ -801,13 +804,13 @@ describe('Canvas bend ghosts', () => {
 
     select(store, ['e_1']);
 
-    for (const ghost of ghostEls()) {
+    for (const ghost of ghostElements()) {
       expect(ghost.getAttribute('tabindex')).toBeNull();
     }
 
     const user = userEvent.setup();
 
-    act(() => edgeEl().focus());
+    act(() => edgeElement().focus());
     await user.tab();
     expect(document.activeElement).toBe(handleAt(0));
     await user.tab();
@@ -818,7 +821,7 @@ describe('Canvas bend ghosts', () => {
     const store = mount(wideSchema());
     const before = linePath().getAttribute('d');
 
-    fireEvent.doubleClick(labelEl(), client({ x: 332, y: 32 }));
+    fireEvent.doubleClick(labelElement(), client({ x: 332, y: 32 }));
     expect(bends(store)).toEqual([{ x: 336, y: 32 }]);
     // the library writes `M190 32L474 32`, `orthogonalPath` `M 190 32 L 474 32`: one line
     expect(linePath().getAttribute('d')?.replace(/\s/g, '')).toBe(before?.replace(/\s/g, ''));
@@ -829,7 +832,7 @@ describe('Canvas bend ghosts', () => {
   it('adds no bend by a double click on the name with handles={false}', () => {
     const store = mount(wideSchema(), { shouldShowHandles: false });
 
-    fireEvent.doubleClick(labelEl(), client({ x: 332, y: 32 }));
+    fireEvent.doubleClick(labelElement(), client({ x: 332, y: 32 }));
     expect(bends(store)).toEqual([]);
   });
 });
@@ -856,11 +859,11 @@ describe('Canvas bend handles: other buttons in the middle of a drag', () => {
     return seen;
   }
 
-  const move = (el: Element, point: { x: number; y: number }, buttons = 1, button = -1) =>
-    fireEvent.pointerMove(el, { pointerId: 1, button, buttons, ...client(point) });
+  const move = (element: Element, point: { x: number; y: number }, buttons = 1, button = -1) =>
+    fireEvent.pointerMove(element, { pointerId: 1, button, buttons, ...client(point) });
 
   /** `false` when the menu of the event was refused (`defaultPrevented`). */
-  const menuAllowed = (el: Element) => fireEvent.contextMenu(el, { button: 2 });
+  const menuAllowed = (element: Element) => fireEvent.contextMenu(element, { button: 2 });
 
   const timers = () => new Promise((resolve) => setTimeout(resolve));
 
@@ -1051,7 +1054,7 @@ describe('Canvas bend handles: other buttons in the middle of a drag', () => {
     const { handle } = start();
 
     move(handle, { x: 120, y: 120 }, 2, 0);
-    fireEvent.pointerDown(edgeEl(), { pointerId: 1, button: 2, buttons: 2 });
+    fireEvent.pointerDown(edgeElement(), { pointerId: 1, button: 2, buttons: 2 });
     expect(menuAllowed(handle)).toBe(true);
   });
 
@@ -1099,8 +1102,8 @@ describe('Canvas bend handles: other buttons in the middle of a drag', () => {
 });
 
 describe('Canvas bend handles: the bends changed by someone else in the middle of a drag', () => {
-  const move = (el: Element, point: { x: number; y: number }) =>
-    fireEvent.pointerMove(el, { pointerId: 1, button: -1, buttons: 1, ...client(point) });
+  const move = (element: Element, point: { x: number; y: number }) =>
+    fireEvent.pointerMove(element, { pointerId: 1, button: -1, buttons: 1, ...client(point) });
   const setBends = (store: EditorStore, waypoints: { x: number; y: number }[]) =>
     act(() => {
       store.getState().dispatch({ type: 'setEdgeWaypoints', id: 'e_1', waypoints });
@@ -1247,10 +1250,16 @@ describe('Canvas bend handles: the bends changed by someone else in the middle o
 describe('Canvas bend handles: another pointer is pressed', () => {
   const pane = () => document.querySelector('.react-flow__pane') as HTMLElement;
   const menuAllowed = () => fireEvent.contextMenu(pane(), { button: 2 });
-  const move = (el: Element, point: { x: number; y: number }, pointerId = 1) =>
-    fireEvent.pointerMove(el, { pointerId, button: -1, buttons: 1, ...client(point) });
-  const press = (el: Element, pointerId: number, pointerType: string, button = 0) =>
-    fireEvent.pointerDown(el, { pointerId, pointerType, button, buttons: 1, ...client(BENDS[0]!) });
+  const move = (element: Element, point: { x: number; y: number }, pointerId = 1) =>
+    fireEvent.pointerMove(element, { pointerId, button: -1, buttons: 1, ...client(point) });
+  const press = (element: Element, pointerId: number, pointerType: string, button = 0) =>
+    fireEvent.pointerDown(element, {
+      pointerId,
+      pointerType,
+      button,
+      buttons: 1,
+      ...client(BENDS[0]!),
+    });
 
   /** A pen holds the first bend with its side button down and has moved it to 120,120. */
   function start(): { store: EditorStore; handle: SVGGElement } {
@@ -1358,16 +1367,16 @@ describe('bends and the limit of the sheet', () => {
     const store = mount(schema);
 
     select(store, ['e_1']);
-    const el = handleAt(0);
+    const element = handleAt(0);
 
-    fireEvent.pointerDown(el, {
+    fireEvent.pointerDown(element, {
       pointerId: 1,
       button: 0,
       buttons: 1,
       ...client({ x: 192, y: 72 }),
     });
     const to = (point: { x: number; y: number }) =>
-      fireEvent.pointerMove(el, { pointerId: 1, buttons: 1, ...client(point) });
+      fireEvent.pointerMove(element, { pointerId: 1, buttons: 1, ...client(point) });
 
     to({ x: 10800, y: -9000 });
     expect(bends(store)).toEqual([{ x: 7992, y: -7992 }]);
@@ -1375,7 +1384,7 @@ describe('bends and the limit of the sheet', () => {
     expect(bends(store)).toEqual([{ x: 7992, y: -7992 }]);
     to({ x: 240, y: 72 });
     expect(bends(store)).toEqual([{ x: 240, y: 72 }]);
-    fireEvent.pointerUp(el, { pointerId: 1 });
+    fireEvent.pointerUp(element, { pointerId: 1 });
   });
 });
 

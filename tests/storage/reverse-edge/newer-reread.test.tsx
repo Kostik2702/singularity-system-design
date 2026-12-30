@@ -8,25 +8,34 @@ import type { WorldOptions } from './support';
 
 afterEach(cleanup);
 
-async function newer({ cAbs }: Parameters<NonNullable<WorldOptions['before']>>[0]) {
-  const contract = JSON.parse(await fs.readFile(cAbs, 'utf8')) as Record<string, unknown>;
+async function newer({
+  contractsAbsolutePath,
+}: Parameters<NonNullable<WorldOptions['before']>>[0]) {
+  const contract = JSON.parse(await fs.readFile(contractsAbsolutePath, 'utf8')) as Record<
+    string,
+    unknown
+  >;
 
-  await fs.writeFile(cAbs, JSON.stringify({ ...contract, formatVersion: 999 }, null, 2), 'utf8');
+  await fs.writeFile(
+    contractsAbsolutePath,
+    JSON.stringify({ ...contract, formatVersion: 999 }, null, 2),
+    'utf8',
+  );
 }
 
-function st(world: Awaited<ReturnType<typeof setup>>['w']) {
+function stateOf(world: Awaited<ReturnType<typeof setup>>['world']) {
   return world.open().store.getState();
 }
 
 describe('witness', () => {
   it('M7 blocked newer_version: the second click is refused without a second read', async () => {
-    const { w, click, reads } = await setup({ enter: false, before: newer });
+    const { world, click, reads } = await setup({ enter: false, before: newer });
 
     await click('in');
     const first = reads();
 
     await click('in');
-    expect({ first, second: reads() - first, kind: st(w).contracts.kind }).toEqual({
+    expect({ first, second: reads() - first, kind: stateOf(world).contracts.kind }).toEqual({
       first: 1,
       second: 0,
       kind: 'blocked',

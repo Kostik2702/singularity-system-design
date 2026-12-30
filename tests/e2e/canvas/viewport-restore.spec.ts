@@ -1,7 +1,7 @@
 // SSD-478 CT-T5: S-01.6 — вид листа после возврата из контрактов совпадает с прежним до 1 px (x, y, масштаб),
 // выделение — связь выборки, и между показом листа и финальным видом нет промежуточного кадра с вписыванием (fitView).
 import { expect, test, type Page } from '@playwright/test';
-import { canvasOf, tid } from '@tests/e2e/editor/support';
+import { canvasOf, byTestId } from '@tests/e2e/editor/support';
 import {
   AUTH_WORLD,
   enterContracts,
@@ -13,10 +13,10 @@ import {
 test.use({ locale: 'en-US' });
 
 async function zoomTo(page: Page, atLeast: number): Promise<void> {
-  const zin = page.getByRole('button', { name: 'Zoom in', exact: true });
+  const zoomIn = page.getByRole('button', { name: 'Zoom in', exact: true });
 
   for (let i = 0; i < 10 && (await viewOf(page)).zoom < atLeast; i++) {
-    await zin.click();
+    await zoomIn.click();
   }
 }
 
@@ -50,17 +50,17 @@ test.describe('вид листа после возврата', () => {
 
     // наблюдатель за transform области просмотра живёт на документе и переживёт пересоздание листа
     await page.evaluate(() => {
-      const testWindow = window as unknown as { __vp: string[] };
+      const testWindow = window as unknown as { __viewports: string[] };
 
-      testWindow.__vp = [];
+      testWindow.__viewports = [];
       const seen = () => {
-        const el = document.querySelector('.react-flow__viewport') as HTMLElement | null;
+        const element = document.querySelector('.react-flow__viewport') as HTMLElement | null;
 
-        if (el) {
-          const transform = el.style.transform;
+        if (element) {
+          const transform = element.style.transform;
 
-          if (testWindow.__vp[testWindow.__vp.length - 1] !== transform) {
-            testWindow.__vp.push(transform);
+          if (testWindow.__viewports[testWindow.__viewports.length - 1] !== transform) {
+            testWindow.__viewports.push(transform);
           }
         }
       };
@@ -74,13 +74,15 @@ test.describe('вид листа после возврата', () => {
     });
     await page.getByRole('button', { name: 'Back to schema' }).click();
     await expect(canvasOf(page)).toBeVisible();
-    await expect(tid(page, 'contracts-view')).toHaveCount(0);
+    await expect(byTestId(page, 'contracts-view')).toHaveCount(0);
     const after = await viewOf(page);
 
     expect(Math.abs(after.x - before.x), 'x').toBeLessThanOrEqual(1);
     expect(Math.abs(after.y - before.y), 'y').toBeLessThanOrEqual(1);
     expect(Math.abs(after.zoom - before.zoom), 'масштаб').toBeLessThan(0.005);
-    const seen = await page.evaluate(() => (window as unknown as { __vp: string[] }).__vp);
+    const seen = await page.evaluate(
+      () => (window as unknown as { __viewports: string[] }).__viewports,
+    );
 
     expect(seen.length, 'контроль: наблюдатель увидел появление листа').toBeGreaterThan(0);
 
@@ -103,7 +105,7 @@ test.describe('вид листа после возврата', () => {
       'data-edge-id',
       'e_web_auth',
     );
-    await expect(tid(page, 'contracts-entry')).toHaveAccessibleName('Contracts (2)');
+    await expect(byTestId(page, 'contracts-entry')).toHaveAccessibleName('Contracts (2)');
   });
 
   test('S-01.6 негатив: без входа в контракты вид листа не меняется от переключения выделения', async ({

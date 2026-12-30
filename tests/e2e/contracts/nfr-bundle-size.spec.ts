@@ -55,11 +55,11 @@ function leaves(value: unknown): string[] {
 }
 
 /**
- * Файлы сборки, кроме входного, в которых лежит весь основной перевод `lang`. Ищутся по строкам, а не по имени (у
+ * Файлы сборки, кроме входного, в которых лежит весь основной перевод `language`. Ищутся по строкам, а не по имени (у
  * переводов контрактов имена такие же) и не по манифесту: им пользуется check:size, а это независимый счёт.
  */
-function packsOf(built: Built, lang: 'ru' | 'uk'): string[] {
-  const source = readFileSync(join(ROOT, 'src', 'i18n', 'locales', `${lang}.json`), 'utf8');
+function packsOf(built: Built, language: 'ru' | 'uk'): string[] {
+  const source = readFileSync(join(ROOT, 'src', 'i18n', 'locales', `${language}.json`), 'utf8');
   const strings = leaves(JSON.parse(source)).filter((leaf) => !/["'`\\\n]/.test(leaf));
 
   return readdirSync(join(built.dir, 'assets')).filter((name) => {
@@ -73,54 +73,54 @@ function packsOf(built: Built, lang: 'ru' | 'uk'): string[] {
   });
 }
 
-async function build(src: string, out: string): Promise<Built> {
-  const stdout = await viteBuild(src, out);
+async function build(source: string, out: string): Promise<Built> {
+  const stdout = await viteBuild(source, out);
   const html = readFileSync(join(out, 'index.html'), 'utf8');
-  const src0 = /<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"/.exec(html)?.[1];
+  const entrySource = /<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"/.exec(html)?.[1];
 
-  if (src0 === undefined) {
+  if (entrySource === undefined) {
     throw new Error('в index.html нет <script type="module" src>');
   }
 
-  const entry = basename(src0);
+  const entry = basename(entrySource);
 
   return { dir: out, entry, report: stdout, ...sizeOf(stdout, entry) };
 }
 
 const builds = new Map<string, Built>();
 
-/** Сборка ревизии `rev` из git archive (или этого дерева, rev = 'tree'); одна на прогон. */
-async function buildRevision(rev: string): Promise<Built> {
-  const known = builds.get(rev);
+/** Сборка ревизии `revision` из git archive (или этого дерева, rev = 'tree'); одна на прогон. */
+async function buildRevision(revision: string): Promise<Built> {
+  const known = builds.get(revision);
 
   if (known) {
     return known;
   }
 
-  let src = ROOT;
+  let source = ROOT;
 
-  if (rev !== 'tree') {
-    src = join(workDir(), `src-${rev}`);
+  if (revision !== 'tree') {
+    source = join(workDir(), `src-${revision}`);
 
-    if (!existsSync(join(src, 'package.json'))) {
-      mkdirSync(src, { recursive: true });
+    if (!existsSync(join(source, 'package.json'))) {
+      mkdirSync(source, { recursive: true });
       const result = spawnSync('bash', [
         '-c',
-        `git -C "${GIT_DIR}" archive "${rev}" | tar -x -C "${src}"`,
+        `git -C "${GIT_DIR}" archive "${revision}" | tar -x -C "${source}"`,
       ]);
 
       if (result.status !== 0) {
-        throw new Error(`git archive ${rev}: ${String(result.stderr)}`);
+        throw new Error(`git archive ${revision}: ${String(result.stderr)}`);
       }
 
-      symlinkSync(join(ROOT, 'node_modules'), join(src, 'node_modules'));
+      symlinkSync(join(ROOT, 'node_modules'), join(source, 'node_modules'));
     }
   }
 
-  const built = await build(src, join(workDir(), `dist-${rev}`));
+  const built = await build(source, join(workDir(), `dist-${revision}`));
 
-  console.log(`NFR-07 ${rev}: ${built.entry} raw=${built.rawKb} gzip=${built.gzipKb}`);
-  builds.set(rev, built);
+  console.log(`NFR-07 ${revision}: ${built.entry} raw=${built.rawKb} gzip=${built.gzipKb}`);
+  builds.set(revision, built);
 
   return built;
 }
@@ -133,10 +133,10 @@ test('NFR-07 gzip index и большего файла перевода ≤ 328,
   // Тот же файл, что и здесь: основной перевод, а не `locales/contracts`.
   expect(script).toMatch(/`src\/i18n\/locales\/\$\{\w+\}\.json`/);
   const after = await buildRevision('tree');
-  const packs = (['ru', 'uk'] as const).map((lang) => {
-    const files = packsOf(after, lang);
+  const packs = (['ru', 'uk'] as const).map((language) => {
+    const files = packsOf(after, language);
 
-    expect(files, `отдельный файл перевода ${lang}`).toHaveLength(1);
+    expect(files, `отдельный файл перевода ${language}`).toHaveLength(1);
 
     return sizeOf(after.report, files[0]!).gzipKb;
   });
@@ -216,29 +216,29 @@ test('NFR-07 запуск после эпика ≤ 103 % запуска до э
       afterSeries.push(await coldStart(browser, after));
     }
 
-    return { a: beforeSeries, b: afterSeries };
+    return { before: beforeSeries, after: afterSeries };
   };
 
   const first = await series();
 
   console.log(
-    `NFR-07 startup series=1 before=[${first.a.map(Math.round).join(', ')}] after=[${first.b.map(Math.round).join(', ')}] typical ${Math.round(typical(first.a))} / ${Math.round(typical(first.b))}`,
+    `NFR-07 startup series=1 before=[${first.before.map(Math.round).join(', ')}] after=[${first.after.map(Math.round).join(', ')}] typical ${Math.round(typical(first.before))} / ${Math.round(typical(first.after))}`,
   );
 
-  if (typical(first.b) <= STARTUP * typical(first.a)) {
-    expect(typical(first.b), 'NFR-07: холодный старт').toBeLessThanOrEqual(
-      STARTUP * typical(first.a),
+  if (typical(first.after) <= STARTUP * typical(first.before)) {
+    expect(typical(first.after), 'NFR-07: холодный старт').toBeLessThanOrEqual(
+      STARTUP * typical(first.before),
     );
 
     return;
   }
 
   const second = await series();
-  const pooledBefore = [...first.a, ...second.a];
-  const pooledAfter = [...first.b, ...second.b];
+  const pooledBefore = [...first.before, ...second.before];
+  const pooledAfter = [...first.after, ...second.after];
 
   console.log(
-    `NFR-07 startup series=2 before=[${second.a.map(Math.round).join(', ')}] after=[${second.b.map(Math.round).join(', ')}] pooled ${Math.round(typical(pooledBefore))} / ${Math.round(typical(pooledAfter))}`,
+    `NFR-07 startup series=2 before=[${second.before.map(Math.round).join(', ')}] after=[${second.after.map(Math.round).join(', ')}] pooled ${Math.round(typical(pooledBefore))} / ${Math.round(typical(pooledAfter))}`,
   );
   expect(typical(pooledAfter), 'NFR-07: холодный старт, две серии').toBeLessThanOrEqual(
     STARTUP * typical(pooledBefore),

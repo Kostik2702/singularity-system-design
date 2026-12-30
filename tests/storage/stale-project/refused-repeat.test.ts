@@ -16,14 +16,14 @@ import {
 } from './support';
 import type { Window, World } from './support';
 
-const XC = 'schemas/x.contracts.json';
+const CONTRACTS_PATH_X = 'schemas/x.contracts.json';
 const MOVED = 'schemas/moved.json';
-const MC = 'schemas/moved.contracts.json';
+const MOVED_CONTRACTS = 'schemas/moved.contracts.json';
 const OPS: [string, string, (one: Window) => Promise<unknown>][] = [
   ['save', SCHEMA_X.file, (one) => one.save(SCHEMA_X.id, 'edit')],
   ['rename', SCHEMA_X.file, (one) => one.rename(SCHEMA_X.id, 'New')],
-  ['contracts', XC, (one) => one.contracts(SCHEMA_X.id, '/edit')],
-  ['start over', XC, (one) => one.startOver(SCHEMA_X.id, XC)],
+  ['contracts', CONTRACTS_PATH_X, (one) => one.contracts(SCHEMA_X.id, '/edit')],
+  ['start over', CONTRACTS_PATH_X, (one) => one.startOver(SCHEMA_X.id, CONTRACTS_PATH_X)],
 ];
 const THERE: [string, string, (world: World, one: Window) => Promise<unknown>][] = [
   [
@@ -47,7 +47,7 @@ const THERE: [string, string, (world: World, one: Window) => Promise<unknown>][]
     'io',
     async (world, one) => {
       await world.put(MOVED, toJsonText(schemaOf(SCHEMA_X.id, 'x', 'theirs')));
-      one.st.break('readBytes', MOVED);
+      one.storage.break('readBytes', MOVED);
     },
   ],
 ];
@@ -57,14 +57,14 @@ it.each(
   OPS.flatMap((op) =>
     THERE.flatMap((there) => WHEN.map((when) => [op[0], there[0], when, op, there] as const)),
   ),
-)('%s, the new path holds %s, changed %s', async (name, _l, when, [, file, act], [, code, put]) => {
+)('%s, the new path holds %s, changed %s', async (name, _, when, [, file, act], [, code, put]) => {
   const world = await memoryWorld([SCHEMA_X, SCHEMA_Z]);
   const one = await world.open();
   const first = await world.snap();
   let left: Record<string, string> = {};
   const change = async () => {
     await put(world, one);
-    await world.put(MC, toJsonText(contractsOf(SCHEMA_Z.id, '/theirs')));
+    await world.put(MOVED_CONTRACTS, toJsonText(contractsOf(SCHEMA_Z.id, '/theirs')));
     await world.edit((all) =>
       all.map((entry) => (entry.id === SCHEMA_X.id ? { ...entry, file: MOVED } : entry)),
     );
@@ -72,9 +72,9 @@ it.each(
   };
 
   if (when === 'before the write') {
-    one.st.before('writeText', file, 1, change);
+    one.storage.before('writeText', file, 1, change);
   } else {
-    one.st.before('readText', 'project.json', 2, change);
+    one.storage.before('readText', 'project.json', 2, change);
   }
 
   const result = (await act(one)) as { error: object; isWritten?: boolean };
@@ -88,7 +88,7 @@ it.each(
   }
 
   const after = await world.snap();
-  const rest = [MOVED, MC, 'project.json', SCHEMA_Z.file, 'schemas/z.contracts.json'];
+  const rest = [MOVED, MOVED_CONTRACTS, 'project.json', SCHEMA_Z.file, 'schemas/z.contracts.json'];
 
   expect(part(after, rest)).toEqual(part(left, rest));
   // the window keeps its own path: nothing was accepted
@@ -112,17 +112,17 @@ it.each(
       Object.entries(after)
         .filter(([key]) => key.endsWith('.bak.json'))
         .map(([, content]) => content),
-    ).toEqual([first[XC]]);
+    ).toEqual([first[CONTRACTS_PATH_X]]);
   }
 
   // project.json was read once in each pass before its write, and once more by the first
   expect(
-    one.st.log.filter((call) => call.path.endsWith('project.json')).map((call) => call.op),
+    one.storage.log.filter((call) => call.path.endsWith('project.json')).map((call) => call.op),
   ).toEqual(Array(3).fill('readText'));
   // the disk is put right: the operation goes through where the entry points
-  one.st.mend();
+  one.storage.mend();
   await world.put(MOVED, toJsonText(schemaOf(SCHEMA_X.id, 'x')));
-  await world.put(MC, toJsonText(contractsOf(SCHEMA_X.id)));
+  await world.put(MOVED_CONTRACTS, toJsonText(contractsOf(SCHEMA_X.id)));
   expect(await act(name === 'start over' ? await world.open() : one)).toMatchObject(
     name === 'start over'
       ? { ok: false, error: { code: 'contracts_path_conflict' } }

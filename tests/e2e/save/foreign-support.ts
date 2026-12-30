@@ -3,13 +3,13 @@
 // a fake Tauri (../platform/support.ts). Shared by ./foreign-project.spec.ts and ../export/foreign-folder.spec.ts.
 import { expect, type Page } from '@playwright/test';
 import { APP_URL, buildPage, diskFiles, fakeTauri, serveBuilt } from '@tests/e2e/platform/support';
-import { expectState, schemaItem, tid } from './support';
+import { expectState, schemaItem, byTestId } from './support';
 
 export const ROOT = '/home/user/Documents/singularity-system-design';
 export const DIR = `${ROOT}/chat`;
 export const SETTINGS_FILE = '/home/user/.config/com.singularity.systemdesign/settings.json';
 export const MANIFEST = `${DIR}/project.json`;
-export type Lang = 'ru' | 'en' | 'uk';
+export type Language = 'ru' | 'en' | 'uk';
 export type Files = Record<string, string>;
 
 export function project(id: string, schemas: [string, string, string][]) {
@@ -74,7 +74,7 @@ export const NEW: Files = {
 
 export type Fake = Window & {
   __FAKE_TAURI__: { destroyed: number; put(path: string, text: string): void };
-  __TAURI_INTERNALS__: { invoke(cmd: string, args: unknown): Promise<unknown> };
+  __TAURI_INTERNALS__: { invoke(command: string, args: unknown): Promise<unknown> };
 };
 let built = '';
 
@@ -113,7 +113,7 @@ export async function swap(page: Page, files: Files): Promise<Files> {
 /** The window with X of the old project open. */
 export async function openOld(
   page: Page,
-  language: Lang,
+  language: Language,
   autosave = true,
   settings: Record<string, unknown> = {},
 ): Promise<void> {
@@ -133,8 +133,8 @@ export async function openOld(
   }, start);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(APP_URL);
-  await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
+  await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
   await schemaItem(page, 'Xray').click();
-  await expect(tid(page, 'canvas-node').filter({ hasText: 'Web App' })).toBeVisible();
+  await expect(byTestId(page, 'canvas-node').filter({ hasText: 'Web App' })).toBeVisible();
   await expectState(page, 'saved');
 }

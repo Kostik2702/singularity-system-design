@@ -12,7 +12,7 @@ type Node =
   | { kind: typeof STORAGE_ENTRY_KIND.file; bytes: Uint8Array };
 
 const nodes = new Map<string, Node>();
-const failures: { fn: string; isMatch: (path: string) => boolean; error: Error }[] = [];
+const failures: { operation: string; isMatch: (path: string) => boolean; error: Error }[] = [];
 
 function key(path: string): string {
   return `/${path
@@ -25,8 +25,8 @@ function enoent(path: string): Error {
   return new Error(`No such file or directory (os error 2): ${path}`);
 }
 
-function checkInjected(fn: string, path: string): void {
-  const hit = failures.find((failure) => failure.fn === fn && failure.isMatch(path));
+function checkInjected(operation: string, path: string): void {
+  const hit = failures.find((failure) => failure.operation === operation && failure.isMatch(path));
 
   if (hit) {
     throw hit.error;
@@ -91,8 +91,8 @@ function children(path: string): [string, Node][] {
   return result;
 }
 
-function put(path: string, bytes: Uint8Array, fn: string): void {
-  checkInjected(fn, path);
+function put(path: string, bytes: Uint8Array, operation: string): void {
+  checkInjected(operation, path);
   requireParentDir(path);
 
   if (lookup(path)?.kind === STORAGE_ENTRY_KIND.dir) {
@@ -362,14 +362,14 @@ export const fake = {
 
     ipc.invoke.mockClear();
   },
-  /** Makes plugin function `fn` reject for paths accepted by `isMatch`; returns the error it will throw. */
+  /** Makes plugin function `operation` reject for paths accepted by `isMatch`; returns the error it will throw. */
   failOn(
-    fn: keyof typeof fsModule | 'write_file_atomic' | 'remove_entry',
+    operation: keyof typeof fsModule | 'write_file_atomic' | 'remove_entry',
     isMatch: (path: string) => boolean = () => true,
   ): Error {
-    const error = new Error(`injected ${fn} failure`);
+    const error = new Error(`injected ${operation} failure`);
 
-    failures.push({ fn, isMatch, error });
+    failures.push({ operation, isMatch, error });
 
     return error;
   },

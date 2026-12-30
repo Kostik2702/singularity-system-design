@@ -40,7 +40,7 @@ export interface WorldOptions {
   /** `contractCount` per edge in S. Default e1 = 1, e2 = 2. */
   index?: Record<string, number>;
   /** What lies at the C path of Alpha before the session starts: a document, a text, or nothing (null). */
-  c?:
+  contracts?:
     | ContractsFile
     | string
     | null
@@ -95,19 +95,19 @@ export async function createWorld(options: WorldOptions = {}) {
   });
 
   project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now }));
-  const sRel = project.manifest.schemas[0]!.file;
-  const cRel = contractsFileOf(sRel);
-  const sPath = storage.join(project.dir, sRel);
-  const cPath = storage.join(project.dir, cRel);
+  const schemaRelativePath = project.manifest.schemas[0]!.file;
+  const contractsRelativePath = contractsFileOf(schemaRelativePath);
+  const schemaPath = storage.join(project.dir, schemaRelativePath);
+  const contractsPath = storage.join(project.dir, contractsRelativePath);
 
   if (conflict) {
     // Beta's schema file is moved onto the C path of Alpha (by hand or by an agent, К-01)
     const betaEntry = project.manifest.schemas.find((entry) => entry.id === betaId)!;
     const betaText = await storage.readText(storage.join(project.dir, betaEntry.file));
 
-    await storage.writeText(cPath, betaText);
+    await storage.writeText(contractsPath, betaText);
     const schemas = project.manifest.schemas.map((entry) =>
-      entry.id === betaId ? { ...entry, file: cRel } : entry,
+      entry.id === betaId ? { ...entry, file: contractsRelativePath } : entry,
     );
 
     project = { ...project, manifest: { ...project.manifest, schemas } };
@@ -117,9 +117,9 @@ export async function createWorld(options: WorldOptions = {}) {
     );
   }
 
-  const givenC = () => {
-    if (options.c !== undefined) {
-      return options.c;
+  const givenContracts = () => {
+    if (options.contracts !== undefined) {
+      return options.contracts;
     }
 
     if (conflict) {
@@ -129,13 +129,13 @@ export async function createWorld(options: WorldOptions = {}) {
     return docOf(alphaId);
   };
 
-  const given = givenC();
+  const given = givenContracts();
 
   const contracts = typeof given === 'function' ? given({ alpha: alphaId, beta: betaId }) : given;
 
   if (contracts !== null) {
     await storage.writeText(
-      cPath,
+      contractsPath,
       typeof contracts === 'string' ? contracts : serializeContracts(contracts),
     );
   }
@@ -159,7 +159,7 @@ export async function createWorld(options: WorldOptions = {}) {
       .filter(
         (call) => (op === undefined || call.op === op) && (match === undefined || match(call.path)),
       );
-  const isC = (path: string) => path === cPath;
+  const isContractsPath = (path: string) => path === contractsPath;
 
   return {
     storage,
@@ -167,9 +167,9 @@ export async function createWorld(options: WorldOptions = {}) {
     project,
     alphaId,
     betaId,
-    sPath,
-    cPath,
-    cRel,
+    schemaPath,
+    contractsPath,
+    contractsRelativePath,
     open,
     onLeave,
     setAutosave: (on: boolean) => {
@@ -177,15 +177,15 @@ export async function createWorld(options: WorldOptions = {}) {
     },
     phase: () => open().store.getState().contracts,
     calls,
-    writesOfC: () => calls('writeText', isC),
-    readsOfC: () => calls('readText', isC),
-    writesOfS: () => calls('writeText', (path) => path === sPath),
+    contractsWriteCalls: () => calls('writeText', isContractsPath),
+    contractsReads: () => calls('readText', isContractsPath),
+    schemaWriteCalls: () => calls('writeText', (path) => path === schemaPath),
     /** Names in schemas/ (straight from the inner storage, not logged). */
     names: async () =>
       (await storage.inner.list(storage.join(project.dir, 'schemas'))).map((entry) => entry.name),
-    onDisk: (path = cPath) => storage.inner.readText(path),
+    onDisk: (path = contractsPath) => storage.inner.readText(path),
     /** A file changed outside the app: not through the session and not in the log. */
-    putOutside: (text: string, path = cPath) => storage.inner.writeText(path, text),
+    putOutside: (text: string, path = contractsPath) => storage.inner.writeText(path, text),
     /** The sum of `contractCount` over the edges of the open schema (the index). */
     indexSum: () =>
       open()

@@ -56,13 +56,13 @@ function dropDeps(overrides: Partial<Parameters<typeof handleDrop>[1]> = {}) {
 
 describe('handleDrop', () => {
   it('creates the node at the canvas coordinates of the drop, not at the screen coordinates', () => {
-    const ctx = dropDeps({
+    const context = dropDeps({
       toFlowPosition: (stage) => ({ x: stage.x / 2 + 500, y: stage.y / 2 + 700 }),
     });
     const { event } = dragEvent('service', 200, 100);
 
-    handleDrop(event, ctx.deps);
-    expect(ctx.commands).toEqual([
+    handleDrop(event, context.deps);
+    expect(context.commands).toEqual([
       {
         type: 'addNode',
         args: { id: 'n_new', type: 'service', name: 'Service', position: { x: 504, y: 720 } },
@@ -71,10 +71,10 @@ describe('handleDrop', () => {
   });
 
   it('hands the screen point to the conversion untouched', () => {
-    const ctx = dropDeps();
+    const context = dropDeps();
 
-    handleDrop(dragEvent('cache', 123, 45).event, ctx.deps);
-    expect(ctx.toFlowPosition).toHaveBeenCalledExactlyOnceWith({ x: 123, y: 45 });
+    handleDrop(dragEvent('cache', 123, 45).event, context.deps);
+    expect(context.toFlowPosition).toHaveBeenCalledExactlyOnceWith({ x: 123, y: 45 });
   });
 
   it.each([
@@ -84,11 +84,11 @@ describe('handleDrop', () => {
     ['origin', { x: 0, y: 0 }, { x: -96, y: -36 }],
   ])(
     'puts the centre of the node under the drop point, corner snapped to 12: %s',
-    (_l, at, corner) => {
-      const ctx = dropDeps({ toFlowPosition: () => at });
+    (_, at, corner) => {
+      const context = dropDeps({ toFlowPosition: () => at });
 
-      handleDrop(dragEvent('queue').event, ctx.deps);
-      const command = ctx.commands[0];
+      handleDrop(dragEvent('queue').event, context.deps);
+      const command = context.commands[0];
 
       expect(command?.type === 'addNode' && command.args.position).toEqual(corner);
     },
@@ -107,10 +107,10 @@ describe('handleDrop', () => {
   ])(
     'puts the centre of a dropped %s within 6 of the unsnapped point %o and the corner on the grid',
     (key, at) => {
-      const ctx = dropDeps({ toFlowPosition: () => at });
+      const context = dropDeps({ toFlowPosition: () => at });
 
-      handleDrop(dragEvent(key).event, ctx.deps);
-      const command = ctx.commands[0];
+      handleDrop(dragEvent(key).event, context.deps);
+      const command = context.commands[0];
       const position = command?.type === 'addNode' ? command.args.position : undefined;
 
       expect(position).toBeDefined();
@@ -124,40 +124,40 @@ describe('handleDrop', () => {
   );
 
   it('centres a note by its own height (88), not by the height of the other nodes', () => {
-    const ctx = dropDeps({ toFlowPosition: () => ({ x: 200, y: 100 }) });
+    const context = dropDeps({ toFlowPosition: () => ({ x: 200, y: 100 }) });
 
-    handleDrop(dragEvent('note').event, ctx.deps);
-    const command = ctx.commands[0];
+    handleDrop(dragEvent('note').event, context.deps);
+    const command = context.commands[0];
 
     expect(command?.type === 'addNode' && command.args.position).toEqual({ x: 108, y: 60 });
   });
 
   it('puts the node at the corner `cornerAt` gives for the drop point and the type', () => {
     const cornerAt = vi.fn(() => ({ x: 60, y: 24 }));
-    const ctx = dropDeps({ toFlowPosition: () => ({ x: 700, y: 650 }), cornerAt });
+    const context = dropDeps({ toFlowPosition: () => ({ x: 700, y: 650 }), cornerAt });
 
-    handleDrop(dragEvent('note').event, ctx.deps);
+    handleDrop(dragEvent('note').event, context.deps);
     // the middle of the note whose corner is under the pointer, (612, 612) on the grid
     expect(cornerAt).toHaveBeenCalledExactlyOnceWith({ x: 704, y: 656 }, 'note');
-    const command = ctx.commands[0];
+    const command = context.commands[0];
 
     expect(command?.type === 'addNode' && command.args.position).toEqual({ x: 60, y: 24 });
   });
 
   it('does not ask `cornerAt` for a value that is not a node type', () => {
     const cornerAt = vi.fn(() => ({ x: 0, y: 0 }));
-    const ctx = dropDeps({ cornerAt });
+    const context = dropDeps({ cornerAt });
 
-    handleDrop(dragEvent('teleporter').event, ctx.deps);
+    handleDrop(dragEvent('teleporter').event, context.deps);
     expect(cornerAt).not.toHaveBeenCalled();
-    expect(ctx.commands).toEqual([]);
+    expect(context.commands).toEqual([]);
   });
 
   it('names the node after the label of the type', () => {
-    const ctx = dropDeps();
+    const context = dropDeps();
 
-    handleDrop(dragEvent('gateway').event, ctx.deps);
-    const command = ctx.commands[0];
+    handleDrop(dragEvent('gateway').event, context.deps);
+    const command = context.commands[0];
 
     expect(command?.type === 'addNode' && command.args.name).toBe('Gateway');
   });
@@ -168,34 +168,34 @@ describe('handleDrop', () => {
     ['inherited property name', 'constructor'],
     ['wrong case', 'Service'],
   ])('creates nothing for a %s value', (_label, value) => {
-    const ctx = dropDeps();
+    const context = dropDeps();
 
-    handleDrop(dragEvent(value).event, ctx.deps);
-    expect(ctx.commands).toEqual([]);
-    expect(ctx.onRejected).not.toHaveBeenCalled();
+    handleDrop(dragEvent(value).event, context.deps);
+    expect(context.commands).toEqual([]);
+    expect(context.onRejected).not.toHaveBeenCalled();
   });
 
   it('creates nothing when the drag carries no data at all', () => {
-    const ctx = dropDeps();
+    const context = dropDeps();
 
-    handleDrop(dragEvent(null).event, ctx.deps);
-    expect(ctx.commands).toEqual([]);
+    handleDrop(dragEvent(null).event, context.deps);
+    expect(context.commands).toEqual([]);
   });
 
   it('always cancels the browser default, even for a value it ignores', () => {
-    const ctx = dropDeps();
+    const context = dropDeps();
     const { event, preventDefault } = dragEvent('teleporter');
 
-    handleDrop(event, ctx.deps);
+    handleDrop(event, context.deps);
     expect(preventDefault).toHaveBeenCalledOnce();
   });
 
   it('reports a rejected addNode', () => {
     const error = new ModelError('invalid_position', 'bad');
-    const ctx = dropDeps({ dispatch: () => ({ ok: false, error }) });
+    const context = dropDeps({ dispatch: () => ({ ok: false, error }) });
 
-    handleDrop(dragEvent('service').event, ctx.deps);
-    expect(ctx.onRejected).toHaveBeenCalledExactlyOnceWith(error);
+    handleDrop(dragEvent('service').event, context.deps);
+    expect(context.onRejected).toHaveBeenCalledExactlyOnceWith(error);
   });
 });
 
@@ -211,10 +211,10 @@ function schemaWith(...at: [string, string, number, number][]): SchemaFile {
 
 describe('handleDrop: selection and overlap', () => {
   it('selects the node it added, and only after the command was accepted', () => {
-    const ctx = dropDeps();
+    const context = dropDeps();
 
-    handleDrop(dragEvent('service').event, ctx.deps);
-    expect(ctx.select).toHaveBeenCalledExactlyOnceWith({ nodes: ['n_new'], edges: [] });
+    handleDrop(dragEvent('service').event, context.deps);
+    expect(context.select).toHaveBeenCalledExactlyOnceWith({ nodes: ['n_new'], edges: [] });
     const refused = dropDeps({
       dispatch: () => ({ ok: false, error: new ModelError('invalid_position', 'bad') }),
     });
@@ -224,21 +224,21 @@ describe('handleDrop: selection and overlap', () => {
   });
 
   it('selects nothing for a value that is not a node type', () => {
-    const ctx = dropDeps();
+    const context = dropDeps();
 
-    handleDrop(dragEvent('teleporter').event, ctx.deps);
-    expect(ctx.select).not.toHaveBeenCalled();
+    handleDrop(dragEvent('teleporter').event, context.deps);
+    expect(context.select).not.toHaveBeenCalled();
   });
 
   it('moves a node dropped 5 px from the centre of another down and to the right until it covers none', () => {
     // the drop point (200, 100) puts the corner of a service at (108, 72)
-    const ctx = dropDeps({
+    const context = dropDeps({
       toFlowPosition: () => ({ x: 205, y: 100 }),
       getSchema: () => schemaWith(['n1', 'service', 108, 72]),
     });
 
-    handleDrop(dragEvent('service').event, ctx.deps);
-    const command = ctx.commands[0];
+    handleDrop(dragEvent('service').event, context.deps);
+    const command = context.commands[0];
     const at = command?.type === 'addNode' ? command.args.position : undefined;
 
     // 64 high: the first shift of 24 that clears the node in y is 3 steps (72 >= 64)
@@ -246,13 +246,13 @@ describe('handleDrop: selection and overlap', () => {
   });
 
   it('keeps the place of a node dropped on free ground', () => {
-    const ctx = dropDeps({
+    const context = dropDeps({
       toFlowPosition: () => ({ x: 200, y: 100 }),
       getSchema: () => schemaWith(['n1', 'service', 600, 600]),
     });
 
-    handleDrop(dragEvent('service').event, ctx.deps);
-    const command = ctx.commands[0];
+    handleDrop(dragEvent('service').event, context.deps);
+    const command = context.commands[0];
 
     expect(command?.type === 'addNode' && command.args.position).toEqual({ x: 108, y: 72 });
   });
@@ -260,13 +260,13 @@ describe('handleDrop: selection and overlap', () => {
   it('asks `cornerAt` again for every shift, so that the keep-clear rules apply to the moved place', () => {
     // the drop point (200, 100) puts the corner of a service at (108, 72), its middle at (200, 104)
     const cornerAt = vi.fn(nodeCornerAt);
-    const ctx = dropDeps({
+    const context = dropDeps({
       toFlowPosition: () => ({ x: 200, y: 100 }),
       cornerAt,
       getSchema: () => schemaWith(['n1', 'service', 108, 72]),
     });
 
-    handleDrop(dragEvent('service').event, ctx.deps);
+    handleDrop(dragEvent('service').event, context.deps);
     expect(cornerAt.mock.calls.map(([call]) => call)).toEqual([
       { x: 200, y: 104 },
       { x: 224, y: 128 },
@@ -402,10 +402,10 @@ describe('the limit of the sheet', () => {
 
     schema.nodes = [{ id: 'n_1', type: 'service', name: 'One' }];
     schema.layout.nodes = { n_1: corner.position };
-    const ctx = dropDeps({ getSchema: () => schema });
+    const context = dropDeps({ getSchema: () => schema });
 
-    handleDrop(dragEvent('service', 12000, 12000).event, ctx.deps);
-    expect(ctx.commands).toMatchObject([{ args: { position: { x: 7920, y: 7920 } } }]);
+    handleDrop(dragEvent('service', 12000, 12000).event, context.deps);
+    expect(context.commands).toMatchObject([{ args: { position: { x: 7920, y: 7920 } } }]);
   });
 
   it.each([
@@ -416,10 +416,10 @@ describe('the limit of the sheet', () => {
     ['beyond the limit on both axes', { x: 12000, y: 12000 }],
   ])(
     'six drops in a row at one place from %s land on six places, none over another',
-    (_l, start) => {
+    (_, start) => {
       const schema = blankSchema();
       let ids = 0;
-      const ctx = dropDeps({
+      const context = dropDeps({
         toFlowPosition: () => start,
         cornerAt: (otherCorner) => ({ x: otherCorner.x, y: otherCorner.y }),
         getSchema: () => schema,
@@ -439,7 +439,7 @@ describe('the limit of the sheet', () => {
       });
 
       for (let drop = 0; drop < 6; drop++) {
-        handleDrop(dragEvent('service').event, ctx.deps);
+        handleDrop(dragEvent('service').event, context.deps);
       }
 
       const places = schema.nodes.map((node) => schema.layout.nodes[node.id] as Point);
@@ -478,7 +478,7 @@ describe('drops at the limit of the sheet, with the stamp over the view', () => 
     };
     const schema = blankSchema();
     let ids = 0;
-    const ctx = dropDeps({
+    const context = dropDeps({
       toFlowPosition: () => point,
       cornerAt: (otherCorner, key) => keepClear(otherCorner, key, { view, stamp }),
       getSchema: () => schema,
@@ -496,7 +496,7 @@ describe('drops at the limit of the sheet, with the stamp over the view', () => 
     });
     const drop = (times: number) => {
       for (let i = 0; i < times; i++) {
-        handleDrop(dragEvent('service').event, ctx.deps);
+        handleDrop(dragEvent('service').event, context.deps);
       }
 
       return placedNodes(schema).map((node) => node.position);
@@ -525,7 +525,7 @@ describe('drops at the limit of the sheet, with the stamp over the view', () => 
     ['top', 0, -8754, { x: 770, y: -8102 }],
     ['right', 7500, 0, { x: 8350, y: 800 }],
     ['bottom', 0, 7300, { x: 770, y: 8100 }],
-  ])('beyond the %s limit: inside the sheet, in sight and off the stamp', (_l, left, top, at) => {
+  ])('beyond the %s limit: inside the sheet, in sight and off the stamp', (_, left, top, at) => {
     const env = setup(left, top, at);
     const places = env.drop(3);
 
@@ -542,7 +542,7 @@ describe('drops at the limit of the sheet, with the stamp over the view', () => 
     ['beyond the top left', -14000, -14000, { x: -13500, y: -13500 }, 0],
     ['beyond the bottom right', 12000, 12000, { x: 12500, y: 12500 }, 0],
     ['with the corner of the sheet in sight', -8250, -8200, { x: -8100, y: -8100 }, 10],
-  ])('sixty at one point %s: sixty places inside the sheet', (_l, left, top, at, inSight) => {
+  ])('sixty at one point %s: sixty places inside the sheet', (_, left, top, at, inSight) => {
     const env = setup(left, top, at);
     const places = env.drop(60);
 
@@ -567,7 +567,7 @@ function dropsAt(
 ): Point[] {
   const schema = blankSchema();
   const places: Point[] = [];
-  const ctx = dropDeps({
+  const context = dropDeps({
     toFlowPosition: () => point,
     cornerAt,
     getSchema: () => schema,
@@ -586,7 +586,7 @@ function dropsAt(
   });
 
   for (let i = 0; i < times; i++) {
-    handleDrop(dragEvent(typeKey).event, ctx.deps);
+    handleDrop(dragEvent(typeKey).event, context.deps);
   }
 
   return places;
@@ -605,7 +605,7 @@ describe('drop after drop at one point of the view', () => {
     ['positive coordinates', () => ({ x: 1000, y: 1000 })],
     ['the top left corner', () => ({ x: -8052, y: -8024 })],
     ['the top right corner', (width) => ({ x: 8236 - width, y: -8024 })],
-    ['the bottom left corner', (_w, height) => ({ x: -8052, y: 8120 - height })],
+    ['the bottom left corner', (_, height) => ({ x: -8052, y: 8120 - height })],
     ['the bottom right corner', (width, height) => ({ x: 8236 - width, y: 8120 - height })],
   ];
   const cases = sizes.flatMap((size) =>

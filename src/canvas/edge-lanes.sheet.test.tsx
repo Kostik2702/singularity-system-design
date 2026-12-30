@@ -67,7 +67,7 @@ function pathOf(id: string): string {
     (
       screen
         .getAllByTestId('canvas-edge')
-        .find((el) => el.getAttribute('data-edge-id') === id)
+        .find((element) => element.getAttribute('data-edge-id') === id)
         ?.querySelector('path.react-flow__edge-path') as SVGPathElement
     ).getAttribute('d') ?? ''
   );
@@ -75,12 +75,13 @@ function pathOf(id: string): string {
 
 /** The middle of the name of an edge, as the box is placed on the sheet. */
 function labelAt(id: string): { x: number; y: number } {
-  const el = screen
+  const element = screen
     .getAllByTestId('canvas-edge-label')
     .find((candidate) => candidate.getAttribute('data-edge-id') === id) as HTMLElement;
-  const [, x, y] = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)$/.exec(el.style.transform) ?? [];
+  const [, left, top] =
+    /translate\((-?[\d.]+)px, (-?[\d.]+)px\)$/.exec(element.style.transform) ?? [];
 
-  return { x: Number(x), y: Number(y) };
+  return { x: Number(left), y: Number(top) };
 }
 
 function mount(schema: SchemaFile) {
@@ -90,13 +91,11 @@ function mount(schema: SchemaFile) {
 /** The line of `a`→`b` with `b` at (240, 120) when it is the only edge there: the path at BASE 0678884, byte for byte. */
 const ALONE = 'M190 32L 207,32Q 212,32 212,37L 212,147Q 212,152 217,152L234 152';
 
-const HEIGHT_OF_A_NAME = 28;
-const WIDTH_OF_A_NAME = 240;
+const NAME_HEIGHT = 28;
+const NAME_WIDTH = 240;
 
 function overlaps(point: { x: number; y: number }, other: { x: number; y: number }) {
-  return (
-    Math.abs(point.x - other.x) < WIDTH_OF_A_NAME && Math.abs(point.y - other.y) < HEIGHT_OF_A_NAME
-  );
+  return Math.abs(point.x - other.x) < NAME_WIDTH && Math.abs(point.y - other.y) < NAME_HEIGHT;
 }
 
 describe('a single edge between two nodes is drawn as it always was (SSD-355)', () => {
@@ -244,11 +243,11 @@ describe('the edges of one pair of nodes are drawn side by side (SSD-355)', () =
 
 /** The box of a name as it is measured, `labelAt` being its middle: a name is 240 px wide at most, as the long ones are. */
 function boxOf(id: string) {
-  const el = screen
+  const element = screen
     .getAllByTestId('canvas-edge-label')
     .find((candidate) => candidate.getAttribute('data-edge-id') === id) as HTMLElement;
   const { x, y } = labelAt(id);
-  const height = el.offsetHeight;
+  const height = element.offsetHeight;
 
   return { id, height, top: y - height / 2, bottom: y + height / 2, left: x - 120, right: x + 120 };
 }

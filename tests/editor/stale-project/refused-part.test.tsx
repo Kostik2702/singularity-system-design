@@ -8,7 +8,7 @@ import type { World } from '@tests/storage/stale-project/support';
 import {
   TITLE,
   SCHEMA_X,
-  XC,
+  CONTRACTS_PATH_X,
   SCHEMA_Y,
   alerts,
   enter,
@@ -24,7 +24,7 @@ import {
   ready,
   toContracts,
 } from './apart-room';
-import type { Lang, Options, Room } from './apart-room';
+import type { Language, Options, Room } from './apart-room';
 
 afterEach(shut);
 
@@ -40,16 +40,16 @@ function open(options: Options = {}): Promise<Room> {
 
 /** The contract of X says something of a side, so a reversal of its edge changes both files. */
 async function twoSided(world: World) {
-  const doc = JSON.parse(await world.get(XC)) as { edges: { e_1: object[] } };
+  const doc = JSON.parse(await world.get(CONTRACTS_PATH_X)) as { edges: { e_1: object[] } };
 
   doc.edges.e_1[0] = { ...doc.edges.e_1[0], responsibility: { from: 'A' } };
-  await world.put(XC, toJsonText(doc));
+  await world.put(CONTRACTS_PATH_X, toJsonText(doc));
 }
 
-const BACK: Record<Lang, string> = { ru: 'К схеме', en: 'Back to schema', uk: 'До схеми' };
+const BACK: Record<Language, string> = { ru: 'К схеме', en: 'Back to schema', uk: 'До схеми' };
 
 /** The title of the contract is edited in the contracts view, and the person is back at the sheet. */
-async function edit({ user }: Room, title: string, language: Lang = 'ru') {
+async function edit({ user }: Room, title: string, language: Language = 'ru') {
   act(() => store().select({ nodes: [], edges: ['e_1'] }));
   fireEvent.click(await screen.findByTestId('contracts-entry'));
   const back = () => screen.findAllByRole('button', { name: BACK[language], hidden: true });
@@ -84,7 +84,7 @@ function mend({ tap }: Room) {
 }
 
 function partOf(path: string) {
-  if (path.endsWith(XC)) {
+  if (path.endsWith(CONTRACTS_PATH_X)) {
     return ['contracts'];
   }
 
@@ -131,16 +131,16 @@ async function reverse({ user }: Room) {
 }
 
 /** Another program: the record of X is gone from project.json, its contracts are erased, the sheet lies. */
-async function lose({ w }: Room) {
-  await w.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
-  await w.remove(XC);
+async function lose({ world }: Room) {
+  await world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
+  await world.remove(CONTRACTS_PATH_X);
 }
 
 /** Another action writes project.json, and the record of X is back. */
-async function bringBack({ w, user }: Room, to = 'Склады') {
+async function bringBack({ world, user }: Room, to = 'Склады') {
   await rename(user, 'Доставка', to);
   await waitFor(() => expect(listed()).toContain(to));
-  await waitFor(async () => expect(await w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file));
+  await waitFor(async () => expect(await world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file));
 }
 
 /** One bar, all of its text: the part, the reason, the path. */
@@ -153,7 +153,7 @@ function barIs(text: string, file: string) {
 }
 
 function barOfContracts() {
-  barIs(OF_CONTRACTS, XC);
+  barIs(OF_CONTRACTS, CONTRACTS_PATH_X);
 }
 
 function barOfSchema(file: string = SCHEMA_X.file) {
@@ -168,7 +168,7 @@ describe('S-1 the contracts alone were refused: the bar speaks of them', () => {
     await edit(room, 't1');
     await lose(room);
     await bringBack(room);
-    expect(await room.w.has(XC)).toBe(false);
+    expect(await room.world.has(CONTRACTS_PATH_X)).toBe(false);
 
     return room;
   }
@@ -183,14 +183,14 @@ describe('S-1 the contracts alone were refused: the bar speaks of them', () => {
       await toContracts();
     }
 
-    refuse(room, XC);
+    refuse(room, CONTRACTS_PATH_X);
     expect(await saveRefused(room)).toEqual(['contracts']);
     barOfContracts();
   });
   it('the edit stands', async () => {
     const room = await returned();
 
-    refuse(room, XC);
+    refuse(room, CONTRACTS_PATH_X);
     expect(await saveRefused(room)).toEqual(['contracts']);
     barOfContracts();
   });
@@ -198,7 +198,7 @@ describe('S-1 the contracts alone were refused: the bar speaks of them', () => {
     const room = await open();
 
     await reverse(room);
-    refuse(room, XC);
+    refuse(room, CONTRACTS_PATH_X);
     expect(await saveRefused(room)).toEqual(['contracts']);
     expect(store()).toMatchObject({ hasUnsavedContracts: true, hasUnsavedSchema: true });
     barOfContracts();
@@ -219,7 +219,7 @@ describe('S-2 the sheet was refused: the bar speaks of the schema', () => {
 
     await edit(room, 't1');
     move();
-    refuse(room, SCHEMA_X.file, XC);
+    refuse(room, SCHEMA_X.file, CONTRACTS_PATH_X);
     expect(await saveRefused(room)).toEqual(['sheet', 'contracts']);
     barOfSchema();
   });
@@ -236,7 +236,7 @@ describe('S-2 the sheet was refused: the bar speaks of the schema', () => {
 
     await edit(room, 't1');
     // the sheet is taken with the record: one that lies as it was would not be written
-    await takeOut(room.w, SCHEMA_X);
+    await takeOut(room.world, SCHEMA_X);
     refuse(room, SCHEMA_X.file);
     expect(await saveRefused(room)).toEqual(['sheet']);
     expect(store()).toMatchObject({ hasUnsavedContracts: true, hasUnsavedSchema: false });
@@ -249,7 +249,7 @@ describe('S-3 an edit after the refusal does not change the text', () => {
     const room = await open();
 
     await edit(room, 't1');
-    refuse(room, XC);
+    refuse(room, CONTRACTS_PATH_X);
     await saveRefused(room);
     barOfContracts();
     const before = alerts();
@@ -265,7 +265,7 @@ describe('S-3 an edit after the refusal does not change the text', () => {
 
     await edit(room, 't1');
     move();
-    refuse(room, SCHEMA_X.file, XC);
+    refuse(room, SCHEMA_X.file, CONTRACTS_PATH_X);
     await saveRefused(room);
     barOfSchema();
     const before = alerts();
@@ -287,7 +287,7 @@ describe('S-4 how long an earlier refusal of the sheet counts', () => {
     expect(await saveRefused(room)).toEqual(['contracts', 'sheet']);
     barOfSchema();
     await edit(room, 't1');
-    refuse(room, XC);
+    refuse(room, CONTRACTS_PATH_X);
     expect(await saveRefused(room)).toEqual(['contracts']);
     barOfSchema();
   });
@@ -296,7 +296,7 @@ describe('S-4 how long an earlier refusal of the sheet counts', () => {
 
     await edit(room, 't1');
     move();
-    refuse(room, SCHEMA_X.file, XC);
+    refuse(room, SCHEMA_X.file, CONTRACTS_PATH_X);
     await saveRefused(room);
     await undo(room);
     expect(await saveRefused(room)).toEqual(['contracts']);
@@ -313,7 +313,7 @@ describe('S-4 how long an earlier refusal of the sheet counts', () => {
     expect(alerts()).toEqual([]);
     move();
     await lose(room);
-    refuse(room, XC);
+    refuse(room, CONTRACTS_PATH_X);
     const from = room.tap.log.length;
 
     await bringBack(room);
@@ -329,7 +329,7 @@ describe('S-5 a retry that passes', () => {
     const room = await open();
 
     await edit(room, 't1');
-    refuse(room, XC);
+    refuse(room, CONTRACTS_PATH_X);
     await saveRefused(room);
     barOfContracts();
     mend(room);
@@ -337,7 +337,7 @@ describe('S-5 a retry that passes', () => {
     await is('saved');
     expect(alerts()).toEqual([]);
     expect(screen.getByTestId('save-status').textContent).toContain('Сохранено');
-    expect(await room.w.get(XC)).toContain('"title": "t1"');
+    expect(await room.world.get(CONTRACTS_PATH_X)).toContain('"title": "t1"');
     move();
     refuse(room, SCHEMA_X.file);
     await saveRefused(room);
@@ -346,13 +346,13 @@ describe('S-5 a retry that passes', () => {
 });
 
 describe('S-6 the texts are as they were', () => {
-  const TEXTS: Record<Lang, string> = {
+  const TEXTS: Record<Language, string> = {
     ru: 'Не удалось сохранить контракты схемы.',
     en: "Could not save the diagram's contracts.",
     uk: 'Не вдалося зберегти контракти схеми.',
   };
 
-  it.each(Object.keys(TITLE) as Lang[])(
+  it.each(Object.keys(TITLE) as Language[])(
     '%s: the contracts refused, their edit undone',
     async (language) => {
       const room = await open({ language });
@@ -370,13 +370,13 @@ describe('S-6 the texts are as they were', () => {
         )!,
       );
       await room.user.keyboard('{Control>}a{/Control}Склады{Enter}');
-      await waitFor(async () => expect(await room.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file));
+      await waitFor(async () => expect(await room.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file));
       await undo(room);
-      refuse(room, XC);
+      refuse(room, CONTRACTS_PATH_X);
       expect(await saveRefused(room)).toEqual(['contracts']);
       expect(alerts()).toHaveLength(1);
       expect(alerts()[0]!.slice(0, TEXTS[language].length + 1)).toBe(`${TEXTS[language]} `);
-      expect(alerts()[0]!.slice(-XC.length)).toBe(XC);
+      expect(alerts()[0]!.slice(-CONTRACTS_PATH_X.length)).toBe(CONTRACTS_PATH_X);
     },
   );
 });
@@ -387,7 +387,7 @@ describe('S-7 the contracts are written alone, the sheet is unsaved', () => {
 
     move();
     await reverse(room);
-    refuse(room, XC);
+    refuse(room, CONTRACTS_PATH_X);
     expect(await saveRefused(room)).toEqual(['contracts']);
     barOfContracts();
     await undo(room);
@@ -395,7 +395,7 @@ describe('S-7 the contracts are written alone, the sheet is unsaved', () => {
     mend(room);
     await lose(room);
     await bringBack(room);
-    await waitFor(async () => expect(await room.w.has(XC)).toBe(true));
+    await waitFor(async () => expect(await room.world.has(CONTRACTS_PATH_X)).toBe(true));
     await is('dirty');
     expect(alerts()).toEqual([]);
     expect(screen.getByTestId('save-status').textContent).toContain('Не сохранено');
@@ -411,7 +411,7 @@ describe('S-7 the contracts are written alone, the sheet is unsaved', () => {
 
     await lose(room);
     await bringBack(room);
-    await waitFor(async () => expect(await room.w.has(XC)).toBe(true));
+    await waitFor(async () => expect(await room.world.has(CONTRACTS_PATH_X)).toBe(true));
     await is('error');
     expect(alerts()).toEqual(before);
     expect(screen.getByTestId('save-status').textContent).toContain('Ошибка сохранения');
@@ -422,7 +422,7 @@ describe('beyond the scenarios', () => {
   it('the autosave: each refused cycle says what it refused, the one that passes takes the bar away', async () => {
     const room = await open({ autosave: true });
 
-    refuse(room, XC);
+    refuse(room, CONTRACTS_PATH_X);
     await edit(room, 't1');
     await is('error');
     barOfContracts();
@@ -448,7 +448,7 @@ describe('beyond the scenarios', () => {
     const room = await open();
 
     await edit(room, 't1');
-    refuse(room, XC);
+    refuse(room, CONTRACTS_PATH_X);
     await saveRefused(room);
     barOfContracts();
     move();
@@ -458,7 +458,7 @@ describe('beyond the scenarios', () => {
     barOfSchema();
     await edit(room, 't2');
     mend(room);
-    refuse(room, XC);
+    refuse(room, CONTRACTS_PATH_X);
     expect(await saveRefused(room)).toEqual(['sheet', 'contracts']);
     barOfContracts();
   });
@@ -466,7 +466,7 @@ describe('beyond the scenarios', () => {
     const room = await open();
 
     await edit(room, 't1');
-    refuse(room, XC);
+    refuse(room, CONTRACTS_PATH_X);
     await saveRefused(room);
     await room.user.click(screen.getAllByText(SCHEMA_Y.name)[0]!);
     await room.user.click(await screen.findByTestId('leave-cancel'));
@@ -488,7 +488,7 @@ describe('beyond the scenarios', () => {
     const room = await open();
 
     await edit(room, 't1');
-    refuse(room, XC);
+    refuse(room, CONTRACTS_PATH_X);
     await saveRefused(room);
     const bar = screen.getByRole('alert');
 

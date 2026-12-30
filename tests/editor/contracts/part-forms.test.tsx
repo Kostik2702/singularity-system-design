@@ -70,7 +70,7 @@ function contractOf(open: Open): Raw {
 
 it.each(FORMS)('S-6 %s: every «Add» adds one part', async (form, blocks, cards, expected) => {
   const user = userEvent.setup();
-  const world = await createWorld({ index: {}, c: ({ alpha }) => docOf(alpha, {}) });
+  const world = await createWorld({ index: {}, contracts: ({ alpha }) => docOf(alpha, {}) });
   const { store } = world.open();
 
   await world.open().contracts.enter();
@@ -98,7 +98,7 @@ it.each(FORMS)('S-6 %s: every «Add» adds one part', async (form, blocks, cards
   const made = structuredClone(contractOf(world.open()));
 
   await world.open().persistence.save();
-  expect(world.writesOfC()).toHaveLength(1);
+  expect(world.contractsWriteCalls()).toHaveLength(1);
   cleanup();
 
   const again = createProjectSession({

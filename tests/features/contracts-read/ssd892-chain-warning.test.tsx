@@ -8,16 +8,16 @@ import { createEdge, mount, newStore, createNode } from '@/features/contracts/te
 afterEach(cleanup);
 
 type Extra = Record<string, unknown>;
-let seq = 0;
+let sequenceNumber = 0;
 
-function msg(
+function message(
   name: string,
   direction: 'forward' | 'backward',
   description: string,
   extra: Extra = {},
 ) {
   return {
-    id: `m${seq++}`,
+    id: `m${sequenceNumber++}`,
     form: 'async',
     name,
     direction,
@@ -50,12 +50,12 @@ function createThirdEdge() {
 const chain = { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] } as const;
 
 // e1: forward publishes; e2: backward publishes.
-function pub1(description: string, name = 'OrderCreated', extra: Extra = {}) {
-  return msg(name, 'forward', description, extra);
+function firstPublisher(description: string, name = 'OrderCreated', extra: Extra = {}) {
+  return message(name, 'forward', description, extra);
 }
 
-function pub2(description: string, name = 'OrderCreated', extra: Extra = {}) {
-  return msg(name, 'backward', description, extra);
+function secondPublisher(description: string, name = 'OrderCreated', extra: Extra = {}) {
+  return message(name, 'backward', description, extra);
 }
 
 function openers() {
@@ -74,8 +74,8 @@ describe('S-1 empty chain says about the difference', () => {
   it('title focused, text, warning after the text, only two buttons, each to its edge', async () => {
     const onSelectionChange = vi.fn();
     const store = newStore(nodes(), [createFirstEdge(), createSecondEdge()], {
-      e1: [pub1('a')],
-      e2: [pub2('b')],
+      e1: [firstPublisher('a')],
+      e2: [secondPublisher('b')],
     });
 
     mount(store, chain, { onSelectionChange });
@@ -114,8 +114,8 @@ describe('S-6 edge drawn earlier in the schema', () => {
   it('no rows, no status count, number 1, each button opens the edge it names', async () => {
     const onSelectionChange = vi.fn();
     const store = newStore(nodes(), [createSecondEdge(), createFirstEdge()], {
-      e1: [pub1('a')],
-      e2: [pub2('b')],
+      e1: [firstPublisher('a')],
+      e2: [secondPublisher('b')],
     });
 
     mount(store, chain, { onSelectionChange });
@@ -143,8 +143,8 @@ describe('S-6 edge drawn earlier in the schema', () => {
 describe('S-3 list with a shared message and a different one', () => {
   it('one row, count of one, warning under the list with Open on connection buttons', async () => {
     const store = newStore(nodes(), [createFirstEdge(), createSecondEdge()], {
-      e1: [pub1('p', 'Paid'), pub1('a')],
-      e2: [msg('Paid', 'forward', 'p'), pub2('b')],
+      e1: [firstPublisher('p', 'Paid'), firstPublisher('a')],
+      e2: [message('Paid', 'forward', 'p'), secondPublisher('b')],
     });
 
     mount(store, chain);
@@ -166,23 +166,43 @@ describe('S-3 list with a shared message and a different one', () => {
 describe('S-4 no false difference', () => {
   const field = (id: string) => ({ payload: [{ id, name: 'orderId', type: 'string' }] });
   const rows: [string, Contract[], Contract[], Contract[]][] = [
-    ['field ids differ', [pub1('a', 'M', field('p1'))], [pub2('a', 'M', field('p2'))], []],
+    [
+      'field ids differ',
+      [firstPublisher('a', 'M', field('p1'))],
+      [secondPublisher('a', 'M', field('p2'))],
+      [],
+    ],
     [
       'responsibility differs',
-      [pub1('a', 'M', { responsibility: { from: 'x' } })],
-      [pub2('a', 'M', { responsibility: { to: 'y' } })],
+      [firstPublisher('a', 'M', { responsibility: { from: 'x' } })],
+      [secondPublisher('a', 'M', { responsibility: { to: 'y' } })],
       [],
     ],
     [
       'different channels',
-      [pub1('a', 'M', { channel: 'c1' })],
-      [pub2('b', 'M', { channel: 'c2' })],
+      [firstPublisher('a', 'M', { channel: 'c1' })],
+      [secondPublisher('b', 'M', { channel: 'c2' })],
       [],
     ],
-    ['only on the first edge, both roles', [pub1('a', 'M'), msg('M', 'backward', 'b')], [], []],
-    ['unnamed and blank', [pub1('a', ''), pub1('a', '  ')], [pub2('b', ''), pub2('b', '  ')], []],
-    ['third edge differs', [pub1('a', 'M')], [pub2('a', 'M')], [msg('M', 'backward', 'z')]],
-    ['second edge has no contracts', [pub1('a', 'M')], [], []],
+    [
+      'only on the first edge, both roles',
+      [firstPublisher('a', 'M'), message('M', 'backward', 'b')],
+      [],
+      [],
+    ],
+    [
+      'unnamed and blank',
+      [firstPublisher('a', ''), firstPublisher('a', '  ')],
+      [secondPublisher('b', ''), secondPublisher('b', '  ')],
+      [],
+    ],
+    [
+      'third edge differs',
+      [firstPublisher('a', 'M')],
+      [secondPublisher('a', 'M')],
+      [message('M', 'backward', 'z')],
+    ],
+    ['second edge has no contracts', [firstPublisher('a', 'M')], [], []],
   ];
 
   it.each(rows)('%s', async (_, e1, e2, e3) => {
@@ -218,19 +238,19 @@ describe('S-5 plural forms', () => {
     ],
   } as const;
 
-  for (const lang of ['ru', 'uk', 'en'] as const) {
+  for (const language of ['ru', 'uk', 'en'] as const) {
     [1, 2, 5].forEach((count, i) => {
-      it(`${lang} ${count}`, async () => {
+      it(`${language} ${count}`, async () => {
         const list = Array.from({ length: count }, (_, index) => `M${index}`);
         const store = newStore(nodes(), [createFirstEdge(), createSecondEdge()], {
-          e1: list.map((name) => pub1('a', name)),
-          e2: list.map((name) => pub2('b', name)),
+          e1: list.map((name) => firstPublisher('a', name)),
+          e2: list.map((name) => secondPublisher('b', name)),
         });
 
-        mount(store, chain, { lang });
+        mount(store, chain, { language });
         const note = await screen.findByTestId('contracts-chain-conflicts');
 
-        expect(note.querySelector('span')!.textContent).toBe(texts[lang][i]);
+        expect(note.querySelector('span')!.textContent).toBe(texts[language][i]);
         expect(openers()).toHaveLength(2);
       });
     });

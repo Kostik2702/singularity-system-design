@@ -120,7 +120,7 @@ function now() {
   return new Date(2020, 0, 2, 12);
 }
 
-async function open(strict = false, cText?: string) {
+async function open(strict = false, contractsText?: string) {
   const storage = new ScriptedStorage(new MemoryStorage());
   const created = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }, { now }));
   const first = unwrap(
@@ -176,7 +176,7 @@ async function open(strict = false, cText?: string) {
 
   await storage.writeText(
     storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file)),
-    cText ?? serializeContracts(file),
+    contractsText ?? serializeContracts(file),
   );
   const onBack = vi.fn();
   const app = (
@@ -187,12 +187,15 @@ async function open(strict = false, cText?: string) {
   const { unmount } = render(strict ? <StrictMode>{app}</StrictMode> : app);
 
   await screen.findByTestId('title-block');
-  const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
+  const contractsPath = storage.join(
+    project.dir,
+    contractsFileOf(project.manifest.schemas[0]!.file),
+  );
 
-  return { storage, cPath, unmount, onBack };
+  return { storage, contractsPath, unmount, onBack };
 }
 
-function isC(path: string) {
+function isContractsPath(path: string) {
   return path.endsWith('.contracts.json');
 }
 
@@ -204,7 +207,7 @@ function sheetUp() {
   return document.querySelector('.react-flow') !== null;
 }
 
-function nameOfA() {
+function nameOfSchemaA() {
   return probe.store!.getState().schema.nodes.find((node) => node.id === 'a')!.name;
 }
 
@@ -221,13 +224,13 @@ function pressRedo() {
 }
 
 /** A step of the schema in the history, then "Reverse" on e1 with the read of the contracts parked. */
-async function reverseWithReadParked(strict = false, cText?: string) {
-  const world = await open(strict, cText);
+async function reverseWithReadParked(strict = false, contractsText?: string) {
+  const world = await open(strict, contractsText);
 
   act(() => {
     probe.store!.getState().dispatch({ type: 'updateNode', id: 'a', patch: { name: 'Z' } });
   });
-  const held = world.storage.hold('readText', isC);
+  const held = world.storage.hold('readText', isContractsPath);
 
   fireEvent.click(screen.getByTestId('pick-e1'));
   fireEvent.click(reverseButton());
@@ -243,7 +246,7 @@ async function pressedAtOnce() {
   act(() => {
     probe.store!.getState().dispatch({ type: 'updateNode', id: 'a', patch: { name: 'Z' } });
   });
-  const held = world.storage.hold('readText', isC);
+  const held = world.storage.hold('readText', isContractsPath);
 
   fireEvent.click(screen.getByTestId('pick-e1'));
   act(() => {
@@ -309,7 +312,7 @@ async function waitOver(wait: Promise<unknown>) {
 }
 
 function reads(storage: ScriptedStorage) {
-  return storage.log.filter((call) => call.op === 'readText' && isC(call.path)).length;
+  return storage.log.filter((call) => call.op === 'readText' && isContractsPath(call.path)).length;
 }
 
 function setName(name: string) {
@@ -331,8 +334,8 @@ describe('SessionView: back on the schema while the contracts are read', () => {
   it.each([false, true])(
     'strict=%s: any edge busy, history still, one reversal after',
     async (strict) => {
-      const { storage, cPath, held } = await reverseWithReadParked(strict);
-      const contracts = await storage.inner.readText(cPath);
+      const { storage, contractsPath, held } = await reverseWithReadParked(strict);
+      const contracts = await storage.inner.readText(contractsPath);
 
       await enterContracts();
       pushEverything();
@@ -348,7 +351,7 @@ describe('SessionView: back on the schema while the contracts are read', () => {
       pushEverything();
       expect(probe.store!.getState().schema).toBe(schema);
       expect(status()).toBe('');
-      expect(await storage.inner.readText(cPath)).toBe(contracts);
+      expect(await storage.inner.readText(contractsPath)).toBe(contracts);
       // round trip once more: still one gate
       await enterContracts();
       await back();
@@ -363,7 +366,7 @@ describe('SessionView: back on the schema while the contracts are read', () => {
       expect(fromOfE1()).toBe('b');
       pressUndo();
       pressUndo();
-      expect(nameOfA()).toBe('A');
+      expect(nameOfSchemaA()).toBe('A');
       expect(probe.store!.getState().canUndo).toBe(false);
       expect(errors.mock.calls).toEqual([]);
     },
@@ -375,7 +378,7 @@ describe('SessionView: back on the schema while the contracts are read', () => {
     setName('Z');
     pressUndo();
     expect(probe.store!.getState().canRedo).toBe(true);
-    const held = world.storage.hold('readText', isC);
+    const held = world.storage.hold('readText', isContractsPath);
 
     fireEvent.click(screen.getByTestId('pick-e1'));
     fireEvent.click(reverseButton());
@@ -385,7 +388,7 @@ describe('SessionView: back on the schema while the contracts are read', () => {
     pressRedo();
     pressY();
     fireEvent.click(screen.getByTestId('btn-redo'));
-    expect(nameOfA()).toBe('A');
+    expect(nameOfSchemaA()).toBe('A');
     expect(probe.store!.getState().canRedo).toBe(true);
     await act(async () => held.release());
     await waitFor(() => expect(fromOfE1()).toBe('b'));
@@ -405,9 +408,9 @@ describe('SessionView: a refusal after the round trip frees the button and gives
   for (const where of ['schema', 'contracts'] as const) {
     it.each(cases)(
       `%s, the read ends in the ${where} view`,
-      async (_n, contracts, fail, message) => {
-        const { storage, cPath, held } = await reverseWithReadParked(false, contracts);
-        const before = await storage.inner.readText(cPath);
+      async (_, contracts, fail, message) => {
+        const { storage, contractsPath, held } = await reverseWithReadParked(false, contracts);
+        const before = await storage.inner.readText(contractsPath);
 
         await enterContracts();
 
@@ -426,10 +429,10 @@ describe('SessionView: a refusal after the round trip frees the button and gives
         await waitFor(() => expect(busy()).toEqual(FREE));
         expect(text()).toMatch(message);
         expect(fromOfE1()).toBe('a');
-        expect(await storage.inner.readText(cPath)).toBe(before);
+        expect(await storage.inner.readText(contractsPath)).toBe(before);
         expect(probe.store!.getState().canRedo).toBe(false);
         pressUndo();
-        expect(nameOfA()).toBe('A');
+        expect(nameOfSchemaA()).toBe('A');
         expect(probe.store!.getState().canUndo).toBe(false);
         expect(errors.mock.calls).toEqual([]);
       },
@@ -515,11 +518,11 @@ describe('SessionView: the schema is switched or the screen is unmounted during 
     [true, 'in the schema view'],
     [false, 'after a round trip'],
   ])('strict=%s, %s: a switch waits for the reversal', async (strict, how) => {
-    const { storage, cPath, held } =
+    const { storage, contractsPath, held } =
       how === 'both pressed before a redraw'
         ? await pressedAtOnce()
         : await reverseWithReadParked(strict);
-    const sPath = cPath.replace('.contracts.json', '.json');
+    const schemaPath = contractsPath.replace('.contracts.json', '.json');
     const old = probe.store!;
 
     if (how !== 'both pressed before a redraw') {
@@ -536,16 +539,16 @@ describe('SessionView: the schema is switched or the screen is unmounted during 
 
     await settle();
     expect(probe.store).toBe(old);
-    expect(nameOfA()).toBe('Z');
+    expect(nameOfSchemaA()).toBe('Z');
     expect(fromOfE1()).toBe('a');
     await act(async () => held.release());
-    await waitFor(() => expect(nameOfA()).toBe('BA'));
+    await waitFor(() => expect(nameOfSchemaA()).toBe('BA'));
     // both parts of Alpha are on the disk, each once
-    const schema = JSON.parse(await storage.inner.readText(sPath));
+    const schema = JSON.parse(await storage.inner.readText(schemaPath));
 
     expect(schema.edges[0].from.node).toBe('b');
     expect(schema.nodes[0].name).toBe('Z');
-    const contracts = JSON.parse(await storage.inner.readText(cPath));
+    const contracts = JSON.parse(await storage.inner.readText(contractsPath));
 
     expect(contracts.edges.e1[0].responsibility).toEqual({ to: 'A' });
     expect(reads(storage)).toBe(1);
@@ -555,7 +558,7 @@ describe('SessionView: the schema is switched or the screen is unmounted during 
     expect(busy()).toEqual(FREE);
     setName('BZ');
     pressUndo();
-    expect(nameOfA()).toBe('BA');
+    expect(nameOfSchemaA()).toBe('BA');
     expect(fromOfE1()).toBe('a');
     expect(text()).not.toMatch(/не применено|не развёрнута/);
     fireEvent.click(reverseButton());
@@ -564,7 +567,7 @@ describe('SessionView: the schema is switched or the screen is unmounted during 
   });
   // the list of schemas is not drawn in the contracts view: the way out there is the one to the projects
   it.each([false, true])('strict=%s: from the contracts view to the projects', async (strict) => {
-    const { storage, cPath, held, onBack } = await reverseWithReadParked(strict);
+    const { storage, contractsPath, held, onBack } = await reverseWithReadParked(strict);
 
     await enterContracts();
     expect(sheetUp()).toBe(false);
@@ -575,11 +578,11 @@ describe('SessionView: the schema is switched or the screen is unmounted during 
     await act(async () => held.release());
     await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
     const schema = JSON.parse(
-      await storage.inner.readText(cPath.replace('.contracts.json', '.json')),
+      await storage.inner.readText(contractsPath.replace('.contracts.json', '.json')),
     );
 
     expect(schema.edges[0].from.node).toBe('b');
-    const contracts = JSON.parse(await storage.inner.readText(cPath));
+    const contracts = JSON.parse(await storage.inner.readText(contractsPath));
 
     expect(contracts.edges.e1[0].responsibility).toEqual({ to: 'A' });
     expect(reads(storage)).toBe(1);
@@ -606,7 +609,7 @@ describe('SessionView: the schema is switched or the screen is unmounted during 
     expect(reverseButton().closest('[inert]')).not.toBeNull();
     await act(async () => write.fail());
     await waitFor(() => expect(reverseButton().closest('[inert]')).toBeNull());
-    expect(nameOfA()).toBe('A');
+    expect(nameOfSchemaA()).toBe('A');
   });
   it.each(['schema', 'contracts'])('unmount in the %s view', async (where) => {
     const { held, unmount } = await reverseWithReadParked();
@@ -663,7 +666,7 @@ describe('SessionView: the way out is stopped by a reversal without a result', (
     await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
   });
   it('a name of a new schema entered: not created, the field keeps the name, the bar is there', async () => {
-    const { end, storage, cPath } = await parkedWithoutResult('schema');
+    const { end, storage, contractsPath } = await parkedWithoutResult('schema');
 
     fireEvent.click(screen.getByTestId('create-schema'));
     const input = () => screen.getByTestId('schema-name-editor').querySelector('input')!;
@@ -677,14 +680,14 @@ describe('SessionView: the way out is stopped by a reversal without a result', (
     expect(input().value).toBe('Delta');
     expect(input().disabled).toBe(false);
     const manifest = JSON.parse(
-      await storage.inner.readText(cPath.replace(/schemas\/.*$/, 'project.json')),
+      await storage.inner.readText(contractsPath.replace(/schemas\/.*$/, 'project.json')),
     );
 
     expect(manifest.schemas.map((schema: { name: string }) => schema.name)).toEqual([
       'Alpha',
       'Beta',
     ]);
-    expect(nameOfA()).toBe('A');
+    expect(nameOfSchemaA()).toBe('A');
   });
   it('from the contracts view, no way out chosen: no bar, as before', async () => {
     const { end } = await parkedWithoutResult('contracts');
@@ -692,7 +695,7 @@ describe('SessionView: the way out is stopped by a reversal without a result', (
     await end();
     await settle();
     expect(text()).not.toMatch(BAR);
-    expect(nameOfA()).toBe('A');
+    expect(nameOfSchemaA()).toBe('A');
   });
 });
 

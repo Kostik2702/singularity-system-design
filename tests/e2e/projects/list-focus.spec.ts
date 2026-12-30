@@ -15,7 +15,7 @@ import {
   requestClose,
   serveBuilt,
 } from '@tests/e2e/platform/support';
-import { row, rows, settingsDialog, tid } from './support';
+import { row, rows, settingsDialog, byTestId } from './support';
 
 const SETTINGS_FILE = '/home/user/.config/com.singularity.systemdesign/settings.json';
 const ROOT = '/home/user/Projects';
@@ -31,7 +31,7 @@ type Stand = Window & {
   __FOCUS__: string[];
   __FAKE_TAURI__: { put(path: string, text: string): void };
   __TAURI_INTERNALS__: {
-    invoke(cmd: string, args?: unknown, init?: { headers?: Files }): Promise<unknown>;
+    invoke(command: string, args?: unknown, init?: { headers?: Files }): Promise<unknown>;
   };
 };
 
@@ -92,8 +92,8 @@ async function prepare(page: Page, { files = {}, hold = true, crashed }: Start =
         testWindow.__FAKE_TAURI__.put(path, text);
       }
 
-      testWindow.__TAURI_INTERNALS__.invoke = async (cmd, args, init) => {
-        if (cmd === 'plugin:dialog|open') {
+      testWindow.__TAURI_INTERNALS__.invoke = async (command, args, init) => {
+        if (command === 'plugin:dialog|open') {
           return other;
         }
 
@@ -102,7 +102,7 @@ async function prepare(page: Page, { files = {}, hold = true, crashed }: Start =
           typeof named === 'string' ? named : decodeURIComponent(init?.headers?.['path'] ?? '');
 
         if (
-          cmd === 'plugin:fs|read_dir' &&
+          command === 'plugin:fs|read_dir' &&
           (path === root || path === other) &&
           testWindow.__LIST__.hold
         ) {
@@ -113,13 +113,13 @@ async function prepare(page: Page, { files = {}, hold = true, crashed }: Start =
           throw new Error(`Permission denied (os error 13): ${path}`);
         }
 
-        if (cmd === 'write_file_atomic' && testWindow.__WRITES__.refuse) {
+        if (command === 'write_file_atomic' && testWindow.__WRITES__.refuse) {
           await new Promise<void>((go) => testWindow.__WRITES__.waiting.push(go));
 
           throw new Error('Permission denied (os error 13)');
         }
 
-        return invoke(cmd, args, init);
+        return invoke(command, args, init);
       };
 
       const setAttribute = Element.prototype.setAttribute;
@@ -138,10 +138,10 @@ async function prepare(page: Page, { files = {}, hold = true, crashed }: Start =
         document.addEventListener(
           type,
           (event) => {
-            const el = event.target as Element;
-            const id = el.getAttribute('data-testid') ?? el.getAttribute('aria-label');
+            const element = event.target as Element;
+            const id = element.getAttribute('data-testid') ?? element.getAttribute('aria-label');
 
-            testWindow.__FOCUS__.push(`${type} ${id ?? el.tagName.toLowerCase()}`);
+            testWindow.__FOCUS__.push(`${type} ${id ?? element.tagName.toLowerCase()}`);
           },
           true,
         );
@@ -174,7 +174,7 @@ async function slowStart(page: Page, start: Start = {}, url = APP_URL): Promise<
   await prepare(page, start);
   await page.goto(url);
   await listWaits(page);
-  await expect(tid(page, 'create-project')).toHaveCount(1);
+  await expect(byTestId(page, 'create-project')).toHaveCount(1);
   await expect(rows(page)).toHaveCount(0);
 }
 
@@ -227,7 +227,10 @@ function gear(page: Page) {
 }
 
 function selection(page: Page) {
-  return field(page).evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd]);
+  return field(page).evaluate((element: HTMLInputElement) => [
+    element.selectionStart,
+    element.selectionEnd,
+  ]);
 }
 
 async function focusIsNowhere(page: Page) {
@@ -255,7 +258,7 @@ async function listComesUnderWindow(page: Page, count: number): Promise<void> {
   if (count > 0) {
     await expect(rows(page)).toHaveCount(count);
   } else {
-    await expect(tid(page, 'create-project-empty')).toHaveCount(1);
+    await expect(byTestId(page, 'create-project-empty')).toHaveCount(1);
   }
 
   await settle(page);
@@ -291,7 +294,7 @@ test.describe('S-1 the name is typed while the list is being read', () => {
       await slowStart(page, { files });
       const before = await projectsOnDisk(page);
 
-      await tid(page, 'create-project').click();
+      await byTestId(page, 'create-project').click();
       await page.keyboard.type('Ab');
       await settle(page);
       await forget(page);
@@ -302,7 +305,7 @@ test.describe('S-1 the name is typed while the list is being read', () => {
       } else if (before.length) {
         await expect(rows(page)).toHaveCount(before.length);
       } else {
-        await expect(tid(page, 'create-project-empty')).toHaveCount(1);
+        await expect(byTestId(page, 'create-project-empty')).toHaveCount(1);
       }
 
       await settle(page);
@@ -316,10 +319,10 @@ test.describe('S-1 the name is typed while the list is being read', () => {
       if (end === 'refused') {
         await expect(dialog(page).getByRole('alert')).toHaveCount(1);
         await expect(field(page)).toHaveValue('Abcd');
-        await expect(tid(page, 'btn-back')).toHaveCount(0);
+        await expect(byTestId(page, 'btn-back')).toHaveCount(0);
         expect(await projectsOnDisk(page)).toEqual(before);
       } else {
-        await expect(tid(page, 'btn-back')).toContainText('Abcd');
+        await expect(byTestId(page, 'btn-back')).toContainText('Abcd');
         expect(await projectsOnDisk(page)).toEqual([...before, 'Abcd'].sort());
       }
     });
@@ -329,7 +332,7 @@ test.describe('S-1 the name is typed while the list is being read', () => {
 test.describe('S-2 the end of the reading neither selects the name nor cuts the input', () => {
   test('after Tab, Shift+Tab and End', async ({ page }) => {
     await slowStart(page, { files: TWO });
-    await tid(page, 'create-project').click();
+    await byTestId(page, 'create-project').click();
     await page.keyboard.type('Ab');
     await page.keyboard.press('Tab');
     await expect(field(page)).not.toBeFocused();
@@ -344,7 +347,7 @@ test.describe('S-2 the end of the reading neither selects the name nor cuts the 
 
   test('in the middle of a composition', async ({ page }) => {
     await slowStart(page, { files: TWO });
-    await tid(page, 'create-project').click();
+    await byTestId(page, 'create-project').click();
     await page.keyboard.type('Ab');
     const cdp = await page.context().newCDPSession(page);
     const compose = (text: string) =>
@@ -371,7 +374,7 @@ test('S-3 the list appears under the window at once, the same name is warned abo
   page,
 }) => {
   await slowStart(page, { files: project(ROOT, 'Chat', 1) });
-  await tid(page, 'create-project').click();
+  await byTestId(page, 'create-project').click();
   await page.keyboard.type('Chat');
   await expect(dialog(page).getByRole('status')).toHaveCount(0);
   await listComesUnderWindow(page, 1);
@@ -390,7 +393,7 @@ test.describe('S-4 the closed window of a new project gives the focus back to it
     for (const when of ['before', 'after'] as const) {
       test(`${way}, ${when} the end of the reading`, async ({ page }) => {
         await slowStart(page, { files: TWO });
-        const button = tid(page, 'create-project');
+        const button = byTestId(page, 'create-project');
 
         await button.click();
         await expect(field(page)).toBeFocused();
@@ -413,7 +416,7 @@ test.describe('S-4 the closed window of a new project gives the focus back to it
         expect(await moves(page), 'no row had the focus').not.toContain('focusin project-row');
         await page.keyboard.press('Enter');
         await expect(field(page)).toBeFocused();
-        await expect(tid(page, 'btn-back')).toHaveCount(0);
+        await expect(byTestId(page, 'btn-back')).toHaveCount(0);
       });
     }
   }
@@ -446,7 +449,7 @@ test.describe('S-5 "Settings" opened from the keyboard keep the focus and return
 
   test('the list of languages is open and stays open', async ({ page }) => {
     await openFromKeyboard(page);
-    await tid(page, 'settings-language').press('Enter');
+    await byTestId(page, 'settings-language').press('Enter');
     await expect(page.getByRole('listbox')).toHaveCount(1);
     await listComesUnderWindow(page, 2);
     await expect(page.getByRole('listbox')).toHaveCount(1);
@@ -496,7 +499,7 @@ test.describe('S-6 a window with nowhere to return the focus to: the list has it
       await listComesUnderWindow(page, Object.keys(files).length);
       await escape(page);
       await expect(dialog(page)).toHaveCount(0);
-      await expectFocus(page, tid(page, target).first());
+      await expectFocus(page, byTestId(page, target).first());
     });
   }
 
@@ -522,7 +525,7 @@ test.describe('S-6 a window with nowhere to return the focus to: the list has it
     await listWaits(page);
     await focusIsNowhere(page);
     await requestClose(page);
-    await expect(tid(page, 'close-guard-dialog')).toHaveCount(1, { timeout: 15_000 });
+    await expect(byTestId(page, 'close-guard-dialog')).toHaveCount(1, { timeout: 15_000 });
     await listComesUnderWindow(page, 1);
     await escape(page);
     await expect(dialog(page)).toHaveCount(0);
@@ -536,7 +539,7 @@ test.describe('S-7 the list does not take the focus a person has put on a button
     {
       name: '"New project"',
       tabs: 2,
-      target: (page: Page) => tid(page, 'create-project'),
+      target: (page: Page) => byTestId(page, 'create-project'),
       opens: 'New project',
     },
   ]) {
@@ -552,7 +555,7 @@ test.describe('S-7 the list does not take the focus a person has put on a button
       await expect(target(page)).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(page.getByRole('dialog', { name: opens, exact: true })).toBeVisible();
-      await expect(tid(page, 'btn-back')).toHaveCount(0);
+      await expect(byTestId(page, 'btn-back')).toHaveCount(0);
     });
   }
 });
@@ -571,7 +574,7 @@ test.describe('S-8 the ordinary entry', () => {
       await focusIsNowhere(page);
       await releaseList(page);
       await expect(rows(page)).toHaveCount(count);
-      await expectFocus(page, tid(page, target).first());
+      await expectFocus(page, byTestId(page, target).first());
       expect(await moves(page), 'once').toEqual([`focusin ${target}`]);
     });
   }
@@ -580,9 +583,9 @@ test.describe('S-8 the ordinary entry', () => {
     await prepare(page, { files: TWO, hold: false });
     await page.goto(APP_URL);
     await rows(page).first().click();
-    await expect(tid(page, 'btn-back')).toContainText('Newer');
+    await expect(byTestId(page, 'btn-back')).toContainText('Newer');
     await holdList(page);
-    await tid(page, 'btn-back').click();
+    await byTestId(page, 'btn-back').click();
     await listWaits(page);
     await focusIsNowhere(page);
     await releaseList(page);
@@ -594,17 +597,17 @@ test.describe('S-8 the ordinary entry', () => {
 test('S-10 the button that opened the window is gone with the empty list', async ({ page }) => {
   await prepare(page, { files: project(OTHER, 'Zed', 1), hold: false });
   await page.goto(APP_URL);
-  await expect(tid(page, 'create-project-empty')).toBeVisible();
+  await expect(byTestId(page, 'create-project-empty')).toBeVisible();
   await holdList(page);
   await page.locator('main footer').getByRole('button', { name: 'Change folder' }).click();
   await listWaits(page);
-  await tid(page, 'create-project-empty').click();
+  await byTestId(page, 'create-project-empty').click();
   await page.keyboard.type('Ab');
   await settle(page);
   await forget(page);
   await releaseList(page);
   await expect(rows(page)).toHaveCount(1);
-  await expect(tid(page, 'create-project-empty')).toHaveCount(0);
+  await expect(byTestId(page, 'create-project-empty')).toHaveCount(0);
   await settle(page);
   await page.keyboard.type('cd');
   await expect(field(page)).toHaveValue('Abcd');
@@ -618,8 +621,8 @@ test.describe('one window for both buttons', () => {
   test('each button opens it, says so, and has the focus back', async ({ page }) => {
     await slowStart(page);
     await releaseList(page);
-    const top = tid(page, 'create-project');
-    const middle = tid(page, 'create-project-empty');
+    const top = byTestId(page, 'create-project');
+    const middle = byTestId(page, 'create-project-empty');
 
     await expect(middle).toBeFocused();
 
@@ -666,13 +669,13 @@ test.describe('one window for both buttons', () => {
     ];
 
     for (const act of leave) {
-      await tid(page, 'create-project').click();
+      await byTestId(page, 'create-project').click();
       await expect(field(page)).toBeFocused();
       await act();
       await expect(message).toHaveCount(1);
       await escape(page);
       await expect(dialog(page)).toHaveCount(0);
-      await tid(page, 'create-project').click();
+      await byTestId(page, 'create-project').click();
       await expect(field(page)).toHaveValue('');
       await expect(message).toHaveCount(0);
       await escape(page);
@@ -684,13 +687,13 @@ test.describe('one window for both buttons', () => {
     await slowStart(page, { files: TWO });
     await releaseList(page);
     await expect(rows(page)).toHaveCount(2);
-    await tid(page, 'create-project').click();
+    await byTestId(page, 'create-project').click();
     await page.keyboard.type('Abcd');
     await holdWrites(page);
     await page.keyboard.press('Enter');
     await page.keyboard.press('Enter');
     await releaseWrites(page);
-    await expect(tid(page, 'btn-back')).toContainText('Abcd');
+    await expect(byTestId(page, 'btn-back')).toContainText('Abcd');
     await settle(page);
     expect(await projectsOnDisk(page)).toEqual(['Abcd', 'Newer', 'Older']);
   });
@@ -721,7 +724,7 @@ test.describe('a list longer than the window stays where it was scrolled to', ()
     expect(at, 'specimen: the page is scrolled').toBeGreaterThan(0);
     await expect(rows(page).first()).not.toBeInViewport();
     // the gear is above the screen now, so not a mouse
-    await gear(page).evaluate((el: HTMLElement) => el.click());
+    await gear(page).evaluate((element: HTMLElement) => element.click());
     await expect(settingsDialog(page)).toBeVisible();
     await escape(page);
     await expect(dialog(page)).toHaveCount(0);
@@ -734,7 +737,7 @@ test.describe('a list longer than the window stays where it was scrolled to', ()
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await rows(page)
       .first()
-      .evaluate((el: HTMLElement) => el.focus());
+      .evaluate((element: HTMLElement) => element.focus());
     await expect.poll(() => scrolled(page)).toBeLessThan(at);
   });
 
@@ -742,12 +745,12 @@ test.describe('a list longer than the window stays where it was scrolled to', ()
     await longList(page);
     await page.evaluate(() => window.scrollTo(0, 60));
     await expect.poll(() => scrolled(page)).toBe(60);
-    await expect(tid(page, 'create-project')).toBeInViewport({ ratio: 1 });
-    await tid(page, 'create-project').click();
+    await expect(byTestId(page, 'create-project')).toBeInViewport({ ratio: 1 });
+    await byTestId(page, 'create-project').click();
     await expect(field(page)).toBeFocused();
     await escape(page);
     await expect(dialog(page)).toHaveCount(0);
-    await expectFocus(page, tid(page, 'create-project'));
+    await expectFocus(page, byTestId(page, 'create-project'));
     expect(await scrolled(page)).toBe(60);
   });
 });

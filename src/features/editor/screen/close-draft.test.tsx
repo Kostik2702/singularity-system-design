@@ -76,10 +76,13 @@ async function open({ autosave, peer }: { autosave: boolean; peer: string }) {
   });
 
   project = unwrap(await saveSchema({ adapter: storage, project }, schema));
-  const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
+  const contractsPath = storage.join(
+    project.dir,
+    contractsFileOf(project.manifest.schemas[0]!.file),
+  );
 
   await storage.writeText(
-    cPath,
+    contractsPath,
     serializeContracts({
       formatVersion: 1,
       schemaId: added.schema.id,
@@ -142,7 +145,7 @@ async function open({ autosave, peer }: { autosave: boolean; peer: string }) {
   };
 
   const namesOnDisk = async () => {
-    const text = await storage.readText(cPath);
+    const text = await storage.readText(contractsPath);
     const file = JSON.parse(text) as { edges: Record<string, { name: string }[]> };
 
     return [file.edges['e2']![0]!.name, file.edges['e3']![0]!.name];

@@ -19,7 +19,7 @@ import {
   mustParseProject,
   mustParseSchema,
   readFixture,
-  sub,
+  subtreeOf,
   type Doc,
 } from './support';
 
@@ -196,7 +196,7 @@ describe('П2: поле с именем из Object.prototype не теряет�
 
   it.each(CASES)('поле %s на уровне «%s»', (key, _label, level) => {
     const doc = JSON.parse(readFixture('good', 'chat-overview.schema.json')) as Doc;
-    const holder = level === '' ? doc : sub(doc, level);
+    const holder = level === '' ? doc : subtreeOf(doc, level);
 
     Object.defineProperty(holder, key, {
       value: { v: 1 },
@@ -225,8 +225,8 @@ describe('П2: поле с именем из Object.prototype не теряет�
     const written = serializeSchema(mustParseSchema(text));
     const out = JSON.parse(written) as unknown;
 
-    expect(Object.keys(sub(out, 'layout.nodes'))).toEqual(['hasOwnProperty', 'toString']);
-    expect(Object.keys(sub(out, 'layout.edges'))).toEqual(['valueOf']);
+    expect(Object.keys(subtreeOf(out, 'layout.nodes'))).toEqual(['hasOwnProperty', 'toString']);
+    expect(Object.keys(subtreeOf(out, 'layout.edges'))).toEqual(['valueOf']);
     expect(at(out, 'layout.nodes.hasOwnProperty.x')).toBe(72);
   });
 });
@@ -278,7 +278,7 @@ describe('П2: ключ __proto__ отклоняется разбором (ре�
   it.each(NESTED)('%s: ok=false, reserved_key с путём до ключа', (_level, where, path) => {
     const doc = JSON.parse(SCHEMA_TEXT) as Doc;
 
-    Object.defineProperty(sub(doc, where), '__proto__', {
+    Object.defineProperty(subtreeOf(doc, where), '__proto__', {
       value: { v: 1 },
       enumerable: true,
       configurable: true,
@@ -306,7 +306,7 @@ describe('П2: ключ __proto__ отклоняется разбором (ре�
       const doc = JSON.parse(SCHEMA_TEXT) as Doc;
 
       doc[key] = { v: 1 };
-      sub(doc, 'nodes.1.props')[key] = { v: 2 };
+      subtreeOf(doc, 'nodes.1.props')[key] = { v: 2 };
       const result = appParse('schema', JSON.stringify(doc));
 
       expect(result.ok).toBe(true);
@@ -376,10 +376,10 @@ describe('П3: узел и связь незнакомого типа', () => {
     for (const key of ['quantum-bus', 'Service', 'toString', 'constructor', '__proto__', '']) {
       expect(isNodeTypeKey(key)).toBe(false);
       expect(() => getNodeType(key)).not.toThrow();
-      const def = getNodeType(key);
+      const nodeType = getNodeType(key);
 
-      expect(typeof def.label).toBe('string');
-      expect(def.fields).toBeDefined();
+      expect(typeof nodeType.label).toBe('string');
+      expect(nodeType.fields).toBeDefined();
     }
 
     for (const key of ['carrier-pigeon', 'hasOwnProperty', 'toString', '__proto__', '']) {

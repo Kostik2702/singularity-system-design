@@ -16,7 +16,7 @@ import {
   selectNode,
   setType,
   takeSnapshot,
-  tid,
+  byTestId,
 } from './support';
 
 // SSD-267 (решение владельца Q23): смена типа узла со связями на тип без связей (Note) в панели свойств
@@ -27,11 +27,11 @@ import {
 test.use({ locale: 'en-US' });
 
 function confirm(page: Page): Locator {
-  return tid(page, 'change-type-confirm');
+  return byTestId(page, 'change-type-confirm');
 }
 
 function typeSelect(page: Page): Locator {
-  return tid(page, 'inspector-type');
+  return byTestId(page, 'inspector-type');
 }
 
 /** Лист: Alpha (client) → Sigma (service) → Gamma (database), и Alpha → Delta (cache), которая Sigma не касается. */
@@ -52,7 +52,7 @@ async function sheetWithEdges(page: Page, url = '/') {
   const sigmaId = (await service.getAttribute('data-node-id'))!;
   const sigma = page.locator(`[data-testid=canvas-node][data-node-id="${sigmaId}"]`);
 
-  return { a: first, sigma, c: third, d: fourth };
+  return { a: first, sigma, c: third, fourth };
 }
 
 /** Выделяет Sigma и выбирает Note: вопрос открыт, а лист и селект ещё прежние. */
@@ -81,12 +81,12 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
     const before = await takeSnapshot(page);
 
     await askNote(page, sigma);
-    await tid(page, 'change-type-confirm-ok').click();
+    await byTestId(page, 'change-type-confirm-ok').click();
     await expect(confirm(page)).toHaveCount(0);
     await expect(sigma).toHaveAttribute('data-node-type', 'note');
     await expect(typeSelect(page)).toHaveText('Note');
     await expect(edges(page)).toHaveCount(1);
-    await expect(tid(page, 'inspector-edge-row')).toHaveCount(0);
+    await expect(byTestId(page, 'inspector-edge-row')).toHaveCount(0);
 
     await blank(page);
     await page.keyboard.press('ControlOrMeta+z');
@@ -109,7 +109,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
       await askNote(page, sigma);
 
       if (answer === 'Cancel') {
-        await tid(page, 'change-type-confirm-cancel').click();
+        await byTestId(page, 'change-type-confirm-cancel').click();
       } else {
         await page.keyboard.press('Escape');
       }
@@ -147,7 +147,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
       await expect(confirm(page)).toBeVisible();
     }
 
-    await tid(page, 'change-type-confirm-cancel').click();
+    await byTestId(page, 'change-type-confirm-cancel').click();
     await expect(confirm(page)).toHaveCount(0);
     expect(await takeSnapshot(page)).toEqual(before);
 
@@ -163,11 +163,11 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
   test('C5: узел без связей становится Note без вопроса; узел со связями становится Database без вопроса, связи на месте', async ({
     page,
   }) => {
-    const { sigma, d } = await sheetWithEdges(page);
+    const { sigma, fourth } = await sheetWithEdges(page);
 
     // контроль запроса: у узла со связями тот же выбор Note открывает вопрос
     await askNote(page, sigma);
-    await tid(page, 'change-type-confirm-cancel').click();
+    await byTestId(page, 'change-type-confirm-cancel').click();
     await expect(confirm(page)).toHaveCount(0);
 
     const gateway = await place(page, 'gateway', 780, 420, 'Lone');
@@ -184,7 +184,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
     await expect(sigma).toHaveAttribute('data-node-type', 'database');
     await expect(confirm(page)).toHaveCount(0);
     await expect(edges(page)).toHaveCount(3);
-    await expect(d).toHaveAttribute('data-node-type', 'cache');
+    await expect(fourth).toHaveAttribute('data-node-type', 'cache');
   });
 
   test('C6: после «Change» сохранённая схема — без связей Sigma (перезагрузка)', async ({
@@ -195,7 +195,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
 
     await setAutosave(page, true);
     await askNote(page, sigma);
-    await tid(page, 'change-type-confirm-ok').click();
+    await byTestId(page, 'change-type-confirm-ok').click();
     await expect(sigma).toHaveAttribute('data-node-type', 'note');
     await expectState(page, 'saved');
     await reloadAndReopen(page);

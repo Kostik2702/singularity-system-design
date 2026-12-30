@@ -7,7 +7,7 @@
 // прокрутка списка сверху вниз колесом за ≈ 2 с — 0 задач > 50 мс. Калибровка ×4; пороги растягиваются на stretch.
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
 import { blockOf, editor, rows, saved } from '@tests/fixtures/contracts/two-files';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import {
   busyMs,
   calibrateClean,
@@ -44,17 +44,17 @@ async function openList(page: Page): Promise<void> {
   await saved(page);
   await page.locator('[data-testid=canvas-node][data-node-id="n_000"]').dispatchEvent('click');
   await page.locator('[data-testid=inspector-edge-row][data-edge-id="e_000"]').click();
-  await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
-  await tid(page, 'contracts-entry').click();
-  await expect(tid(page, 'contracts-view')).toBeVisible();
-  await expect(tid(page, 'contracts-placeholder')).toHaveCount(0);
+  await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
+  await byTestId(page, 'contracts-entry').click();
+  await expect(byTestId(page, 'contracts-view')).toBeVisible();
+  await expect(byTestId(page, 'contracts-placeholder')).toHaveCount(0);
   await expect(rows(page)).toHaveCount(CONTRACTS);
 }
 
 /** Правка первого контракта (50 полей тела, пример 1000 строк). */
 async function editBig(page: Page): Promise<void> {
   await rows(page).first().locator('[data-row-key]').click();
-  await expect(tid(page, 'contract-detail')).toBeVisible();
+  await expect(byTestId(page, 'contract-detail')).toBeVisible();
   await page.getByRole('button', { name: 'Edit' }).click();
   await expect(editor(page)).toBeVisible();
   // контроль, что это большой контракт: 50 полей тела
@@ -107,11 +107,11 @@ async function typing(
 
   for (let i = 0; i < PRESSES; i++) {
     await settle(page);
-    const b0 = await busyMs(CDP);
+    const baseline = await busyMs(CDP);
 
     await page.keyboard.type(tag[i % tag.length]!);
     await settle(page);
-    busy.push((await busyMs(CDP)) - b0);
+    busy.push((await busyMs(CDP)) - baseline);
   }
 
   const longs = await stopLongTasks(page, 'keep');
@@ -199,30 +199,30 @@ test('NFR-09 прокрутка списка EDGE200 сверху вниз ко�
 }) => {
   // прокручиваемый предок строк списка
   const max = await page.evaluate(() => {
-    let el: HTMLElement | null = document.querySelector('[data-testid=contract-row]');
+    let element: HTMLElement | null = document.querySelector('[data-testid=contract-row]');
 
     while (
-      el &&
+      element &&
       !(
-        el.scrollHeight > el.clientHeight + 1 &&
-        /(auto|scroll)/.test(getComputedStyle(el).overflowY)
+        element.scrollHeight > element.clientHeight + 1 &&
+        /(auto|scroll)/.test(getComputedStyle(element).overflowY)
       )
     ) {
-      el = el.parentElement;
+      element = element.parentElement;
     }
 
-    if (!el) {
+    if (!element) {
       throw new Error('нет прокручиваемого предка у строк списка');
     }
 
-    el.setAttribute('data-nfr-scroll', '1');
+    element.setAttribute('data-nfr-scroll', '1');
 
-    return el.scrollHeight - el.clientHeight;
+    return element.scrollHeight - element.clientHeight;
   });
 
   expect(max, 'список длиннее окна').toBeGreaterThan(2000);
   const list = page.locator('[data-nfr-scroll="1"]');
-  const top = () => list.evaluate((el) => el.scrollTop);
+  const top = () => list.evaluate((element) => element.scrollTop);
   const bounds = (await list.boundingBox())!;
 
   await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);

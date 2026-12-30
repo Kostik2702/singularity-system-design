@@ -8,27 +8,27 @@ test.describe('html[lang] следует языку интерфейса', () =>
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     let current: 'en' | 'ru' | 'uk' = 'en';
 
-    for (const lang of ['ru', 'uk', 'en'] as const) {
+    for (const language of ['ru', 'uk', 'en'] as const) {
       await openSettings(page, current);
-      await chooseLanguage(page, lang);
+      await chooseLanguage(page, language);
       await closeSettings(page);
-      await expect(page.locator('html')).toHaveAttribute('lang', lang);
-      current = lang;
+      await expect(page.locator('html')).toHaveAttribute('lang', language);
+      current = language;
     }
   });
 
-  for (const [locale, lang] of [
+  for (const [locale, language] of [
     ['ru-RU', 'ru'],
     ['uk-UA', 'uk'],
     ['fr-FR', 'en'],
   ] as const) {
-    test(`при старте с языком системы ${locale} lang = ${lang}`, async ({ browser }) => {
-      const ctx = await browser.newContext({ locale });
-      const page = await ctx.newPage();
+    test(`при старте с языком системы ${locale} lang = ${language}`, async ({ browser }) => {
+      const context = await browser.newContext({ locale });
+      const page = await context.newPage();
 
       await gotoProjects(page);
-      await expect(page.locator('html')).toHaveAttribute('lang', lang);
-      await ctx.close();
+      await expect(page.locator('html')).toHaveAttribute('lang', language);
+      await context.close();
     });
   }
 

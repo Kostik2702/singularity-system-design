@@ -1,16 +1,19 @@
 import { expect, test, type Page } from '@playwright/test';
-import { NODE_LABEL, blank, connect, nodes, place, selectEdgeVia, tid } from './support';
+import { NODE_LABEL, blank, connect, nodes, place, selectEdgeVia, byTestId } from './support';
 
 /** Видимый текст страницы вне ⟦…⟧: текстовые узлы, aria-label, title, placeholder. */
 async function foreignStrings(page: Page, allowed: string[]): Promise<string[]> {
   const found = await page.evaluate(() => {
     const out: string[] = [];
-    const visible = (el: Element) => {
-      const rect = el.getBoundingClientRect();
-      const st = getComputedStyle(el);
+    const visible = (element: Element) => {
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
 
       return (
-        rect.width > 0 && rect.height > 0 && st.visibility !== 'hidden' && st.display !== 'none'
+        rect.width > 0 &&
+        rect.height > 0 &&
+        style.visibility !== 'hidden' &&
+        style.display !== 'none'
       );
     };
 
@@ -31,13 +34,13 @@ async function foreignStrings(page: Page, allowed: string[]): Promise<string[]> 
       }
     }
 
-    for (const el of document.querySelectorAll('[aria-label],[title],[placeholder]')) {
-      if (!visible(el)) {
+    for (const element of document.querySelectorAll('[aria-label],[title],[placeholder]')) {
+      if (!visible(element)) {
         continue;
       }
 
       for (const attribute of ['aria-label', 'title', 'placeholder']) {
-        const value = el.getAttribute(attribute)?.trim();
+        const value = element.getAttribute(attribute)?.trim();
 
         if (value) {
           out.push(`@${attribute}: ${value}`);
@@ -97,25 +100,25 @@ test.describe('Строки не из переводов в псевдоязык
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/?lang=qps');
-    await expect(tid(page, 'create-project')).toBeVisible();
+    await expect(byTestId(page, 'create-project')).toBeVisible();
     await screen('проекты, пусто');
     // контроль: сам обход видит текст — на экране есть строки в ⟦…⟧
     await expect(page.getByText(/⟦/).first()).toBeVisible();
-    await tid(page, 'create-project').click();
+    await byTestId(page, 'create-project').click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await screen('проекты, окно создания');
     await page.getByRole('dialog').locator('input').fill('PseudoProject');
     await page.keyboard.press('Enter');
     // A-12 (SSD-348): новый проект открывается сам; к списку — явно, последней кнопкой экрана без схем («К проектам»)
-    await expect(tid(page, 'create-first-schema')).toBeVisible();
+    await expect(byTestId(page, 'create-first-schema')).toBeVisible();
     await screen('проект без схем');
-    await tid(page, 'editor-no-sheet').getByRole('button').last().click();
-    await expect(tid(page, 'project-row')).toHaveCount(1);
+    await byTestId(page, 'editor-no-sheet').getByRole('button').last().click();
+    await expect(byTestId(page, 'project-row')).toHaveCount(1);
     await screen('проекты, список');
-    await tid(page, 'project-row').click();
-    await expect(tid(page, 'create-first-schema')).toBeVisible();
-    await tid(page, 'create-first-schema').click();
-    await expect(tid(page, 'title-block')).toBeVisible();
+    await byTestId(page, 'project-row').click();
+    await expect(byTestId(page, 'create-first-schema')).toBeVisible();
+    await byTestId(page, 'create-first-schema').click();
+    await expect(byTestId(page, 'title-block')).toBeVisible();
     await screen('редактор, пустой лист');
 
     const first = await place(page, 'client', 100, 200, 'Alpha');
@@ -126,14 +129,14 @@ test.describe('Строки не из переводов в псевдоязык
     await first.click();
     await screen('редактор, выделен узел');
     await connect(page, first, 'right', second, 'left');
-    await expect(tid(page, 'edge-count')).toBeVisible();
+    await expect(byTestId(page, 'edge-count')).toBeVisible();
     await selectEdgeVia(page, first, 'Beta');
     await screen('редактор, выделена связь');
     await blank(page);
     await first.click();
-    await tid(page, 'inspector-delete').click();
+    await byTestId(page, 'inspector-delete').click();
     await expect(nodes(page)).toHaveCount(2);
-    await tid(page, 'create-schema').click();
+    await byTestId(page, 'create-schema').click();
     await screen('редактор, переименование схемы');
     await page.keyboard.press('Escape');
 

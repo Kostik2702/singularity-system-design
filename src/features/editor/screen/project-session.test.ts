@@ -1817,7 +1817,8 @@ describe('the question before the open schema is left', () => {
   const ways = {
     leave: {
       start: (session: ProjectSession) => session.leave(),
-      taken: (ctx: { onLeave: ReturnType<typeof vi.fn> }) => ctx.onLeave.mock.calls.length === 1,
+      taken: (context: { onLeave: ReturnType<typeof vi.fn> }) =>
+        context.onLeave.mock.calls.length === 1,
     },
     select: {
       start: (session: ProjectSession, ids: string[]) => session.select(ids[1]!),
@@ -1834,8 +1835,8 @@ describe('the question before the open schema is left', () => {
 
   describe.each(wayNames)('%s, autosave off, something unsaved', (way) => {
     it('asks and does nothing else: no write, nothing taken, not busy', async () => {
-      const ctx = await setup();
-      const { session, ids, storage } = ctx;
+      const context = await setup();
+      const { session, ids, storage } = context;
       const first = opened(session);
 
       edit(session, 'Edited');
@@ -1847,13 +1848,13 @@ describe('the question before the open schema is left', () => {
       expect(state(session).leaveQuestion).toEqual({ name: 'Alpha', error: null });
       expect(state(session)).toMatchObject({ isBusy: false, notice: null });
       expect(writes(storage)).toBe(before);
-      expect(ways[way].taken(ctx, session, ids)).toBe(false);
+      expect(ways[way].taken(context, session, ids)).toBe(false);
       expect(opened(session)).toBe(first);
     });
 
     it('"save" writes, then takes the way once; the question is gone', async () => {
-      const ctx = await setup();
-      const { session, ids, nodesOnDisk, onDisk } = ctx;
+      const context = await setup();
+      const { session, ids, nodesOnDisk, onDisk } = context;
 
       opened(session)
         .store.getState()
@@ -1867,14 +1868,14 @@ describe('the question before the open schema is left', () => {
       await settleAll();
 
       expect(state(session).leaveQuestion).toBeNull();
-      expect(ways[way].taken(ctx, session, ids)).toBe(true);
+      expect(ways[way].taken(context, session, ids)).toBe(true);
       expect(await nodesOnDisk(ids[0]!)).toEqual(['n1']);
       expect((await onDisk())[0]).toMatchObject({ id: ids[0], inFile: 'Alpha' });
     });
 
     it('"discard" takes the way and the edit never reaches the disk: not by the way, not by dispose, not by a close', async () => {
-      const ctx = await setup();
-      const { session, ids, storage, nodesOnDisk, requestClose } = ctx;
+      const context = await setup();
+      const { session, ids, storage, nodesOnDisk, requestClose } = context;
       const first = opened(session);
 
       first.store.getState().dispatch({
@@ -1894,7 +1895,7 @@ describe('the question before the open schema is left', () => {
       await requestClose().result;
       await settleAll();
 
-      expect(ways[way].taken(ctx, session, ids)).toBe(true);
+      expect(ways[way].taken(context, session, ids)).toBe(true);
       expect(state(session).leaveQuestion).toBeNull();
       expect(schemaWrites()).toBe(schemaBefore);
       expect(await nodesOnDisk(ids[0]!)).toEqual([]);
@@ -1906,8 +1907,8 @@ describe('the question before the open schema is left', () => {
     });
 
     it('"cancel" (and Esc) changes nothing: session, edit and busy stay', async () => {
-      const ctx = await setup();
-      const { session, ids, storage, onLeave } = ctx;
+      const context = await setup();
+      const { session, ids, storage, onLeave } = context;
       const first = opened(session);
 
       edit(session, 'Edited');
@@ -1927,8 +1928,8 @@ describe('the question before the open schema is left', () => {
     });
 
     it('a second request while the question is open does not open another', async () => {
-      const ctx = await setup();
-      const { session, ids, onLeave } = ctx;
+      const context = await setup();
+      const { session, ids, onLeave } = context;
 
       edit(session, 'Edited');
       ways[way].start(session, ids);
@@ -1947,33 +1948,33 @@ describe('the question before the open schema is left', () => {
 
   describe.each(wayNames)('%s, nothing unsaved', (way) => {
     it.each([false, true])('no question with autosave %s', async (autosave) => {
-      const ctx = await setup({ autosave });
-      const { session, ids } = ctx;
+      const context = await setup({ autosave });
+      const { session, ids } = context;
 
       ways[way].start(session, ids);
       expect(state(session).leaveQuestion).toBeNull();
       await settleAll();
       expect(state(session).leaveQuestion).toBeNull();
-      expect(ways[way].taken(ctx, session, ids)).toBe(true);
+      expect(ways[way].taken(context, session, ids)).toBe(true);
     });
 
     it('no question right after "save" either', async () => {
-      const ctx = await setup();
-      const { session, ids } = ctx;
+      const context = await setup();
+      const { session, ids } = context;
 
       edit(session, 'Edited');
       await opened(session).persistence.save();
       ways[way].start(session, ids);
       await settleAll();
       expect(state(session).leaveQuestion).toBeNull();
-      expect(ways[way].taken(ctx, session, ids)).toBe(true);
+      expect(ways[way].taken(context, session, ids)).toBe(true);
     });
   });
 
   describe.each(wayNames)('%s, autosave on', (way) => {
     it('saves quietly and takes the way: no question', async () => {
-      const ctx = await setup({ autosave: true });
-      const { session, ids, nodesOnDisk } = ctx;
+      const context = await setup({ autosave: true });
+      const { session, ids, nodesOnDisk } = context;
 
       opened(session)
         .store.getState()
@@ -1985,13 +1986,13 @@ describe('the question before the open schema is left', () => {
       await settleAll();
 
       expect(state(session).leaveQuestion).toBeNull();
-      expect(ways[way].taken(ctx, session, ids)).toBe(true);
+      expect(ways[way].taken(context, session, ids)).toBe(true);
       expect(await nodesOnDisk(ids[0]!)).toEqual(['n1']);
     });
 
     it('a write that fails: asks, with the error, and stays', async () => {
-      const ctx = await setup({ autosave: true });
-      const { session, ids, storage } = ctx;
+      const context = await setup({ autosave: true });
+      const { session, ids, storage } = context;
       const first = opened(session);
 
       edit(session, 'Edited');
@@ -2004,12 +2005,12 @@ describe('the question before the open schema is left', () => {
       expect(state(session).leaveQuestion?.error).toBeInstanceOf(Error);
       expect(state(session)).toMatchObject({ isBusy: false, notice: null });
       expect(opened(session)).toBe(first);
-      expect(ways[way].taken(ctx, session, ids)).toBe(false);
+      expect(ways[way].taken(context, session, ids)).toBe(false);
     });
 
     it('a failed write, "cancel": stays, no notice', async () => {
-      const ctx = await setup({ autosave: true });
-      const { session, ids, storage } = ctx;
+      const context = await setup({ autosave: true });
+      const { session, ids, storage } = context;
 
       edit(session, 'Edited');
       storage.failOn('writeText', { match: () => true, times: Infinity });
@@ -2020,12 +2021,12 @@ describe('the question before the open schema is left', () => {
       await settleAll();
 
       expect(state(session)).toMatchObject({ leaveQuestion: null, notice: null, isBusy: false });
-      expect(ways[way].taken(ctx, session, ids)).toBe(false);
+      expect(ways[way].taken(context, session, ids)).toBe(false);
     });
 
     it('a failed write, "save" that fails again: stays with the unsaved notice', async () => {
-      const ctx = await setup({ autosave: true });
-      const { session, ids, storage } = ctx;
+      const context = await setup({ autosave: true });
+      const { session, ids, storage } = context;
 
       edit(session, 'Edited');
       storage.failOn('writeText', { match: () => true, times: Infinity });
@@ -2036,12 +2037,12 @@ describe('the question before the open schema is left', () => {
       await settleAll();
 
       expect(state(session).notice).toEqual({ kind: 'unsaved' });
-      expect(ways[way].taken(ctx, session, ids)).toBe(false);
+      expect(ways[way].taken(context, session, ids)).toBe(false);
     });
 
     it('a failed write, "discard": takes the way and writes nothing more, also at dispose', async () => {
-      const ctx = await setup({ autosave: true });
-      const { session, ids, storage, requestClose } = ctx;
+      const context = await setup({ autosave: true });
+      const { session, ids, storage, requestClose } = context;
 
       edit(session, 'Edited');
       storage.failOn('writeText', { match: () => true, times: 2 }); // the write of the autosave and the retry of the leave
@@ -2056,7 +2057,7 @@ describe('the question before the open schema is left', () => {
       await requestClose().result;
       await settleAll();
 
-      expect(ways[way].taken(ctx, session, ids)).toBe(true);
+      expect(ways[way].taken(context, session, ids)).toBe(true);
 
       if (way === 'leave') {
         expect(writes(storage)).toBe(before);
@@ -2718,7 +2719,7 @@ describe('an edit of the open schema while a new one is created (SSD-876)', () =
       edgeId: 'e1',
       contract: { id: 'c1', form: 'http', method: 'GET', path: '/x' } as never,
     });
-    const schemaRev = first.store.getState().schemaRevision;
+    const schemaRevision = first.store.getState().schemaRevision;
     const file = holdSchemaFile(storage);
     const creating = session.create('Gamma');
 
@@ -2732,7 +2733,7 @@ describe('an edit of the open schema while a new one is created (SSD-876)', () =
       value: 'Renamed',
     });
     // the name of a contract is in the contracts document only
-    expect(first.store.getState().schemaRevision).toBe(schemaRev);
+    expect(first.store.getState().schemaRevision).toBe(schemaRevision);
     file.release();
 
     expect(await creating).toEqual({ ok: true });
@@ -2945,8 +2946,8 @@ describe('the first schema is held by a name field or a question (SSD-870)', () 
 describe('the unsaved notice once nothing is unsaved', () => {
   /** An edit, the way out with "save", and the write refused: the notice is shown. */
   async function refused(open: 0 | 1 = 0) {
-    const ctx = await setup();
-    const { storage, session, ids } = ctx;
+    const context = await setup();
+    const { storage, session, ids } = context;
 
     if (open === 1) {
       session.select(ids[1]!);
@@ -2961,7 +2962,7 @@ describe('the unsaved notice once nothing is unsaved', () => {
     await settleAll();
     expect(state(session).notice).toEqual({ kind: 'unsaved' });
 
-    return { ...ctx, repair: () => fail.mockRestore() };
+    return { ...context, repair: () => fail.mockRestore() };
   }
 
   it('a save by the button takes it down, a later edit does not bring it back', async () => {

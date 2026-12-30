@@ -8,27 +8,30 @@ afterEach(cleanup);
 
 /** SSD-815: the captions of the contracts view say what the requirements say. */
 describe('подписи вида контрактов (SSD-815)', () => {
-  it.each(['en', 'ru', 'uk'] as const)('%s: операции Data написаны как в файле', async (lang) => {
-    const user = userEvent.setup();
-    const store = newStore(
-      [createNode('s', 'service'), createNode('d', 'database')],
-      [createEdge({ id: 'e1', type: 'data', from: 's', to: 'd' })],
-      { e1: [{ id: 'd1', form: 'data', operation: 'read', object: 'orders' } as Contract] },
-    );
+  it.each(['en', 'ru', 'uk'] as const)(
+    '%s: операции Data написаны как в файле',
+    async (language) => {
+      const user = userEvent.setup();
+      const store = newStore(
+        [createNode('s', 'service'), createNode('d', 'database')],
+        [createEdge({ id: 'e1', type: 'data', from: 's', to: 'd' })],
+        { e1: [{ id: 'd1', form: 'data', operation: 'read', object: 'orders' } as Contract] },
+      );
 
-    mount(store, { kind: 'edge', edgeId: 'e1' }, { lang });
-    await user.click(rowButton((await screen.findAllByTestId('contract-row'))[0]!));
-    await user.click(
-      await screen.findByRole('button', { name: /^(Edit|Изменить|Редактировать|Змінити)$/ }),
-    );
-    const radios = screen.getAllByRole('radio');
-    const values = ['read', 'create', 'update', 'upsert', 'delete'];
+      mount(store, { kind: 'edge', edgeId: 'e1' }, { language });
+      await user.click(rowButton((await screen.findAllByTestId('contract-row'))[0]!));
+      await user.click(
+        await screen.findByRole('button', { name: /^(Edit|Изменить|Редактировать|Змінити)$/ }),
+      );
+      const radios = screen.getAllByRole('radio');
+      const values = ['read', 'create', 'update', 'upsert', 'delete'];
 
-    expect(radios.map((radio) => radio.textContent)).toEqual(values);
-    expect(radios.map((radio) => radio.getAttribute('aria-label') ?? radio.textContent)).toEqual(
-      values,
-    );
-  });
+      expect(radios.map((radio) => radio.textContent)).toEqual(values);
+      expect(radios.map((radio) => radio.getAttribute('aria-label') ?? radio.textContent)).toEqual(
+        values,
+      );
+    },
+  );
 
   it.each([
     ['websocket', 'A ↔ B · WebSocket'],
@@ -73,7 +76,7 @@ describe('подписи вида контрактов (SSD-815)', () => {
       { e1: [message('m1', 'a')], e2: [message('m2', 'b')] },
     );
 
-    mount(store, { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] }, { lang: 'ru' });
+    mount(store, { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] }, { language: 'ru' });
     const note = await screen.findByTestId('contracts-chain-conflicts');
 
     expect(

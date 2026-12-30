@@ -129,8 +129,8 @@ describe('ContractsEntry', () => {
 
   it.each(['ru', 'uk'] as const)(
     '%s: the name has no raw key and carries the number',
-    async (lang) => {
-      await setLanguage(lang);
+    async (language) => {
+      await setLanguage(language);
       render(<ContractsEntry entry={edge(4)} onOpen={vi.fn()} />);
       const name = screen.getByTestId('contracts-entry').getAttribute('aria-label') ?? '';
 

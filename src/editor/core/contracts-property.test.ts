@@ -12,16 +12,16 @@ import {
   contractsSchema,
   createField,
   http,
-  msg,
+  messageContract,
   readyDoc,
   readyStore,
 } from './test-support';
 
 // The generators are seeded, so a failure repeats: the message names the seed and the step.
 
-type Rand = () => number;
+type Random = () => number;
 
-function rng(seed: number): Rand {
+function seededRandom(seed: number): Random {
   let state = seed >>> 0;
 
   return () => {
@@ -35,15 +35,15 @@ function rng(seed: number): Rand {
   };
 }
 
-function int(random: Rand, limit: number) {
+function nextInteger(random: Random, limit: number) {
   return Math.floor(random() * limit);
 }
 
-function pick<Item>(random: Rand, xs: readonly Item[]): Item {
-  return xs[int(random, xs.length)]!;
+function pick<Item>(random: Random, xs: readonly Item[]): Item {
+  return xs[nextInteger(random, xs.length)]!;
 }
 
-function chance(random: Rand, probability: number) {
+function chance(random: Random, probability: number) {
   return random() < probability;
 }
 
@@ -65,7 +65,7 @@ function recordsOf(doc: ContractsFile, edgeId: string): Records {
 }
 
 function randomContractCommand(
-  random: Rand,
+  random: Random,
   schema: SchemaFile,
   doc: ContractsFile,
   id: () => string,
@@ -84,7 +84,7 @@ function randomContractCommand(
   const newContract = () =>
     edge.type === 'http'
       ? http(id(), { title: pick(random, ['List', 'Get', 'Put']) })
-      : msg({
+      : messageContract({
           id: id(),
           name: pick(random, NAMES),
           direction: pick(random, ['forward', 'backward']),
@@ -94,15 +94,16 @@ function randomContractCommand(
             payload: [createField(id())],
           },
         });
-  const kind = int(random, 11);
+  const kind = nextInteger(random, 11);
 
   if (target === null || kind === 0) {
     return { type: 'addContract', edgeId, contract: newContract() } satisfies EditorCommand;
   }
 
-  const { edgeId: te, contractId: tc } = target;
-  const payload = (recordsOf(doc, te).find((contract) => contract['id'] === tc)?.['payload'] ??
-    []) as Records;
+  const { edgeId: targetEdgeId, contractId: targetContractId } = target;
+  const payload = (recordsOf(doc, targetEdgeId).find(
+    (contract) => contract['id'] === targetContractId,
+  )?.['payload'] ?? []) as Records;
 
   switch (kind) {
     case 1:
@@ -110,18 +111,22 @@ function randomContractCommand(
     case 3:
       return {
         type: 'setContractValue',
-        edgeId: te,
-        contractId: tc,
+        edgeId: targetEdgeId,
+        contractId: targetContractId,
         path: [pick(random, ['title', 'description', 'name', 'channel'])],
         value: pick(random, ['', 'x', 'y', 'Created', 'Paid', 'orders']),
       } satisfies EditorCommand;
     case 4:
-      return { type: 'removeContract', edgeId: te, contractId: tc } satisfies EditorCommand;
+      return {
+        type: 'removeContract',
+        edgeId: targetEdgeId,
+        contractId: targetContractId,
+      } satisfies EditorCommand;
     case 5:
       return {
         type: 'duplicateContract',
-        edgeId: te,
-        contractId: tc,
+        edgeId: targetEdgeId,
+        contractId: targetContractId,
         newId: id(),
         titleSuffix: '(copy)',
         queueNameSuffix: 'Copy',
@@ -129,15 +134,15 @@ function randomContractCommand(
     case 6:
       return {
         type: 'moveContract',
-        edgeId: te,
-        contractId: tc,
-        to: int(random, recordsOf(doc, te).length + 1),
+        edgeId: targetEdgeId,
+        contractId: targetContractId,
+        to: nextInteger(random, recordsOf(doc, targetEdgeId).length + 1),
       } satisfies EditorCommand;
     case 7:
       return {
         type: 'addContractPart',
-        edgeId: te,
-        contractId: tc,
+        edgeId: targetEdgeId,
+        contractId: targetContractId,
         path: ['payload'],
         part: createField(id()),
       } satisfies EditorCommand;
@@ -146,8 +151,8 @@ function randomContractCommand(
 
       return {
         type: 'removeContractPart',
-        edgeId: te,
-        contractId: tc,
+        edgeId: targetEdgeId,
+        contractId: targetContractId,
         path: ['payload'],
         partId: part === null ? 'none' : String(part['id']),
       } satisfies EditorCommand;
@@ -158,17 +163,21 @@ function randomContractCommand(
 
       return {
         type: 'moveContractPart',
-        edgeId: te,
-        contractId: tc,
+        edgeId: targetEdgeId,
+        contractId: targetContractId,
         path: ['payload'],
         partId: part === null ? 'none' : String(part['id']),
-        to: int(random, payload.length + 1),
+        to: nextInteger(random, payload.length + 1),
       } satisfies EditorCommand;
     }
 
     default:
       return chance(random, 0.5)
-        ? ({ type: 'joinQueueMessage', edgeId: te, contractId: tc } satisfies EditorCommand)
+        ? ({
+            type: 'joinQueueMessage',
+            edgeId: targetEdgeId,
+            contractId: targetContractId,
+          } satisfies EditorCommand)
         : ({
             type: 'attachQueueMessage',
             edgeId: pick(random, edgeIds),
@@ -179,14 +188,16 @@ function randomContractCommand(
   }
 }
 
-function randomSchemaCommand(random: Rand, schema: SchemaFile, id: () => string): EditorCommand {
+function randomSchemaCommand(random: Random, schema: SchemaFile, id: () => string): EditorCommand {
   const nodeIds = schema.nodes.map((node) => node.id);
 
-  switch (int(random, 5)) {
+  switch (nextInteger(random, 5)) {
     case 0:
       return {
         type: 'moveNodes',
-        moves: [{ id: pick(random, nodeIds), x: int(random, 99), y: int(random, 99) }],
+        moves: [
+          { id: pick(random, nodeIds), x: nextInteger(random, 99), y: nextInteger(random, 99) },
+        ],
       };
     case 1:
       return { type: 'renameSchema', name: `N${id()}` };
@@ -258,7 +269,7 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
   });
 
   function runSequence(seed: number) {
-    const random = rng(seed);
+    const random = seededRandom(seed);
     const where = (step: number) => `seed ${seed}, step ${step}`;
     let counter = 0;
     const id = () => `g${counter++}`;
@@ -311,7 +322,7 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
       coverage.steps += 1;
       clock.advance(2 * MERGE_WINDOW_MS); // no merging: one command is one state of the model
       const state = store.getState();
-      const op = int(random, 100);
+      const op = nextInteger(random, 100);
       const note = where(step);
 
       if (op < 32) {
@@ -382,7 +393,7 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
         }
       } else if (op < 82) {
         if (token !== null && state.contracts.kind === 'loading') {
-          const outcome = int(random, 10);
+          const outcome = nextInteger(random, 10);
           const hasIndex = state.schema.edges.some((schemaEdge) => contractCount(schemaEdge) > 0);
 
           if (outcome < 6) {
@@ -541,17 +552,17 @@ describe('С-11: any command of the schema leaves the contracts the same object'
     let checked = 0;
 
     for (let seed = 1; seed <= 300; seed += 1) {
-      const random = rng(seed * 7919);
+      const random = seededRandom(seed * 7919);
       let counter = 0;
       const id = () => `s${counter++}`;
-      const { store, c } = readyStore();
+      const { store, clock } = readyStore();
       const phase = store.getState().contracts;
       const doc = readyDoc(store);
 
       for (let step = 0; step < 25; step += 1) {
-        c.advance(2 * MERGE_WINDOW_MS);
+        clock.advance(2 * MERGE_WINDOW_MS);
         const state = store.getState();
-        const op = int(random, 10);
+        const op = nextInteger(random, 10);
 
         if (op < 6) {
           state.dispatch(randomSchemaCommand(random, state.schema, id));
@@ -575,7 +586,7 @@ describe('С-11: any command of the schema leaves the contracts the same object'
 
   it('the same holds with the document not loaded, and the edge that came back by an undo has its index', () => {
     for (let seed = 1; seed <= 100; seed += 1) {
-      const random = rng(seed * 104729);
+      const random = seededRandom(seed * 104729);
       let counter = 0;
       const id = () => `u${counter++}`;
       const store = createEditorStore(contractsSchema(), { now: createClock().now });
@@ -583,7 +594,7 @@ describe('С-11: any command of the schema leaves the contracts the same object'
 
       for (let step = 0; step < 20; step += 1) {
         const state = store.getState();
-        const op = int(random, 10);
+        const op = nextInteger(random, 10);
 
         if (op < 6) {
           state.dispatch(randomSchemaCommand(random, state.schema, id));

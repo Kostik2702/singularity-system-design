@@ -16,21 +16,27 @@ import { bytes, flags, half, ok, settle, until, createWorld, type World } from '
 const PLAIN = ['toString', 'valueOf', 'hasOwnProperty', '__defineGetter__'];
 const RESERVED = ['__proto__', 'constructor', 'prototype'];
 
-/** Edge `src` (default `in`) becomes `edge`; with `node` also the queue node `orders` becomes `node` (and the channel of C). */
-function createRenaming(edge: string, node?: string, src = 'in') {
+/**
+ * Edge `source` (default `in`) becomes `edge`; with `node` also the queue node `orders` becomes `node` (and the channel
+ * of C).
+ */
+function createRenaming(edge: string, node?: string, source = 'in') {
   return {
     schema: (schema: SchemaFile): SchemaFile => {
       const renamedNode = (key: string) => (node && key === 'orders' ? node : key);
-      const edgeName = (key: string) => (key === src ? edge : key);
+      const edgeName = (key: string) => (key === source ? edge : key);
 
       return {
         ...schema,
-        nodes: schema.nodes.map((x) => ({ ...x, id: renamedNode(x.id) })),
-        edges: schema.edges.map((x) => ({
-          ...x,
-          id: edgeName(x.id),
-          from: { ...x.from, node: renamedNode(x.from.node) },
-          to: { ...x.to, node: renamedNode(x.to.node) },
+        nodes: schema.nodes.map((schemaNode) => ({
+          ...schemaNode,
+          id: renamedNode(schemaNode.id),
+        })),
+        edges: schema.edges.map((schemaEdge) => ({
+          ...schemaEdge,
+          id: edgeName(schemaEdge.id),
+          from: { ...schemaEdge.from, node: renamedNode(schemaEdge.from.node) },
+          to: { ...schemaEdge.to, node: renamedNode(schemaEdge.to.node) },
         })),
         layout: {
           ...schema.layout,
@@ -50,8 +56,8 @@ function createRenaming(edge: string, node?: string, src = 'in') {
       ...doc,
       edges: Object.fromEntries(
         Object.entries(doc.edges).map(([edgeId, contracts]) => [
-          edgeId === src ? edge : edgeId,
-          edgeId === src && node
+          edgeId === source ? edge : edgeId,
+          edgeId === source && node
             ? contracts.map(
                 (contract) => ({ ...(contract as object), channel: node }) as typeof contract,
               )
@@ -72,8 +78,8 @@ function protoIntact() {
 }
 
 async function disk(world: World, edge: string, node = 'orders') {
-  const schema = JSON.parse(await fs.readFile(world.sAbs, 'utf8')) as SchemaFile;
-  const doc = JSON.parse(await fs.readFile(world.cAbs, 'utf8')) as ContractsFile;
+  const schema = JSON.parse(await fs.readFile(world.schemaAbsolutePath, 'utf8')) as SchemaFile;
+  const doc = JSON.parse(await fs.readFile(world.contractsAbsolutePath, 'utf8')) as ContractsFile;
 
   expect(Object.hasOwn(doc.edges, edge)).toBe(true);
   const from = schema.edges.find((schemaEdge) => schemaEdge.id === edge)!.from.node;
@@ -140,22 +146,22 @@ describe('№5: link ids named like Object.prototype members (not reserved) surv
         dir: 'backward',
         agree: true,
       });
-      const re = await reopen(world);
-      const st = re.store.getState();
+      const pattern = await reopen(world);
+      const state = pattern.store.getState();
 
-      expect(st.schema.edges.find((schemaEdge) => schemaEdge.id === edge)!.from.node).toBe(
+      expect(state.schema.edges.find((schemaEdge) => schemaEdge.id === edge)!.from.node).toBe(
         'billing',
       );
-      expect(st.contracts.kind).toBe('ready');
+      expect(state.contracts.kind).toBe('ready');
 
-      if (st.contracts.kind === 'ready') {
-        expect(Object.hasOwn(st.contracts.doc.edges, edge)).toBe(true);
-        expect((st.contracts.doc.edges[edge]![0] as { direction: string }).direction).toBe(
+      if (state.contracts.kind === 'ready') {
+        expect(Object.hasOwn(state.contracts.doc.edges, edge)).toBe(true);
+        expect((state.contracts.doc.edges[edge]![0] as { direction: string }).direction).toBe(
           'backward',
         );
         // Neighbours of the same file keep their contracts.
-        expect(st.contracts.doc.edges.out).toHaveLength(1);
-        expect(st.contracts.doc.edges.web).toHaveLength(2);
+        expect(state.contracts.doc.edges.out).toHaveLength(1);
+        expect(state.contracts.doc.edges.web).toHaveLength(2);
       }
 
       protoIntact();
@@ -165,7 +171,7 @@ describe('№5: link ids named like Object.prototype members (not reserved) surv
       const world = await createWorld({ schema: renamed.schema, doc: renamed.doc });
 
       expect(reverseId(world, edge)).toEqual({ ok: true });
-      world.a.failWrite = (path) => path === world.sAbs;
+      world.adapter.failWrite = (path) => path === world.schemaAbsolutePath;
       await save(world);
       expect(half(world)).toBe(true);
       expect(await disk(world, edge, nodeId)).toEqual({
@@ -173,7 +179,7 @@ describe('№5: link ids named like Object.prototype members (not reserved) surv
         dir: 'backward',
         agree: false,
       });
-      world.a.failWrite = null;
+      world.adapter.failWrite = null;
       await save(world);
       expect(half(world)).toBe(false);
       expect(flags(world).hasUnsavedLink).toBe(false);
@@ -191,17 +197,21 @@ describe('№5: link ids named like Object.prototype members (not reserved) surv
     it(`edge ${id} WITHOUT contracts and layout: reversed, saved, reopened; no key appears in C or in the layout, prototype clean`, async () => {
       const renamed = createRenaming(id, undefined, 'plain');
       const world = await createWorld({ schema: renamed.schema, doc: renamed.doc });
-      const c0 = JSON.parse(await fs.readFile(world.cAbs, 'utf8')) as ContractsFile;
+      const contractsBefore = JSON.parse(
+        await fs.readFile(world.contractsAbsolutePath, 'utf8'),
+      ) as ContractsFile;
 
-      expect(Object.hasOwn(c0.edges, id)).toBe(false);
+      expect(Object.hasOwn(contractsBefore.edges, id)).toBe(false);
       expect(reverseId(world, id)).toEqual({ ok: true });
       await save(world);
       expect(flags(world)).toMatchObject({
         hasUnsavedLink: false,
         hasHalfSavedLink: false,
       });
-      const schema = JSON.parse(await fs.readFile(world.sAbs, 'utf8')) as SchemaFile;
-      const doc = JSON.parse(await fs.readFile(world.cAbs, 'utf8')) as ContractsFile;
+      const schema = JSON.parse(await fs.readFile(world.schemaAbsolutePath, 'utf8')) as SchemaFile;
+      const doc = JSON.parse(
+        await fs.readFile(world.contractsAbsolutePath, 'utf8'),
+      ) as ContractsFile;
 
       expect(schema.edges.find((schemaEdge) => schemaEdge.id === id)).toMatchObject({
         from: { node: 'billing' },
@@ -209,11 +219,11 @@ describe('№5: link ids named like Object.prototype members (not reserved) surv
       });
       expect(Object.hasOwn(doc.edges, id)).toBe(false);
       expect(Object.hasOwn(schema.layout.edges, id)).toBe(false);
-      expect(Object.keys(doc.edges).sort()).toEqual(Object.keys(c0.edges).sort());
-      const re = await reopen(world);
+      expect(Object.keys(doc.edges).sort()).toEqual(Object.keys(contractsBefore.edges).sort());
+      const pattern = await reopen(world);
 
       expect(
-        re.store.getState().schema.edges.find((schemaEdge) => schemaEdge.id === id)!.from.node,
+        pattern.store.getState().schema.edges.find((schemaEdge) => schemaEdge.id === id)!.from.node,
       ).toBe('billing');
       protoIntact();
     });
@@ -224,7 +234,7 @@ describe('№5: link ids named like Object.prototype members (not reserved) surv
 
     expect(reverseId(world, 'in')).toEqual({ ok: true });
     await save(world);
-    const doc = JSON.parse(await fs.readFile(world.cAbs, 'utf8')) as ContractsFile;
+    const doc = JSON.parse(await fs.readFile(world.contractsAbsolutePath, 'utf8')) as ContractsFile;
 
     expect((doc.edges.in![0] as { direction: string }).direction).toBe('backward');
   });
@@ -234,14 +244,14 @@ describe('№5: reserved ids are refused — a command with one changes nothing,
   for (const id of RESERVED) {
     it(`reverseEdge "${id}" on an open session: refused, S and C bytes and flags unchanged, prototype clean`, async () => {
       const world = await createWorld();
-      const b0 = await bytes(world);
+      const bytesBefore = await bytes(world);
       const f0 = flags(world);
-      const res = reverseId(world, id);
+      const result = reverseId(world, id);
 
-      expect(res.ok).toBe(false);
+      expect(result.ok).toBe(false);
       expect(flags(world)).toEqual(f0);
       await save(world);
-      expect(await bytes(world)).toEqual(b0);
+      expect(await bytes(world)).toEqual(bytesBefore);
       protoIntact();
     });
   }
@@ -265,28 +275,28 @@ describe('№5: reserved ids are refused — a command with one changes nothing,
 
   it('control: the same overwrite with an ordinary id opens (the refusal below is the id, not the overwrite)', async () => {
     const world = await createWorld({ enter: false });
-    const text = (await fs.readFile(world.sAbs, 'utf8')).replace('"in"', '"in_x"');
+    const text = (await fs.readFile(world.schemaAbsolutePath, 'utf8')).replace('"in"', '"in_x"');
 
-    expect(text).not.toBe(await fs.readFile(world.sAbs, 'utf8'));
-    await fs.writeFile(world.sAbs, text);
+    expect(text).not.toBe(await fs.readFile(world.schemaAbsolutePath, 'utf8'));
+    await fs.writeFile(world.schemaAbsolutePath, text);
     expect((await openOver(world)).session?.schemaId).toBe(world.id);
   });
 
   for (const id of RESERVED) {
     it(`a schema file with an edge "${id}" is refused on open (no session, a notice), and the file stays byte for byte`, async () => {
       const world = await createWorld({ enter: false });
-      const raw = await fs.readFile(world.sAbs, 'utf8');
+      const raw = await fs.readFile(world.schemaAbsolutePath, 'utf8');
       const bad = raw.replace('"in"', JSON.stringify(id));
 
       expect(bad).not.toBe(raw);
-      await fs.writeFile(world.sAbs, bad);
-      const c0 = await fs.readFile(world.cAbs, 'utf8');
-      const st = await openOver(world);
+      await fs.writeFile(world.schemaAbsolutePath, bad);
+      const contractsBefore = await fs.readFile(world.contractsAbsolutePath, 'utf8');
+      const state = await openOver(world);
 
-      expect(st.session).toBeNull();
-      expect(st.notice).not.toBeNull();
-      expect(await fs.readFile(world.sAbs, 'utf8')).toBe(bad);
-      expect(await fs.readFile(world.cAbs, 'utf8')).toBe(c0);
+      expect(state.session).toBeNull();
+      expect(state.notice).not.toBeNull();
+      expect(await fs.readFile(world.schemaAbsolutePath, 'utf8')).toBe(bad);
+      expect(await fs.readFile(world.contractsAbsolutePath, 'utf8')).toBe(contractsBefore);
       protoIntact();
     });
   }

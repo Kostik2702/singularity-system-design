@@ -31,9 +31,9 @@ describe('the order of what is confirmed', () => {
     const note = (what: string, action: Promise<unknown>) =>
       action.then((result) => (order.push(what), result));
     const all = [
-      note('B1', world.session.rename(world.b.id, 'B1')),
+      note('B1', world.session.rename(world.entryB.id, 'B1')),
       note('A1', world.session.rename(A.id, 'A1')),
-      note('B gone', world.session.remove(world.b.id)),
+      note('B gone', world.session.remove(world.entryB.id)),
       note('A2', world.session.rename(A.id, 'A2')),
     ];
 
@@ -60,10 +60,10 @@ describe('the order of what is confirmed', () => {
   it('the middle one of three fails: the others are done, its message stays, the way out does not go', async () => {
     const world = await createWorld();
     const { gate } = await creating(world);
-    const middle = world.stop('writeText', world.b.file);
+    const middle = world.stop('writeText', world.entryB.file);
     const results = [
       world.session.rename(A.id, 'A1'),
-      world.session.rename(world.b.id, 'B1'),
+      world.session.rename(world.entryB.id, 'B1'),
       world.session.rename(A.id, 'A2'),
     ];
 
@@ -103,17 +103,17 @@ describe('the order of what is confirmed', () => {
   it('a deletion confirmed twice, and a renaming of what is deleted: one silent, one told', async () => {
     const world = await createWorld();
     const { gate } = await creating(world);
-    const twice = [world.session.remove(world.b.id), world.session.remove(world.b.id)];
+    const twice = [world.session.remove(world.entryB.id), world.session.remove(world.entryB.id)];
 
     gate.release();
     expect(await Promise.all(twice)).toEqual([done, done]);
     expect([
       world.now().notice,
-      world.calls().filter((call) => call === `remove ${world.b.file}`),
-    ]).toEqual([null, [`remove ${world.b.file}`]]);
-    expect(await world.session.remove(world.b.id)).toEqual(done);
+      world.calls().filter((call) => call === `remove ${world.entryB.file}`),
+    ]).toEqual([null, [`remove ${world.entryB.file}`]]);
+    expect(await world.session.remove(world.entryB.id)).toEqual(done);
     expect(world.now().notice).toBeNull();
-    expect((await world.session.rename(world.b.id, 'B1')).ok).toBe(false);
+    expect((await world.session.rename(world.entryB.id, 'B1')).ok).toBe(false);
     expect(world.now().notice?.kind).toBe('rename');
   });
 
@@ -125,10 +125,10 @@ describe('the order of what is confirmed', () => {
       `${world.now().project.dir}/project.json`,
       JSON.stringify({
         ...project,
-        schemas: project.schemas.filter((entry) => entry.id !== world.b.id),
+        schemas: project.schemas.filter((entry) => entry.id !== world.entryB.id),
       }),
     );
-    expect(await world.session.remove(world.b.id)).toEqual(done);
+    expect(await world.session.remove(world.entryB.id)).toEqual(done);
     expect(world.calls()).toContain('readText project.json');
     expect(world.names()).toEqual(['X', 'Y']);
   });
@@ -138,8 +138,8 @@ describe('G-32 the creation is over, the queue is not', () => {
   /** B is being deleted, Z is in the list. */
   async function deleting(world: World) {
     const { created, gate } = await creating(world);
-    const removed = world.session.remove(world.b.id);
-    const second = world.stop('remove', world.b.file);
+    const removed = world.session.remove(world.entryB.id);
+    const second = world.stop('remove', world.entryB.file);
 
     gate.release();
     expect(await created).toEqual(done);
@@ -185,8 +185,8 @@ describe('G-32 the creation is over, the queue is not', () => {
 
       world.session.addLater!({ type: 'queue' });
       const queued = [
-        world.session.rename(world.b.id, 'B1'),
-        world.session.rename(world.b.id, 'B2'),
+        world.session.rename(world.entryB.id, 'B1'),
+        world.session.rename(world.entryB.id, 'B2'),
       ];
       const asked: Promise<{ ok: boolean }>[] = [];
       let free = 0;
@@ -269,12 +269,12 @@ describe('S-9 the window is closed', () => {
 
     world.session.holdOpen!();
     void world.session.rename(A.id, 'A1');
-    void world.session.remove(world.b.id);
+    void world.session.remove(world.entryB.id);
     const closing = world.close();
 
     await calm();
     expect(closing.done()).toBe(false);
-    const last = world.stop('remove', world.b.file);
+    const last = world.stop('remove', world.entryB.file);
 
     gate.release();
     await arrive(last, 'the removal of B');
@@ -291,8 +291,8 @@ describe('S-9 the window is closed', () => {
     const world = await createWorld();
     const { gate } = await creating(world);
 
-    void world.session.remove(world.b.id);
-    const second = world.stop('remove', world.b.file);
+    void world.session.remove(world.entryB.id);
+    const second = world.stop('remove', world.entryB.file);
 
     gate.release();
     await arrive(second, 'the removal of B');
@@ -362,13 +362,13 @@ describe('NFR-1 the journal of the storage; taken by this very file on b91385b',
     'a creation': [(world) => world.session.create('Zulu'), () => CREATE],
     'a renaming': [(world) => world.session.rename(A.id, 'A1'), () => renameLog(A.file)],
     'a deletion of another': [
-      (world) => world.session.remove(world.b.id),
+      (world) => world.session.remove(world.entryB.id),
       (world) => [
         'readText project.json',
         'writeText project.json',
-        `readBytes ${world.b.file}`,
-        `readBytes ${world.b.file.replace('.json', '.contracts.json')}`,
-        `remove ${world.b.file}`,
+        `readBytes ${world.entryB.file}`,
+        `readBytes ${world.entryB.file.replace('.json', '.contracts.json')}`,
+        `remove ${world.entryB.file}`,
       ],
     ],
     'a creation, then the way to A': [

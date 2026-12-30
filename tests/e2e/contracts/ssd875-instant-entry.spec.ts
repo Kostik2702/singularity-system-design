@@ -3,7 +3,7 @@
 // MessageChannel, отправленное перехватом click, обрабатывается раньше всего, что приложение отложило из обработчика.
 import { expect, test, type Page } from '@playwright/test';
 import { blockOf, box, editor, rows, saved } from '@tests/fixtures/contracts/two-files';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import { startLog, takeLog } from './support/nfr';
 import {
   AUTH_WORLD,
@@ -24,7 +24,7 @@ function row(page: Page, id: string, edge = EDGE) {
 }
 
 function getEntry(page: Page) {
-  return tid(page, 'contracts-entry');
+  return byTestId(page, 'contracts-entry');
 }
 
 function back(page: Page) {
@@ -81,13 +81,14 @@ async function instantClick(page: Page): Promise<void> {
 
 async function toSheet(page: Page): Promise<void> {
   await back(page).click();
-  await expect(tid(page, 'contracts-view')).toHaveCount(0);
+  await expect(byTestId(page, 'contracts-view')).toHaveCount(0);
   await expect(getEntry(page)).toBeFocused();
 }
 
-async function reads(page: Page, cPath: string) {
-  return (await takeLog(page)).filter((entry) => entry.op === 'readText' && entry.path === cPath)
-    .length;
+async function reads(page: Page, contractsPath: string) {
+  return (await takeLog(page)).filter(
+    (entry) => entry.op === 'readText' && entry.path === contractsPath,
+  ).length;
 }
 
 /** Правка контракта, после которой документ удержан шагом истории. */
@@ -126,7 +127,7 @@ for (const document of ['удержан правкой', 'надо прочит�
   test(`S-1 повторный вход, связь, документ ${document}: вид в самом нажатии, фокус и объявление прежние`, async ({
     page,
   }) => {
-    const { cPath } = await openAuth(page);
+    const { contractsPath } = await openAuth(page);
 
     await getEntry(page).click();
     await expect(row(page, 'c1')).toBeFocused();
@@ -148,7 +149,7 @@ for (const document of ['удержан правкой', 'надо прочит�
     await instantClick(page);
     await expect(row(page, 'c1')).toBeFocused();
     await expect(status(page)).toHaveText(first);
-    expect(await reads(page, cPath)).toBe(document === 'удержан правкой' ? 0 : 1);
+    expect(await reads(page, contractsPath)).toBe(document === 'удержан правкой' ? 0 : 1);
   });
 }
 
@@ -172,7 +173,7 @@ test('S-1 повторный вход в цепочку e_oq и e_qb, докум
 
   await chain();
   await getEntry(page).click();
-  await expect(tid(page, 'contracts-sides')).toBeVisible();
+  await expect(byTestId(page, 'contracts-sides')).toBeVisible();
   await expect(rows(page).first().locator('[data-row-key]')).toBeFocused();
   const count = await rows(page).count();
   const first = await announced(page);
@@ -193,20 +194,20 @@ async function otherSchema(page: Page, where: 'схема' | 'проект'): Pr
   };
 
   if (where === 'схема') {
-    await tid(page, 'create-schema').click();
-    await expect(tid(page, 'schema-name-editor')).toBeVisible();
+    await byTestId(page, 'create-schema').click();
+    await expect(byTestId(page, 'schema-name-editor')).toBeVisible();
     await page.keyboard.press('Enter');
   } else {
-    await tid(page, 'btn-back').click();
-    await tid(page, 'create-project').click();
+    await byTestId(page, 'btn-back').click();
+    await byTestId(page, 'create-project').click();
     await page.getByRole('dialog').locator('input').fill('Beta');
     await page.keyboard.press('Enter');
-    await tid(page, 'create-first-schema').click();
+    await byTestId(page, 'create-first-schema').click();
   }
 
-  await expect(tid(page, 'canvas-node')).toHaveCount(0);
-  await expect(tid(page, 'title-block')).toBeVisible();
-  const cPath = await page.evaluate(
+  await expect(byTestId(page, 'canvas-node')).toHaveCount(0);
+  await expect(byTestId(page, 'title-block')).toBeVisible();
+  const contractsFilePath = await page.evaluate(
     async ([body, contracts]) => {
       const snap = JSON.parse(window.sessionStorage.getItem('ssd.web-storage.v1')!) as {
         nodes: { path: string; data?: string }[];
@@ -246,17 +247,17 @@ async function otherSchema(page: Page, where: 'схема' | 'проект'): Pr
   );
 
   if (where === 'схема') {
-    await tid(page, 'schema-item').first().click();
-    await expect(tid(page, 'canvas-node')).toHaveCount(3);
-    await tid(page, 'schema-item').nth(1).click();
+    await byTestId(page, 'schema-item').first().click();
+    await expect(byTestId(page, 'canvas-node')).toHaveCount(3);
+    await byTestId(page, 'schema-item').nth(1).click();
   } else {
-    await tid(page, 'btn-back').click();
-    await tid(page, 'project-row').filter({ hasText: 'Beta' }).click();
+    await byTestId(page, 'btn-back').click();
+    await byTestId(page, 'project-row').filter({ hasText: 'Beta' }).click();
   }
 
-  await expect(tid(page, 'canvas-node')).toHaveCount(3);
+  await expect(byTestId(page, 'canvas-node')).toHaveCount(3);
 
-  return cPath;
+  return contractsFilePath;
 }
 
 for (const where of ['схема', 'проект'] as const) {
@@ -265,14 +266,14 @@ for (const where of ['схема', 'проект'] as const) {
   }) => {
     await openAuth(page);
     await enterAndReturn(page);
-    const cPath = await otherSchema(page, where);
+    const contractsPath = await otherSchema(page, where);
 
     await selectEdge(page, 'Web App', 'Auth Service');
     await takeLog(page);
     await instantClick(page);
     await expect(row(page, 'c1')).toBeFocused();
     await expect(rows(page)).toHaveCount(1);
-    expect(await reads(page, cPath)).toBe(1);
+    expect(await reads(page, contractsPath)).toBe(1);
   });
 }
 
@@ -297,25 +298,25 @@ for (const loaded of [false, true]) {
   test(`S-5 два нажатия подряд, код ${loaded ? 'загружен' : 'ещё не загружен'}: один вход`, async ({
     page,
   }) => {
-    const { cPath } = await openAuth(page);
+    const { contractsPath } = await openAuth(page);
 
     if (loaded) {
       await enterAndReturn(page);
     }
 
     await takeLog(page);
-    await getEntry(page).evaluate((el) => {
-      (el as HTMLElement).click();
-      (el as HTMLElement).click();
+    await getEntry(page).evaluate((element) => {
+      (element as HTMLElement).click();
+      (element as HTMLElement).click();
     });
     await expect(row(page, 'c1')).toBeFocused();
-    await expect(tid(page, 'contracts-view')).toHaveCount(1);
-    expect(await reads(page, cPath)).toBe(1);
+    await expect(byTestId(page, 'contracts-view')).toHaveCount(1);
+    expect(await reads(page, contractsPath)).toBe(1);
     await toSheet(page);
     await page.evaluate(
       () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 200))),
     );
-    await expect(tid(page, 'contracts-view')).toHaveCount(0);
+    await expect(byTestId(page, 'contracts-view')).toHaveCount(0);
   });
 }
 
@@ -346,7 +347,7 @@ for (const count of [2, 0] as const) {
     }
 
     await page.keyboard.up('Enter');
-    await expect(tid(page, 'contracts-view')).toHaveAttribute('data-level', 'list');
+    await expect(byTestId(page, 'contracts-view')).toHaveAttribute('data-level', 'list');
     await expect(rows(page)).toHaveCount(count);
     await expect(first).toBeFocused();
     await expect(page.locator('[data-testid=btn-undo]:visible')).toBeDisabled();
@@ -354,17 +355,17 @@ for (const count of [2, 0] as const) {
 }
 
 test('S-7 документ отпущен: повторный вход читает файл один раз', async ({ page }) => {
-  const { cPath } = await openAuth(page);
+  const { contractsPath } = await openAuth(page);
 
   await enterAndReturn(page);
   await takeLog(page);
   await getEntry(page).click();
   await expect(row(page, 'c1')).toBeFocused();
-  expect(await reads(page, cPath)).toBe(1);
+  expect(await reads(page, contractsPath)).toBe(1);
 });
 
 test('S-7 удержан шагом истории: файл не читается, правка на месте', async ({ page }) => {
-  const { cPath } = await openAuth(page);
+  const { contractsPath } = await openAuth(page);
 
   await getEntry(page).click();
   await editDetail(page, 'c2');
@@ -372,13 +373,13 @@ test('S-7 удержан шагом истории: файл не читаетс
   await takeLog(page);
   await getEntry(page).click();
   await expect(row(page, 'c2')).toContainText('/held');
-  expect(await reads(page, cPath)).toBe(0);
+  expect(await reads(page, contractsPath)).toBe(0);
 });
 
 test('S-7 правка отменена, запись ещё идёт: не читается, документ не отпущен из-под вида', async ({
   page,
 }) => {
-  const { cPath } = await openAuth(page);
+  const { contractsPath } = await openAuth(page);
 
   await getEntry(page).click();
   await editDetail(page, 'c2');
@@ -393,7 +394,7 @@ test('S-7 правка отменена, запись ещё идёт: не чи
   await expect
     .poll(async () => {
       for (const entry of await takeLog(page)) {
-        if (entry.path.startsWith(cPath)) {
+        if (entry.path.startsWith(contractsPath)) {
           writes.push(entry.op);
         }
       }
@@ -406,7 +407,7 @@ test('S-7 правка отменена, запись ещё идёт: не чи
   expect(writes.filter((op) => op === 'readText')).toEqual([]);
   await expect(rows(page)).toHaveCount(2);
   await expect(row(page, 'c2')).toContainText('/me');
-  await expect(tid(page, 'contracts-placeholder')).toHaveCount(0);
+  await expect(byTestId(page, 'contracts-placeholder')).toHaveCount(0);
 });
 
 test('S-9 повторный вход: скрытый лист снят через кадр и задачу после показа вида', async ({
@@ -450,5 +451,5 @@ test('S-9 повторный вход: скрытый лист снят чере
   expect(
     await page.evaluate(() => (window as unknown as { __sheet: Promise<unknown> }).__sheet),
   ).toEqual({ now: true, later: false });
-  await expect(tid(page, 'contracts-view')).toBeVisible();
+  await expect(byTestId(page, 'contracts-view')).toBeVisible();
 });

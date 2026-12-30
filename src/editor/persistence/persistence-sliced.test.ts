@@ -50,7 +50,7 @@ async function setup() {
   }
 
   const { project, schema } = made.value;
-  const cPath = '/projects/p/schemas/s.contracts.json';
+  const contractsPath = '/projects/p/schemas/s.contracts.json';
 
   const marked: DocPart[] = [];
   const markedAtWriteStart: number[] = [];
@@ -74,12 +74,12 @@ async function setup() {
     },
   };
   const set = (patch: Partial<PersistableState>) => {
-    const prev = state;
+    const previous = state;
 
     state = { ...state, ...patch };
 
     for (const listener of [...listeners]) {
-      listener(state, prev);
+      listener(state, previous);
     }
   };
 
@@ -112,8 +112,8 @@ async function setup() {
 
   return {
     storage,
-    cPath,
-    p: persistence,
+    contractsPath,
+    persistence,
     marked,
     markedAtWriteStart,
     editContracts,
@@ -136,8 +136,15 @@ function slowClock(): void {
 describe('a sliced write of the contracts and the revision of the part', () => {
   it('an edit while the page has the thread back: the first write does not mark the part, the repeated one does', async () => {
     slowClock();
-    const { storage, cPath, p, marked, markedAtWriteStart, editContracts, schemaId } =
-      await setup();
+    const {
+      storage,
+      contractsPath,
+      persistence,
+      marked,
+      markedAtWriteStart,
+      editContracts,
+      schemaId,
+    } = await setup();
     const diskAfterFirstWrite: string[] = [];
     let yields = 0;
 
@@ -151,24 +158,24 @@ describe('a sliced write of the contracts and the revision of the part', () => {
 
         // the first write is over when the second one starts: what was on disk by then is its text
         if (yields === 6) {
-          diskAfterFirstWrite.push(await storage.readText(cPath));
+          diskAfterFirstWrite.push(await storage.readText(contractsPath));
         }
       },
     };
 
-    await p.save();
+    await persistence.save();
 
     // two writes: the edit made during the first one is not lost, and nothing was marked between them
     expect(markedAtWriteStart).toEqual([0, 0]);
     expect(diskAfterFirstWrite).toEqual([serializeContracts(docOf(schemaId, 'v0'))]);
     expect(marked).toEqual(['contracts']);
-    expect(p.status).toBe('saved');
-    expect(await storage.readText(cPath)).toBe(serializeContracts(docOf(schemaId, 'v1')));
+    expect(persistence.status).toBe('saved');
+    expect(await storage.readText(contractsPath)).toBe(serializeContracts(docOf(schemaId, 'v1')));
   });
 
   it('no edit during the write: the part is marked saved (the guard does not fire on the normal path)', async () => {
     slowClock();
-    const { storage, cPath, p, marked, schemaId } = await setup();
+    const { storage, contractsPath, persistence, marked, schemaId } = await setup();
     let yields = 0;
 
     (globalThis as { scheduler?: unknown }).scheduler = {
@@ -179,12 +186,12 @@ describe('a sliced write of the contracts and the revision of the part', () => {
       },
     };
 
-    await p.save();
+    await persistence.save();
 
     expect(yields).toBe(5);
     expect(marked).toEqual(['contracts']);
-    expect(p.status).toBe('saved');
-    expect(p.hasSettledContracts()).toBe(true);
-    expect(await storage.readText(cPath)).toBe(serializeContracts(docOf(schemaId, 'v0')));
+    expect(persistence.status).toBe('saved');
+    expect(persistence.hasSettledContracts()).toBe(true);
+    expect(await storage.readText(contractsPath)).toBe(serializeContracts(docOf(schemaId, 'v0')));
   });
 });

@@ -89,12 +89,12 @@ for (const theme of THEMES) {
       await openGallery(page, theme);
       await itemsOf(page, 'Tag')
         .first()
-        .evaluate((el) => {
+        .evaluate((host) => {
           const element = document.createElement('p');
 
           element.textContent = 'low contrast';
           element.style.cssText = 'color:#999;background:#aaa';
-          el.append(element);
+          host.append(element);
         });
       const results = await new AxeBuilder({ page })
         .include('[data-gallery-item^="Tag / "]')
@@ -108,9 +108,11 @@ for (const theme of THEMES) {
     }) => {
       await openGallery(page, theme);
       const svg = async (tone: string) => {
-        const loc = page.locator(`[data-gallery-item="Notice / ${tone} / inline"] svg`);
+        const locator = page.locator(`[data-gallery-item="Notice / ${tone} / inline"] svg`);
 
-        return (await loc.count()) === 0 ? null : await loc.first().evaluate((el) => el.innerHTML);
+        return (await locator.count()) === 0
+          ? null
+          : await locator.first().evaluate((element) => element.innerHTML);
       };
 
       const icons = Object.fromEntries(
@@ -149,8 +151,8 @@ test('NFR-16: каждый новый компонент выглядит по-�
     for (const component of Object.keys(NEW)) {
       out[component] = await itemsOf(page, component)
         .first()
-        .evaluate((el) => {
-          const inner = el.querySelector('figcaption + *') ?? el;
+        .evaluate((element) => {
+          const inner = element.querySelector('figcaption + *') ?? element;
           const style = getComputedStyle(inner);
           const innerStyle = getComputedStyle(inner.querySelector('*') ?? inner);
 
@@ -208,11 +210,13 @@ test('CodeBlock: область кода фокусируется, высота 
   const long = page.locator('[data-gallery-item="CodeBlock / длинный / ограничение высоты"] pre');
 
   await expect(long).toHaveAttribute('tabindex', '0');
-  const { client, scroll } = await long.evaluate((el) => ({
-    client: el.clientHeight,
-    scroll: el.scrollHeight,
+  const { client, scroll } = await long.evaluate((element) => ({
+    client: element.clientHeight,
+    scroll: element.scrollHeight,
   }));
 
   expect(scroll).toBeGreaterThan(client); // really clipped, so the scroll is needed
-  expect(await long.evaluate((el) => getComputedStyle(el).overflowY)).toMatch(/auto|scroll/);
+  expect(await long.evaluate((element) => getComputedStyle(element).overflowY)).toMatch(
+    /auto|scroll/,
+  );
 });

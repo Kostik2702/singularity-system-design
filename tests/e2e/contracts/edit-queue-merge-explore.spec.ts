@@ -2,7 +2,7 @@
 // лишние шаги истории, фокус после слияния. SSD-583 (проверка SSD-578): слияние сообщений очереди по описанию и полям — только при уходе из поля (Д-06, FR-71 п.2),
 // черновик при переходах и закрытии окна (FR-98). Ожидания — из критериев SSD-578 и review-epic.md «R3-1», не из кода.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import {
   QUEUE_WORLD,
   clickEdge,
@@ -14,19 +14,19 @@ import {
 
 test.use({ locale: 'en-US' });
 
-type Rec = Record<string, unknown> & { id: string };
-type CFile = { edges: Record<string, Rec[]> };
+type UnknownRecord = Record<string, unknown> & { id: string };
+type ContractsFile = { edges: Record<string, UnknownRecord[]> };
 
 function rows(page: Page) {
-  return tid(page, 'contract-row');
+  return byTestId(page, 'contract-row');
 }
 
 function editor(page: Page) {
-  return tid(page, 'contract-editor');
+  return byTestId(page, 'contract-editor');
 }
 
 function announcement(page: Page) {
-  return tid(page, 'contracts-announcement');
+  return byTestId(page, 'contracts-announcement');
 }
 
 function behavior(page: Page) {
@@ -36,23 +36,23 @@ function behavior(page: Page) {
 const MERGED = 'The message matched the message on 1 connection and is now shared';
 const USED_ON_2 = 'This message is used on 2 connections';
 
-async function diskC(
+async function contractsOnDisk(
   page: Page,
-  cPath: string,
-  until: (contractsFile: CFile) => boolean,
-): Promise<CFile> {
-  let last: CFile = { edges: {} };
+  contractsPath: string,
+  until: (contractsFile: ContractsFile) => boolean,
+): Promise<ContractsFile> {
+  let last: ContractsFile = { edges: {} };
 
   await expect
     .poll(
       async () => {
-        const text = await fileText(page, cPath);
+        const text = await fileText(page, contractsPath);
 
         if (text === null) {
           return false;
         }
 
-        last = JSON.parse(text) as CFile;
+        last = JSON.parse(text) as ContractsFile;
 
         return until(last);
       },
@@ -63,7 +63,7 @@ async function diskC(
   return last;
 }
 
-function desc(contractsFile: CFile, edgeId: string): unknown {
+function description(contractsFile: ContractsFile, edgeId: string): unknown {
   return contractsFile.edges[edgeId]?.[0]?.['description'];
 }
 
@@ -88,7 +88,7 @@ const CONFLICT: World = {
 };
 
 async function openFirst(page: Page, world: World, edgeId: string): Promise<string> {
-  const { cPath } = await openWorld(page, world);
+  const { contractsPath } = await openWorld(page, world);
 
   await clickEdge(page, edgeId);
   await enterContracts(page);
@@ -96,7 +96,7 @@ async function openFirst(page: Page, world: World, edgeId: string): Promise<stri
   await page.getByRole('button', { name: 'Edit' }).click();
   await expect(editor(page)).toBeVisible();
 
-  return cPath;
+  return contractsPath;
 }
 
 /** Стереть поле и набрать текст по нажатию (как пользователь). */
@@ -111,31 +111,31 @@ test.describe('исследование', () => {
   test('X1 «Undo» верхней панели при черновике: недоступна, пока набор не внесён; после Tab один шаг отменяет слияние и набор', async ({
     page,
   }) => {
-    const cPath = await openFirst(page, CONFLICT, 'e_oq');
+    const contractsPath = await openFirst(page, CONFLICT, 'e_oq');
 
     await retype(page, behavior(page), 'Order');
     // наблюдение (Q): в истории ещё ничего нет — кнопка недоступна
-    await expect(tid(page, 'btn-undo')).toBeDisabled();
+    await expect(byTestId(page, 'btn-undo')).toBeDisabled();
     await page.keyboard.press('Tab');
     await expect(announcement(page)).toContainText(MERGED);
-    await tid(page, 'btn-undo').click();
+    await byTestId(page, 'btn-undo').click();
     await expect(behavior(page)).toHaveValue('Order created');
     await expect(editor(page)).not.toContainText(USED_ON_2);
     // в файл слитое состояние не попало или вернулось: снимка нет (модель равна диску) либо оба описания исходные
     await expect
       .poll(async () => {
-        const text = await fileText(page, cPath);
+        const text = await fileText(page, contractsPath);
 
         if (text === null) {
           return 'unwritten';
         }
 
-        const contractsFile = JSON.parse(text) as CFile;
+        const contractsFile = JSON.parse(text) as ContractsFile;
 
-        return `${String(desc(contractsFile, 'e_oq'))}/${String(desc(contractsFile, 'e_qb'))}`;
+        return `${String(description(contractsFile, 'e_oq'))}/${String(description(contractsFile, 'e_qb'))}`;
       })
       .toMatch(/^(unwritten|Order created\/Order)$/);
-    await expect(tid(page, 'btn-undo')).toBeDisabled();
+    await expect(byTestId(page, 'btn-undo')).toBeDisabled();
   });
 
   test('X2 фокус после слияния по Tab остаётся на следующем поле редактора', async ({ page }) => {
@@ -145,9 +145,14 @@ test.describe('исследование', () => {
     await expect(announcement(page)).toContainText(MERGED);
     const inEditor = await page.evaluate(() => {
       const active = document.activeElement;
-      const ed = document.querySelector('[data-testid="contract-editor"]');
+      const editorElement = document.querySelector('[data-testid="contract-editor"]');
 
-      return active !== null && active !== document.body && ed !== null && ed.contains(active);
+      return (
+        active !== null &&
+        active !== document.body &&
+        editorElement !== null &&
+        editorElement.contains(active)
+      );
     });
 
     expect(inEditor).toBe(true);
@@ -163,19 +168,19 @@ test.describe('исследование', () => {
         e_qb: [message('m3', { example: '{"id":1}' })],
       },
     };
-    const cPath = await openFirst(page, world, 'e_oq');
-    const ex = editor(page).getByRole('textbox', { name: 'Message example', exact: true });
+    const contractsPath = await openFirst(page, world, 'e_oq');
+    const schemaX = editor(page).getByRole('textbox', { name: 'Message example', exact: true });
 
-    await ex.click();
+    await schemaX.click();
     await page.keyboard.press('End');
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('Backspace');
-    await expect(ex).toHaveValue('{"id":1}');
+    await expect(schemaX).toHaveValue('{"id":1}');
     await page.keyboard.type('3');
     await page.keyboard.press('Tab');
-    const contractsFile = await diskC(
+    const contractsFile = await contractsOnDisk(
       page,
-      cPath,
+      contractsPath,
       (contractsFile) => contractsFile.edges['e_oq']?.[0]?.['example'] === '{"id":13}',
     );
 
@@ -186,31 +191,43 @@ test.describe('исследование', () => {
   test('X4 «Done» во время набора: текст в детали только для чтения и в файле', async ({
     page,
   }) => {
-    const cPath = await openFirst(page, CONFLICT, 'e_oq');
+    const contractsPath = await openFirst(page, CONFLICT, 'e_oq');
 
     await behavior(page).click();
     await page.keyboard.press('End');
     await page.keyboard.type(' D');
     await page.getByRole('button', { name: 'Done' }).click();
-    await expect(tid(page, 'contract-detail')).toContainText('Order created D');
-    await diskC(page, cPath, (contractsFile) => desc(contractsFile, 'e_oq') === 'Order created D');
+    await expect(byTestId(page, 'contract-detail')).toContainText('Order created D');
+    await contractsOnDisk(
+      page,
+      contractsPath,
+      (contractsFile) => description(contractsFile, 'e_oq') === 'Order created D',
+    );
   });
 
   test('X5 Ctrl+S и сразу Tab: одна запись — одна отмена возвращает исходное описание', async ({
     page,
   }) => {
-    const cPath = await openFirst(page, CONFLICT, 'e_oq');
+    const contractsPath = await openFirst(page, CONFLICT, 'e_oq');
 
     await behavior(page).click();
     await page.keyboard.press('End');
     await page.keyboard.type(' 2');
     await page.keyboard.press('ControlOrMeta+S');
     await page.keyboard.press('Tab');
-    await diskC(page, cPath, (contractsFile) => desc(contractsFile, 'e_oq') === 'Order created 2');
+    await contractsOnDisk(
+      page,
+      contractsPath,
+      (contractsFile) => description(contractsFile, 'e_oq') === 'Order created 2',
+    );
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press('ControlOrMeta+Z');
     await expect(behavior(page)).toHaveValue('Order created');
-    await diskC(page, cPath, (contractsFile) => desc(contractsFile, 'e_oq') === 'Order created');
+    await contractsOnDisk(
+      page,
+      contractsPath,
+      (contractsFile) => description(contractsFile, 'e_oq') === 'Order created',
+    );
   });
   test('X6 однострочное поле (код ошибки обработки): совпадение на время набора не переписывает копию на in', async ({
     page,
@@ -222,7 +239,7 @@ test.describe('исследование', () => {
         e_qb: [message('m3', { errors: [{ id: 'r1', code: 'E4' }] })],
       },
     };
-    const cPath = await openFirst(page, world, 'e_oq');
+    const contractsPath = await openFirst(page, world, 'e_oq');
     const code = editor(page).getByRole('textbox', { name: 'Code', exact: true });
 
     await code.click();
@@ -231,11 +248,13 @@ test.describe('исследование', () => {
     await expect(code).toHaveValue('E4');
     await page.keyboard.type('7');
     await page.keyboard.press('Tab');
-    const codeOf = (contractsFile: CFile, edgeId: string) =>
-      ((contractsFile.edges[edgeId]?.[0]?.['errors'] as Rec[] | undefined) ?? [])[0]?.['code'];
-    const contractsFile = await diskC(
+    const codeOf = (contractsFile: ContractsFile, edgeId: string) =>
+      ((contractsFile.edges[edgeId]?.[0]?.['errors'] as UnknownRecord[] | undefined) ?? [])[0]?.[
+        'code'
+      ];
+    const contractsFile = await contractsOnDisk(
       page,
-      cPath,
+      contractsPath,
       (contractsFile) => codeOf(contractsFile, 'e_oq') === 'E47',
     );
 

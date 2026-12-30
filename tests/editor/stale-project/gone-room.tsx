@@ -40,8 +40,8 @@ vi.mock('@/editor', async (importOriginal) => {
   };
 });
 
-export type Lang = 'ru' | 'en' | 'uk';
-export const REMOVED: Record<Lang, string> = {
+export type Language = 'ru' | 'en' | 'uk';
+export const REMOVED: Record<Language, string> = {
   ru: 'Её больше нет в проекте: схему убрали вне этого окна.',
   en: 'It is no longer in the project: the diagram was removed outside this window.',
   uk: 'Її більше немає в проєкті: схему прибрали поза цим вікном.',
@@ -53,7 +53,7 @@ export interface Options {
   kind?: Kind;
   seeds?: readonly Seed[];
   autosave?: boolean;
-  language?: Lang;
+  language?: Language;
   prepare?: (at: World) => Promise<unknown>;
 }
 /** The project is open, its first schema on the sheet. Every edge has one contract. */
@@ -100,7 +100,7 @@ export async function enter(options: Options = {}) {
   await screen.findByTestId('title-block');
   tap.log = [];
 
-  return { w: world, tap, user };
+  return { world, tap, user };
 }
 
 export type Room = Awaited<ReturnType<typeof enter>>;
@@ -179,9 +179,10 @@ export function move(): number {
   return place;
 }
 
-export async function placeOf(world: World, rel: string): Promise<number> {
-  return (JSON.parse(await world.get(rel)) as { layout: { nodes: { n_1: { x: number } } } }).layout
-    .nodes.n_1.x;
+export async function placeOf(world: World, relativePath: string): Promise<number> {
+  return (
+    JSON.parse(await world.get(relativePath)) as { layout: { nodes: { n_1: { x: number } } } }
+  ).layout.nodes.n_1.x;
 }
 
 export function placeHere(): number {
@@ -252,8 +253,9 @@ export async function startOver(user: Room['user']) {
 /** What stands in the panel of the blocked view as an answer to «Начать заново»; null while there is none. */
 export function refusal(): string | null {
   return (
-    [...screen.getByTestId('contracts-block-text').children].find((el) => el.tagName !== 'P')
-      ?.textContent ?? null
+    [...screen.getByTestId('contracts-block-text').children].find(
+      (element) => element.tagName !== 'P',
+    )?.textContent ?? null
   );
 }
 

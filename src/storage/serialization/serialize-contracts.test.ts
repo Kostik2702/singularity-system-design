@@ -371,15 +371,21 @@ describe('serializeContracts', () => {
         }),
       ),
     ) as ContractsFile;
-    const [grpc, ws] = back.edges.e_1 as unknown as [
+    const [grpc, webSocket] = back.edges.e_1 as unknown as [
       { request: object; errors: object[] },
       { message: object; replies: object[] },
     ];
 
     expect(Object.keys(grpc.request)).toEqual(['message', 'fields', 'example']);
     expect(Object.keys(grpc.errors[0]!)).toEqual(['id', 'status', 'description']);
-    expect(Object.keys(ws.message)).toEqual(['name', 'direction', 'fields', 'example']);
-    expect(Object.keys(ws.replies[0]!)).toEqual(['id', 'name', 'direction', 'when', 'fields']);
+    expect(Object.keys(webSocket.message)).toEqual(['name', 'direction', 'fields', 'example']);
+    expect(Object.keys(webSocket.replies[0]!)).toEqual([
+      'id',
+      'name',
+      'direction',
+      'when',
+      'fields',
+    ]);
   });
 
   it('keeps a contract of an unknown form, a damaged part and a non-object as they came (FR-95)', () => {

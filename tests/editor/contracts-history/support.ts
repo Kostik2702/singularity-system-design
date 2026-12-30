@@ -17,7 +17,7 @@ export function http(id: string, extra: Record<string, unknown> = {}) {
   };
 }
 
-export function msg(id: string, name: string, extra: Record<string, unknown> = {}) {
+export function message(id: string, name: string, extra: Record<string, unknown> = {}) {
   return {
     id,
     form: 'async',
@@ -77,11 +77,11 @@ export function createDoc(): ContractsFile {
     formatVersion: 1,
     schemaId: 'sch_1',
     edges: {
-      out: [msg('a', 'OrderCreated', shared)],
-      in: [msg('b', 'OrderCreated', shared)],
+      out: [message('a', 'OrderCreated', shared)],
+      in: [message('b', 'OrderCreated', shared)],
       // same queue and name, no content of its own (FR-71 join target)
-      pay: [msg('c', 'OrderCreated', { channel: 'orders' })],
-      plain: [msg('p', 'Plain', { payload: [createField('f0'), createField('f9')] })],
+      pay: [message('c', 'OrderCreated', { channel: 'orders' })],
+      plain: [message('p', 'Plain', { payload: [createField('f0'), createField('f9')] })],
       web: [http('h1'), http('h2', { path: '/y' })],
     },
   } as unknown as ContractsFile;
@@ -89,12 +89,14 @@ export function createDoc(): ContractsFile {
 
 /** Equality of documents regardless of the order of `edges` keys (lead decision CT-05). */
 export function canon(value: unknown) {
-  const x = value as ContractsFile;
+  const contractsFile = value as ContractsFile;
 
   return JSON.stringify({
-    ...x,
+    ...contractsFile,
     edges: Object.fromEntries(
-      Object.entries(x.edges).sort(([leftKey], [rightKey]) => (leftKey < rightKey ? -1 : 1)),
+      Object.entries(contractsFile.edges).sort(([leftKey], [rightKey]) =>
+        leftKey < rightKey ? -1 : 1,
+      ),
     ),
   });
 }

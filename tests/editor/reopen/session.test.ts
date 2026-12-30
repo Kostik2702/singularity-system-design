@@ -244,16 +244,16 @@ it('S-7 the creation of Z began after the screen had gone', async () => {
   const screen = await openScreen({ autosave: true });
 
   screen.addNode('N');
-  const x = screen.disk.hold('writeText', '/x.json', 'temp');
+  const heldX = screen.disk.hold('writeText', '/x.json', 'temp');
   // only the open lists the folder of P: its cleanup stands until Z has had its turn
   const cleanup = screen.disk.hold('list', (path) => path === DIR);
   const held = screen.disk.hold('writeText', '/z.json', 'temp');
   const creating = watch(screen.session.create('Z'), 'the creation');
 
-  await arrive(x, 'x.json');
+  await arrive(heldX, 'x.json');
   const open = screen.closeAndOpen();
 
-  x.release();
+  heldX.release();
   await calm();
   cleanup.release();
   await arrive(held, 'z.json');
@@ -374,28 +374,28 @@ it('S-12 the screen fell during a manual save: the contracts of that save are wa
 });
 
 it('S-13 the final save of A hangs: B opens and is cleaned, A opens only after its save', async () => {
-  const folderB = '/projects/b';
+  const otherFolder = '/projects/b';
   const screen = await openScreen({ autosave: true });
 
-  await putProject(screen.disk.inner, folderB, 'p_b');
-  await screen.disk.inner.writeText(`${folderB}/schemas/.x.json.k1b.tmp`, 'left');
+  await putProject(screen.disk.inner, otherFolder, 'p_b');
+  await screen.disk.inner.writeText(`${otherFolder}/schemas/.x.json.k1b.tmp`, 'left');
   screen.addNode('N');
   screen.addContract('C');
   const held = screen.disk.hold('writeText', '/x.contracts.json', 'temp');
 
   screen.session.dispose();
-  const openB = watch(openProject(screen.disk, folderB), 'B');
-  const openA = watch(openProject(screen.disk, DIR), 'A');
+  const otherOpening = watch(openProject(screen.disk, otherFolder), 'B');
+  const sameOpening = watch(openProject(screen.disk, DIR), 'A');
 
   await arrive(held, 'x.contracts.json of A');
-  const secondProject = ok(await openB.end());
+  const secondProject = ok(await otherOpening.end());
 
   expect(ok(await loadSchema(screen.disk, secondProject, CONTRACTS_PATH_X.id)).name).toBe('X');
-  expect(await screen.disk.inner.exists(`${folderB}/schemas/.x.json.k1b.tmp`)).toBe(false);
+  expect(await screen.disk.inner.exists(`${otherFolder}/schemas/.x.json.k1b.tmp`)).toBe(false);
   await calm();
-  expect(openA.settled()).toBe(false);
+  expect(sameOpening.settled()).toBe(false);
   held.release();
-  const firstProject = ok(await openA.end());
+  const firstProject = ok(await sameOpening.end());
 
   expect(await readBack(screen.disk, firstProject)).toMatchObject({ contracts: ['c_1', 'C'] });
   expect(screen.disk.stolen).toEqual([]);

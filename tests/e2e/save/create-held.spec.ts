@@ -11,7 +11,7 @@ import {
   schemaItem,
   setDelay,
   status,
-  tid,
+  byTestId,
 } from './support';
 import {
   answer,
@@ -71,7 +71,7 @@ import {
   waitParked,
   watch,
   writesOf,
-  XX,
+  DIAGRAM_X,
 } from './held-support';
 
 test.use({ locale: 'en-US' });
@@ -95,7 +95,7 @@ async function plusOpen(page: Page, name = DIAGRAM_THREE) {
 }
 
 function undo(page: Page) {
-  return tid(page, 'btn-undo').click();
+  return byTestId(page, 'btn-undo').click();
 }
 
 /** Экран не перерисован под начатым: одна и та же схема во всех кадрах. */
@@ -106,11 +106,23 @@ function always(frames: { open: string }[], open: string) {
 // S-1 --------------------------------------------------------------------------------------------------
 
 for (const row of [
-  { screen: 'открыта X', disk: 'без задержки', by: 'щелчком', who: OTHER_DIAGRAM_ONE, then: XX },
-  { screen: 'открыта X', disk: 'медленно', by: 'щелчком', who: OTHER_DIAGRAM_ONE, then: XX },
-  { screen: 'открыта X', disk: 'медленно', by: 'Enter', who: OTHER_DIAGRAM_ONE, then: XX },
-  { screen: 'A ещё читается', disk: 'медленно', by: 'щелчком', who: XX, then: OTHER_DIAGRAM_ONE },
-  { screen: 'файл A испорчен', disk: 'медленно', by: 'Enter', who: XX, then: '' },
+  {
+    screen: 'открыта X',
+    disk: 'без задержки',
+    by: 'щелчком',
+    who: OTHER_DIAGRAM_ONE,
+    then: DIAGRAM_X,
+  },
+  { screen: 'открыта X', disk: 'медленно', by: 'щелчком', who: OTHER_DIAGRAM_ONE, then: DIAGRAM_X },
+  { screen: 'открыта X', disk: 'медленно', by: 'Enter', who: OTHER_DIAGRAM_ONE, then: DIAGRAM_X },
+  {
+    screen: 'A ещё читается',
+    disk: 'медленно',
+    by: 'щелчком',
+    who: DIAGRAM_X,
+    then: OTHER_DIAGRAM_ONE,
+  },
+  { screen: 'файл A испорчен', disk: 'медленно', by: 'Enter', who: DIAGRAM_X, then: '' },
 ]) {
   test(`S-1: ${row.screen}, ${row.disk}, начато ${row.by}: поле и буквы на месте`, async ({
     page,
@@ -147,12 +159,12 @@ for (const row of [
 
     if (row.disk === 'медленно' && !reading) {
       await waitParked(page);
-      expect(await onDisk(page)).toEqual([OTHER_DIAGRAM_ONE, XX]);
+      expect(await onDisk(page)).toEqual([OTHER_DIAGRAM_ONE, DIAGRAM_X]);
       await release(page);
     }
 
     await page.keyboard.type('Новое', { delay: 120 });
-    await settled(page, [OTHER_DIAGRAM_ONE, XX, DIAGRAM_THREE]);
+    await settled(page, [OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_THREE]);
     await expect(schemaItem(page, DIAGRAM_THREE)).toBeVisible();
     await page.keyboard.type(' имя', { delay: 60 });
     await expect(field(page)).toHaveValue('Новое имя');
@@ -167,7 +179,7 @@ for (const row of [
     }
 
     await page.keyboard.press('Enter');
-    const list = [OTHER_DIAGRAM_ONE, XX, DIAGRAM_THREE].map((name) =>
+    const list = [OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_THREE].map((name) =>
       name === row.who ? 'Новое имя' : name,
     );
 
@@ -187,7 +199,7 @@ for (const row of [
     await expect(alerts(page)).toHaveCount(0);
     await setDelay(page, 0);
     await reloadToProjects(page);
-    await tid(page, 'project-row').first().click();
+    await byTestId(page, 'project-row').first().click();
     await expect.poll(() => shownNames(page)).toEqual(list);
   });
 }
@@ -220,35 +232,35 @@ for (const speed of ['без задержки', 'медленно']) {
       screen: 'открыта X',
       who: OTHER_DIAGRAM_ONE,
       say: 'Cancel',
-      list: [OTHER_DIAGRAM_ONE, XX, DIAGRAM_THREE],
-      open: XX,
+      list: [OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_THREE],
+      open: DIAGRAM_X,
     },
     {
       screen: 'открыта X',
       who: OTHER_DIAGRAM_ONE,
       say: 'Delete',
-      list: [XX, DIAGRAM_THREE],
-      open: XX,
+      list: [DIAGRAM_X, DIAGRAM_THREE],
+      open: DIAGRAM_X,
     },
     {
       screen: 'открыта X',
-      who: XX,
+      who: DIAGRAM_X,
       say: 'Delete',
       list: [OTHER_DIAGRAM_ONE, DIAGRAM_THREE],
       open: DIAGRAM_THREE,
     },
     {
       screen: 'A ещё читается',
-      who: XX,
+      who: DIAGRAM_X,
       say: 'Cancel',
-      list: [OTHER_DIAGRAM_ONE, XX, DIAGRAM_THREE],
+      list: [OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_THREE],
       open: OTHER_DIAGRAM_ONE,
     },
     {
       screen: 'файл A испорчен',
       who: OTHER_DIAGRAM_ONE,
       say: 'Delete',
-      list: [XX, DIAGRAM_THREE],
+      list: [DIAGRAM_X, DIAGRAM_THREE],
       open: '',
     },
   ] as const) {
@@ -278,14 +290,14 @@ for (const speed of ['без задержки', 'медленно']) {
         await release(page);
       }
 
-      await settled(page, [OTHER_DIAGRAM_ONE, XX, DIAGRAM_THREE]);
+      await settled(page, [OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_THREE]);
       await pause(page, 300);
       expect(await focusInDialog(page)).toBe(true);
       const frames = await seen();
 
       expect(new Set(frames.map((frame) => frame.window)).size).toBe(1);
       always(frames, before);
-      expect(await shownNames(page)).toEqual([OTHER_DIAGRAM_ONE, XX, DIAGRAM_THREE]);
+      expect(await shownNames(page)).toEqual([OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_THREE]);
       await answerDelete(page, row.say);
       await expect(dialogs(page)).toHaveCount(0);
       await settled(page, [...row.list]);
@@ -314,12 +326,12 @@ const EXPORT_CODE = '**/src/features/export/index.ts*';
 
 /** Экспортирует из открытого окна; тексты записанных файлов по имени файла. */
 async function exported(page: Page, scope: 'Current diagram' | 'Whole project') {
-  await expect(tid(page, 'export-folder')).not.toBeEmpty();
-  await tid(page, 'export-scope').getByText(scope, { exact: true }).click();
-  await tid(page, 'export-format-markdown').click();
-  await tid(page, 'export-run').click();
-  await expect(tid(page, 'export-result')).toBeVisible({ timeout: 15_000 });
-  await expect(tid(page, 'export-error')).toHaveCount(0);
+  await expect(byTestId(page, 'export-folder')).not.toBeEmpty();
+  await byTestId(page, 'export-scope').getByText(scope, { exact: true }).click();
+  await byTestId(page, 'export-format-markdown').click();
+  await byTestId(page, 'export-run').click();
+  await expect(byTestId(page, 'export-result')).toBeVisible({ timeout: 15_000 });
+  await expect(byTestId(page, 'export-error')).toHaveCount(0);
 
   return page.evaluate(() => {
     const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
@@ -364,7 +376,7 @@ for (const row of [
     });
 
     if (row.code === 'уже загружен') {
-      await tid(page, 'btn-export').click();
+      await byTestId(page, 'btn-export').click();
       await expect(exportWindow(page)).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(dialogs(page)).toHaveCount(0);
@@ -376,7 +388,7 @@ for (const row of [
     await plusOpen(page);
     const seen = await watch(page);
 
-    await tid(page, 'btn-export').click();
+    await byTestId(page, 'btn-export').click();
 
     if (row.speed === 'медленно') {
       await waitParked(page);
@@ -397,11 +409,11 @@ for (const row of [
 
       code = 'pass';
     } else if (code === 'fail') {
-      await expect(tid(page, 'window-failed')).toBeVisible();
+      await expect(byTestId(page, 'window-failed')).toBeVisible();
       await pause(page, 400);
       expect(await openName(page)).toBe(DIAGRAM_ONE);
       code = 'pass';
-      await tid(page, 'window-failed').getByRole('button', { name: 'Try again' }).click();
+      await byTestId(page, 'window-failed').getByRole('button', { name: 'Try again' }).click();
     }
 
     await expect(exportWindow(page)).toBeVisible();
@@ -433,7 +445,7 @@ for (const row of [
       }
     }
 
-    await tid(page, 'export-cancel').click();
+    await byTestId(page, 'export-cancel').click();
     await expect(dialogs(page)).toHaveCount(0);
     await settled(page, [DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE]);
     expect([await openName(page), await shownNames(page)]).toEqual([
@@ -450,10 +462,10 @@ test('S-12: код окна экспорта не пришёл вовсе: X с�
   await page.route(EXPORT_CODE, (route) => route.abort());
   await hold(page);
   await plusOpen(page);
-  await tid(page, 'btn-export').click();
+  await byTestId(page, 'btn-export').click();
   await waitParked(page);
   await release(page);
-  const failed = tid(page, 'window-failed');
+  const failed = byTestId(page, 'window-failed');
 
   await expect(failed).toBeVisible();
   const seen = await watch(page);
@@ -486,15 +498,15 @@ async function confirm(page: Page, row: string) {
 }
 
 const Z4 = 'Diagram 4';
-const RENAMED = ['Нов', XX, FLOW_THREE, Z4];
+const RENAMED = ['Нов', DIAGRAM_X, FLOW_THREE, Z4];
 const S4: Record<
   string,
-  { act: (page: Page) => Promise<unknown>; list: string[]; open: string; writesA?: number }
+  { act: (page: Page) => Promise<unknown>; list: string[]; open: string; writesOfSchemaA?: number }
 > = {
   'A переименовали, Enter': {
     act: (page) => enterName(page, OTHER_DIAGRAM_ONE),
     list: RENAMED,
-    open: XX,
+    open: DIAGRAM_X,
   },
   'A переименовали, щелчок по пустому листу': {
     act: async (page) => {
@@ -504,15 +516,15 @@ const S4: Record<
       await page.mouse.click(at.x, at.y);
     },
     list: RENAMED,
-    open: XX,
+    open: DIAGRAM_X,
   },
   'удалили B': {
     act: (page) => confirm(page, FLOW_THREE),
-    list: [OTHER_DIAGRAM_ONE, XX, Z4],
-    open: XX,
+    list: [OTHER_DIAGRAM_ONE, DIAGRAM_X, Z4],
+    open: DIAGRAM_X,
   },
   'удалили X': {
-    act: (page) => confirm(page, XX),
+    act: (page) => confirm(page, DIAGRAM_X),
     list: [OTHER_DIAGRAM_ONE, FLOW_THREE, Z4],
     open: FLOW_THREE,
   },
@@ -521,11 +533,11 @@ const S4: Record<
       await enterName(page, OTHER_DIAGRAM_ONE),
       await confirm(page, FLOW_THREE)
     ),
-    list: ['Нов', XX, Z4],
-    open: XX,
+    list: ['Нов', DIAGRAM_X, Z4],
+    open: DIAGRAM_X,
   },
   'удалили X, затем A переименовали': {
-    act: async (page) => (await confirm(page, XX), await enterName(page, OTHER_DIAGRAM_ONE)),
+    act: async (page) => (await confirm(page, DIAGRAM_X), await enterName(page, OTHER_DIAGRAM_ONE)),
     list: ['Нов', FLOW_THREE, Z4],
     open: FLOW_THREE,
   },
@@ -536,8 +548,8 @@ const S4: Record<
   },
   'удалили B, снова корзина у B и «Удалить»': {
     act: async (page) => (await confirm(page, FLOW_THREE), await confirm(page, FLOW_THREE)),
-    list: [OTHER_DIAGRAM_ONE, XX, Z4],
-    open: XX,
+    list: [OTHER_DIAGRAM_ONE, DIAGRAM_X, Z4],
+    open: DIAGRAM_X,
   },
 };
 
@@ -551,8 +563,8 @@ for (const [name, row] of Object.entries(S4)) {
     await waitParked(page);
     await row.act(page);
     expect([await openName(page), await onDisk(page)]).toEqual([
-      XX,
-      [OTHER_DIAGRAM_ONE, XX, FLOW_THREE],
+      DIAGRAM_X,
+      [OTHER_DIAGRAM_ONE, DIAGRAM_X, FLOW_THREE],
     ]);
     await release(page);
     await settled(page, row.list);
@@ -574,12 +586,12 @@ test('S-4: A переименовали и щёлкнули «К проекта�
   await hold(page);
   await plusEnter(page);
   await enterName(page, OTHER_DIAGRAM_ONE);
-  await tid(page, 'btn-back').click();
+  await byTestId(page, 'btn-back').click();
   await release(page);
-  await expect(tid(page, 'project-row')).toHaveCount(1, { timeout: 15_000 });
+  await expect(byTestId(page, 'project-row')).toHaveCount(1, { timeout: 15_000 });
   expect(await onDisk(page)).toEqual(RENAMED);
   await setDelay(page, 0);
-  await tid(page, 'project-row').first().click();
+  await byTestId(page, 'project-row').first().click();
   await expect.poll(() => shownNames(page)).toEqual(RENAMED);
 });
 
@@ -590,13 +602,16 @@ test('S-4: второй вопрос о B, «Удалить» нажали, ко
   await confirm(page, FLOW_THREE);
   await trash(page, FLOW_THREE);
   await release(page);
-  await settled(page, [OTHER_DIAGRAM_ONE, XX, Z4]);
+  await settled(page, [OTHER_DIAGRAM_ONE, DIAGRAM_X, Z4]);
   await expect(dialogs(page)).toContainText(FLOW_THREE);
   expect(await focusInDialog(page)).toBe(true);
   await answerDelete(page, 'Delete');
   await expect(dialogs(page)).toHaveCount(0);
   await pause(page, 400);
-  expect([await openName(page), await shownNames(page)]).toEqual([XX, [OTHER_DIAGRAM_ONE, XX, Z4]]);
+  expect([await openName(page), await shownNames(page)]).toEqual([
+    DIAGRAM_X,
+    [OTHER_DIAGRAM_ONE, DIAGRAM_X, Z4],
+  ]);
   await expect(alerts(page)).toHaveCount(0);
 });
 
@@ -611,16 +626,16 @@ test('S-4: удалили B и печатают имя A дольше удале
   const seen = await watch(page);
 
   await release(page);
-  await settled(page, [OTHER_DIAGRAM_ONE, XX, Z4]);
+  await settled(page, [OTHER_DIAGRAM_ONE, DIAGRAM_X, Z4]);
   await expect(schemaItem(page, FLOW_THREE)).toHaveCount(0);
   await pause(page, 400);
   await page.keyboard.press('Backspace');
   await page.keyboard.type('вое имя', { delay: 60 });
   expect((await seen()).filter((frame) => frame.value === null || !frame.focused)).toEqual([]);
   await page.keyboard.press('Enter');
-  await settled(page, ['Новое имя', XX, Z4]);
+  await settled(page, ['Новое имя', DIAGRAM_X, Z4]);
   expect(await namesEver(page)).not.toContain('Нов');
-  expect(await openName(page)).toBe(XX);
+  expect(await openName(page)).toBe(DIAGRAM_X);
   await expect(alerts(page)).toHaveCount(0);
 });
 
@@ -633,7 +648,7 @@ test('S-4: запись имени откажет, выбран уход: ухо
   await hold(page);
   await plusEnter(page);
   await enterName(page, OTHER_DIAGRAM_ONE);
-  await tid(page, 'btn-back').click();
+  await byTestId(page, 'btn-back').click();
   await page.evaluate(
     (filePath) =>
       (
@@ -643,42 +658,42 @@ test('S-4: запись имени откажет, выбран уход: ухо
   );
   await release(page);
   await expect(alerts(page)).toContainText('Could not rename');
-  await settled(page, [OTHER_DIAGRAM_ONE, XX, FLOW_THREE, Z4]);
+  await settled(page, [OTHER_DIAGRAM_ONE, DIAGRAM_X, FLOW_THREE, Z4]);
   await pause(page, 400);
-  expect(await openName(page)).toBe(XX);
+  expect(await openName(page)).toBe(DIAGRAM_X);
   await expect(field(page)).toHaveValue('Нов');
   await expect(field(page)).toBeEnabled();
-  await expect(tid(page, 'project-row')).toHaveCount(0);
+  await expect(byTestId(page, 'project-row')).toHaveCount(0);
 });
 
 // G-32: создание кончилось, а очередь ещё идёт -----------------------------------------------------------
 
 /** Z уже создана, удаление B начато и стоит. */
-async function deletingB(page: Page) {
+async function deletingSchemaB(page: Page) {
   await openSecond(page, 3);
   await hold(page);
   await plusEnter(page);
   await confirm(page, FLOW_THREE);
   await releaseTo(page, `remove .*/${(await fileOf(page, FLOW_THREE)).replace('.', '\\.')}$`);
-  expect(await onDisk(page)).toEqual([OTHER_DIAGRAM_ONE, XX, Z4]);
+  expect(await onDisk(page)).toEqual([OTHER_DIAGRAM_ONE, DIAGRAM_X, Z4]);
 }
 
 test('G-32: удаляется B, Enter в поле имени A: имя записано один раз', async ({ page }) => {
-  await deletingB(page);
+  await deletingSchemaB(page);
   const file = await fileOf(page, OTHER_DIAGRAM_ONE);
 
   await enterName(page, OTHER_DIAGRAM_ONE);
   await release(page);
-  await settled(page, ['Нов', XX, Z4]);
+  await settled(page, ['Нов', DIAGRAM_X, Z4]);
   await expect(field(page)).toHaveCount(0);
-  expect([await writesOf(page, file), await openName(page)]).toEqual([1, XX]);
+  expect([await writesOf(page, file), await openName(page)]).toEqual([1, DIAGRAM_X]);
   await expect(alerts(page)).toHaveCount(0);
 });
 test('G-32: удаляется B, имя A, затем строка A: имя записано, потом открыта A', async ({
   page,
 }) => {
-  await deletingB(page);
-  await enterName(page, XX);
+  await deletingSchemaB(page);
+  await enterName(page, DIAGRAM_X);
   await choose(page, OTHER_DIAGRAM_ONE);
   await release(page);
   await settled(page, [OTHER_DIAGRAM_ONE, 'Нов', Z4]);
@@ -686,13 +701,13 @@ test('G-32: удаляется B, имя A, затем строка A: имя з
   expect(await onDisk(page)).toEqual([OTHER_DIAGRAM_ONE, 'Нов', Z4]);
 });
 test('G-32: удаляется B, имя A, «К проектам»: уход последним', async ({ page }) => {
-  await deletingB(page);
+  await deletingSchemaB(page);
   await enterName(page, OTHER_DIAGRAM_ONE);
-  await tid(page, 'btn-back').click();
-  await expect(tid(page, 'project-row')).toHaveCount(0);
+  await byTestId(page, 'btn-back').click();
+  await expect(byTestId(page, 'project-row')).toHaveCount(0);
   await release(page);
-  await expect(tid(page, 'project-row')).toHaveCount(1, { timeout: 15_000 });
-  expect(await onDisk(page)).toEqual(['Нов', XX, Z4]);
+  await expect(byTestId(page, 'project-row')).toHaveCount(1, { timeout: 15_000 });
+  expect(await onDisk(page)).toEqual(['Нов', DIAGRAM_X, Z4]);
 });
 test('G-34: удаляется B, Enter в поле новой схемы: поле и имя на месте, следующий Enter создаёт одну', async ({
   page,
@@ -710,13 +725,13 @@ test('G-34: удаляется B, Enter в поле новой схемы: по�
   await expect(field(page)).toHaveValue('Третья');
   await expect(field(page)).toBeFocused();
   await release(page);
-  await settled(page, [OTHER_DIAGRAM_ONE, XX, Z4]);
+  await settled(page, [OTHER_DIAGRAM_ONE, DIAGRAM_X, Z4]);
   await pause(page, 300);
   await expect(field(page)).toHaveValue('Третья');
   await expect(field(page)).toBeFocused();
   await expect(alerts(page)).toHaveCount(0);
   await page.keyboard.press('Enter');
-  await settled(page, [OTHER_DIAGRAM_ONE, XX, Z4, 'Третья']);
+  await settled(page, [OTHER_DIAGRAM_ONE, DIAGRAM_X, Z4, 'Третья']);
   await expect.poll(() => openName(page)).toBe('Третья');
 });
 
@@ -743,13 +758,13 @@ const S5: Record<
     then: async (page) => {
       await expect(field(page)).toHaveValue('Нов');
       await expect(field(page)).toBeFocused();
-      expect(await onDisk(page)).toEqual([OTHER_DIAGRAM_ONE, XX]);
+      expect(await onDisk(page)).toEqual([OTHER_DIAGRAM_ONE, DIAGRAM_X]);
     },
   },
   'A переименовали, Enter': {
     act: (page) => enterName(page, OTHER_DIAGRAM_ONE),
     then: async (page) => {
-      await settled(page, ['Нов', XX]);
+      await settled(page, ['Нов', DIAGRAM_X]);
       await expect(field(page)).toHaveCount(0);
       expect(await writesOf(page, await fileOf(page, 'Нов'))).toBe(1);
     },
@@ -757,12 +772,12 @@ const S5: Record<
   'A переименовали, Enter, «К проектам»': {
     act: async (page) => (
       await enterName(page, OTHER_DIAGRAM_ONE),
-      await tid(page, 'btn-back').click()
+      await byTestId(page, 'btn-back').click()
     ),
     then: async (page) => {
-      await settled(page, ['Нов', XX]);
+      await settled(page, ['Нов', DIAGRAM_X]);
       await pause(page, 400);
-      await expect(tid(page, 'project-row')).toHaveCount(0);
+      await expect(byTestId(page, 'project-row')).toHaveCount(0);
     },
   },
   'вопрос об удалении A': {
@@ -770,12 +785,12 @@ const S5: Record<
     then: async (page) => {
       await expect(dialogs(page)).toContainText(OTHER_DIAGRAM_ONE);
       expect(await focusInDialog(page)).toBe(true);
-      expect(await onDisk(page)).toEqual([OTHER_DIAGRAM_ONE, XX]);
+      expect(await onDisk(page)).toEqual([OTHER_DIAGRAM_ONE, DIAGRAM_X]);
     },
   },
   'окно экспорта': {
     act: async (page) => {
-      await tid(page, 'btn-export').click();
+      await byTestId(page, 'btn-export').click();
       await expect(exportWindow(page)).toBeVisible();
     },
     then: async (page) => {
@@ -803,13 +818,13 @@ for (const [name, row] of Object.entries(S5)) {
     await row.then(page);
     await pause(page, 300);
     await expect(bar(page)).toHaveCount(1);
-    expect(await openName(page)).toBe(XX);
+    expect(await openName(page)).toBe(DIAGRAM_X);
     expect(await onDisk(page)).not.toContain(DIAGRAM_THREE);
     await expect(schemaItem(page, DIAGRAM_THREE)).toHaveCount(0);
 
     if (name.startsWith('вопрос')) {
       await answerDelete(page, 'Delete');
-      await settled(page, [XX]);
+      await settled(page, [DIAGRAM_X]);
     }
   });
 }
@@ -851,7 +866,7 @@ const S6: Record<string, { act(page: Page): Promise<unknown>; asked: number }> =
     act: async (page) => (
       await hold(page),
       await plusOpen(page),
-      await tid(page, 'btn-export').click()
+      await byTestId(page, 'btn-export').click()
     ),
     asked: 0,
   },
@@ -862,7 +877,7 @@ const S6: Record<string, { act(page: Page): Promise<unknown>; asked: number }> =
   'Enter, в вопросе «Не сохранять», затем карандаш у A': {
     act: async (page) => {
       await plusEnter(page);
-      await expect(tid(page, 'leave-discard')).toBeVisible();
+      await expect(byTestId(page, 'leave-discard')).toBeVisible();
       await hold(page);
       await answer(page, 'discard');
       await expect(dialogs(page)).toHaveCount(0);
@@ -900,7 +915,7 @@ for (const [name, row] of Object.entries(S6)) {
 
     await getPaletteItem(page, 'queue').click();
     await expect(nodes(page)).toHaveCount(3);
-    const questions = async () => (await tid(page, 'leave-discard').count()) > 0;
+    const questions = async () => (await byTestId(page, 'leave-discard').count()) > 0;
     const asked = await countDialogs(page);
 
     await row.act(page);
@@ -998,7 +1013,7 @@ const S7: Record<
   },
   '«+», «Экспорт», окно закрыли до конца создания': {
     act: async (page) => {
-      await tid(page, 'btn-export').click();
+      await byTestId(page, 'btn-export').click();
       await expect(exportWindow(page)).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(dialogs(page)).toHaveCount(0);
@@ -1043,7 +1058,7 @@ test('S-7: без «+»: имя, удаление и экспорт как пр�
   page,
 }) => {
   await start(page, { total: 3 });
-  const [y, flow] = [await fileOf(page, DIAGRAM_TWO), await fileOf(page, FLOW_THREE)];
+  const [fileY, flow] = [await fileOf(page, DIAGRAM_TWO), await fileOf(page, FLOW_THREE)];
 
   await slow(page, 60);
   await enterName(page, DIAGRAM_TWO);
@@ -1055,9 +1070,9 @@ test('S-7: без «+»: имя, удаление и экспорт как пр�
   const journal = (await calls(page)).map((call) => call.replace('/projects/chat/', ''));
 
   expect(journal).toEqual([
-    `readBytes ${y}`,
+    `readBytes ${fileY}`,
     'readText project.json',
-    `writeText ${y}`,
+    `writeText ${fileY}`,
     'readText project.json',
     'writeText project.json',
     'readText project.json',
@@ -1066,7 +1081,7 @@ test('S-7: без «+»: имя, удаление и экспорт как пр�
     `readBytes ${flow.replace('.json', '.contracts.json')}`,
     `remove ${flow}`,
   ]);
-  await tid(page, 'btn-export').click();
+  await byTestId(page, 'btn-export').click();
   const files = Object.keys(await exported(page, 'Current diagram'));
 
   expect(files).toHaveLength(1);
@@ -1104,13 +1119,13 @@ test('S-8: второй «+»: поле открылось, когда созд�
   const frames = await seen();
 
   expect(frames.filter((frame) => frame.value === null || !frame.focused)).toEqual([]);
-  always(frames, XX);
+  always(frames, DIAGRAM_X);
   await expect(page.getByText('A diagram with this name already exists.')).toHaveCount(0);
   await page.keyboard.press('Enter');
-  await settled(page, [OTHER_DIAGRAM_ONE, XX, DIAGRAM_THREE, 'Третья']);
+  await settled(page, [OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_THREE, 'Третья']);
   await expect.poll(() => openName(page)).toBe('Третья');
   await expect(field(page)).toHaveCount(0);
-  expect(await shownNames(page)).toEqual([OTHER_DIAGRAM_ONE, XX, DIAGRAM_THREE, 'Третья']);
+  expect(await shownNames(page)).toEqual([OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_THREE, 'Третья']);
   expect(await namesEver(page)).not.toContain(Z4);
 });
 
@@ -1132,18 +1147,18 @@ const S13: Record<
     then: async (page) => {
       await expect(dialogs(page)).toContainText(OTHER_DIAGRAM_ONE);
       expect(await focusInDialog(page)).toBe(true);
-      await expect(tid(page, 'schema-name-editor')).toHaveCount(0);
+      await expect(byTestId(page, 'schema-name-editor')).toHaveCount(0);
     },
   },
   '«+», «Экспорт»': {
     act: async (page) => {
       await pressPlus(page);
-      await tid(page, 'btn-export').click();
+      await byTestId(page, 'btn-export').click();
       await expect(exportWindow(page)).toBeVisible();
     },
     then: async (page) => {
       await expect(exportWindow(page)).toBeVisible();
-      await expect(tid(page, 'schema-name-editor')).toHaveCount(0);
+      await expect(byTestId(page, 'schema-name-editor')).toHaveCount(0);
     },
   },
   '«+», карандаш у A, набрали «Нов»': {
@@ -1196,7 +1211,9 @@ for (const [name, row] of Object.entries(S13)) {
     await plusEnter(page);
     await row.act(page);
     await release(page);
-    const list = row.refused ? [OTHER_DIAGRAM_ONE, XX] : [OTHER_DIAGRAM_ONE, XX, DIAGRAM_THREE];
+    const list = row.refused
+      ? [OTHER_DIAGRAM_ONE, DIAGRAM_X]
+      : [OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_THREE];
 
     if (!row.refused) {
       await settled(page, list);
@@ -1205,7 +1222,7 @@ for (const [name, row] of Object.entries(S13)) {
     await row.then(page);
     await pause(page, 300);
     await row.then(page);
-    expect(await openName(page)).toBe(row.open ?? XX);
+    expect(await openName(page)).toBe(row.open ?? DIAGRAM_X);
 
     // после отказа фокус там, куда щёлкнули: на «+»
     if (name === 'создание откажет, «+»') {
@@ -1287,7 +1304,7 @@ const S10: Record<
   'Queue, окно экспорта': {
     act: async (page) => {
       await queue(page);
-      await tid(page, 'btn-export').click();
+      await byTestId(page, 'btn-export').click();
       await expect(exportWindow(page)).toBeVisible();
     },
     added: ['queue'],
@@ -1380,7 +1397,7 @@ for (const [name, row] of Object.entries(S10)) {
     if (row.drag) {
       await under(page, 'queue', at as Point);
     } else {
-      const sheet = middle((await tid(page, 'canvas').boundingBox())!);
+      const sheet = middle((await byTestId(page, 'canvas').boundingBox())!);
       const put = await centre(page, queueNode);
 
       expect(Math.abs(put.x - sheet.x)).toBeLessThanOrEqual(2 * STEP);
@@ -1406,7 +1423,7 @@ for (const [name, row] of Object.entries(S10)) {
       await expect.poll(() => typesOn(page)).toEqual([...TWO, ...row.added.slice(0, left)].sort());
     }
 
-    await expect(tid(page, 'btn-undo')).toBeDisabled();
+    await expect(byTestId(page, 'btn-undo')).toBeDisabled();
     expect((await disk(page)).names).toEqual(list);
   });
 }
@@ -1421,34 +1438,34 @@ for (const speed of ['без задержки', 'медленно']) {
       await hold(page);
     }
 
-    await tid(page, 'create-schema').dblclick();
+    await byTestId(page, 'create-schema').dblclick();
 
     if (speed === 'медленно') {
       await waitParked(page);
       await release(page);
     }
 
-    await settled(page, [OTHER_DIAGRAM_ONE, XX, DIAGRAM_THREE]);
+    await settled(page, [OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_THREE]);
     await pause(page, 500);
     await expect.poll(() => openName(page)).toBe(DIAGRAM_THREE);
     await expect(field(page)).toHaveCount(0);
-    expect(await onDisk(page)).toEqual([OTHER_DIAGRAM_ONE, XX, DIAGRAM_THREE]);
+    expect(await onDisk(page)).toEqual([OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_THREE]);
   });
 }
 
 test('FR-8: «+» с клавиатуры до конца создания - второй «+», поле открылось', async ({ page }) => {
   await openSecond(page);
   await hold(page);
-  await tid(page, 'create-schema').press('Enter');
+  await byTestId(page, 'create-schema').press('Enter');
   await expect(field(page)).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(field(page)).toBeDisabled();
-  await tid(page, 'create-schema').press('Space');
+  await byTestId(page, 'create-schema').press('Space');
   await release(page);
-  await settled(page, [OTHER_DIAGRAM_ONE, XX, DIAGRAM_THREE]);
+  await settled(page, [OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_THREE]);
   await expect(field(page)).toHaveValue(Z4);
   await expect(field(page)).toBeFocused();
-  expect(await openName(page)).toBe(XX);
+  expect(await openName(page)).toBe(DIAGRAM_X);
 });
 
 const G40: Record<
@@ -1465,7 +1482,7 @@ const G40: Record<
   },
   'окно экспорта': {
     begin: async (page) => {
-      await tid(page, 'btn-export').click();
+      await byTestId(page, 'btn-export').click();
       await expect(exportWindow(page)).toBeVisible();
     },
     end: (page) => page.keyboard.press('Escape'),
@@ -1531,7 +1548,7 @@ test('G-39: вопрос о несохранённом встал над пол�
   }
 
   await release(page);
-  await expect(tid(page, 'leave-dialog')).toHaveCount(1);
+  await expect(byTestId(page, 'leave-dialog')).toHaveCount(1);
   await pause(page, 400);
   await expect(dialogs(page)).toHaveCount(1);
   expect(await onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, FLOW_THREE, Z4]);
@@ -1546,11 +1563,11 @@ test('G-39: вопрос о несохранённом встал над пол�
 
 const PRESS: Record<string, (page: Page) => Promise<unknown>> = {
   '«Настройки»': async (page) => {
-    await tid(page, 'btn-settings').click();
-    await expect(tid(page, 'settings-dialog')).toBeVisible();
+    await byTestId(page, 'btn-settings').click();
+    await expect(byTestId(page, 'settings-dialog')).toBeVisible();
   },
   'список типов справа': async (page) => {
-    await tid(page, 'inspector-type').click();
+    await byTestId(page, 'inspector-type').click();
     await expect(page.getByRole('listbox')).toBeVisible();
   },
   'корзина другой схемы': async (page) => {

@@ -3,7 +3,7 @@
 // Место строки - верх её прямоугольника от верха области прокрутки: число прокрутки не годится, высота невиденных
 // строк приблизительная (G-1). Подсказки и образец (S-6…S-8): tests/features/contracts-read и contracts-edit.
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import {
   AUTH_WORLD,
   clickEdge,
@@ -60,9 +60,9 @@ interface Seen {
 function look(page: Page): Promise<Seen> {
   return page.evaluate(async () => {
     const scroller = (from: Element) => {
-      for (let el: Element | null = from; el !== null; el = el.parentElement) {
-        if (/auto|scroll/.test(getComputedStyle(el).overflowY)) {
-          return el as HTMLElement;
+      for (let element: Element | null = from; element !== null; element = element.parentElement) {
+        if (/auto|scroll/.test(getComputedStyle(element).overflowY)) {
+          return element as HTMLElement;
         }
       }
 
@@ -81,8 +81,8 @@ function look(page: Page): Promise<Seen> {
       }
 
       const origin = root.getBoundingClientRect().top;
-      const box = (el: Element, key: string) => {
-        const rect = el.getBoundingClientRect();
+      const box = (element: Element, key: string) => {
+        const rect = element.getBoundingClientRect();
 
         return { key, top: rect.top - origin, bottom: rect.bottom - origin };
       };
@@ -95,8 +95,8 @@ function look(page: Page): Promise<Seen> {
         origin,
         from: bar.getBoundingClientRect().bottom - origin,
         to: root.clientHeight,
-        rows: [...root.querySelectorAll('[data-testid="contract-row"]')].map((li) =>
-          box(li, (li as HTMLElement).dataset['contractId']!),
+        rows: [...root.querySelectorAll('[data-testid="contract-row"]')].map((item) =>
+          box(item, (item as HTMLElement).dataset['contractId']!),
         ),
         focus: box(
           active.closest('[data-testid="contract-row"]') ?? active,
@@ -209,7 +209,7 @@ async function openList(page: Page, total = 40, browser: Browser = 'обычны
 
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
-  await expect(tid(page, 'contract-row')).toHaveCount(total);
+  await expect(byTestId(page, 'contract-row')).toHaveCount(total);
 }
 
 function getRow(page: Page, id: string) {
@@ -408,13 +408,13 @@ async function openRows(page: Page, noId: readonly number[], list = many(40)) {
   );
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
-  await expect(tid(page, 'contract-row')).toHaveCount(40);
+  await expect(byTestId(page, 'contract-row')).toHaveCount(40);
 }
 
 /** Названия строк по порядку: строку узнают по ним, id тут повторяются или их нет. */
 function names(page: Page) {
-  return tid(page, 'contract-row').evaluateAll((els) =>
-    els.map((el) => el.querySelector('[title]')!.getAttribute('title')!),
+  return byTestId(page, 'contract-row').evaluateAll((elements) =>
+    elements.map((element) => element.querySelector('[title]')!.getAttribute('title')!),
   );
 }
 
@@ -437,7 +437,7 @@ async function putAt(page: Page, i: number, top: (seen: Seen) => number): Promis
 }
 
 async function openAt(page: Page, i: number) {
-  await tid(page, 'contract-row').nth(i).locator('[data-row-key]').click();
+  await byTestId(page, 'contract-row').nth(i).locator('[data-row-key]').click();
   await onDetail(page);
 }
 
@@ -506,9 +506,12 @@ for (const back of [1, 2]) {
 test(`S-4 удаление в списке отменено в детали другой строки, её удалили`, async ({ page }) => {
   await openRows(page, []);
   await putAt(page, 5, () => 400);
-  await tid(page, 'contract-row').nth(5).hover();
-  await tid(page, 'contract-row').nth(5).getByRole('button', { name: 'Delete contract' }).click();
-  await expect(tid(page, 'contract-row')).toHaveCount(39);
+  await byTestId(page, 'contract-row').nth(5).hover();
+  await byTestId(page, 'contract-row')
+    .nth(5)
+    .getByRole('button', { name: 'Delete contract' })
+    .click();
+  await expect(byTestId(page, 'contract-row')).toHaveCount(39);
   // без строки 05 номер каждой следующей на один меньше
   const before = await putAt(page, 17, () => 400);
   const first = before.rows.findIndex((row) => row.top >= before.from);
@@ -579,7 +582,7 @@ test('S-5 выход на лист и вход в контракты той же
   expect(before.scroll).toBeGreaterThan(1200);
   await openRow(page, 'c39');
   await trail(page).getByRole('button').first().click();
-  await expect(tid(page, 'contracts-view')).toHaveCount(0);
+  await expect(byTestId(page, 'contracts-view')).toHaveCount(0);
   await enterContracts(page);
   const after = await look(page);
 
@@ -743,14 +746,14 @@ test('S-11 открытую строку скрыл фильтр: поле фи�
   const filter = page.getByRole('searchbox', { name: 'Filter' });
 
   await filter.fill('keep');
-  await expect(tid(page, 'contract-row')).toHaveCount(30);
+  await expect(byTestId(page, 'contract-row')).toHaveCount(30);
   const { id } = middle(await toMiddle(page));
 
   await openRow(page, id);
   await getButton(page, 'Edit').click();
   await page.getByRole('textbox', { name: 'Title', exact: true }).fill('other');
   await goBack(page, 'кнопка «К списку»');
-  await expect(tid(page, 'contract-row')).toHaveCount(29);
+  await expect(byTestId(page, 'contract-row')).toHaveCount(29);
   await expect(filter).toBeFocused();
   await expect(filter).toHaveValue('keep');
   const after = await look(page);

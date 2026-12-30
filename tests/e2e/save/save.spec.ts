@@ -17,7 +17,7 @@ import {
   setName,
   startPersistent,
   status,
-  tid,
+  byTestId,
 } from './support';
 
 test.use({ locale: 'en-US' });
@@ -92,7 +92,7 @@ test.describe('Сохранение: состояния и кнопки', () => 
     await checkpoint();
 
     await connect(page, one, 'right', two, 'left'); // связь
-    await expect(tid(page, 'canvas-edge')).toHaveCount(1);
+    await expect(byTestId(page, 'canvas-edge')).toHaveCount(1);
     await expectState(page, 'dirty');
     await checkpoint();
 
@@ -106,7 +106,7 @@ test.describe('Сохранение: состояния и кнопки', () => 
     await checkpoint();
 
     await selectNode(page, two); // удаление
-    await tid(page, 'inspector-delete').click();
+    await byTestId(page, 'inspector-delete').click();
     await expect(nodes(page)).toHaveCount(1);
     await expectState(page, 'dirty');
     await checkpoint();
@@ -119,7 +119,7 @@ test.describe('Сохранение: состояния и кнопки', () => 
     await dropNode(page, 'service', 200, 200);
     await saveButton(page).click();
     await expectState(page, 'saved');
-    await tid(page, 'btn-undo').click();
+    await byTestId(page, 'btn-undo').click();
     await expect(nodes(page)).toHaveCount(0);
     await expectState(page, 'dirty');
     await saveButton(page).click();
@@ -212,7 +212,7 @@ test.describe('Сохранение: ошибка записи', () => {
     await expect(alerts(page)).toHaveCount(1);
     await expect(alerts(page)).toBeVisible();
     await expect(nodeByName(page, 'Precious')).toHaveCount(1);
-    await expect(tid(page, 'inspector-name')).toHaveValue('Precious');
+    await expect(byTestId(page, 'inspector-name')).toHaveValue('Precious');
 
     await saveButton(page).click(); // ошибка была одноразовой
     await expectState(page, 'saved');
@@ -351,8 +351,8 @@ test.describe('Сохранение: уход к списку проектов',
     page.getByRole('button', { name: /Back to projects/ });
 
   async function reopenSameSession(page: import('@playwright/test').Page) {
-    await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
-    await expect(tid(page, 'title-block')).toBeVisible();
+    await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
+    await expect(byTestId(page, 'title-block')).toBeVisible();
   }
 
   test('S21, П2: «назад» сразу после правки при автосохранении не теряет её', async ({ page }) => {
@@ -371,8 +371,8 @@ test.describe('Сохранение: уход к списку проектов',
     await expectState(page, 'dirty');
     await back(page).click();
     // C-02: вопрос вместо молчаливой записи (все три ответа — leave.spec.ts)
-    await expect(tid(page, 'leave-dialog')).toBeVisible();
-    await tid(page, 'leave-save').click();
+    await expect(byTestId(page, 'leave-dialog')).toBeVisible();
+    await byTestId(page, 'leave-save').click();
     await reopenSameSession(page);
     await expect(nodeByName(page, 'Kept')).toHaveCount(1);
   });

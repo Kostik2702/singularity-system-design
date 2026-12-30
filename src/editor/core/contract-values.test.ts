@@ -11,7 +11,7 @@ import {
 import { CONTRACT_FORMS, readContract } from '@/model/contracts/forms';
 import { ModelError } from '@/model/ops';
 import { assertContractValue, assertContractValueType, valueKindOf } from './contract-values';
-import { createField, http, msg, readyDoc, readyStore } from './test-support';
+import { createField, http, messageContract, readyDoc, readyStore } from './test-support';
 
 const part = { id: 'f1' };
 
@@ -182,7 +182,12 @@ describe('the store refuses a value of the wrong type (S3, the decision of CT-05
         }),
       ],
       out: [
-        msg({ id: 'a', name: 'OrderCreated', direction: 'forward', extra: { channel: 'orders' } }),
+        messageContract({
+          id: 'a',
+          name: 'OrderCreated',
+          direction: 'forward',
+          extra: { channel: 'orders' },
+        }),
       ],
     },
   });
@@ -765,7 +770,10 @@ describe('the store refuses a list or an object the form cannot read (SSD-518)',
     const grpc = { id: 'g1', form: 'grpc', service: 's', method: 'm', call: 'unary' };
     const both = {
       ...emptyContractsFile('sch_1'),
-      edges: { web: [grpc as never], out: [msg({ id: 'a', name: 'N', direction: 'forward' })] },
+      edges: {
+        web: [grpc as never],
+        out: [messageContract({ id: 'a', name: 'N', direction: 'forward' })],
+      },
     };
     const { store } = readyStore(both);
     const state = store.getState();
@@ -845,7 +853,7 @@ describe('Return 2: holes, inherited keys, edges named like Object.prototype key
     ],
   ] satisfies [string, ContractPath, unknown][])(
     '%s: invalid_path through the store, nothing published',
-    (_n, path, value) => {
+    (_, path, value) => {
       const { result, same } = run('web', 'h1', path, value);
 
       expect(result.ok).toBe(false);
@@ -945,7 +953,7 @@ describe('SSD-529: a null or a non-object where a contract stands (the file laye
     ['a number and a string', [0, 'x']],
   ] as [string, unknown][])(
     '%s: a refusal by code, as for a contract not found, nothing published',
-    (_n, edge) => {
+    (_, edge) => {
       const { result, same } = dispatch(edge, 'h1');
 
       expect(result.ok).toBe(false);
@@ -1405,7 +1413,7 @@ describe('the store takes only JSON data into a contract (SSD-812)', () => {
     edges: { web: [http('h1', { body: [field] })] },
   });
   /** `x` under the key `x-note`, by each of the three commands. */
-  const COMMANDS: [string, (x: unknown) => EditorCommand][] = [
+  const COMMANDS: [string, (value: unknown) => EditorCommand][] = [
     [
       'setContractValue',
       (value) =>
@@ -1419,31 +1427,31 @@ describe('the store takes only JSON data into a contract (SSD-812)', () => {
     ],
     [
       'addContractPart',
-      (x) =>
+      (value) =>
         ({
           type: 'addContractPart',
           edgeId: 'web',
           contractId: 'h1',
           path: ['body'],
-          part: { ...field, id: 'f2', 'x-note': x },
+          part: { ...field, id: 'f2', 'x-note': value },
         }) as EditorCommand,
     ],
     [
       'addContract',
-      (x) =>
+      (value) =>
         ({
           type: 'addContract',
           edgeId: 'web',
-          contract: { ...http('n1'), 'x-note': x },
+          contract: { ...http('n1'), 'x-note': value },
         }) as unknown as EditorCommand,
     ],
     [
       'addContract of a newer form',
-      (x) =>
+      (value) =>
         ({
           type: 'addContract',
           edgeId: 'web',
-          contract: { id: 'n1', form: 'soap', 'x-note': x },
+          contract: { id: 'n1', form: 'soap', 'x-note': value },
         }) as unknown as EditorCommand,
     ],
   ];
@@ -1505,32 +1513,29 @@ describe('the store takes only JSON data into a contract (SSD-812)', () => {
     ['100 000 levels', () => nested(100_000)],
   ];
   /** A case on its own, inside an object and, for every command, three levels down. */
-  const AT: [string, (x: unknown) => unknown][] = [
-    ['on its own', (x) => x],
-    ['in an object', (x) => ({ a: x })],
-    ['three levels down', (x) => ({ a: [{ b: x }] })],
+  const AT: [string, (value: unknown) => unknown][] = [
+    ['on its own', (value) => value],
+    ['in an object', (value) => ({ a: value })],
+    ['three levels down', (value) => ({ a: [{ b: value }] })],
   ];
 
-  it.each(COMMANDS)(
-    '%s refuses a value that is not JSON: invalid_path, no throw',
-    (_n, command) => {
-      const taken: string[] = [];
+  it.each(COMMANDS)('%s refuses a value that is not JSON: invalid_path, no throw', (_, command) => {
+    const taken: string[] = [];
 
-      for (const [name, make] of NOT_JSON) {
-        for (const [place, wrap] of AT) {
-          const code = refusal(command(wrap(make())))?.code;
+    for (const [name, make] of NOT_JSON) {
+      for (const [place, wrap] of AT) {
+        const code = refusal(command(wrap(make())))?.code;
 
-          if (code !== 'invalid_path') {
-            taken.push(`${name}, ${place}: ${code ?? 'written'}`);
-          }
+        if (code !== 'invalid_path') {
+          taken.push(`${name}, ${place}: ${code ?? 'written'}`);
         }
       }
+    }
 
-      expect(taken).toEqual([]);
-    },
-  );
+    expect(taken).toEqual([]);
+  });
 
-  it.each(COMMANDS)('%s refuses an own key __proto__ at any depth and names it', (_n, command) => {
+  it.each(COMMANDS)('%s refuses an own key __proto__ at any depth and names it', (_, command) => {
     for (const [, wrap] of AT) {
       const error = refusal(command(wrap(JSON.parse('{"__proto__": {"a": 1}}'))));
 
@@ -1568,7 +1573,7 @@ describe('the store takes only JSON data into a contract (SSD-812)', () => {
     expect(refusal(command as EditorCommand)?.code).toBe('invalid_path');
   });
 
-  it.each(COMMANDS)('%s does not call a getter and refuses it', (_n, command) => {
+  it.each(COMMANDS)('%s does not call a getter and refuses it', (_, command) => {
     let calls = 0;
     const value = Object.defineProperty({}, 'a', {
       enumerable: true,
@@ -1593,7 +1598,7 @@ describe('the store takes only JSON data into a contract (SSD-812)', () => {
     expect(error?.message).toContain('"x-note"');
   });
 
-  it.each(COMMANDS)('%s takes unusual JSON data', (_n, command) => {
+  it.each(COMMANDS)('%s takes unusual JSON data', (_, command) => {
     const shared = { a: 1 };
 
     for (const value of [
@@ -1674,7 +1679,7 @@ describe('a proxy that throws stands for a whole argument (SSD-812, F1)', () => 
     ['with a throwing ownKeys', () => new Proxy({}, { ownKeys: trap })],
   ];
   const at = { edgeId: 'web', contractId: 'h1' };
-  const COMMANDS: [string, (x: unknown) => object, string][] = [
+  const COMMANDS: [string, (value: unknown) => object, string][] = [
     [
       'setContractValue of an unknown key',
       (value) => ({ type: 'setContractValue', ...at, path: ['x-note'], value }),

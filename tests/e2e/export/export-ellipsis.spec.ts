@@ -10,7 +10,7 @@ import {
   runExport,
   schemaText,
   seedProjects,
-  tid,
+  byTestId,
   writtenFiles,
   type SeedProject,
 } from './support';
@@ -44,13 +44,13 @@ const PROJECTS: SeedProject[] = [
 ];
 
 async function setTheme(page: Page, theme: 'dark' | 'light'): Promise<void> {
-  await tid(page, 'btn-settings').click();
-  await expect(tid(page, 'settings-dialog')).toBeVisible();
-  await tid(page, 'settings-theme')
+  await byTestId(page, 'btn-settings').click();
+  await expect(byTestId(page, 'settings-dialog')).toBeVisible();
+  await byTestId(page, 'settings-theme')
     .getByRole('radio', { name: theme === 'dark' ? 'Тёмная' : 'Светлая', exact: true })
     .click();
-  await tid(page, 'settings-done').click();
-  await expect(tid(page, 'settings-dialog')).toHaveCount(0);
+  await byTestId(page, 'settings-done').click();
+  await expect(byTestId(page, 'settings-dialog')).toHaveCount(0);
 }
 
 test.beforeEach(async ({ page }) => {
@@ -75,21 +75,21 @@ for (const mode of ['dark', 'light'] as const) {
     expect(svg, 'правило в <style> картинки').toContain('-webkit-line-clamp');
     // шрифты встроены, как раньше (fontEmbedCSS теперь собираем сами): без @font-face картинка рисует запасной шрифт
     expect(svg, 'шрифты встроены в SVG').toMatch(/@font-face[^}]*IBM Plex Sans/);
-    const measured = await page.evaluate(async (src) => {
-      const img = new Image();
+    const measured = await page.evaluate(async (source) => {
+      const image = new Image();
 
-      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(src)}`;
-      await img.decode();
+      image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(source)}`;
+      await image.decode();
       const element = document.createElement('canvas');
 
-      element.width = img.naturalWidth * 2;
-      element.height = img.naturalHeight * 2;
-      const ctx = element.getContext('2d')!;
+      element.width = image.naturalWidth * 2;
+      element.height = image.naturalHeight * 2;
+      const context = element.getContext('2d')!;
 
-      ctx.scale(2, 2);
-      ctx.drawImage(img, 0, 0);
+      context.scale(2, 2);
+      context.drawImage(image, 0, 0);
       const width = element.width;
-      const px = ctx.getImageData(0, 0, width, element.height).data;
+      const px = context.getImageData(0, 0, width, element.height).data;
       const at = (x: number, y: number) => (y * width + x) * 4;
       const ref = at(650, 181);
       const countPixels = (x0: number, y0: number, x1: number, y1: number) => {
@@ -150,14 +150,14 @@ for (const mode of ['dark', 'light'] as const) {
 
       element.width = bmp.width;
       element.height = bmp.height;
-      const ctx = element.getContext('2d')!;
+      const context = element.getContext('2d')!;
 
-      ctx.drawImage(bmp, 0, 0);
+      context.drawImage(bmp, 0, 0);
 
-      return ink(ctx.getImageData(0, 0, bmp.width, bmp.height), bmp.width);
+      return ink(context.getImageData(0, 0, bmp.width, bmp.height), bmp.width);
 
-      function ink(img: ImageData, width: number) {
-        const px = img.data;
+      function ink(image: ImageData, width: number) {
+        const px = image.data;
         const at = (x: number, y: number) => (y * width + x) * 4;
         const ref = at(650, 181); // заливка узла справа от подписи
         const countPixels = (x0: number, y0: number, x1: number, y1: number) => {

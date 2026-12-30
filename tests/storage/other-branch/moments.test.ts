@@ -80,7 +80,7 @@ async function pass(kind: (typeof KINDS)[number], one: Case, count: number) {
   const base = (await read(window, SCHEMA_M.id)) as ContractsBase;
 
   await one.prepare?.(world, window);
-  window.st.log = [];
+  window.storage.log = [];
   const calls: string[] = [];
   const ops: Op[] = [
     'readText',
@@ -93,9 +93,9 @@ async function pass(kind: (typeof KINDS)[number], one: Case, count: number) {
   ];
 
   for (const op of ops) {
-    const own = window.st[op].bind(window.st) as (...args: unknown[]) => Promise<unknown>;
+    const own = window.storage[op].bind(window.storage) as (...args: unknown[]) => Promise<unknown>;
 
-    (window.st as unknown as Record<string, unknown>)[op] = async (...args: unknown[]) => {
+    (window.storage as unknown as Record<string, unknown>)[op] = async (...args: unknown[]) => {
       calls.push(`${op} ${String(args[0]).slice(world.dir.length + 1)}`);
 
       if (calls.length === count) {
@@ -108,7 +108,7 @@ async function pass(kind: (typeof KINDS)[number], one: Case, count: number) {
 
   await one.act(window, base);
 
-  return { w: world, calls };
+  return { world, calls };
 }
 
 describe.each(KINDS)('%s', (kind) => {
@@ -120,10 +120,10 @@ describe.each(KINDS)('%s', (kind) => {
     const lost: string[] = [];
 
     for (let index = 1; index <= total; index += 1) {
-      const { w, calls } = await pass(kind, one, index);
-      const files = Object.entries(await w.snap());
+      const { world, calls } = await pass(kind, one, index);
+      const files = Object.entries(await world.snap());
       const kept = files.some(
-        ([rel, bytes]) => /\.contracts\./.test(rel) && bytes === latin(AFTER),
+        ([relativePath, bytes]) => /\.contracts\./.test(relativePath) && bytes === latin(AFTER),
       );
 
       if (!kept) {

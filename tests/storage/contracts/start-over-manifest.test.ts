@@ -26,8 +26,8 @@ afterEach(async () => {
   vi.restoreAllMocks();
 
   for (const dir of temps.splice(0)) {
-    for (const sub of await fs.readdir(dir)) {
-      await fs.chmod(nodePath.join(dir, sub, 'project.json'), 0o644).catch(() => undefined);
+    for (const entry of await fs.readdir(dir)) {
+      await fs.chmod(nodePath.join(dir, entry, 'project.json'), 0o644).catch(() => undefined);
     }
 
     await fs.rm(dir, { recursive: true, force: true });
@@ -43,9 +43,10 @@ async function snapshot(dir: string): Promise<Record<string, string>> {
       if (entry.isDirectory()) {
         await walk(file);
       } else {
-        const st = await fs.stat(file);
+        const stats = await fs.stat(file);
 
-        out[file] = st.mode & 0o400 ? await fs.readFile(file, 'utf8') : `<mode ${st.mode & 0o777}>`;
+        out[file] =
+          stats.mode & 0o400 ? await fs.readFile(file, 'utf8') : `<mode ${stats.mode & 0o777}>`;
       }
     }
   };
@@ -78,10 +79,13 @@ async function createWorld() {
   });
 
   project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now }));
-  const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
+  const contractsPath = storage.join(
+    project.dir,
+    contractsFileOf(project.manifest.schemas[0]!.file),
+  );
   const manifest = storage.join(project.dir, 'project.json');
 
-  await fs.writeFile(cPath, 'not json');
+  await fs.writeFile(contractsPath, 'not json');
   const session = createProjectSession({
     storage,
     initial: project,
@@ -99,7 +103,7 @@ async function createWorld() {
   const open = () => session.getSnapshot().session!;
   const phase = () => open().store.getState().contracts;
 
-  return { root, project: project.dir, manifest, cPath, session, open, phase };
+  return { root, project: project.dir, manifest, contractsPath, session, open, phase };
 }
 
 const breakers = {
@@ -140,10 +144,10 @@ describe('SSD-723 session «Start over» with an unreadable project.json', () =>
         );
 
       expect('rejected' in caught).toBe(true);
-      const err = (caught as { rejected: unknown }).rejected;
+      const rejection = (caught as { rejected: unknown }).rejected;
 
-      expect(err).toBeInstanceOf(ProjectOpError);
-      expect((err as ProjectOpError).projectError).toEqual({
+      expect(rejection).toBeInstanceOf(ProjectOpError);
+      expect((rejection as ProjectOpError).projectError).toEqual({
         code: 'manifest_unreadable',
         reason,
         path: world.manifest,
@@ -156,7 +160,7 @@ describe('SSD-723 session «Start over» with an unreadable project.json', () =>
       const again = await world.open().contracts.startOver();
 
       expect(again).not.toBeNull();
-      expect(await fs.readFile(world.cPath, 'utf8')).not.toBe('not json');
+      expect(await fs.readFile(world.contractsPath, 'utf8')).not.toBe('not json');
       expect(world.phase().kind).toBe('ready');
     });
   }
@@ -167,7 +171,7 @@ describe('SSD-723 session «Start over» with an unreadable project.json', () =>
     await world.open().contracts.enter();
     await settleAll();
     expect(world.phase()).toMatchObject({ kind: 'blocked', block: { code: 'corrupt' } });
-    const schemas = nodePath.dirname(world.cPath);
+    const schemas = nodePath.dirname(world.contractsPath);
 
     await fs.chmod(schemas, 0o555);
 
@@ -177,6 +181,6 @@ describe('SSD-723 session «Start over» with an unreadable project.json', () =>
       await fs.chmod(schemas, 0o755);
     }
 
-    expect(await fs.readFile(world.cPath, 'utf8')).toBe('not json');
+    expect(await fs.readFile(world.contractsPath, 'utf8')).toBe('not json');
   });
 });

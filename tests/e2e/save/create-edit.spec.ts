@@ -17,7 +17,7 @@ import {
   saveButton,
   setAutosave,
   setDelay,
-  tid,
+  byTestId,
 } from './support';
 
 test.use({ locale: 'en-US' });
@@ -49,7 +49,7 @@ const SHEET = JSON.stringify({
 });
 
 function items(page: Page) {
-  return tid(page, 'schema-item');
+  return byTestId(page, 'schema-item');
 }
 
 function active(page: Page) {
@@ -65,7 +65,7 @@ async function names(page: Page) {
 }
 
 function bend(page: Page) {
-  return tid(page, 'canvas-waypoint');
+  return byTestId(page, 'canvas-waypoint');
 }
 
 async function start(page: Page, autosave: boolean): Promise<{ file: string }> {
@@ -129,11 +129,11 @@ async function showBend(page: Page): Promise<void> {
     return;
   }
 
-  const at = await tid(page, 'canvas-edge')
+  const at = await byTestId(page, 'canvas-edge')
     .locator('.react-flow__edge-path')
     .first()
-    .evaluate((el) => {
-      const path = el as SVGPathElement;
+    .evaluate((element) => {
+      const path = element as SVGPathElement;
       const matrix = path.getScreenCTM()!;
       const point = path.getPointAtLength(path.getTotalLength() * 0.2);
 
@@ -145,7 +145,7 @@ async function showBend(page: Page): Promise<void> {
 }
 
 async function plus(page: Page): Promise<void> {
-  await tid(page, 'create-schema').click();
+  await byTestId(page, 'create-schema').click();
   await expect(field(page)).toBeFocused();
 }
 
@@ -426,7 +426,7 @@ for (const first of ['right', 'left'] as const) {
   }) => {
     await start(page, true);
     await plus(page);
-    const back = (await tid(page, 'btn-back').boundingBox())!;
+    const back = (await byTestId(page, 'btn-back').boundingBox())!;
 
     await page.mouse.move(back.x + back.width / 2, back.y + back.height / 2);
     await page.mouse.down();
@@ -438,7 +438,7 @@ for (const first of ['right', 'left'] as const) {
     await page.mouse.up({ button: first === 'right' ? 'left' : 'right' });
 
     if (first === 'left') {
-      await expect(tid(page, 'project-row')).toHaveCount(1);
+      await expect(byTestId(page, 'project-row')).toHaveCount(1);
     } else {
       await expect.poll(() => shownX(page)).toBe('Diagram 2');
       await expect(field(page)).toHaveCount(0);

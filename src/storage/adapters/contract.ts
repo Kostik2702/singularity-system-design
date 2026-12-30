@@ -33,18 +33,18 @@ async function expectCode(promise: Promise<unknown>, code: StorageErrorCode): Pr
 /** The behaviour every StorageAdapter implementation must have. See ../errors.ts for the code table. */
 export function describeStorageContract(name: string, factory: StorageContractFactory): void {
   describe(`${name}: StorageAdapter contract`, () => {
-    let ctx: StorageContractContext;
+    let context: StorageContractContext;
     let adapter: StorageAdapter;
     let at: (...parts: string[]) => string;
 
     beforeEach(async () => {
-      ctx = await factory();
-      adapter = ctx.adapter;
-      at = (...parts) => adapter.join(ctx.root, ...parts);
+      context = await factory();
+      adapter = context.adapter;
+      at = (...parts) => adapter.join(context.root, ...parts);
     });
 
     afterEach(async () => {
-      await ctx.cleanup?.();
+      await context.cleanup?.();
     });
 
     describe('writeText / readText', () => {
@@ -72,7 +72,7 @@ export function describeStorageContract(name: string, factory: StorageContractFa
 
         await adapter.writeText(file, 'one');
         await adapter.writeText(file, 'two');
-        expect(await adapter.list(ctx.root)).toEqual([
+        expect(await adapter.list(context.root)).toEqual([
           { name: 'a.txt', kind: STORAGE_ENTRY_KIND.file },
         ]);
       });
@@ -186,7 +186,7 @@ export function describeStorageContract(name: string, factory: StorageContractFa
 
       it('leaves no temporary files next to the target', async () => {
         await adapter.writeBytes(at('b.bin'), new Uint8Array([1]));
-        expect(await adapter.list(ctx.root)).toEqual([
+        expect(await adapter.list(context.root)).toEqual([
           { name: 'b.bin', kind: STORAGE_ENTRY_KIND.file },
         ]);
       });
@@ -274,7 +274,7 @@ export function describeStorageContract(name: string, factory: StorageContractFa
           await adapter.writeText(at(name), 'x');
         }
 
-        const names = (await adapter.list(ctx.root)).map((entry) => entry.name);
+        const names = (await adapter.list(context.root)).map((entry) => entry.name);
 
         expect(names).toEqual(['10', '9', 'B', '_x', 'a', 'c']);
       });
@@ -383,7 +383,7 @@ export function describeStorageContract(name: string, factory: StorageContractFa
 
       it('fails with not_found for a missing path', async () => {
         await expectCode(adapter.removeEmptyDir(at('missing')), STORAGE_ERROR.notFound);
-        expect(await adapter.list(ctx.root)).toEqual([]);
+        expect(await adapter.list(context.root)).toEqual([]);
       });
 
       it('fails with not_found for a path below a file, and keeps the file', async () => {

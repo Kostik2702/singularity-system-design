@@ -1,7 +1,7 @@
 // SSD-478 CT-T5, группа «правка»: S-04.*, S-05.*, S-06…S-11 (формы), S-12 (очередь), S-21, S-22 (автосохранение включено по умолчанию:
 // результат читается из файла контрактов в хранилище, а не из внутренностей компонентов).
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import {
   AUTH_WORLD,
   TYPES_WORLD,
@@ -14,7 +14,7 @@ import {
 test.use({ locale: 'en-US' });
 
 function rows(page: Page) {
-  return tid(page, 'contract-row');
+  return byTestId(page, 'contract-row');
 }
 
 function rowTarget(page: Page, i: number) {
@@ -22,29 +22,29 @@ function rowTarget(page: Page, i: number) {
 }
 
 function view(page: Page) {
-  return tid(page, 'contracts-view');
+  return byTestId(page, 'contracts-view');
 }
 
-type CFile = { edges: Record<string, Record<string, unknown>[]> };
+type ContractsFile = { edges: Record<string, Record<string, unknown>[]> };
 
 /** Файл контрактов на «диске» хранилища после автосохранения. */
-async function diskC(
+async function contractsOnDisk(
   page: Page,
-  cPath: string,
-  until: (contractsFile: CFile) => boolean,
-): Promise<CFile> {
-  let last: CFile = { edges: {} };
+  contractsPath: string,
+  until: (contractsFile: ContractsFile) => boolean,
+): Promise<ContractsFile> {
+  let last: ContractsFile = { edges: {} };
 
   await expect
     .poll(
       async () => {
-        const text = await fileText(page, cPath);
+        const text = await fileText(page, contractsPath);
 
         if (text === null) {
           return false;
         }
 
-        last = JSON.parse(text) as CFile;
+        last = JSON.parse(text) as ContractsFile;
 
         return until(last);
       },
@@ -56,28 +56,28 @@ async function diskC(
 }
 
 async function openAuth(page: Page) {
-  const { cPath } = await openWorld(page, AUTH_WORLD);
+  const { contractsPath } = await openWorld(page, AUTH_WORLD);
 
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
 
-  return cPath;
+  return contractsPath;
 }
 
 test.describe('создание, изменение, удаление', () => {
   test('S-04.1/S-04.2 создание контракта и заполнение общих частей — запись в файле', async ({
     page,
   }) => {
-    const cPath = await openAuth(page);
+    const contractsPath = await openAuth(page);
 
     await page.getByRole('button', { name: 'Add contract' }).click();
-    await expect(tid(page, 'contract-editor')).toBeVisible();
+    await expect(byTestId(page, 'contract-editor')).toBeVisible();
     await page.getByRole('textbox', { name: 'Path', exact: true }).fill('/orders');
     await page.getByRole('textbox', { name: 'Title', exact: true }).fill('List orders');
     await page.getByRole('textbox', { name: 'Behavior', exact: true }).fill('Returns the orders');
-    const contractsFile = await diskC(
+    const contractsFile = await contractsOnDisk(
       page,
-      cPath,
+      contractsPath,
       (contractsFile) => contractsFile.edges.e_web_auth?.length === 3,
     );
 
@@ -94,29 +94,37 @@ test.describe('создание, изменение, удаление', () => {
   test('S-04.4 пример не JSON — предупреждение, не запрет: значение сохраняется', async ({
     page,
   }) => {
-    const cPath = await openAuth(page);
+    const contractsPath = await openAuth(page);
 
     await rowTarget(page, 0).click();
     await page.getByRole('button', { name: 'Edit' }).click();
     await page.getByRole('textbox', { name: 'Request body example' }).fill('not json {');
     await expect(page.getByRole('article')).toContainText(/JSON/);
-    await diskC(
+    await contractsOnDisk(
       page,
-      cPath,
+      contractsPath,
       (contractsFile) => contractsFile.edges.e_web_auth?.[0]?.example === 'not json {',
     );
   });
 
   test('S-04.6 удаление контракта без диалога и его отмена', async ({ page }) => {
-    const cPath = await openAuth(page);
+    const contractsPath = await openAuth(page);
 
     await rows(page).first().getByRole('button', { name: 'Delete contract' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(rows(page)).toHaveCount(1);
-    await diskC(page, cPath, (contractsFile) => contractsFile.edges.e_web_auth?.length === 1);
-    await tid(page, 'btn-undo').click();
+    await contractsOnDisk(
+      page,
+      contractsPath,
+      (contractsFile) => contractsFile.edges.e_web_auth?.length === 1,
+    );
+    await byTestId(page, 'btn-undo').click();
     await expect(rows(page)).toHaveCount(2);
-    await diskC(page, cPath, (contractsFile) => contractsFile.edges.e_web_auth?.length === 2);
+    await contractsOnDisk(
+      page,
+      contractsPath,
+      (contractsFile) => contractsFile.edges.e_web_auth?.length === 2,
+    );
   });
 
   test('S-04.7 удаление клавишей в списке', async ({ page }) => {
@@ -142,7 +150,7 @@ test.describe('шесть форм', () => {
     test(`${label}: контракт формы «${key}» создаётся, поле сохраняется, форма совпадает с типом связи`, async ({
       page,
     }) => {
-      const { cPath } = await openWorld(page, TYPES_WORLD);
+      const { contractsPath } = await openWorld(page, TYPES_WORLD);
 
       await selectEdge(page, `A ${key}`, `B ${key}`);
       await enterContracts(page);
@@ -151,9 +159,9 @@ test.describe('шесть форм', () => {
 
       await first.fill('Probe42');
       await first.blur();
-      const contractsFile = await diskC(
+      const contractsFile = await contractsOnDisk(
         page,
-        cPath,
+        contractsPath,
         (contractsFile) => (contractsFile.edges[`e_${key}`]?.length ?? 0) === 1,
       );
 
@@ -169,27 +177,31 @@ test.describe('дубль и порядок', () => {
   test('S-21.1 дубль HTTP-контракта: появляется копия и открывается в режиме правки (FR-126)', async ({
     page,
   }) => {
-    const cPath = await openAuth(page);
+    const contractsPath = await openAuth(page);
 
     await rows(page).first().getByRole('button', { name: 'Duplicate' }).click();
-    await expect(tid(page, 'contract-editor')).toBeVisible();
-    await diskC(page, cPath, (contractsFile) => contractsFile.edges.e_web_auth?.length === 3);
+    await expect(byTestId(page, 'contract-editor')).toBeVisible();
+    await contractsOnDisk(
+      page,
+      contractsPath,
+      (contractsFile) => contractsFile.edges.e_web_auth?.length === 3,
+    );
     await page.getByRole('button', { name: 'Back to list' }).click();
     await expect(rows(page)).toHaveCount(3);
   });
 
   test('S-22.1 перемещение вниз меняет порядок в списке и в файле', async ({ page }) => {
-    const cPath = await openAuth(page);
+    const contractsPath = await openAuth(page);
 
     await rows(page).first().getByRole('button', { name: 'Move down' }).click();
     await expect(rowTarget(page, 0)).toHaveAccessibleName('GET /me, GET /me');
-    const contractsFile = await diskC(
+    const contractsFile = await contractsOnDisk(
       page,
-      cPath,
+      contractsPath,
       (contractsFile) => contractsFile.edges.e_web_auth?.[0]?.id === 'c2',
     );
 
-    expect(contractsFile.edges.e_web_auth!.map((x) => x.id)).toEqual(['c2', 'c1']);
+    expect(contractsFile.edges.e_web_auth!.map((contract) => contract.id)).toEqual(['c2', 'c1']);
   });
 
   test('S-22.2/S-22.3 фильтр: совпадение и отсутствие совпадений', async ({ page }) => {

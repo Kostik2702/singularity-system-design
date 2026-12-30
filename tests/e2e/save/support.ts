@@ -7,11 +7,11 @@ import {
   setName,
   selectNode,
   dropNode,
-  tid,
+  byTestId,
 } from '@tests/e2e/editor/support';
 import { clickEdge, fileText, openWorld, QUEUE_WORLD } from '@tests/e2e/contracts/support/world';
 
-export { nodeByName, openEmptySheet, place, setName, selectNode, dropNode, tid };
+export { nodeByName, openEmptySheet, place, setName, selectNode, dropNode, byTestId };
 
 export type SaveState = 'saved' | 'dirty' | 'saving' | 'error';
 
@@ -25,15 +25,15 @@ export const FIRST_SCHEMA = 'Diagram 1';
 type TestHandle = { failNextWrite(): void; setDelay(ms: number): void };
 
 export function status(page: Page): Locator {
-  return tid(page, 'save-status');
+  return byTestId(page, 'save-status');
 }
 
 export function autosaveSwitch(page: Page): Locator {
-  return tid(page, 'autosave-switch');
+  return byTestId(page, 'autosave-switch');
 }
 
 export function saveButton(page: Page): Locator {
-  return tid(page, 'btn-save');
+  return byTestId(page, 'btn-save');
 }
 
 export function alerts(page: Page): Locator {
@@ -41,7 +41,7 @@ export function alerts(page: Page): Locator {
 }
 
 export function schemaItem(page: Page, name: string): Locator {
-  return tid(page, 'schema-item').filter({ hasText: name });
+  return byTestId(page, 'schema-item').filter({ hasText: name });
 }
 
 /** `timeout` — для медленной записи: одна запись — несколько операций хранилища, каждая с задержкой. */
@@ -64,13 +64,13 @@ export async function setDelay(page: Page, ms: number): Promise<void> {
 
 /** Переключатель автосохранения в нужное положение; ждёт, пока запись настройки пройдёт. */
 export async function setAutosave(page: Page, on: boolean): Promise<void> {
-  const sw = autosaveSwitch(page);
+  const switchControl = autosaveSwitch(page);
 
-  if ((await sw.getAttribute('aria-checked')) !== String(on)) {
-    await sw.click();
+  if ((await switchControl.getAttribute('aria-checked')) !== String(on)) {
+    await switchControl.click();
   }
 
-  await expect(sw).toHaveAttribute('aria-checked', String(on));
+  await expect(switchControl).toHaveAttribute('aria-checked', String(on));
 }
 
 /** Проект → схема → пустой лист на адресе с переживающим перезагрузку хранилищем. */
@@ -98,13 +98,13 @@ export function recordDialogs(page: Page): string[] {
 /** Перезагрузка страницы; хранилище остаётся (адрес с `?storage=session`), открывается список проектов. */
 export async function reloadToProjects(page: Page): Promise<void> {
   await page.reload();
-  await expect(tid(page, 'project-row').filter({ hasText: PROJECT })).toHaveCount(1);
+  await expect(byTestId(page, 'project-row').filter({ hasText: PROJECT })).toHaveCount(1);
 }
 
 /** После перезагрузки: открыть проект и (по имени) схему, дождаться листа. */
 export async function reopen(page: Page, schema = FIRST_SCHEMA): Promise<void> {
-  await tid(page, 'project-row').filter({ hasText: PROJECT }).click();
-  await expect(tid(page, 'title-block')).toBeVisible();
+  await byTestId(page, 'project-row').filter({ hasText: PROJECT }).click();
+  await expect(byTestId(page, 'title-block')).toBeVisible();
   const item = schemaItem(page, schema);
 
   await expect(item).toHaveCount(1);
@@ -141,7 +141,7 @@ export async function addSelectedNode(
 
 /** Новая схема через левую панель. */
 export async function createSchema(page: Page, name: string): Promise<void> {
-  await tid(page, 'create-schema').click();
+  await byTestId(page, 'create-schema').click();
   await page.getByRole('textbox', { name: 'Diagram name' }).fill(name);
   await page.keyboard.press('Enter');
   await expect(schemaItem(page, name)).toHaveAttribute('data-active', 'true');
@@ -160,28 +160,28 @@ const MESSAGE = {
 export async function openReversed(
   page: Page,
   two = false,
-): Promise<{ cPath: string; sPath: string }> {
-  const { cPath } = await openWorld(page, {
+): Promise<{ contractsPath: string; schemaPath: string }> {
+  const { contractsPath } = await openWorld(page, {
     ...QUEUE_WORLD,
     contracts: { e_oq: [MESSAGE], ...(two ? { e_qb: [{ ...MESSAGE, id: 'm3' }] } : {}) },
   });
 
   await setAutosave(page, false);
   await clickEdge(page, 'e_oq');
-  await tid(page, 'inspector-reverse').click();
+  await byTestId(page, 'inspector-reverse').click();
   await expectState(page, 'dirty');
 
-  return { cPath, sPath: cPath.replace(/\.contracts\.json$/, '.json') };
+  return { contractsPath, schemaPath: contractsPath.replace(/\.contracts\.json$/, '.json') };
 }
 
 /** Что лежит в файлах: начало связи `e_oq`, сторона её сообщения, имена сообщений, место узла `n_o`, число узлов. */
-export async function filesOf(page: Page, paths: { cPath: string; sPath: string }) {
-  const schema = JSON.parse((await fileText(page, paths.sPath))!) as {
+export async function filesOf(page: Page, paths: { contractsPath: string; schemaPath: string }) {
+  const schema = JSON.parse((await fileText(page, paths.schemaPath))!) as {
     nodes: { id: string }[];
     edges: { id: string; from: { node: string } }[];
     layout: { nodes: Record<string, { x: number; y: number }> };
   };
-  const contracts = JSON.parse((await fileText(page, paths.cPath))!) as {
+  const contracts = JSON.parse((await fileText(page, paths.contractsPath))!) as {
     edges: Record<string, { name: string; direction: string }[]>;
   };
 

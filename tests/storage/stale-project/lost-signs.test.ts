@@ -15,7 +15,7 @@ import {
 } from './support';
 import type { Window, World } from './support';
 
-const XC = 'schemas/x.contracts.json';
+const CONTRACTS_PATH_X = 'schemas/x.contracts.json';
 
 function drop(world: World, ...ids: string[]) {
   return world.edit((all) => all.filter((entry) => !ids.includes(entry.id)));
@@ -72,7 +72,7 @@ describe('S-1 a lost X is named, in a success and in a refusal', () => {
       'X removed, x.json cannot be written',
       async (world, one) => {
         await removed(world);
-        one.st.break('writeText', SCHEMA_X.file);
+        one.storage.break('writeText', SCHEMA_X.file);
       },
       save,
       'io',
@@ -82,7 +82,7 @@ describe('S-1 a lost X is named, in a success and in a refusal', () => {
       'a namesake, x-2.json is written, project.json cannot be',
       async (world, one) => {
         await takenByY(world);
-        one.st.break('writeText', 'project.json');
+        one.storage.break('writeText', 'project.json');
       },
       save,
       'io',
@@ -97,7 +97,7 @@ describe('S-1 a lost X is named, in a success and in a refusal', () => {
     [
       'the path is given to Y between the two reads: contracts',
       (world, one) =>
-        one.st.before('readText', 'project.json', 2, async () => {
+        one.storage.before('readText', 'project.json', 2, async () => {
           await takenByY(world);
         }),
       contracts,
@@ -107,7 +107,7 @@ describe('S-1 a lost X is named, in a success and in a refusal', () => {
     [
       'the path is given to Y between the two reads: saved',
       (world, one) =>
-        one.st.before('readText', 'project.json', 2, async () => {
+        one.storage.before('readText', 'project.json', 2, async () => {
           await takenByY(world);
         }),
       save,
@@ -233,7 +233,7 @@ describe('S-2 the same answer without the sign when X is not lost', () => {
       'the entry is gone, x.json is whole, the contracts cannot be written',
       async (world, one) => {
         await drop(world, SCHEMA_X.id);
-        one.st.break('writeText', XC);
+        one.storage.break('writeText', CONTRACTS_PATH_X);
       },
       contracts,
       'io',
@@ -269,7 +269,7 @@ describe('S-2 the same answer without the sign when X is not lost', () => {
     const one = await world.open();
 
     ok(await one.drop(SCHEMA_X.id));
-    one.ours = () => ({ kind: 'ours', file: XC });
+    one.ours = () => ({ kind: 'ours', file: CONTRACTS_PATH_X });
     const result = await act(one);
 
     expect(result).toMatchObject({ ok: false, error: { code: 'schema_not_found' } });
@@ -283,7 +283,7 @@ describe('`lost` is what the last pass found, not the first one', () => {
     const world = await memoryWorld([SCHEMA_X, SCHEMA_Z]);
     const one = await world.open();
 
-    one.st.before('readText', 'project.json', 2, async () => {
+    one.storage.before('readText', 'project.json', 2, async () => {
       await drop(world, SCHEMA_X.id);
       await world.remove(SCHEMA_X.file);
     });
@@ -295,7 +295,7 @@ describe('`lost` is what the last pass found, not the first one', () => {
     const one = await world.open();
 
     await removed(world);
-    one.st.before('readText', 'project.json', 2, async () => {
+    one.storage.before('readText', 'project.json', 2, async () => {
       await world.put('schemas/back.json', toJsonText(schemaOf(SCHEMA_X.id, 'x')));
       await world.edit((all) => [
         ...all,
@@ -315,7 +315,7 @@ describe('`lost` is what the last pass found, not the first one', () => {
     const one = await world.open();
 
     await removed(world);
-    one.st.before('readText', 'project.json', 2, async () => {
+    one.storage.before('readText', 'project.json', 2, async () => {
       await world.put('schemas/back.json', toJsonText(schemaOf('sch_third', 'third')));
       await world.edit((all) => [
         ...all,
@@ -439,12 +439,12 @@ describe('`restored`: every operation that writes project.json names the entries
     const one = await world.open();
 
     await drop(world, SCHEMA_X.id);
-    one.st.break('writeText', 'project.json');
+    one.storage.break('writeText', 'project.json');
     const refused = await one.rename(SCHEMA_Z.id, 'New');
 
     expect(refused.ok).toBe(false);
     expect(refused).not.toHaveProperty('restored');
-    one.st.mend();
+    one.storage.mend();
     expect(await one.rename(SCHEMA_Z.id, 'New')).toMatchObject({
       ok: true,
       restored: [SCHEMA_X.id],

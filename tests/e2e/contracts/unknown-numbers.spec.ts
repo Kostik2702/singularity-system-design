@@ -3,7 +3,7 @@
 // The file is compared as text (`JSON.parse` loses these numbers); the expected texts are built here from the scenarios.
 import { expect, test, type Page } from '@playwright/test';
 import { asText, writtenFiles } from '@tests/e2e/export/support';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import {
   enterAuth,
   exportVia,
@@ -21,7 +21,7 @@ import {
   editor,
   rows,
   saved,
-  sPathOf,
+  schemaPathOf,
   UNDO,
 } from '@tests/fixtures/contracts/two-files';
 import { enterContracts, fileText, openWorld, selectEdge } from './support/world';
@@ -60,14 +60,14 @@ const SOAP = {
 
 /** The project with the contracts of Web App → Auth Service laid as they are given. */
 async function openWith(page: Page, contracts: readonly unknown[]) {
-  const { cPath } = await openWorld(page, promised());
-  const id = await schemaIdOf(page, cPath);
+  const { contractsPath } = await openWorld(page, promised());
+  const id = await schemaIdOf(page, contractsPath);
   const file = (list: readonly unknown[]) => fileOf(id, { e_web_auth: [...list] });
 
-  await put(page, cPath, file(contracts));
+  await put(page, contractsPath, file(contracts));
   await enterAuth(page);
 
-  return { cPath, id, file };
+  return { contractsPath, id, file };
 }
 
 function row(page: Page, name: string) {
@@ -113,7 +113,7 @@ test('S-7, S-1, S-4, S-5: the detail and the clipboard have the numbers of the f
   context,
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  const { cPath, file } = await openWith(page, [NEIGHBOUR, SOAP]);
+  const { contractsPath, file } = await openWith(page, [NEIGHBOUR, SOAP]);
 
   await setAutosave(page, true);
   await expect(row(page, 'Soap call')).toContainText('unknown form');
@@ -132,12 +132,18 @@ test('S-7, S-1, S-4, S-5: the detail and the clipboard have the numbers of the f
   await setTitle(page, 'Neighbour', 'Neighbour 2');
   const renamed = { ...NEIGHBOUR, title: 'Neighbour 2' };
 
-  expect(await diskText(page, cPath, (text) => text === file([renamed, SOAP]))).not.toBeNull();
+  expect(
+    await diskText(page, contractsPath, (text) => text === file([renamed, SOAP])),
+  ).not.toBeNull();
 
   await row(page, 'Soap call').getByRole('button', { name: 'Duplicate' }).click();
   await backToList(page); // the copy is opened
   await expect(rows(page)).toHaveCount(3);
-  const doubled = await diskText(page, cPath, (text) => text?.split('"form": "soap"').length === 3);
+  const doubled = await diskText(
+    page,
+    contractsPath,
+    (text) => text?.split('"form": "soap"').length === 3,
+  );
 
   for (const line of [
     '"limit": 12345678901234567890,',
@@ -154,15 +160,15 @@ test('S-7, S-1, S-4, S-5: the detail and the clipboard have the numbers of the f
   await expect(rows(page)).toHaveCount(2);
   await row(page, 'Soap call').first().getByRole('button', { name: 'Delete contract' }).click();
   await expect(rows(page)).toHaveCount(1);
-  await diskText(page, cPath, (text) => text === file([renamed]));
+  await diskText(page, contractsPath, (text) => text === file([renamed]));
   await blurField(page);
   await page.keyboard.press(UNDO);
   await page.keyboard.press(UNDO);
   await expect(rows(page)).toHaveCount(3);
-  await diskText(page, cPath, (text) => text === doubled);
+  await diskText(page, contractsPath, (text) => text === doubled);
   await page.keyboard.press(UNDO);
   await expect(rows(page)).toHaveCount(2);
-  await diskText(page, cPath, (text) => text === file([renamed, SOAP]));
+  await diskText(page, contractsPath, (text) => text === file([renamed, SOAP]));
   await saved(page);
 
   await reopenChat(page);
@@ -192,7 +198,7 @@ test('S-2: a number in the place of a known part: «unknown form», no «Edit»,
       responses: [{ id: 'r', status: normalize('12345678901234567890') }],
     },
   ];
-  const { cPath, file } = await openWith(page, [NEIGHBOUR, ...damaged]);
+  const { contractsPath, file } = await openWith(page, [NEIGHBOUR, ...damaged]);
 
   for (const contract of damaged) {
     const name = contract['title'] as string;
@@ -212,7 +218,7 @@ test('S-2: a number in the place of a known part: «unknown form», no «Edit»,
   await setTitle(page, 'Neighbour', 'Neighbour 2');
   await diskText(
     page,
-    cPath,
+    contractsPath,
     (text) => text === file([{ ...NEIGHBOUR, title: 'Neighbour 2' }, ...damaged]),
   );
 });
@@ -261,7 +267,7 @@ test('a reversed edge, a deleted node and undo keep the numbers of a known form'
     responses: [{ id: 'r', status: 200, future: normalize('1e400') }],
     future: { deep: [[normalize('12345678901234567890')]] },
   };
-  const { cPath, file } = await openWith(page, [known]);
+  const { contractsPath, file } = await openWith(page, [known]);
 
   await openRow(page, 'Known');
   await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(1);
@@ -271,23 +277,23 @@ test('a reversed edge, a deleted node and undo keep the numbers of a known form'
   await backToSchema(page);
   await setAutosave(page, true);
   await selectEdge(page, 'Web App', 'Auth Service');
-  await tid(page, 'inspector')
+  await byTestId(page, 'inspector')
     .getByRole('button', { name: /Reverse/ })
     .click();
   const turned = { ...known, responsibility: { from: 'auth', to: 'web', future: normalize('-0') } };
 
-  await diskText(page, cPath, (text) => text === file([turned]));
+  await diskText(page, contractsPath, (text) => text === file([turned]));
   await saved(page);
-  await tid(page, 'canvas-node').filter({ hasText: 'Web App' }).click();
+  await byTestId(page, 'canvas-node').filter({ hasText: 'Web App' }).click();
   await page.keyboard.press('Delete');
-  await expect(tid(page, 'canvas-node')).toHaveCount(2);
+  await expect(byTestId(page, 'canvas-node')).toHaveCount(2);
   await saved(page);
   await blurField(page);
   await page.keyboard.press(UNDO);
-  await expect(tid(page, 'canvas-node')).toHaveCount(3);
+  await expect(byTestId(page, 'canvas-node')).toHaveCount(3);
   await saved(page);
   await page.keyboard.press(UNDO);
-  await diskText(page, cPath, (text) => text === file([known]));
+  await diskText(page, contractsPath, (text) => text === file([known]));
   await enterAuth(page);
   await expect(row(page, 'Known')).toHaveCount(1);
 });
@@ -295,18 +301,18 @@ test('a reversed edge, a deleted node and undo keep the numbers of a known form'
 test('S-11: a file with the key of the mark: the panel of a damaged file without its name, the bytes stay, «Start over» copies them', async ({
   page,
 }) => {
-  const { cPath } = await openWorld(page, promised());
-  const id = await schemaIdOf(page, cPath);
+  const { contractsPath } = await openWorld(page, promised());
+  const id = await schemaIdOf(page, contractsPath);
   const own = `{"formatVersion":1,"schemaId":"${id}","edges":{"e_web_auth":[{"form":"soap","id":"s","x":{"\\u0000n":"1e400"},"y":-0}]}}`;
 
-  await put(page, cPath, own);
+  await put(page, contractsPath, own);
   await enterAuth(page);
   await expect(page.getByRole('heading', { name: 'Contracts file is damaged' })).toBeVisible();
-  await expect(tid(page, 'contracts-view')).toContainText('(edges.e_web_auth[0].x)');
+  await expect(byTestId(page, 'contracts-view')).toContainText('(edges.e_web_auth[0].x)');
   await expectNoMark(page);
   await backToSchema(page);
-  await moveAndSaveSchema(page, sPathOf(cPath));
-  expect(await fileText(page, cPath)).toBe(own);
+  await moveAndSaveSchema(page, schemaPathOf(contractsPath));
+  expect(await fileText(page, contractsPath)).toBe(own);
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await page.getByRole('button', { name: 'Start over' }).click();
@@ -315,17 +321,17 @@ test('S-11: a file with the key of the mark: the panel of a damaged file without
   const copies = await writtenFiles(page, '.bak.json');
 
   expect(copies.map(asText)).toEqual([own]);
-  expect(await fileText(page, cPath)).toBe(fileOf(id, {}));
+  expect(await fileText(page, contractsPath)).toBe(fileOf(id, {}));
 });
 
 test('S-10: a version of 20 digits is a newer version: no «Start over», the bytes stay', async ({
   page,
 }) => {
-  const { cPath } = await openWorld(page, promised());
-  const id = await schemaIdOf(page, cPath);
+  const { contractsPath } = await openWorld(page, promised());
+  const id = await schemaIdOf(page, contractsPath);
   const newer = `{"formatVersion":12345678901234567890,"schemaId":"${id}","edges":{}}`;
 
-  await put(page, cPath, newer);
+  await put(page, contractsPath, newer);
   await enterAuth(page);
   await expect(
     page.getByRole('heading', { name: 'Contracts were saved by a newer version of the app' }),
@@ -334,6 +340,6 @@ test('S-10: a version of 20 digits is a newer version: no «Start over», the by
   // control: the same query finds the other button of the panel and the one of the bar
   await expect(page.getByRole('button', { name: 'Back to schema' })).toHaveCount(2);
   await backToSchema(page);
-  await moveAndSaveSchema(page, sPathOf(cPath));
-  expect(await fileText(page, cPath)).toBe(newer);
+  await moveAndSaveSchema(page, schemaPathOf(contractsPath));
+  expect(await fileText(page, contractsPath)).toBe(newer);
 });

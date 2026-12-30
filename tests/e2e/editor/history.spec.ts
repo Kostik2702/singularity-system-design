@@ -13,18 +13,18 @@ import {
   setName,
   setType,
   takeSnapshot,
-  tid,
+  byTestId,
   type Snapshot,
 } from './support';
 
 test.use({ locale: 'en-US' });
 
 function undo(page: Page) {
-  return tid(page, 'btn-undo');
+  return byTestId(page, 'btn-undo');
 }
 
 function redo(page: Page) {
-  return tid(page, 'btn-redo');
+  return byTestId(page, 'btn-redo');
 }
 
 function byId(page: Page, id: string): Locator {
@@ -57,7 +57,7 @@ test.describe('Редактор: история и счётчики', () => {
     await expect(redo(page)).toBeDisabled();
 
     // сначала занимаем лист: положение первого узла проверяет отдельно E4d
-    const ids = { a: '', b: '', c: '', d: '', e: '' };
+    const ids = { client: '', service: '', database: '', queue: '', note: '' };
     const states: Snapshot[] = [await takeSnapshot(page)];
     const log: string[] = [];
 
@@ -65,114 +65,115 @@ test.describe('Редактор: история и счётчики', () => {
       [
         '1 создать Client A',
         async () => {
-          ids.a = await dropAndId(page, 'client', 60, 120);
+          ids.client = await dropAndId(page, 'client', 60, 120);
         },
       ],
       [
         '2 создать Service B',
         async () => {
-          ids.b = await dropAndId(page, 'service', 400, 120);
+          ids.service = await dropAndId(page, 'service', 400, 120);
         },
       ],
       [
         '3 создать Database C',
         async () => {
-          ids.c = await dropAndId(page, 'database', 740, 120);
+          ids.database = await dropAndId(page, 'database', 740, 120);
         },
       ],
       [
         '4 переименовать A',
         async () => {
-          await selectNode(page, byId(page, ids.a));
+          await selectNode(page, byId(page, ids.client));
           await setName(page, 'Alpha');
         },
       ],
       [
         '5 переименовать B',
         async () => {
-          await selectNode(page, byId(page, ids.b));
+          await selectNode(page, byId(page, ids.service));
           await setName(page, 'Beta');
         },
       ],
-      ['6 сдвинуть B', async () => dragNode(page, byId(page, ids.b), 0, 150)],
+      ['6 сдвинуть B', async () => dragNode(page, byId(page, ids.service), 0, 150)],
       [
         '7 связь A-B',
-        async () => connect(page, byId(page, ids.a), 'right', byId(page, ids.b), 'left'),
+        async () => connect(page, byId(page, ids.client), 'right', byId(page, ids.service), 'left'),
       ],
       [
         '8 связь B-C',
-        async () => connect(page, byId(page, ids.b), 'right', byId(page, ids.c), 'left'),
+        async () =>
+          connect(page, byId(page, ids.service), 'right', byId(page, ids.database), 'left'),
       ],
       [
         '9 тип связи A-B: WebSocket',
         async () => {
-          await selectEdgeVia(page, byId(page, ids.a), 'Beta');
+          await selectEdgeVia(page, byId(page, ids.client), 'Beta');
           await setType(page, 'WebSocket');
         },
       ],
       [
         '10 тип связи B-C: Async',
         async () => {
-          await selectEdgeVia(page, byId(page, ids.c), 'Beta');
+          await selectEdgeVia(page, byId(page, ids.database), 'Beta');
           await setType(page, 'Async');
         },
       ],
       [
         '11 создать Queue D',
         async () => {
-          ids.d = await dropAndId(page, 'queue', 400, 560);
+          ids.queue = await dropAndId(page, 'queue', 400, 560);
         },
       ],
       [
         '12 связь B-D',
-        async () => connect(page, byId(page, ids.b), 'bottom', byId(page, ids.d), 'top'),
+        async () => connect(page, byId(page, ids.service), 'bottom', byId(page, ids.queue), 'top'),
       ],
       [
         '13 тип узла B: Gateway',
         async () => {
-          await selectNode(page, byId(page, ids.b));
+          await selectNode(page, byId(page, ids.service));
           await setType(page, 'Gateway');
         },
       ],
       [
         '14 тип узла A: External',
         async () => {
-          await selectNode(page, byId(page, ids.a));
+          await selectNode(page, byId(page, ids.client));
           await setType(page, 'External');
         },
       ],
       [
         '15 создать Note E',
         async () => {
-          ids.e = await dropAndId(page, 'note', 60, 560);
+          ids.note = await dropAndId(page, 'note', 60, 560);
         },
       ],
       [
         '16 удалить C (со связью B-C)',
         async () => {
-          await selectNode(page, byId(page, ids.c));
-          await tid(page, 'inspector-delete').click();
+          await selectNode(page, byId(page, ids.database));
+          await byTestId(page, 'inspector-delete').click();
         },
       ],
-      ['17 сдвинуть D', async () => dragNode(page, byId(page, ids.d), 200, -60)],
+      ['17 сдвинуть D', async () => dragNode(page, byId(page, ids.queue), 200, -60)],
       [
         '18 переименовать D',
         async () => {
-          await selectNode(page, byId(page, ids.d));
+          await selectNode(page, byId(page, ids.queue));
           await setName(page, 'Delta');
         },
       ],
       [
         '19 удалить связь B-D',
         async () => {
-          await selectEdgeVia(page, byId(page, ids.d), 'Beta');
-          await tid(page, 'inspector-delete').click();
+          await selectEdgeVia(page, byId(page, ids.queue), 'Beta');
+          await byTestId(page, 'inspector-delete').click();
         },
       ],
       [
         '20 тип узла D: Cache',
         async () => {
-          await selectNode(page, byId(page, ids.d));
+          await selectNode(page, byId(page, ids.queue));
           await setType(page, 'Cache');
         },
       ],
@@ -221,8 +222,8 @@ test.describe('Редактор: история и счётчики', () => {
     }
 
     await expect(redo(page)).toBeDisabled();
-    await expect(tid(page, 'node-count')).toContainText('4');
-    await expect(tid(page, 'edge-count')).toContainText('1');
+    await expect(byTestId(page, 'node-count')).toContainText('4');
+    await expect(byTestId(page, 'edge-count')).toContainText('1');
 
     // и ещё раз туда и обратно на половину пути: расхождений не накопилось
     for (let index = 19; index >= 10; index--) {
@@ -311,8 +312,8 @@ test.describe('Редактор: история и счётчики', () => {
     const check = async (count: number, expected: number, why: string) => {
       await expect(nodes(page), why).toHaveCount(count);
       await expect(edges(page), why).toHaveCount(expected);
-      expect(await numberIn(tid(page, 'node-count')), `${why}: узлы`).toBe(count);
-      expect(await numberIn(tid(page, 'edge-count')), `${why}: связи`).toBe(expected);
+      expect(await numberIn(byTestId(page, 'node-count')), `${why}: узлы`).toBe(count);
+      expect(await numberIn(byTestId(page, 'edge-count')), `${why}: связи`).toBe(expected);
     };
 
     await check(0, 0, 'пустой лист');
@@ -329,7 +330,7 @@ test.describe('Редактор: история и счётчики', () => {
     await connect(page, byId(page, secondId), 'bottom', byId(page, nodeId), 'top');
     await check(3, 2, 'узел 3 и связь');
     await selectNode(page, byId(page, secondId));
-    await tid(page, 'inspector-delete').click();
+    await byTestId(page, 'inspector-delete').click();
     await check(2, 0, 'удалён узел со связями');
     await undo(page).click();
     await check(3, 2, 'отмена удаления');
@@ -337,26 +338,26 @@ test.describe('Редактор: история и счётчики', () => {
     await check(2, 0, 'повтор удаления');
     // формулировка единственного числа
     await selectNode(page, byId(page, firstId));
-    await tid(page, 'inspector-delete').click();
+    await byTestId(page, 'inspector-delete').click();
     await check(1, 0, 'один узел');
-    await expect(tid(page, 'node-count')).toHaveText(/\b1 node\b(?!s)/);
+    await expect(byTestId(page, 'node-count')).toHaveText(/\b1 node\b(?!s)/);
   });
 
   test('E20, П9: штамп показывает проект, схему, номер листа и дату; следует за выбранной схемой', async ({
     page,
   }) => {
     await openEmptySheet(page, 'Stamp Project');
-    const stamp = tid(page, 'title-block');
+    const stamp = byTestId(page, 'title-block');
 
-    await expect(tid(page, 'title-block-project')).toHaveText('Stamp Project');
-    const schemaName = (await tid(page, 'title-block-schema').textContent())!.trim();
+    await expect(byTestId(page, 'title-block-project')).toHaveText('Stamp Project');
+    const schemaName = (await byTestId(page, 'title-block-schema').textContent())!.trim();
 
     expect(schemaName.length).toBeGreaterThan(0);
-    await expect(tid(page, 'schema-item')).toHaveCount(1);
-    await expect(tid(page, 'schema-item').first()).toContainText(schemaName);
-    await expect(tid(page, 'title-block-sheet')).toHaveText('1 of 1');
+    await expect(byTestId(page, 'schema-item')).toHaveCount(1);
+    await expect(byTestId(page, 'schema-item').first()).toContainText(schemaName);
+    await expect(byTestId(page, 'title-block-sheet')).toHaveText('1 of 1');
     // дата: сегодня, длинный формат
-    const modified = (await tid(page, 'title-block-modified').textContent())!;
+    const modified = (await byTestId(page, 'title-block-modified').textContent())!;
     const today = new Intl.DateTimeFormat('en-US', { dateStyle: 'long' }).format(new Date());
 
     expect(modified).toBe(today);
@@ -369,14 +370,14 @@ test.describe('Редактор: история и счётчики', () => {
     expect(box.y + box.height / 2).toBeGreaterThan(canvasBox.y + canvasBox.height / 2);
 
     // вторая схема: номер листа «2 of 2» у неё, и «1 of 2» у первой
-    await tid(page, 'create-schema').click();
+    await byTestId(page, 'create-schema').click();
     await page.getByTestId('schema-name-editor').locator('input').fill('Second sheet');
     await page.keyboard.press('Enter');
-    await expect(tid(page, 'title-block-schema')).toHaveText('Second sheet');
-    await expect(tid(page, 'title-block-sheet')).toHaveText('2 of 2');
-    await tid(page, 'schema-item').first().click();
-    await expect(tid(page, 'title-block-schema')).toHaveText(schemaName);
-    await expect(tid(page, 'title-block-sheet')).toHaveText('1 of 2');
-    await expect(tid(page, 'title-block-project')).toHaveText('Stamp Project');
+    await expect(byTestId(page, 'title-block-schema')).toHaveText('Second sheet');
+    await expect(byTestId(page, 'title-block-sheet')).toHaveText('2 of 2');
+    await byTestId(page, 'schema-item').first().click();
+    await expect(byTestId(page, 'title-block-schema')).toHaveText(schemaName);
+    await expect(byTestId(page, 'title-block-sheet')).toHaveText('1 of 2');
+    await expect(byTestId(page, 'title-block-project')).toHaveText('Stamp Project');
   });
 });

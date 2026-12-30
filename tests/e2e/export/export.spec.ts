@@ -11,7 +11,7 @@ import {
   schemaText,
   seedProjects,
   stampText,
-  tid,
+  byTestId,
   writtenFiles,
   type SeedProject,
 } from './support';
@@ -100,11 +100,11 @@ test.describe('Экспорт: Markdown', () => {
     const names = await runExport(page, 'Текущая схема', 'markdown');
 
     expect(names).toHaveLength(1);
-    const md = await writtenFiles(page, '.md');
+    const markdownFile = await writtenFiles(page, '.md');
 
-    expect(md).toHaveLength(1);
-    expect(base(md[0]!.path)).toBe('system-overview.md');
-    expect(asText(md[0]!)).toBe(fixture('chat.expected.md.txt'));
+    expect(markdownFile).toHaveLength(1);
+    expect(base(markdownFile[0]!.path)).toBe('system-overview.md');
+    expect(asText(markdownFile[0]!)).toBe(fixture('chat.expected.md.txt'));
   });
 
   // SSD-364 (UX-13 п.6): после успеха — значок, «Готово» основная, «Экспортировать» вторичная, путь один раз.
@@ -112,10 +112,11 @@ test.describe('Экспорт: Markdown', () => {
     page,
   }) => {
     await openSeeded(page, 'Chat App', 'Обзор системы');
-    await tid(page, 'btn-export').click();
-    await expect(tid(page, 'export-folder')).not.toBeEmpty();
-    const folder = (await tid(page, 'export-folder').textContent())!.trim();
-    const bg = (id: string) => tid(page, id).evaluate((el) => getComputedStyle(el).backgroundColor);
+    await byTestId(page, 'btn-export').click();
+    await expect(byTestId(page, 'export-folder')).not.toBeEmpty();
+    const folder = (await byTestId(page, 'export-folder').textContent())!.trim();
+    const background = (id: string) =>
+      byTestId(page, id).evaluate((element) => getComputedStyle(element).backgroundColor);
     const accent = await page.evaluate(() => {
       const probe = document.createElement('span');
 
@@ -129,23 +130,23 @@ test.describe('Экспорт: Markdown', () => {
     });
 
     // до запуска основная — «Экспортировать», «Отмена» без заливки акцентом
-    expect(await bg('export-run')).toBe(accent);
-    expect(await bg('export-cancel')).not.toBe(accent);
+    expect(await background('export-run')).toBe(accent);
+    expect(await background('export-cancel')).not.toBe(accent);
 
-    await tid(page, 'export-scope').getByText('Текущая схема', { exact: true }).click();
-    await tid(page, 'export-format-markdown').click();
-    await tid(page, 'export-run').click();
-    await expect(tid(page, 'export-result')).toBeVisible({ timeout: 30_000 });
-    await expect(tid(page, 'export-cancel')).toHaveText('Готово');
-    expect(await bg('export-cancel')).toBe(accent);
-    expect(await bg('export-run')).not.toBe(accent);
+    await byTestId(page, 'export-scope').getByText('Текущая схема', { exact: true }).click();
+    await byTestId(page, 'export-format-markdown').click();
+    await byTestId(page, 'export-run').click();
+    await expect(byTestId(page, 'export-result')).toBeVisible({ timeout: 30_000 });
+    await expect(byTestId(page, 'export-cancel')).toHaveText('Готово');
+    expect(await background('export-cancel')).toBe(accent);
+    expect(await background('export-run')).not.toBe(accent);
 
-    const result = tid(page, 'export-result').locator('..');
+    const result = byTestId(page, 'export-result').locator('..');
     const text = (await result.textContent())!;
 
     expect(text.split(folder).length - 1, `папка «${folder}» в результате`).toBe(1);
-    await expect(tid(page, 'export-result-file')).toHaveText(['system-overview.md']);
-    const success = tid(page, 'export-success');
+    await expect(byTestId(page, 'export-result-file')).toHaveText(['system-overview.md']);
+    const success = byTestId(page, 'export-success');
 
     await expect(success).toBeVisible();
     await expect(success.locator('svg')).toHaveCount(1);
@@ -161,9 +162,9 @@ test.describe('Экспорт: Markdown', () => {
       return rgb;
     });
 
-    expect(await success.locator('svg').evaluate((el) => getComputedStyle(el).color)).toBe(
-      success_,
-    );
+    expect(
+      await success.locator('svg').evaluate((element) => getComputedStyle(element).color),
+    ).toBe(success_);
   });
 });
 
@@ -172,7 +173,7 @@ test.describe('Экспорт: SVG', () => {
     page,
   }) => {
     await openSeeded(page, 'Chat App', 'Обзор системы');
-    const live = await stampText(tid(page, 'title-block'));
+    const live = await stampText(byTestId(page, 'title-block'));
 
     expect(live, 'контроль: на листе штамп с проектом и схемой').toContain('Chat App');
     await runExport(page, 'Текущая схема', 'svg');
@@ -243,17 +244,17 @@ test.describe('Экспорт: PNG', () => {
     expect(chat.ink).toBeGreaterThan(1000);
 
     const xml = await parseXml(page, asText(svg[0]!));
-    const [vw, vh] = (xml.viewBox ?? `0 0 ${xml.width} ${xml.height}`)
+    const [viewWidth, viewHeight] = (xml.viewBox ?? `0 0 ${xml.width} ${xml.height}`)
       .split(/[\s,]+/)
       .slice(2)
       .map(Number);
 
-    expect(vw).toBeGreaterThan(0);
-    expect(vh).toBeGreaterThan(0);
-    const scale = chat.width / vw!;
+    expect(viewWidth).toBeGreaterThan(0);
+    expect(viewHeight).toBeGreaterThan(0);
+    const scale = chat.width / viewWidth!;
 
     expect(scale, 'PNG не мельче SVG').toBeGreaterThanOrEqual(1);
-    expect(chat.height / vh!, 'то же отношение сторон, что у SVG').toBeCloseTo(scale, 1);
+    expect(chat.height / viewHeight!, 'то же отношение сторон, что у SVG').toBeCloseTo(scale, 1);
 
     // Габарит листа, посчитанный руками из раскладки chat.schema.json (спека полей не задаёт, поэтому
     // проверяем «все узлы целиком помещаются» и «не в разы больше»):
@@ -261,23 +262,25 @@ test.describe('Экспорт: PNG', () => {
     //   по y узлы в 96…480, нижний — заметка высотой 88 → 480 + 88 − 96 = 472; ниже узлов штамп
     //   (проект, схема, лист, дата — четыре строки) не ниже 80, итого высота ≥ 552.
     // Верхняя граница — втрое больше габарита (поля и запас под штамп не бывают в разы больше узлов).
-    const MIN_W = 832;
-    const MIN_H = 472 + 80;
-    const MAX_W = 3 * MIN_W;
-    const MAX_H = 3 * (472 + 120);
+    const MIN_WIDTH = 832;
+    const MIN_HEIGHT = 472 + 80;
+    const MAX_WIDTH = 3 * MIN_WIDTH;
+    const MAX_HEIGHT = 3 * (472 + 120);
 
-    expect(vw, 'SVG: все узлы по ширине помещаются').toBeGreaterThanOrEqual(MIN_W);
-    expect(vw, 'SVG: не в разы шире узлов').toBeLessThanOrEqual(MAX_W);
-    expect(vh, 'SVG: узлы и штамп по высоте помещаются').toBeGreaterThanOrEqual(MIN_H);
-    expect(vh, 'SVG: не в разы выше узлов').toBeLessThanOrEqual(MAX_H);
-    expect(chat.width, 'PNG: все узлы по ширине помещаются').toBeGreaterThanOrEqual(MIN_W);
-    expect(chat.width, 'PNG: не в разы шире узлов').toBeLessThanOrEqual(MAX_W * scale);
-    expect(chat.height, 'PNG: узлы и штамп по высоте помещаются').toBeGreaterThanOrEqual(MIN_H);
-    expect(chat.height, 'PNG: не в разы выше узлов').toBeLessThanOrEqual(MAX_H * scale);
+    expect(viewWidth, 'SVG: все узлы по ширине помещаются').toBeGreaterThanOrEqual(MIN_WIDTH);
+    expect(viewWidth, 'SVG: не в разы шире узлов').toBeLessThanOrEqual(MAX_WIDTH);
+    expect(viewHeight, 'SVG: узлы и штамп по высоте помещаются').toBeGreaterThanOrEqual(MIN_HEIGHT);
+    expect(viewHeight, 'SVG: не в разы выше узлов').toBeLessThanOrEqual(MAX_HEIGHT);
+    expect(chat.width, 'PNG: все узлы по ширине помещаются').toBeGreaterThanOrEqual(MIN_WIDTH);
+    expect(chat.width, 'PNG: не в разы шире узлов').toBeLessThanOrEqual(MAX_WIDTH * scale);
+    expect(chat.height, 'PNG: узлы и штамп по высоте помещаются').toBeGreaterThanOrEqual(
+      MIN_HEIGHT,
+    );
+    expect(chat.height, 'PNG: не в разы выше узлов').toBeLessThanOrEqual(MAX_HEIGHT * scale);
 
     // контроль чувствительности: пустая схема тоже PNG, но «чернил» заметно меньше
-    await tid(page, 'schema-item').filter({ hasText: 'Пустая' }).click();
-    await expect(tid(page, 'title-block')).toContainText('Пустая');
+    await byTestId(page, 'schema-item').filter({ hasText: 'Пустая' }).click();
+    await expect(byTestId(page, 'title-block')).toContainText('Пустая');
     await runExport(page, 'Текущая схема', 'png');
     const all = await writtenFiles(page, '.png');
 
@@ -306,32 +309,34 @@ test.describe('Экспорт: область «весь проект»', () => 
 
     expect(one, 'X14: область «схема» — один файл').toHaveLength(1);
 
-    const mdNames = await runExport(page, 'Весь проект', 'markdown');
+    const markdownNames = await runExport(page, 'Весь проект', 'markdown');
     const svgNames = await runExport(page, 'Весь проект', 'svg');
     const pngNames = await runExport(page, 'Весь проект', 'png');
 
     expect(svgNames.map(base).sort()).toEqual(['admin.svg', 'empty.svg', 'system-overview.svg']);
     expect(pngNames.map(base).sort()).toEqual(['admin.png', 'empty.png', 'system-overview.png']);
     // Markdown: по файлу на схему плюс общий список схем проекта (index.md) — он не «схема»
-    expect(mdNames.map(base).sort()).toEqual([
+    expect(markdownNames.map(base).sort()).toEqual([
       'admin.md',
       'empty.md',
       'index.md',
       'system-overview.md',
     ]);
 
-    const md = await writtenFiles(page, '.md');
-    const mdBy = new Map(md.map((written) => [base(written.path), asText(written)]));
+    const markdownFile = await writtenFiles(page, '.md');
+    const markdownBy = new Map(
+      markdownFile.map((written) => [base(written.path), asText(written)]),
+    );
 
-    expect(mdBy.get('system-overview.md')).toBe(fixture('chat.expected.md.txt'));
-    expect(mdBy.get('admin.md')).toContain('Admin & Co');
-    expect(mdBy.get('admin.md')).not.toContain('Chat Server');
-    expect(mdBy.get('empty.md')).toContain('Пустая');
-    expect(mdBy.get('empty.md')).not.toContain('Chat');
-    expect(mdBy.get('empty.md')).not.toContain('Admin');
+    expect(markdownBy.get('system-overview.md')).toBe(fixture('chat.expected.md.txt'));
+    expect(markdownBy.get('admin.md')).toContain('Admin & Co');
+    expect(markdownBy.get('admin.md')).not.toContain('Chat Server');
+    expect(markdownBy.get('empty.md')).toContain('Пустая');
+    expect(markdownBy.get('empty.md')).not.toContain('Chat');
+    expect(markdownBy.get('empty.md')).not.toContain('Admin');
 
     for (const name of ['Обзор системы', 'Пустая', 'Админка']) {
-      expect(mdBy.get('index.md'), `индекс называет схему «${name}»`).toContain(name);
+      expect(markdownBy.get('index.md'), `индекс называет схему «${name}»`).toContain(name);
     }
 
     const svg = await writtenFiles(page, '.svg');
@@ -367,10 +372,10 @@ test.describe('Экспорт: область «весь проект»', () => 
     page,
   }) => {
     await page.goto('/?storage=session');
-    await tid(page, 'project-row').filter({ hasText: 'Dup' }).click();
-    await expect(tid(page, 'schema-item')).toHaveCount(2);
-    await tid(page, 'schema-item').first().click();
-    await expect(tid(page, 'title-block')).toContainText('Same');
+    await byTestId(page, 'project-row').filter({ hasText: 'Dup' }).click();
+    await expect(byTestId(page, 'schema-item')).toHaveCount(2);
+    await byTestId(page, 'schema-item').first().click();
+    await expect(byTestId(page, 'title-block')).toContainText('Same');
     const names = await runExport(page, 'Весь проект', 'svg');
 
     expect(new Set(names.map(base)).size).toBe(2);
@@ -392,15 +397,15 @@ test.describe('Экспорт: пустая схема', () => {
       page,
     }) => {
       await openSeeded(page, 'Chat App', 'Пустая');
-      expect(await tid(page, 'canvas-node').count(), 'контроль: схема правда пуста').toBe(0);
+      expect(await byTestId(page, 'canvas-node').count(), 'контроль: схема правда пуста').toBe(0);
       const names = await runExport(page, 'Текущая схема', format);
 
       expect(names).toHaveLength(1);
-      const ext = format === 'markdown' ? '.md' : `.${format}`;
-      const files = await writtenFiles(page, ext);
+      const extension = format === 'markdown' ? '.md' : `.${format}`;
+      const files = await writtenFiles(page, extension);
 
       expect(files).toHaveLength(1);
-      expect(base(files[0]!.path)).toBe(`empty${ext}`);
+      expect(base(files[0]!.path)).toBe(`empty${extension}`);
       expect(files[0]!.bytes.length).toBeGreaterThan(0);
 
       if (format === 'markdown') {
@@ -429,8 +434,8 @@ test.describe('Экспорт: пустая схема', () => {
   }) => {
     await openSeeded(page, 'Chat App', 'Пустая');
     await runExport(page, 'Весь проект', 'markdown');
-    const md = await writtenFiles(page, '.md');
-    const by = new Map(md.map((written) => [base(written.path), asText(written)]));
+    const markdownFile = await writtenFiles(page, '.md');
+    const by = new Map(markdownFile.map((written) => [base(written.path), asText(written)]));
 
     expect(
       by

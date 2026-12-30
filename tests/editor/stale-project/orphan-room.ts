@@ -11,7 +11,7 @@ import { createProjectSession } from '@/features/editor/screen/project-session';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
 import { SCHEMA_X, SCHEMA_Z, makeWorld, toJsonText } from '@tests/storage/stale-project/support';
 import type { Op } from '@tests/storage/stale-project/support';
-import { XC, until } from './stage';
+import { CONTRACTS_PATH_X, until } from './stage';
 
 const roots: string[] = [];
 
@@ -142,7 +142,7 @@ export class Calls {
     });
   }
 }
-export const BAK = 'schemas/x.contracts.<time>.bak.json';
+export const BACKUP = 'schemas/x.contracts.<time>.bak.json';
 
 export interface RoomOptions {
   /** The edges of the sheet on the disk. */
@@ -152,7 +152,10 @@ export interface RoomOptions {
   file?: Edges | string | null;
   autosave?: boolean;
   /** Before the project is opened. */
-  first?: (disk: { dir: string; put: (rel: string, content: string) => Promise<void> }) => unknown;
+  first?: (disk: {
+    dir: string;
+    put: (relativePath: string, content: string) => Promise<void>;
+  }) => unknown;
 }
 
 export async function createRoom(options: RoomOptions = {}) {
@@ -166,12 +169,15 @@ export async function createRoom(options: RoomOptions = {}) {
   await world.put(SCHEMA_X.file, sheetOf(sheet, SCHEMA_X.id, note, file === null ? 0 : 1));
 
   if (file === null) {
-    await world.remove(XC);
+    await world.remove(CONTRACTS_PATH_X);
   } else {
-    await world.put(XC, typeof file === 'string' ? file : fileOf(file));
+    await world.put(CONTRACTS_PATH_X, typeof file === 'string' ? file : fileOf(file));
   }
 
-  await options.first?.({ dir: world.dir, put: (rel, content) => world.put(rel, content) });
+  await options.first?.({
+    dir: world.dir,
+    put: (relativePath, content) => world.put(relativePath, content),
+  });
 
   const calls = new Calls();
   /** Every message shown, in order; the same one that stays is one. */
@@ -215,7 +221,7 @@ export async function createRoom(options: RoomOptions = {}) {
       .map((name) => `schemas/${name}`);
   const settled = () => until(() => expect(open().persistence.status).not.toBe('saving'));
   const room = {
-    w: world,
+    world,
     calls,
     shown,
     dir: world.dir,
@@ -257,7 +263,7 @@ export async function createRoom(options: RoomOptions = {}) {
 
       return (await names()).map((name) => snap[name]!);
     },
-    disk: async (rel = XC) => (await world.snap())[rel],
+    disk: async (relativePath = CONTRACTS_PATH_X) => (await world.snap())[relativePath],
     /** The files with contracts of `id` that the window wrote over, with no copy of the same bytes beside them. */
     lost: async (id = 'e2') => {
       const kept = await room.copies();
@@ -280,8 +286,8 @@ export async function createRoom(options: RoomOptions = {}) {
         .filter((content) => !kept.includes(content));
     },
     /** The titles by edges in the contracts file on the disk; edges with no contract too. */
-    titles: async (rel = XC) => {
-      const doc = JSON.parse(await world.get(rel)) as {
+    titles: async (relativePath = CONTRACTS_PATH_X) => {
+      const doc = JSON.parse(await world.get(relativePath)) as {
         edges: Record<string, { title: string }[]>;
       };
 
@@ -290,7 +296,7 @@ export async function createRoom(options: RoomOptions = {}) {
       );
     },
     /** The calls that touch the contracts file or the copies, from entry `from` of the log. */
-    onC: (from = 0) =>
+    onContractsPath: (from = 0) =>
       calls.log.slice(from).filter((call) => /contracts|^list schemas$/.test(call)),
   };
 
@@ -304,12 +310,21 @@ export function latin(content: string): string {
 }
 
 /** One copy with the bytes of `was`, one bar with its path that says why, the file is `titles` alone. */
-export async function keptOnce(room: Room, was: string, titles: object, rel = XC): Promise<void> {
+export async function keptOnce(
+  room: Room,
+  was: string,
+  titles: object,
+  relativePath = CONTRACTS_PATH_X,
+): Promise<void> {
   expect(await room.copies()).toEqual([was]);
   expect(room.bars()).toEqual([
-    { kind: 'contractsAside', path: room.w.path((await room.copyNames())[0]!), hasDropped: true },
+    {
+      kind: 'contractsAside',
+      path: room.world.path((await room.copyNames())[0]!),
+      hasDropped: true,
+    },
   ]);
-  expect(await room.titles(rel)).toEqual(titles);
+  expect(await room.titles(relativePath)).toEqual(titles);
 }
 
-export { SCHEMA_X, XC, SCHEMA_Z, until, vi };
+export { SCHEMA_X, CONTRACTS_PATH_X, SCHEMA_Z, until, vi };

@@ -186,13 +186,13 @@ async function open(names: string[] = ['Alpha', 'Beta'], autosave = true) {
 function item(name: string) {
   return screen
     .getAllByTestId('schema-item')
-    .find((el) => el.textContent?.includes(name)) as HTMLElement;
+    .find((element) => element.textContent?.includes(name)) as HTMLElement;
 }
 
 function activeName() {
   return screen
     .getAllByTestId('schema-item')
-    .find((el) => el.getAttribute('data-active') === 'true')
+    .find((element) => element.getAttribute('data-active') === 'true')
     ?.textContent?.trim();
 }
 
@@ -224,7 +224,7 @@ function answer(user: ReturnType<typeof userEvent.setup>, which: 'save' | 'disca
 async function addNode(user: ReturnType<typeof userEvent.setup>, type = 'service') {
   const palette = screen
     .getAllByTestId('palette-item')
-    .find((el) => el.getAttribute('data-node-type') === type) as HTMLElement;
+    .find((element) => element.getAttribute('data-node-type') === type) as HTMLElement;
 
   palette.focus();
   await user.keyboard('{Enter}');
@@ -256,9 +256,9 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
 
     await mount(storage, stale);
     await screen.findByTestId('title-block');
-    expect(screen.getAllByTestId('schema-item').map((el) => el.textContent?.trim())).toEqual([
-      'Alpha',
-    ]);
+    expect(
+      screen.getAllByTestId('schema-item').map((element) => element.textContent?.trim()),
+    ).toEqual(['Alpha']);
     expect(screen.queryByTestId('create-first-schema')).toBeNull();
   });
 
@@ -748,7 +748,7 @@ describe('EditorScreen: the screen goes away with unsaved changes', () => {
       fireEvent.keyDown(
         screen
           .getAllByTestId('palette-item')
-          .find((el) => el.getAttribute('data-node-type') === 'service')!,
+          .find((element) => element.getAttribute('data-node-type') === 'service')!,
         { key: 'Enter' },
       );
       expect(nodeCount()).toBe('1 node');

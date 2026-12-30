@@ -28,9 +28,9 @@ function render(spec: Spec) {
   const names: string[] = [];
   const entries = spec.queues
     .filter((queue) => queue.noEntry !== true)
-    .map((queue, qi) => {
+    .map((queue, queueIndex) => {
       const list = queue.contractIds.map((contractId, i) => {
-        const name = `Msg${qi}x${i}`; // no '_' : a heading escapes it
+        const name = `Msg${queueIndex}x${i}`; // no '_' : a heading escapes it
 
         names.push(name);
 

@@ -99,14 +99,14 @@ describe('lost schemas leave the list (SSD-835, FR-10)', () => {
   it('one that is back on disk is listed again after the next write', async () => {
     const stage = await createStage('X', 'Y');
     const manifest = await stage.storage.inner.readText(stage.MANIFEST);
-    const y = await stage.storage.inner.readText(stage.file('Y'));
+    const textY = await stage.storage.inner.readText(stage.file('Y'));
 
     await stage.drop('Y');
     stage.edit();
     await stage.save();
     expect(stage.list()).toEqual(['X']);
     await stage.storage.inner.writeText(stage.MANIFEST, manifest);
-    await stage.storage.inner.writeText(stage.file('Y'), y);
+    await stage.storage.inner.writeText(stage.file('Y'), textY);
     stage.edit('Again');
     await stage.save();
     expect(stage.list()).toEqual(['X', 'Y']);
@@ -189,10 +189,10 @@ describe('the open schema comes back with a write of its sheet (G-25, G-30)', ()
 
   it('a record removed beside its own file comes back silently', async () => {
     const stage = await createStage('X', 'Y');
-    const x = await stage.storage.inner.readText(stage.file('X'));
+    const textX = await stage.storage.inner.readText(stage.file('X'));
 
     await stage.drop('X');
-    await stage.storage.inner.writeText(stage.file('X'), x);
+    await stage.storage.inner.writeText(stage.file('X'), textX);
     await stage.session.rename(stage.ids['Y']!, 'Why');
     expect(stage.list()).toEqual(['Why', 'X']);
     expect(stage.state().returned).toEqual([]);

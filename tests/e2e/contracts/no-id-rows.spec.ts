@@ -1,13 +1,13 @@
 // SSD-656 (долг SSD-649): у строки контракта без собственного id в файле C (null, примитив, объект без id)
 // кнопок «Duplicate» и «Delete contract» нет ни в списке, ни в детали; у контракта с id (в том числе неизвестной формы) они работают.
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import { AUTH_WORLD, enterContracts, http, openWorld, selectEdge } from './support/world';
 
 test.use({ locale: 'en-US' });
 
 function rows(page: Page) {
-  return tid(page, 'contract-row');
+  return byTestId(page, 'contract-row');
 }
 
 function rowTarget(page: Page, i: number) {
@@ -59,7 +59,7 @@ test('SSD-656: деталь - у строк без id кнопок нет, у о
 
   for (const i of NO_ID) {
     await rowTarget(page, i).click();
-    await expect(tid(page, 'contracts-view')).toBeVisible();
+    await expect(byTestId(page, 'contracts-view')).toBeVisible();
     await expect(page.getByRole('button', DUP)).toHaveCount(0);
     await expect(page.getByRole('button', DEL)).toHaveCount(0);
     await page.keyboard.press('Escape');
@@ -67,7 +67,7 @@ test('SSD-656: деталь - у строк без id кнопок нет, у о
   }
 
   await rowTarget(page, 4).click();
-  await expect(tid(page, 'contracts-view')).toBeVisible();
+  await expect(byTestId(page, 'contracts-view')).toBeVisible();
   await expect(page.getByRole('button', DUP)).toHaveCount(1);
   await expect(page.getByRole('button', DEL)).toHaveCount(1);
 });
@@ -77,7 +77,7 @@ test('SSD-656: дубль обычного и удаление soap с id раб
 }) => {
   await open(page);
   await rows(page).nth(4).getByRole('button', DUP).click();
-  await expect(tid(page, 'contract-editor')).toBeVisible();
+  await expect(byTestId(page, 'contract-editor')).toBeVisible();
   await page.getByRole('button', { name: 'Back to list' }).click();
   await expect(rows(page)).toHaveCount(RECORDS.length + 1);
   await rows(page).nth(3).getByRole('button', DEL).click();

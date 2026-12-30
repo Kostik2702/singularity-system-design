@@ -2,17 +2,17 @@
 // SSD-910 (tester): жёлтая полоса над листом с числом узлов и изломов за границей ±8000. S-1..S-4 тикета,
 // правки, меняющие число, крестик и соседние полосы. Тексты и числа посчитаны от руки.
 import { expect, test, type Page } from '@playwright/test';
-import { connect, tid } from '@tests/e2e/editor/support';
+import { connect, byTestId } from '@tests/e2e/editor/support';
 import { enterContracts } from '@tests/e2e/contracts/support/world';
 import { openSeeded, seedProjects } from '@tests/e2e/export/support';
 import {
-  bendEls,
+  bendElements,
   expectBends,
   expectNode,
   expectUntouched,
   fileOf,
   grab,
-  nodeEl,
+  nodeElement,
   openSheet,
   panTo,
   pickEdge,
@@ -35,25 +35,25 @@ const PREFIX = {
 } as const;
 const CLOSE = { ru: 'Закрыть', en: 'Dismiss', uk: 'Закрити' } as const;
 
-type Lang = keyof typeof PREFIX;
+type Language = keyof typeof PREFIX;
 
 /** Полоса ровно одна, и число в ней это `count`; при 0 её нет. */
-async function expectCount(page: Page, count: number, lang: Lang = 'en') {
+async function expectCount(page: Page, count: number, language: Language = 'en') {
   if (count === 0) {
     return expect(bar(page)).toHaveCount(0);
   }
 
   await expect(bar(page)).toHaveCount(1);
-  await expect(bar(page)).toContainText(`${PREFIX[lang]}${count}.`);
+  await expect(bar(page)).toContainText(`${PREFIX[language]}${count}.`);
 }
 
-function close(page: Page, lang: Lang = 'en') {
-  return bar(page).getByRole('button', { name: CLOSE[lang], exact: true }).click();
+function close(page: Page, language: Language = 'en') {
+  return bar(page).getByRole('button', { name: CLOSE[language], exact: true }).click();
 }
 
 async function autosaveOff(page: Page) {
-  await tid(page, 'autosave-switch').click();
-  await expect(tid(page, 'autosave-switch')).toHaveAttribute('aria-checked', 'false');
+  await byTestId(page, 'autosave-switch').click();
+  await expect(byTestId(page, 'autosave-switch')).toHaveAttribute('aria-checked', 'false');
 }
 
 /** Отказ записи хранилища: всё, что пишется после этого, не записывается. */
@@ -68,15 +68,15 @@ function breakStorage(page: Page) {
 /** Выбирает узел, оказавшийся в стороне от начала листа: прокручивает к нему и щёлкает. */
 async function pickNode(page: Page, id: string, at: { x: number; y: number }) {
   await panTo(page, at, { x: 400, y: 300 });
-  await nodeEl(page, id).click();
-  await nodeEl(page, id).focus();
+  await nodeElement(page, id).click();
+  await nodeElement(page, id).focus();
 }
 
 async function reopen(page: Page, discard: string) {
-  await tid(page, 'btn-back').click();
+  await byTestId(page, 'btn-back').click();
   await page.getByRole('button', { name: discard, exact: true }).click();
-  await tid(page, 'project-row').click();
-  await tid(page, 'schema-item').click();
+  await byTestId(page, 'project-row').click();
+  await byTestId(page, 'schema-item').click();
 }
 
 // S-1: два узла за границей (один по обеим осям) и один излом
@@ -90,16 +90,16 @@ const old: Sheet = {
   edges: [{ id: 'e1', from: 'C', to: 'D', bends: [{ x: 300, y: 8400 }] }],
 };
 
-for (const [lang, locale, discard] of [
+for (const [language, locale, discard] of [
   ['ru', 'ru-RU', 'Не сохранять'],
   ['en', 'en-US', "Don't save"],
   ['uk', 'uk-UA', 'Не зберігати'],
 ] as const) {
-  test.describe(`S-1 ${lang}`, () => {
+  test.describe(`S-1 ${language}`, () => {
     test.use({ locale });
-    test(`S-1 ${lang}: полоса при открытии старого файла и живое число`, async ({ page }) => {
+    test(`S-1 ${language}: полоса при открытии старого файла и живое число`, async ({ page }) => {
       await openSheet(page, old);
-      await expectCount(page, 3, lang);
+      await expectCount(page, 3, language);
       await expectNode(page, 'A', { x: 8400, y: 0 });
       await expectNode(page, 'B', { x: -9000, y: 9000 });
       await expectUntouched(page);
@@ -113,10 +113,10 @@ for (const [lang, locale, discard] of [
         testWindow.setItem = Storage.prototype.setItem;
       });
       await breakStorage(page);
-      await tid(page, 'schema-list').locator('xpath=preceding-sibling::*[1]//button').click();
+      await byTestId(page, 'schema-list').locator('xpath=preceding-sibling::*[1]//button').click();
       await page.keyboard.press('Enter');
       await expect(page.getByRole('alert')).toHaveCount(1);
-      await expectCount(page, 3, lang);
+      await expectCount(page, 3, language);
       // поле имени новой схемы закрыть, пока запись ещё отказывает
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('schema-name-editor')).toHaveCount(0);
@@ -126,27 +126,27 @@ for (const [lang, locale, discard] of [
 
       await pickNode(page, 'A', { x: 8400, y: 0 });
       await page.keyboard.press('ArrowLeft');
-      await expectCount(page, 2, lang);
+      await expectCount(page, 2, language);
       await pickNode(page, 'B', { x: -9000, y: 9000 });
       await page.keyboard.press('ArrowUp');
-      await expectCount(page, 1, lang);
+      await expectCount(page, 1, language);
       await panTo(page, { x: 300, y: 0 }, { x: 500, y: 300 });
       await pickEdge(page, 'e1');
       await panTo(page, { x: 300, y: 8400 }, { x: 500, y: 300 });
-      await tid(page, 'canvas-waypoint').focus();
+      await byTestId(page, 'canvas-waypoint').focus();
       await page.keyboard.press('ArrowUp');
-      await expectCount(page, 0, lang);
+      await expectCount(page, 0, language);
 
       await undo(page);
-      await expectCount(page, 1, lang);
-      await close(page, lang);
-      await expectCount(page, 0, lang);
+      await expectCount(page, 1, language);
+      await close(page, language);
+      await expectCount(page, 0, language);
       await undo(page);
       await expectNode(page, 'B', { x: -9000, y: 9000 });
-      await expectCount(page, 0, lang);
+      await expectCount(page, 0, language);
 
       await reopen(page, discard);
-      await expectCount(page, 3, lang);
+      await expectCount(page, 3, language);
     });
   });
 }
@@ -211,7 +211,7 @@ test.describe('en', () => {
   ] as const) {
     test(`правка в файле: узел на ${x}, ${y} даёт ${count}`, async ({ page }) => {
       await openText(page, sheetText({ nodes: [{ id: 'N', x, y }] }), 1);
-      await expect(tid(page, 'title-block')).toBeVisible();
+      await expect(byTestId(page, 'title-block')).toBeVisible();
       await expectCount(page, count);
     });
   }
@@ -244,12 +244,12 @@ test.describe('en', () => {
       await panTo(page, pointP, { x: 700, y: 300 });
 
       if (way === 'клавишей вниз') {
-        await bendEls(page).first().focus();
+        await bendElements(page).first().focus();
         await page.keyboard.press('ArrowDown');
         await expectCount(page, 1);
         await expectBends(page, [{ x: 7992, y: 312 }, pointQ]);
       } else {
-        const from = await grab(page, bendEls(page).first());
+        const from = await grab(page, bendElements(page).first());
 
         await page.mouse.move(from.x, from.y + 120, { steps: 6 });
         await page.mouse.up();
@@ -277,15 +277,15 @@ test.describe('en', () => {
       await page.setViewportSize({ width, height });
       await pickEdge(page, 'e1');
       await panTo(page, pointP, { x: 250, y: 150 });
-      const before = await tid(page, 'canvas').boundingBox();
-      const from = await grab(page, bendEls(page).first());
+      const before = await byTestId(page, 'canvas').boundingBox();
+      const from = await grab(page, bendElements(page).first());
 
       for (const dy of [60, 120]) {
         await page.mouse.move(from.x, from.y + dy, { steps: 4 });
         // излом уже прижат к границе, а число ещё прежнее
         await expectBends(page, [{ x: 7992, y: 300 + dy }]);
         await expectCount(page, 1);
-        expect(await tid(page, 'canvas').boundingBox()).toEqual(before);
+        expect(await byTestId(page, 'canvas').boundingBox()).toEqual(before);
       }
 
       await page.mouse.up();
@@ -301,7 +301,7 @@ test.describe('en', () => {
       await openSheet(page, lastBend);
       await pickEdge(page, 'e1');
       await panTo(page, pointP, { x: 500, y: 250 });
-      const from = await grab(page, bendEls(page).first());
+      const from = await grab(page, bendElements(page).first());
 
       await page.mouse.move(from.x, from.y + 60, { steps: 4 });
       await expectBends(page, [{ x: 7992, y: 360 }]);
@@ -319,7 +319,7 @@ test.describe('en', () => {
       await undo(page);
       await expectBends(page, [pointP]);
       await expectCount(page, 1);
-      await bendEls(page).first().focus();
+      await bendElements(page).first().focus();
       await page.keyboard.press('ArrowDown');
       await expectCount(page, 0);
       await page.mouse.up();
@@ -343,7 +343,7 @@ test.describe('en', () => {
     await expect(page.locator('[data-testid=canvas-node][data-selected=true]')).toHaveCount(3);
     await page.setViewportSize({ width: 2200, height: 900 });
     await panTo(page, { x: 9000, y: 0 }, { x: 1400, y: 300 });
-    const from = await grab(page, nodeEl(page, 'A'));
+    const from = await grab(page, nodeElement(page, 'A'));
 
     await page.mouse.move(from.x - 1200, from.y, { steps: 10 });
     // пока узлы тянут, число прежнее
@@ -354,7 +354,7 @@ test.describe('en', () => {
     await expectNode(page, 'C', { x: -600, y: 120 });
     await expectCount(page, 0);
     await undo(page);
-    await expect(tid(page, 'btn-undo')).toBeDisabled();
+    await expect(byTestId(page, 'btn-undo')).toBeDisabled();
     await expectNode(page, 'A', { x: 9000, y: 0 });
     await expectCount(page, 2);
     await redo(page);
@@ -375,14 +375,14 @@ test.describe('en', () => {
     await expectCount(page, 2);
     await panTo(page, { x: 300, y: 0 }, { x: 500, y: 300 });
     await pickEdge(page, 'e1');
-    await tid(page, 'inspector-reverse').click();
-    await expect(tid(page, 'btn-undo')).toBeEnabled();
+    await byTestId(page, 'inspector-reverse').click();
+    await expect(byTestId(page, 'btn-undo')).toBeEnabled();
     await expectCount(page, 2);
     await undo(page);
     await pickEdge(page, 'e1');
     await page.keyboard.press('Delete');
     await expectCount(page, 1);
-    await connect(page, nodeEl(page, 'C'), 'bottom', nodeEl(page, 'D'), 'bottom');
+    await connect(page, nodeElement(page, 'C'), 'bottom', nodeElement(page, 'D'), 'bottom');
     await expect(page.locator('[data-testid=canvas-edge]')).toHaveCount(1);
     await expectCount(page, 1);
     await pickNode(page, 'F', { x: 9000, y: 0 });
@@ -433,15 +433,15 @@ test.describe('en', () => {
     await close(page);
     await expectCount(page, 0);
     await page.getByRole('button', { name: 'Back to schema' }).click();
-    await expect(tid(page, 'canvas')).toBeVisible();
+    await expect(byTestId(page, 'canvas')).toBeVisible();
     await expectCount(page, 0);
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.press('Delete');
     await undo(page);
     await expectCount(page, 0);
-    await tid(page, 'schema-item').filter({ hasText: 'Second' }).click();
+    await byTestId(page, 'schema-item').filter({ hasText: 'Second' }).click();
     await expectCount(page, 1);
-    await tid(page, 'schema-item').filter({ hasText: 'Limit' }).click();
+    await byTestId(page, 'schema-item').filter({ hasText: 'Limit' }).click();
     await expectCount(page, 2);
   });
 
@@ -463,16 +463,16 @@ test.describe('en', () => {
     ]);
     await openSeeded(page, 'Limits', 'Limit');
     await page.keyboard.press('ControlOrMeta+0');
-    await expect(tid(page, 'zoom-level')).toHaveText('100%');
+    await expect(byTestId(page, 'zoom-level')).toHaveText('100%');
     await panTo(page, { x: 0, y: 0 }, { x: 300, y: 250 });
     await autosaveOff(page);
-    await nodeEl(page, 'C').click();
-    await nodeEl(page, 'C').focus();
+    await nodeElement(page, 'C').click();
+    await nodeElement(page, 'C').focus();
     await page.keyboard.press('ArrowDown');
-    await expect(tid(page, 'btn-save')).toBeEnabled();
+    await expect(byTestId(page, 'btn-save')).toBeEnabled();
     await page.setViewportSize({ width: 960, height: 600 });
     await breakStorage(page);
-    await tid(page, 'btn-save').click();
+    await byTestId(page, 'btn-save').click();
     await expect(page.getByRole('alert')).toHaveCount(1);
     const shared = page.getByRole('status').filter({ hasText: 'pointed to the file' });
 
@@ -480,7 +480,7 @@ test.describe('en', () => {
     await expect(bar(page)).toHaveCount(1);
     const boxes = [];
 
-    for (const locator of [shared, bar(page), page.getByRole('alert'), tid(page, 'canvas')]) {
+    for (const locator of [shared, bar(page), page.getByRole('alert'), byTestId(page, 'canvas')]) {
       boxes.push((await locator.boundingBox())!);
     }
 

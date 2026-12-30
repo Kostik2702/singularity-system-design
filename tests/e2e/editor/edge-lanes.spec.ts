@@ -12,12 +12,12 @@ import {
   selectNode,
   setType,
   takeSnapshot,
-  tid,
+  byTestId,
 } from './support';
 
 const GRID = 12;
 
-type Pt = { x: number; y: number };
+type Point = { x: number; y: number };
 
 function lineOf(page: Page, id: string): Locator {
   return page
@@ -25,14 +25,14 @@ function lineOf(page: Page, id: string): Locator {
     .first();
 }
 
-async function dOf(page: Page, id: string): Promise<string> {
+async function pathDataOf(page: Page, id: string): Promise<string> {
   return (await lineOf(page, id).getAttribute('d')) ?? '';
 }
 
 /** Точки линии в координатах листа: `pointCount` точек с равным шагом по длине. */
-async function samples(page: Page, id: string, pointCount: number): Promise<Pt[]> {
-  return lineOf(page, id).evaluate((el, count) => {
-    const path = el as unknown as SVGPathElement;
+async function samples(page: Page, id: string, pointCount: number): Promise<Point[]> {
+  return lineOf(page, id).evaluate((element, count) => {
+    const path = element as unknown as SVGPathElement;
     const total = path.getTotalLength();
 
     return Array.from({ length: count }, (_, i) => {
@@ -45,15 +45,15 @@ async function samples(page: Page, id: string, pointCount: number): Promise<Pt[]
 
 /** Медиана расстояний от точек середины линии `left` (без 20 % у концов) до линии `right`. */
 async function measureGap(page: Page, left: string, right: string): Promise<number> {
-  const pa = (await samples(page, left, 41)).slice(8, 33);
-  const pb = await samples(page, right, 801);
-  const ds = pa.map((point) =>
-    Math.min(...pb.map((spot) => Math.hypot(point.x - spot.x, point.y - spot.y))),
+  const leftSamples = (await samples(page, left, 41)).slice(8, 33);
+  const pointsOfRight = await samples(page, right, 801);
+  const paths = leftSamples.map((point) =>
+    Math.min(...pointsOfRight.map((spot) => Math.hypot(point.x - spot.x, point.y - spot.y))),
   );
 
-  ds.sort((x, y) => x - y);
+  paths.sort((x, y) => x - y);
 
-  return ds[Math.floor(ds.length / 2)]!;
+  return paths[Math.floor(paths.length / 2)]!;
 }
 
 async function newEdge(page: Page, before: string[]): Promise<string> {
@@ -72,10 +72,10 @@ async function ids(page: Page): Promise<string[]> {
 async function selectEdge(page: Page, node: Locator, id: string): Promise<void> {
   await blank(page);
   await selectNode(page, node);
-  await tid(page, 'inspector-edge-row')
+  await byTestId(page, 'inspector-edge-row')
     .and(page.locator(`[data-edge-id="${id}"]`))
     .click();
-  await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
+  await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
 }
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -113,13 +113,13 @@ async function expectLabelsApart(page: Page, list: string[]): Promise<Box[]> {
 }
 
 async function expectLanes(page: Page, list: string[]): Promise<Record<string, string>> {
-  const ds: Record<string, string> = {};
+  const paths: Record<string, string> = {};
 
   for (const id of list) {
-    ds[id] = await dOf(page, id);
+    paths[id] = await pathDataOf(page, id);
   }
 
-  expect(new Set(Object.values(ds)).size, 'у каждой связи пары своя линия').toBe(list.length);
+  expect(new Set(Object.values(paths)).size, 'у каждой связи пары своя линия').toBe(list.length);
   const gaps: number[] = [];
 
   for (let i = 0; i < list.length; i++) {
@@ -136,7 +136,7 @@ async function expectLanes(page: Page, list: string[]): Promise<Record<string, s
     expect(Math.abs(gap / GRID - Math.round(gap / GRID))).toBeLessThan(0.05);
   }
 
-  return ds;
+  return paths;
 }
 
 async function twoNodes(page: Page) {
@@ -144,27 +144,27 @@ async function twoNodes(page: Page) {
   const first = await place(page, 'client', 300, 300, 'Alpha');
   const second = await place(page, 'service', 750, 300, 'Beta');
 
-  return { a: first, b: second };
+  return { first, second };
 }
 
 test.use({ locale: 'ru-RU' });
 test.describe.configure({ timeout: 90_000 });
 
 test('L1: одиночная связь — линия как до SSD-355 (прямая и Z)', async ({ page }) => {
-  const { a, b } = await twoNodes(page);
+  const { first, second } = await twoNodes(page);
 
-  await connect(page, a, 'right', b, 'left');
+  await connect(page, first, 'right', second, 'left');
   await expect(edges(page)).toHaveCount(1);
   const [e1] = await ids(page);
-  const straight = await dOf(page, e1!);
-  const bb = (await b.boundingBox())!;
+  const straight = await pathDataOf(page, e1!);
+  const bounds = (await second.boundingBox())!;
 
-  await page.mouse.move(bb.x + bb.width / 2, bb.y + 10);
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 10);
   await page.mouse.down();
-  await page.mouse.move(bb.x + bb.width / 2, bb.y + 130, { steps: 8 });
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 130, { steps: 8 });
   await page.mouse.up();
   await blank(page);
-  const zuluPath = await dOf(page, e1!);
+  const zuluPath = await pathDataOf(page, e1!);
 
   // эталоны сняты на BASE 0678884 (до SSD-355) тем же сценарием
   expect(straight).toBe('M394 296L654 296');
@@ -174,17 +174,17 @@ test('L1: одиночная связь — линия как до SSD-355 (пр
 test('L2: пара из двух связей разных типов: полосы, подписи, удаление, undo/redo, излом', async ({
   page,
 }) => {
-  const { a, b } = await twoNodes(page);
+  const { first, second } = await twoNodes(page);
 
-  await connect(page, a, 'right', b, 'left');
+  await connect(page, first, 'right', second, 'left');
   await expect(edges(page)).toHaveCount(1);
   const e1 = (await ids(page))[0]!;
-  const alone = await dOf(page, e1);
+  const alone = await pathDataOf(page, e1);
 
-  await selectEdge(page, a, e1);
+  await selectEdge(page, first, e1);
   await setType(page, 'HTTP');
   await blank(page);
-  await connect(page, a, 'right', b, 'left');
+  await connect(page, first, 'right', second, 'left');
   await expect(edges(page)).toHaveCount(2);
   const e2 = await newEdge(page, [e1]);
 
@@ -195,29 +195,29 @@ test('L2: пара из двух связей разных типов: поло�
   await expectLabelsApart(page, [e1, e2]);
 
   // удаление второй: первая снова одиночная, байт в байт
-  await selectEdge(page, a, e2);
+  await selectEdge(page, first, e2);
   await page.keyboard.press('Delete');
   await expect(edges(page)).toHaveCount(1);
-  await expect.poll(() => dOf(page, e1)).toBe(alone);
+  await expect.poll(() => pathDataOf(page, e1)).toBe(alone);
   // undo: пара возвращается в свои полосы
   await blank(page);
   await page.keyboard.press('ControlOrMeta+z');
   await expect(edges(page)).toHaveCount(2);
-  await expect.poll(() => dOf(page, e1)).toBe(pair[e1]);
-  await expect.poll(() => dOf(page, e2)).toBe(pair[e2]);
+  await expect.poll(() => pathDataOf(page, e1)).toBe(pair[e1]);
+  await expect.poll(() => pathDataOf(page, e2)).toBe(pair[e2]);
   // redo: снова одна
   await page.keyboard.press('ControlOrMeta+Shift+z');
   await expect(edges(page)).toHaveCount(1);
-  await expect.poll(() => dOf(page, e1)).toBe(alone);
+  await expect.poll(() => pathDataOf(page, e1)).toBe(alone);
   await page.keyboard.press('ControlOrMeta+z');
   await expect(edges(page)).toHaveCount(2);
-  await expect.poll(() => dOf(page, e2)).toBe(pair[e2]);
+  await expect.poll(() => pathDataOf(page, e2)).toBe(pair[e2]);
 
   // излом на второй: она идёт своим путём, первая становится одиночной
   await blank(page);
   const mid = (await samples(page, e2, 41))[14]!;
-  const at = await lineOf(page, e2).evaluate((el, point) => {
-    const matrix = (el as unknown as SVGPathElement).getScreenCTM()!;
+  const at = await lineOf(page, e2).evaluate((element, point) => {
+    const matrix = (element as unknown as SVGPathElement).getScreenCTM()!;
 
     return {
       x: point.x * matrix.a + point.y * matrix.c + matrix.e,
@@ -226,28 +226,28 @@ test('L2: пара из двух связей разных типов: поло�
   }, mid);
 
   await page.mouse.dblclick(at.x, at.y);
-  await expect.poll(() => dOf(page, e2)).not.toBe(pair[e2]);
-  await expect.poll(() => dOf(page, e1)).toBe(alone);
+  await expect.poll(() => pathDataOf(page, e2)).not.toBe(pair[e2]);
+  await expect.poll(() => pathDataOf(page, e1)).toBe(alone);
 });
 
 test('L3: три связи пары — два типа и встречная; перенос узла (Z); экспорт SVG и PNG', async ({
   page,
 }) => {
-  const { a, b } = await twoNodes(page);
+  const { first, second } = await twoNodes(page);
 
-  await connect(page, a, 'right', b, 'left');
+  await connect(page, first, 'right', second, 'left');
   await expect(edges(page)).toHaveCount(1);
   const e1 = (await ids(page))[0]!;
 
-  await selectEdge(page, a, e1);
+  await selectEdge(page, first, e1);
   await setType(page, 'HTTP');
   await blank(page);
-  await connect(page, a, 'right', b, 'left');
+  await connect(page, first, 'right', second, 'left');
   await expect(edges(page)).toHaveCount(2);
   const e2 = await newEdge(page, [e1]);
 
   await blank(page);
-  await connect(page, b, 'left', a, 'right');
+  await connect(page, second, 'left', first, 'right');
   await expect(edges(page)).toHaveCount(3);
   const e3 = await newEdge(page, [e1, e2]);
 
@@ -256,14 +256,14 @@ test('L3: три связи пары — два типа и встречная; 
   await expectLabelsApart(page, [e1, e2, e3]);
 
   // Z: узел Beta ниже на 120 px — средняя нога вертикальная
-  const bb = (await b.boundingBox())!;
+  const bounds = (await second.boundingBox())!;
 
-  await page.mouse.move(bb.x + bb.width / 2, bb.y + 10);
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 10);
   await page.mouse.down();
-  await page.mouse.move(bb.x + bb.width / 2, bb.y + 130, { steps: 8 });
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 130, { steps: 8 });
   await page.mouse.up();
   await blank(page);
-  const zds = await expectLanes(page, [e1, e2, e3]);
+  const lanes = await expectLanes(page, [e1, e2, e3]);
 
   await expectLabelsApart(page, [e1, e2, e3]);
 
@@ -278,8 +278,8 @@ test('L3: три связи пары — два типа и встречная; 
   const inSvg = [...text.matchAll(/ d="([^"]+)"/g)].map((match) => match[1]!);
 
   for (const id of [e1, e2, e3]) {
-    expect(inSvg, `линия ${id} в SVG`).toContain(zds[id]);
+    expect(inSvg, `линия ${id} в SVG`).toContain(lanes[id]);
   }
 
-  expect(new Set([e1, e2, e3].map((id) => zds[id])).size).toBe(3);
+  expect(new Set([e1, e2, e3].map((id) => lanes[id])).size).toBe(3);
 });

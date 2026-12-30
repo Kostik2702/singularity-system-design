@@ -2,25 +2,31 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   box,
-  diskC,
+  contractsOnDisk,
   editor,
   saved,
-  type CFile,
-  type Rec,
+  type ContractsFile,
+  type UnknownRecord,
 } from '@tests/fixtures/contracts/two-files';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import { QUEUE_WORLD, clickEdge, enterContracts, openWorld, selectEdge } from './support/world';
 import { EDGE, bodyOf, descriptionAt, editFirst, fieldRow, openEdit } from './support/ssd816';
 
 test.use({ locale: 'en-US' });
 
-function bodyIn(contractsFile: CFile, edge = EDGE, key = 'body') {
-  return (contractsFile.edges[edge]?.[0]?.[key] ?? []) as Rec[];
+function bodyIn(contractsFile: ContractsFile, edge = EDGE, key = 'body') {
+  return (contractsFile.edges[edge]?.[0]?.[key] ?? []) as UnknownRecord[];
 }
 
 /** Описание поля `id` в файле, когда файл дошёл до `until`. */
-async function fileAfter(page: Page, cPath: string, until: (body: Rec[]) => boolean) {
-  const contractsFile = await diskC(page, cPath, (contractsFile) => until(bodyIn(contractsFile)));
+async function fileAfter(
+  page: Page,
+  contractsPath: string,
+  until: (body: UnknownRecord[]) => boolean,
+) {
+  const contractsFile = await contractsOnDisk(page, contractsPath, (contractsFile) =>
+    until(bodyIn(contractsFile)),
+  );
 
   await saved(page);
 
@@ -28,13 +34,13 @@ async function fileAfter(page: Page, cPath: string, until: (body: Rec[]) => bool
 }
 
 function nameIs(id: string, name: string) {
-  return (body: Rec[]) => body.some((field) => field.id === id && field.name === name);
+  return (body: UnknownRecord[]) => body.some((field) => field.id === id && field.name === name);
 }
 
 test.describe('S-7 переносы доходят до файла', () => {
   const reopened = async (page: Page, want: string) => {
     await page.reload();
-    await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
+    await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
     await selectEdge(page, 'Web App', 'Auth Service');
     await enterContracts(page);
     await editFirst(page);
@@ -46,7 +52,7 @@ test.describe('S-7 переносы доходят до файла', () => {
     ['Enter дважды и two', 2, 'one\n\ntwo'],
   ] as const) {
     test(name, async ({ page }) => {
-      const cPath = await openEdit(page, bodyOf(['one']));
+      const contractsPath = await openEdit(page, bodyOf(['one']));
 
       await descriptionAt(page, 0).click();
       await page.keyboard.press('End');
@@ -56,22 +62,26 @@ test.describe('S-7 переносы доходят до файла', () => {
       }
 
       await page.keyboard.type('two');
-      await diskC(page, cPath, (contractsFile) => bodyIn(contractsFile)[0]?.description === want);
+      await contractsOnDisk(
+        page,
+        contractsPath,
+        (contractsFile) => bodyIn(contractsFile)[0]?.description === want,
+      );
       await reopened(page, want);
     });
   }
 
   test('вставка трёх строк из буфера', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    const cPath = await openEdit(page, bodyOf(['one']));
+    const contractsPath = await openEdit(page, bodyOf(['one']));
 
     await page.evaluate(() => navigator.clipboard.writeText('+a\r\nb\r\nc'));
     await descriptionAt(page, 0).click();
     await page.keyboard.press('End');
     await page.keyboard.press('ControlOrMeta+v');
-    await diskC(
+    await contractsOnDisk(
       page,
-      cPath,
+      contractsPath,
       (contractsFile) => bodyIn(contractsFile)[0]?.description === 'one+a\nb\nc',
     );
     await reopened(page, 'one+a\nb\nc');
@@ -80,7 +90,7 @@ test.describe('S-7 переносы доходят до файла', () => {
 
 test.describe('S-8 описание, которого не касались, прежнее', () => {
   test('one\\ntwo: правят имя и тип этого поля и описание соседнего', async ({ page }) => {
-    const cPath = await openEdit(page, bodyOf(['one\ntwo', 'x']));
+    const contractsPath = await openEdit(page, bodyOf(['one\ntwo', 'x']));
 
     await box(fieldRow(page, 0), 'Field').fill('renamed');
     await fieldRow(page, 0).getByRole('combobox', { name: 'Type' }).click();
@@ -88,7 +98,7 @@ test.describe('S-8 описание, которого не касались, п�
     await descriptionAt(page, 1).fill('near');
     const got = await fileAfter(
       page,
-      cPath,
+      contractsPath,
       (body) =>
         nameIs('p1', 'renamed')(body) &&
         body[0]?.type === 'number' &&
@@ -99,13 +109,13 @@ test.describe('S-8 описание, которого не касались, п�
   });
 
   test('one\\ntwo: переставляют поле вниз и удаляют другое', async ({ page }) => {
-    const cPath = await openEdit(page, bodyOf(['one\ntwo', 'x', 'y']));
+    const contractsPath = await openEdit(page, bodyOf(['one\ntwo', 'x', 'y']));
 
     await fieldRow(page, 0).getByRole('button', { name: 'Move down' }).click();
     await page.getByRole('button', { name: 'Delete field f3' }).click();
     const got = await fileAfter(
       page,
-      cPath,
+      contractsPath,
       (body) => body.map((field) => field.id).join() === 'p2,p1',
     );
 
@@ -113,13 +123,13 @@ test.describe('S-8 описание, которого не касались, п�
   });
 
   test('one\\r\\ntwo: заходят в описание, уходят по Tab и правят имя', async ({ page }) => {
-    const cPath = await openEdit(page, bodyOf(['one\r\ntwo', 'x']));
+    const contractsPath = await openEdit(page, bodyOf(['one\r\ntwo', 'x']));
 
     await descriptionAt(page, 0).click();
     await page.keyboard.press('End');
     await page.keyboard.press('Tab');
     await box(fieldRow(page, 0), 'Field').fill('renamed');
-    const got = await fileAfter(page, cPath, nameIs('p1', 'renamed'));
+    const got = await fileAfter(page, contractsPath, nameIs('p1', 'renamed'));
 
     expect(got).toEqual({ p1: 'one\r\ntwo', p2: 'x' });
   });
@@ -130,32 +140,36 @@ for (const [name, text] of [
   ['one\\r\\ntwo', 'one\r\ntwo'],
 ] as const) {
   test(`S-9 ${name}: дописали «!», отмена и возврат`, async ({ page }) => {
-    const cPath = await openEdit(page, bodyOf([text]));
+    const contractsPath = await openEdit(page, bodyOf([text]));
     const field = descriptionAt(page, 0);
 
     await field.click();
     await page.keyboard.press('ControlOrMeta+ArrowDown');
     await page.keyboard.press('End');
     await page.keyboard.type('!');
-    await diskC(
+    await contractsOnDisk(
       page,
-      cPath,
+      contractsPath,
       (contractsFile) => bodyIn(contractsFile)[0]?.description === 'one\ntwo!',
     );
-    await tid(page, 'btn-undo').click();
-    await diskC(page, cPath, (contractsFile) => bodyIn(contractsFile)[0]?.description === text);
-    await expect(field).toHaveValue('one\ntwo');
-    await tid(page, 'btn-redo').click();
-    await diskC(
+    await byTestId(page, 'btn-undo').click();
+    await contractsOnDisk(
       page,
-      cPath,
+      contractsPath,
+      (contractsFile) => bodyIn(contractsFile)[0]?.description === text,
+    );
+    await expect(field).toHaveValue('one\ntwo');
+    await byTestId(page, 'btn-redo').click();
+    await contractsOnDisk(
+      page,
+      contractsPath,
       (contractsFile) => bodyIn(contractsFile)[0]?.description === 'one\ntwo!',
     );
   });
 }
 
 test.describe('сообщение очереди на двух связях', () => {
-  const shared = (id: string, description: string): Rec => ({
+  const shared = (id: string, description: string): UnknownRecord => ({
     id,
     form: 'async',
     name: 'OrderCreated',
@@ -164,7 +178,7 @@ test.describe('сообщение очереди на двух связях', ()
     payload: [{ id: 'p1', name: 'orderId', type: 'string', description }],
   });
   const openQueue = async (page: Page, text: string) => {
-    const { cPath } = await openWorld(page, {
+    const { contractsPath } = await openWorld(page, {
       ...QUEUE_WORLD,
       contracts: { e_oq: [shared('m1', text)], e_qb: [shared('m3', text)] },
     });
@@ -173,24 +187,24 @@ test.describe('сообщение очереди на двух связях', ()
     await enterContracts(page);
     await editFirst(page);
 
-    return cPath;
+    return contractsPath;
   };
 
-  const both = (contractsFile: CFile) =>
+  const both = (contractsFile: ContractsFile) =>
     ['e_oq', 'e_qb'].map((edge) => bodyIn(contractsFile, edge, 'payload')[0]?.description);
 
   test('S-10 набранное ждёт ухода с поля, затем на обеих связях; одна отмена возвращает', async ({
     page,
   }) => {
-    const cPath = await openQueue(page, 'old');
+    const contractsPath = await openQueue(page, 'old');
     const field = descriptionAt(page, 0, 'payload');
 
     // правка имени: файл записан, дальше виден любой уход описания в него
     await box(fieldRow(page, 0, 'payload'), 'Field').fill('orderKey');
     await page.keyboard.press('Tab');
-    await diskC(
+    await contractsOnDisk(
       page,
-      cPath,
+      contractsPath,
       (contractsFile) => bodyIn(contractsFile, 'e_qb', 'payload')[0]?.name === 'orderKey',
     );
     await saved(page);
@@ -202,13 +216,13 @@ test.describe('сообщение очереди на двух связях', ()
     await expect(field).toHaveValue('one\ntwo');
     await expect(field).toBeFocused();
     await saved(page);
-    expect(both(await diskC(page, cPath, () => true))).toEqual(['old', 'old']);
+    expect(both(await contractsOnDisk(page, contractsPath, () => true))).toEqual(['old', 'old']);
     await page.keyboard.press('Tab');
-    await diskC(page, cPath, (contractsFile) =>
+    await contractsOnDisk(page, contractsPath, (contractsFile) =>
       both(contractsFile).every((description) => description === 'one\ntwo'),
     );
-    await tid(page, 'btn-undo').click();
-    await diskC(page, cPath, (contractsFile) =>
+    await byTestId(page, 'btn-undo').click();
+    await contractsOnDisk(page, contractsPath, (contractsFile) =>
       both(contractsFile).every((description) => description === 'old'),
     );
     await expect(field).toHaveValue('old');
@@ -218,15 +232,15 @@ test.describe('сообщение очереди на двух связях', ()
   test('S-8 очередь, one\\r\\ntwo: заход и Tab не меняют описание, правка имени тоже', async ({
     page,
   }) => {
-    const cPath = await openQueue(page, 'one\r\ntwo');
+    const contractsPath = await openQueue(page, 'one\r\ntwo');
 
     await descriptionAt(page, 0, 'payload').click();
     await page.keyboard.press('Tab');
     await box(fieldRow(page, 0, 'payload'), 'Field').fill('renamed');
     await page.keyboard.press('Tab');
-    const contractsFile = await diskC(
+    const contractsFile = await contractsOnDisk(
       page,
-      cPath,
+      contractsPath,
       (contractsFile) => bodyIn(contractsFile, 'e_oq', 'payload')[0]?.name === 'renamed',
     );
 
@@ -236,18 +250,18 @@ test.describe('сообщение очереди на двух связях', ()
   test('S-9 очередь, one\\r\\ntwo: дописали «!», отмена возвращает прежние байты', async ({
     page,
   }) => {
-    const cPath = await openQueue(page, 'one\r\ntwo');
+    const contractsPath = await openQueue(page, 'one\r\ntwo');
 
     await descriptionAt(page, 0, 'payload').click();
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.type('!');
     await page.keyboard.press('Tab');
-    await diskC(page, cPath, (contractsFile) =>
+    await contractsOnDisk(page, contractsPath, (contractsFile) =>
       both(contractsFile).every((description) => description === 'one\ntwo!'),
     );
-    await tid(page, 'btn-undo').click();
-    await diskC(page, cPath, (contractsFile) =>
+    await byTestId(page, 'btn-undo').click();
+    await contractsOnDisk(page, contractsPath, (contractsFile) =>
       both(contractsFile).every((description) => description === 'one\r\ntwo'),
     );
   });
@@ -255,7 +269,7 @@ test.describe('сообщение очереди на двух связях', ()
 
 test('S-11 клавиатура, диктор и число шагов отмены', async ({ page }) => {
   await openEdit(page, bodyOf(['first']));
-  const undo = tid(page, 'btn-undo');
+  const undo = byTestId(page, 'btn-undo');
   /** Добавляет поле с описанием и возвращает число шагов отмены до исходного вида. */
   const steps = async (lines: string[]) => {
     await expect(undo).toBeDisabled();
@@ -344,9 +358,9 @@ test.describe('S-12 остальные поля прежние', () => {
       await openEdit(page, bodyOf(['x']));
       const field = at(page);
       const look = () =>
-        field.evaluate((el) => ({
-          height: el.getBoundingClientRect().height,
-          resize: getComputedStyle(el).resize,
+        field.evaluate((element) => ({
+          height: element.getBoundingClientRect().height,
+          resize: getComputedStyle(element).resize,
         }));
       const before = await look();
 

@@ -11,10 +11,10 @@ const FORMS = {
   uk: ['one', 'few', 'many'],
 } as const;
 
-function flatten(obj: object, prefix = ''): Record<string, unknown> {
+function flatten(source: object, prefix = ''): Record<string, unknown> {
   const out: Record<string, unknown> = {};
 
-  for (const [keyName, value] of Object.entries(obj)) {
+  for (const [keyName, value] of Object.entries(source)) {
     const key = prefix ? `${prefix}.${keyName}` : keyName;
 
     if (value !== null && typeof value === 'object') {
@@ -33,12 +33,12 @@ function baseOf(key: string) {
   return key.replace(PLURAL, '');
 }
 
-function bases(lang: keyof typeof flat) {
-  return [...new Set(Object.keys(flat[lang]).map(baseOf))].sort();
+function bases(language: keyof typeof flat) {
+  return [...new Set(Object.keys(flat[language]).map(baseOf))].sort();
 }
 
-function formsOf(lang: keyof typeof flat, base: string) {
-  return Object.keys(flat[lang])
+function formsOf(language: keyof typeof flat, base: string) {
+  return Object.keys(flat[language])
     .filter((keyName) => baseOf(keyName) === base && PLURAL.test(keyName))
     .map((keyName) => keyName.slice(base.length + 1))
     .sort();
@@ -46,12 +46,12 @@ function formsOf(lang: keyof typeof flat, base: string) {
 
 describe('locales', () => {
   it('содержат обязательные общие ключи', () => {
-    for (const lang of ['en', 'ru', 'uk'] as const) {
+    for (const language of ['en', 'ru', 'uk'] as const) {
       for (const key of ['common.save', 'common.cancel', 'common.delete', 'common.done']) {
-        expect(Object.keys(flat[lang]), `${lang}: ${key}`).toContain(key);
+        expect(Object.keys(flat[language]), `${language}: ${key}`).toContain(key);
       }
 
-      expect(bases(lang)).toEqual(expect.arrayContaining(['count.nodes', 'count.edges']));
+      expect(bases(language)).toEqual(expect.arrayContaining(['count.nodes', 'count.edges']));
     }
   });
 
@@ -61,16 +61,16 @@ describe('locales', () => {
   });
 
   it('не имеют пустых значений', () => {
-    for (const lang of ['en', 'ru', 'uk'] as const) {
-      for (const [key, value] of Object.entries(flat[lang])) {
-        expect(typeof value, `${lang}: ${key}`).toBe('string');
-        expect((value as string).trim(), `${lang}: ${key}`).not.toBe('');
+    for (const language of ['en', 'ru', 'uk'] as const) {
+      for (const [key, value] of Object.entries(flat[language])) {
+        expect(typeof value, `${language}: ${key}`).toBe('string');
+        expect((value as string).trim(), `${language}: ${key}`).not.toBe('');
       }
     }
   });
 
   it('у каждого ключа-числительного ровно нужные формы языка', () => {
-    for (const lang of ['en', 'ru', 'uk'] as const) {
+    for (const language of ['en', 'ru', 'uk'] as const) {
       const pluralBases = new Set(
         ['en', 'ru', 'uk'].flatMap((locale) =>
           Object.keys(flat[locale as keyof typeof flat])
@@ -82,18 +82,20 @@ describe('locales', () => {
       expect(pluralBases.size, 'числительные найдены').toBeGreaterThan(0);
 
       for (const base of pluralBases) {
-        expect(formsOf(lang, base), `${lang}: ${base}`).toEqual([...FORMS[lang]].sort());
+        expect(formsOf(language, base), `${language}: ${base}`).toEqual(
+          [...FORMS[language]].sort(),
+        );
       }
     }
   });
 
   it('ключи вида <область>.<имя> (2-4 уровня), формы числительных везде содержат {{count}}', () => {
-    for (const lang of ['en', 'ru', 'uk'] as const) {
-      for (const key of Object.keys(flat[lang])) {
-        expect(key, lang).toMatch(/^[a-z]+(\.[A-Za-z]+){1,3}(_[a-z]+)?$/);
+    for (const language of ['en', 'ru', 'uk'] as const) {
+      for (const key of Object.keys(flat[language])) {
+        expect(key, language).toMatch(/^[a-z]+(\.[A-Za-z]+){1,3}(_[a-z]+)?$/);
 
         if (PLURAL.test(key)) {
-          expect(flat[lang][key], `${lang}: ${key}`).toContain('{{count}}');
+          expect(flat[language][key], `${language}: ${key}`).toContain('{{count}}');
         }
       }
     }
@@ -111,20 +113,20 @@ describe('locales', () => {
 
   // Сравнение по ключам, есть и в en, и в языке: формы числительных ru/uk (_few, _many) в en нет,
   // их полнота проверена выше.
-  for (const lang of ['ru', 'uk'] as const) {
-    it(`${lang}: ни одно значение не скопировано из en, кроме явных исключений`, () => {
+  for (const language of ['ru', 'uk'] as const) {
+    it(`${language}: ни одно значение не скопировано из en, кроме явных исключений`, () => {
       const copied = Object.keys(flat.en).filter(
         (key) =>
-          key in flat[lang] &&
-          flat[lang][key] === flat.en[key] &&
+          key in flat[language] &&
+          flat[language][key] === flat.en[key] &&
           !SAME_IN_ALL_LANGUAGES.includes(key),
       );
 
       expect(copied).toEqual([]);
     });
 
-    it(`${lang}: каждое переводимое значение содержит кириллицу`, () => {
-      const latinOnly = Object.entries(flat[lang]).filter(
+    it(`${language}: каждое переводимое значение содержит кириллицу`, () => {
+      const latinOnly = Object.entries(flat[language]).filter(
         ([key, value]) =>
           !SAME_IN_ALL_LANGUAGES.includes(key) && !/\p{Script=Cyrillic}/u.test(String(value)),
       );
@@ -184,9 +186,9 @@ const EPIC_KEYS = [
 
 describe('тексты интерфейса', () => {
   it('каждый ключ Приложения A есть во всех трёх языках', () => {
-    for (const lang of ['en', 'ru', 'uk'] as const) {
+    for (const language of ['en', 'ru', 'uk'] as const) {
       for (const key of EPIC_KEYS) {
-        expect(Object.keys(flat[lang]), `${lang}: ${key}`).toContain(key);
+        expect(Object.keys(flat[language]), `${language}: ${key}`).toContain(key);
       }
     }
   });
@@ -199,36 +201,36 @@ describe('тексты интерфейса', () => {
 
   // Решение владельца (C-03): в сообщениях тип назван как в палитре («Note»), не «заметкой».
   // Заголовок раздела Markdown-экспорта (export.markdown.notes) остаётся словом языка.
-  for (const lang of ['ru', 'uk'] as const) {
-    it(`${lang}: сообщения editor.screen.alerts.* не называют тип «заметкой»`, () => {
-      const bad = Object.entries(flat[lang]).filter(
+  for (const language of ['ru', 'uk'] as const) {
+    it(`${language}: сообщения editor.screen.alerts.* не называют тип «заметкой»`, () => {
+      const bad = Object.entries(flat[language]).filter(
         ([keyName, value]) =>
           keyName.startsWith('editor.screen.alerts.') && /заметк|нотатк/i.test(String(value)),
       );
 
       expect(bad.map(([keyName]) => keyName)).toEqual([]);
-      expect(flat[lang]['export.markdown.notes']).toMatch(/^(Заметки|Нотатки)$/);
+      expect(flat[language]['export.markdown.notes']).toMatch(/^(Заметки|Нотатки)$/);
     });
   }
 
   // Правило точек: подсказка — предложение, поэтому с точкой; заголовки и подписи без точки.
   it('подсказки (*.hint, *Hint) во всех языках заканчиваются точкой', () => {
-    for (const lang of ['en', 'ru', 'uk'] as const) {
-      const hints = Object.entries(flat[lang]).filter(([keyName]) =>
+    for (const language of ['en', 'ru', 'uk'] as const) {
+      const hints = Object.entries(flat[language]).filter(([keyName]) =>
         /(^|\.)(hint|[a-zA-Z]*Hint)$/.test(keyName),
       );
 
-      expect(hints.length, `${lang}: подсказки найдены`).toBeGreaterThan(8);
+      expect(hints.length, `${language}: подсказки найдены`).toBeGreaterThan(8);
       const bad = hints.filter(([, hint]) => !String(hint).endsWith('.'));
 
-      expect(bad.map(([keyName]) => `${lang}: ${keyName}`)).toEqual([]);
+      expect(bad.map(([keyName]) => `${language}: ${keyName}`)).toEqual([]);
     }
   });
 
   it('подсказка автосохранения называет Ctrl+S и ⌘S', () => {
-    for (const lang of ['en', 'ru', 'uk'] as const) {
-      expect(flat[lang]['settings.autosave.hint'], lang).toContain('Ctrl+S');
-      expect(flat[lang]['settings.autosave.hint'], lang).toContain('⌘S');
+    for (const language of ['en', 'ru', 'uk'] as const) {
+      expect(flat[language]['settings.autosave.hint'], language).toContain('Ctrl+S');
+      expect(flat[language]['settings.autosave.hint'], language).toContain('⌘S');
     }
   });
 

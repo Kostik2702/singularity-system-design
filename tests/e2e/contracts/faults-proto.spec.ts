@@ -3,7 +3,7 @@
 // перезаписан правкой листа (критерий 5). Ключ `constructor` — обычная сирота (С-10): ничего не видно, уходит с первой записью C.
 // Ожидания — из таблицы 3.2.6 architecture.md и словаря contracts (en), не из кода.
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import {
   enterAuth,
   moveAndSaveSchema,
@@ -14,11 +14,11 @@ import {
 } from '@tests/fixtures/contracts/states';
 import {
   blurField,
-  diskC,
+  contractsOnDisk,
   editor,
   keptBeside,
   rows,
-  sPathOf,
+  schemaPathOf,
   TOKEN,
   tokenWorld,
 } from '@tests/fixtures/contracts/two-files';
@@ -32,7 +32,7 @@ function counted(raw: string): World {
     edges: tokenWorld().edges.map((edge) =>
       edge.id === 'e_web_auth' ? { ...edge, count: 1 } : edge,
     ),
-    rawC: raw,
+    rawContracts: raw,
   };
 }
 
@@ -54,22 +54,27 @@ test('С-08 ключ __proto__ в edges: «Contracts file is damaged», прот
   page,
 }) => {
   const raw = `{"formatVersion":1,"schemaId":"x","edges":{"__proto__":[${JSON.stringify(TOKEN)}]}}`;
-  const { cPath } = await openWorld(page, counted(raw));
+  const { contractsPath } = await openWorld(page, counted(raw));
   const before = await prototypeClean(page);
   // C положен putFile и попадёт в снимок с первой записью приложения: ожидаемые байты — те, что положил openWorld
-  const c0 = raw.replace('"schemaId":"x"', `"schemaId":"${await schemaIdOf(page, cPath)}"`);
+  const contractsBefore = raw.replace(
+    '"schemaId":"x"',
+    `"schemaId":"${await schemaIdOf(page, contractsPath)}"`,
+  );
 
   await enterAuth(page);
   await expect(page.getByRole('heading', { name: 'Contracts file is damaged' })).toBeVisible();
-  await expect(tid(page, 'contracts-block-text')).toContainText(cPath.split('/').pop()!);
+  await expect(byTestId(page, 'contracts-block-text')).toContainText(
+    contractsPath.split('/').pop()!,
+  );
   await expect(rows(page)).toHaveCount(0);
   expect(await prototypeClean(page)).toEqual(before);
   expect(before).toEqual({ own: before.own, proto: true, leaked: [], ctor: true });
   await page.getByRole('button', { name: 'Back to schema' }).first().click();
   await startLog(page);
-  await moveAndSaveSchema(page, sPathOf(cPath));
-  expect(writesTo(await takeLog(page), cPath)).toEqual([]);
-  expect(await fileText(page, cPath)).toBe(c0);
+  await moveAndSaveSchema(page, schemaPathOf(contractsPath));
+  expect(writesTo(await takeLog(page), contractsPath)).toEqual([]);
+  expect(await fileText(page, contractsPath)).toBe(contractsBefore);
 });
 
 test('С-08 / С-10 ключ constructor в edges — сирота: список живой связи цел, прототип чист, первая запись C его убирает', async ({
@@ -77,8 +82,11 @@ test('С-08 / С-10 ключ constructor в edges — сирота: список
 }) => {
   const ghost = http('c_ghost', { title: 'Ghost call' });
   const raw = `{"formatVersion":1,"schemaId":"x","edges":{"e_web_auth":[${JSON.stringify(TOKEN)}],"constructor":[${JSON.stringify(ghost)}]}}`;
-  const { cPath } = await openWorld(page, counted(raw));
-  const c0 = raw.replace('"schemaId":"x"', `"schemaId":"${await schemaIdOf(page, cPath)}"`);
+  const { contractsPath } = await openWorld(page, counted(raw));
+  const contractsBefore = raw.replace(
+    '"schemaId":"x"',
+    `"schemaId":"${await schemaIdOf(page, contractsPath)}"`,
+  );
 
   await enterAuth(page);
   await expect(rows(page)).toHaveCount(1);
@@ -88,10 +96,14 @@ test('С-08 / С-10 ключ constructor в edges — сирота: список
   await page.getByRole('button', { name: 'Add contract' }).click();
   await expect(editor(page)).toBeVisible();
   await blurField(page);
-  const after = await diskC(page, cPath, (contracts) => contracts.edges.e_web_auth?.length === 2);
+  const after = await contractsOnDisk(
+    page,
+    contractsPath,
+    (contracts) => contracts.edges.e_web_auth?.length === 2,
+  );
 
   expect(Object.keys(after.edges)).toEqual(['e_web_auth']);
   // контракты под этим ключом лежат в копии рядом (SSD-893)
-  await keptBeside(page, cPath, c0);
+  await keptBeside(page, contractsPath, contractsBefore);
   expect(await prototypeClean(page)).toMatchObject({ proto: true, leaked: [], ctor: true });
 });

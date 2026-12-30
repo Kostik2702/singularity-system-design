@@ -240,12 +240,12 @@ describe('createProject: the cleanup against a concurrent create of the same nam
     const recursive = storage.hold('remove', DIR);
     const emptyOnly = storage.hold('removeEmptyDir', DIR);
     // B's write is parked until A's cleanup has reached its removal of the folder.
-    const bWrite = storage.hold('writeText', `${DIR}/project.json`);
+    const manifestWrite = storage.hold('writeText', `${DIR}/project.json`);
     const firstProject = createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0));
     const secondProject = createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0));
 
     await Promise.race([recursive.reached, emptyOnly.reached]);
-    bWrite.release();
+    manifestWrite.release();
     const created = await secondProject;
 
     expect(created.ok).toBe(true);
@@ -261,12 +261,12 @@ describe('createProject: the cleanup against a concurrent create of the same nam
     await storage.mkdir(ROOT);
     storage.failOn('writeText', { match: `${DIR}/project.json`, times: 1 });
     const parked = storage.hold('removeEmptyDir', `${DIR}/schemas`);
-    const bWrite = storage.hold('writeText', `${DIR}/project.json`);
+    const manifestWrite = storage.hold('writeText', `${DIR}/project.json`);
     const firstProject = createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0));
     const secondProject = createProject(storage, { root: ROOT, name: 'Chat App' }, at(T0));
 
     await parked.reached;
-    bWrite.release();
+    manifestWrite.release();
     const created = await secondProject;
 
     parked.release();

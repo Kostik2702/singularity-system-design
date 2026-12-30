@@ -80,7 +80,7 @@ function state() {
   return probe.store!.getState();
 }
 
-function nameOfA() {
+function nameOfSchemaA() {
   return state().schema.nodes.find((node) => node.id === 'a')!.name;
 }
 
@@ -195,7 +195,7 @@ describe('S-2: a press without a step does nothing', () => {
 
         await press(way);
         expect(state().schema, `${way} makes the step`).not.toBe(before);
-        expect(nameOfA()).toBe(id === 'btn-undo' ? 'A' : 'Z');
+        expect(nameOfSchemaA()).toBe(id === 'btn-undo' ? 'A' : 'Z');
         expect(off(id)).toBe('true');
         expect(document.activeElement).toBe(button(id));
 
@@ -253,14 +253,14 @@ describe('S-4: a new step brings the button back without moving the focus', () =
       await user.click(button('btn-undo'));
     }
 
-    const el = button(id);
+    const element = button(id);
 
-    act(() => el.focus());
+    act(() => element.focus());
     await user.keyboard('{Enter}');
     expect(off(id)).toBe('true');
     let blurs = 0;
 
-    el.addEventListener('blur', () => {
+    element.addEventListener('blur', () => {
       blurs += 1;
     });
 
@@ -270,13 +270,16 @@ describe('S-4: a new step brings the button back without moving the focus', () =
       key({ key: 'z', code: 'KeyZ' });
     }
 
-    expect(nameOfA()).toBe(id === 'btn-undo' ? 'Z' : 'A');
-    expect(button(id)).toBe(el);
-    expect([el.hasAttribute('aria-disabled'), el.hasAttribute('disabled')]).toEqual([false, false]);
-    expect(document.activeElement).toBe(el);
+    expect(nameOfSchemaA()).toBe(id === 'btn-undo' ? 'Z' : 'A');
+    expect(button(id)).toBe(element);
+    expect([element.hasAttribute('aria-disabled'), element.hasAttribute('disabled')]).toEqual([
+      false,
+      false,
+    ]);
+    expect(document.activeElement).toBe(element);
     expect(blurs).toBe(0);
     await user.keyboard('{Enter}');
-    expect(nameOfA()).toBe(id === 'btn-undo' ? 'A' : 'Z');
+    expect(nameOfSchemaA()).toBe(id === 'btn-undo' ? 'A' : 'Z');
   });
 });
 
@@ -329,20 +332,21 @@ describe('S-5: the reasons to be off do not cancel each other', () => {
       };
 
       render(<TopBar {...props} />);
-      const el = button(id);
+      const element = button(id);
 
-      expect(el.getAttribute('aria-disabled')).toBe(aria);
-      expect(el.getAttribute('aria-description')).toBe(said);
-      expect(el.hasAttribute('disabled')).toBe(false);
-      expect([el.getAttribute('aria-label'), el.getAttribute('aria-keyshortcuts')]).toEqual(
-        NAMES[id],
-      );
+      expect(element.getAttribute('aria-disabled')).toBe(aria);
+      expect(element.getAttribute('aria-description')).toBe(said);
+      expect(element.hasAttribute('disabled')).toBe(false);
+      expect([
+        element.getAttribute('aria-label'),
+        element.getAttribute('aria-keyshortcuts'),
+      ]).toEqual(NAMES[id]);
       // each way of pressing on its own
       const user = userEvent.setup();
 
-      await user.click(el);
+      await user.click(element);
       expect(onStep).toHaveBeenCalledTimes(made);
-      act(() => el.focus());
+      act(() => element.focus());
       await user.keyboard('{Enter}');
       expect(onStep).toHaveBeenCalledTimes(made * 2);
       await user.keyboard(' ');
@@ -364,7 +368,7 @@ describe('S-7: a neighbour action brings the person back to the same button', ()
     await waitFor(() => expect(saveState()).toBe('saved'));
     act(() => button('btn-undo').focus());
     await world.user.keyboard('{Enter}');
-    expect(nameOfA()).toBe('A');
+    expect(nameOfSchemaA()).toBe('A');
     expect(saveState()).toBe('dirty');
     expect(document.activeElement).toBe(button('btn-undo'));
 
@@ -380,10 +384,10 @@ describe('S-7: a neighbour action brings the person back to the same button', ()
 
   it('saved by the key, the write is over', async () => {
     const { writes } = await undone();
-    const el = button('btn-undo');
+    const element = button('btn-undo');
     let blurs = 0;
 
-    el.addEventListener('blur', () => {
+    element.addEventListener('blur', () => {
       blurs += 1;
     });
     const before = writes();

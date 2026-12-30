@@ -9,7 +9,7 @@ afterEach(cleanup);
 const nodes = [createNode('a', 'client', 'Web App'), createNode('b', 'service', 'API')];
 
 /** Открывает единственный контракт связи e1 и отдаёт доступные имена всех кнопок «Copy…». */
-async function copyNames(type: string, contract: Contract, lang: 'en' | 'ru' = 'en') {
+async function copyNames(type: string, contract: Contract, language: 'en' | 'ru' = 'en') {
   const user = userEvent.setup();
 
   mount(
@@ -18,13 +18,13 @@ async function copyNames(type: string, contract: Contract, lang: 'en' | 'ru' = '
       kind: 'edge',
       edgeId: 'e1',
     },
-    { lang },
+    { language },
   );
   await user.click(
     await screen.findByTestId('contract-row').then((element) => element.querySelector('button')!),
   );
   await waitFor(() => expect(screen.getByTestId('contract-detail')).toBeTruthy());
-  const prefix = lang === 'en' ? 'Copy' : 'Копировать';
+  const prefix = language === 'en' ? 'Copy' : 'Копировать';
 
   return screen
     .getAllByRole('button')

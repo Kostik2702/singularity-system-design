@@ -21,7 +21,7 @@ import {
   stopLongTasks,
   type Machine,
 } from '@tests/fixtures/performance/measure';
-import { edges, nodes, tid } from '@tests/e2e/editor/support';
+import { edges, nodes, byTestId } from '@tests/e2e/editor/support';
 
 export * from '@tests/fixtures/performance/measure';
 export { buildFixture, FIXTURES, HOT_EDGE } from '@tests/fixtures/performance/generate-contracts';
@@ -62,13 +62,13 @@ export async function measure(
   act: () => Promise<void>,
 ): Promise<Sample> {
   await startLongTasks(page);
-  const b0 = await busyMs(cdp);
+  const baseline = await busyMs(cdp);
   const t0 = Date.now();
 
   await act();
   await settle(page);
   const ms = Date.now() - t0;
-  const busy = (await busyMs(cdp)) - b0;
+  const busy = (await busyMs(cdp)) - baseline;
   const longs = await stopLongTasks(page, 'keep');
 
   return { ms, busy, longs, longest: longs.length === 0 ? 0 : Math.max(...longs) };
@@ -163,11 +163,11 @@ async function typingReference(page: Page, cdp: CDPSession): Promise<number[]> {
 
   for (let i = 0; i < REFERENCE_PRESSES; i++) {
     await settle(page);
-    const b0 = await busyMs(cdp);
+    const baseline = await busyMs(cdp);
 
     await page.keyboard.type('w');
     await settle(page);
-    busy.push((await busyMs(cdp)) - b0);
+    busy.push((await busyMs(cdp)) - baseline);
   }
 
   return busy;
@@ -181,7 +181,7 @@ async function typingReference(page: Page, cdp: CDPSession): Promise<number[]> {
 async function printReference(page: Page, cdp: CDPSession, label: string): Promise<void> {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: simSlowdown() });
   await page.evaluate(speedProbeParts);
-  const parts: { js: number; dom: number }[] = [];
+  const parts: { script: number; dom: number }[] = [];
 
   for (let i = 0; i < 5; i++) {
     parts.push(await page.evaluate(speedProbeParts));
@@ -191,7 +191,7 @@ async function printReference(page: Page, cdp: CDPSession, label: string): Promi
   const ms = (x: number): number => Math.round(x * 10) / 10;
 
   console.log(
-    `NFR reference label=${label} js=${ms(median(parts.map((part) => part.js)))} dom=${ms(median(parts.map((part) => part.dom)))} typing=${ms(median(runs))} typing-runs=${JSON.stringify(runs.map(ms))}`,
+    `NFR reference label=${label} js=${ms(median(parts.map((part) => part.script)))} dom=${ms(median(parts.map((part) => part.dom)))} typing=${ms(median(runs))} typing-runs=${JSON.stringify(runs.map(ms))}`,
   );
 }
 
@@ -300,11 +300,11 @@ export async function waitQuiet(
   const deadline = Date.now() + (options.timeoutMs ?? 30_000);
 
   for (;;) {
-    const b0 = await busyMs(cdp);
+    const baseline = await busyMs(cdp);
 
     await new Promise((done) => setTimeout(done, windowMs));
 
-    if ((await busyMs(cdp)) - b0 <= epsilon) {
+    if ((await busyMs(cdp)) - baseline <= epsilon) {
       return;
     }
 
@@ -356,12 +356,16 @@ export async function minHeap(
 /** Счётчики DOM после двух сборок мусора (`Memory.getDOMCounters`): документы, узлы, слушатели. */
 export async function domCounters(
   cdp: CDPSession,
-): Promise<{ documents: number; nodes: number; jsEventListeners: number }> {
+): Promise<{ documents: number; nodes: number; eventListeners: number }> {
   await cdp.send('HeapProfiler.collectGarbage');
   await cdp.send('HeapProfiler.collectGarbage');
-  const { documents, nodes, jsEventListeners } = await cdp.send('Memory.getDOMCounters');
+  const {
+    documents,
+    nodes,
+    jsEventListeners: eventListeners,
+  } = await cdp.send('Memory.getDOMCounters');
 
-  return { documents, nodes, jsEventListeners };
+  return { documents, nodes, eventListeners };
 }
 
 /** Включает журнал хранилища ручки (`startLog`); до вызова журнал не ведётся. */
@@ -402,13 +406,13 @@ export async function putPair(
   // ручка появляется, когда платформа веба создана (асинхронно после загрузки)
   await page.waitForFunction(() => window.__SSD_TEST__ !== undefined);
   await startLog(page);
-  await tid(page, 'create-project').click();
+  await byTestId(page, 'create-project').click();
   await page.getByRole('dialog').locator('input').fill(project);
   await page.keyboard.press('Enter');
-  await expect(tid(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
-  await tid(page, 'create-first-schema').click();
-  await expect(tid(page, 'title-block')).toBeVisible();
-  const schemaId = await tid(page, 'schema-item').first().getAttribute('data-schema-id');
+  await expect(byTestId(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
+  await byTestId(page, 'create-first-schema').click();
+  await expect(byTestId(page, 'title-block')).toBeVisible();
+  const schemaId = await byTestId(page, 'schema-item').first().getAttribute('data-schema-id');
 
   if (schemaId === null) {
     throw new Error('нет data-schema-id у схемы');
@@ -430,18 +434,18 @@ export async function putPair(
   const pair = buildFixture(fixture, schemaId);
 
   await page.evaluate(
-    async ([otherSchemaPath, sText, otherContractsPath, cText]) => {
-      await window.__SSD_TEST__!.putFile(otherSchemaPath!, sText!);
+    async ([otherSchemaPath, schemaText, otherContractsPath, contractsText]) => {
+      await window.__SSD_TEST__!.putFile(otherSchemaPath!, schemaText!);
 
-      if (cText !== null) {
-        await window.__SSD_TEST__!.putFile(otherContractsPath!, cText);
+      if (contractsText !== null) {
+        await window.__SSD_TEST__!.putFile(otherContractsPath!, contractsText);
       }
     },
     [schemaPath, pair.schema, contractsPath, pair.contracts] as const,
   );
-  await tid(page, 'btn-back').click();
-  await tid(page, 'project-row').filter({ hasText: project }).click();
-  await expect(tid(page, 'title-block')).toBeVisible();
+  await byTestId(page, 'btn-back').click();
+  await byTestId(page, 'project-row').filter({ hasText: project }).click();
+  await expect(byTestId(page, 'title-block')).toBeVisible();
   const sheet = JSON.parse(pair.schema) as { nodes: unknown[]; edges: unknown[] };
 
   await expect(nodes(page)).toHaveCount(sheet.nodes.length, { timeout: 30_000 });

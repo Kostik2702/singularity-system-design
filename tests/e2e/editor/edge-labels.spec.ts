@@ -11,7 +11,7 @@ import {
   place,
   selectNode,
   takeSnapshot,
-  tid,
+  byTestId,
 } from './support';
 
 test.use({ locale: 'en-US' });
@@ -42,26 +42,26 @@ function centre(rect: Rect): Point {
   return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
 }
 
-function edgeEl(page: Page, id: string): Locator {
+function edgeElement(page: Page, id: string): Locator {
   return page.locator(`[data-testid=canvas-edge][data-edge-id="${id}"]`);
 }
 
 /** Точки линии связи на экране: `count` точек с равным шагом по длине пути. */
 async function pathPoints(page: Page, id: string, count: number): Promise<Point[]> {
-  return edgeEl(page, id)
+  return edgeElement(page, id)
     .locator('.react-flow__edge-path')
     .first()
-    .evaluate((el, otherCount) => {
-      const path = el as unknown as SVGPathElement;
+    .evaluate((element, otherCount) => {
+      const path = element as unknown as SVGPathElement;
       const matrix = path.getScreenCTM()!;
       const total = path.getTotalLength();
 
       return Array.from({ length: otherCount }, (_, i) => {
-        const pt = path.getPointAtLength((total * (i + 0.5)) / otherCount);
+        const point = path.getPointAtLength((total * (i + 0.5)) / otherCount);
 
         return {
-          x: pt.x * matrix.a + pt.y * matrix.c + matrix.e,
-          y: pt.x * matrix.b + pt.y * matrix.d + matrix.f,
+          x: point.x * matrix.a + point.y * matrix.c + matrix.e,
+          y: point.x * matrix.b + point.y * matrix.d + matrix.f,
         };
       });
     }, count);
@@ -70,19 +70,19 @@ async function pathPoints(page: Page, id: string, count: number): Promise<Point[
 /** Верхний элемент в точке экрана: id связи, если это её подпись, иначе описание элемента. */
 async function topAt(page: Page, point: Point): Promise<string> {
   return page.evaluate(({ x, y }) => {
-    const el = document.elementFromPoint(x, y);
+    const element = document.elementFromPoint(x, y);
 
-    if (!el) {
+    if (!element) {
       return 'nothing';
     }
 
-    const label = el.closest('[data-testid=canvas-edge-label]') as HTMLElement | null;
+    const label = element.closest('[data-testid=canvas-edge-label]') as HTMLElement | null;
 
     if (label) {
       return `label:${label.dataset.edgeId}`;
     }
 
-    return `other:${el.tagName.toLowerCase()}.${el.getAttribute('class') ?? ''}`;
+    return `other:${element.tagName.toLowerCase()}.${element.getAttribute('class') ?? ''}`;
   }, point);
 }
 
@@ -142,13 +142,13 @@ test.describe('Редактор: подписи связей в слое над 
     const point = (await pathPoints(page, second, 10))[1]!;
 
     await page.mouse.click(point.x, point.y);
-    await expect(edgeEl(page, second)).toHaveAttribute('data-selected', 'true');
+    await expect(edgeElement(page, second)).toHaveAttribute('data-selected', 'true');
     await expectLabelOnTop('вторая связь выделена');
 
     // выделенный узел: библиотека поднимает линии его связей
     await blank(page);
     await selectNode(page, database);
-    await expect(edgeEl(page, second)).toHaveAttribute('data-selected', 'false');
+    await expect(edgeElement(page, second)).toHaveAttribute('data-selected', 'false');
     await expectLabelOnTop('узел выделен');
   });
 
@@ -161,14 +161,14 @@ test.describe('Редактор: подписи связей в слое над 
 
     // подпись второй связи: выбрана только она, в панели свойств связь
     await page.mouse.click(centre(secondBox).x, centre(secondBox).y);
-    await expect(edgeEl(page, second)).toHaveAttribute('data-selected', 'true');
-    await expect(edgeEl(page, first)).toHaveAttribute('data-selected', 'false');
-    await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
-    await expect(tid(page, 'inspector-type')).toHaveText(EDGE_LABEL.generic);
+    await expect(edgeElement(page, second)).toHaveAttribute('data-selected', 'true');
+    await expect(edgeElement(page, first)).toHaveAttribute('data-selected', 'false');
+    await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
+    await expect(byTestId(page, 'inspector-type')).toHaveText(EDGE_LABEL.generic);
 
     // подпись первой связи в точке, под которой идёт линия второй (и не лежит подпись второй)
     await blank(page);
-    await expect(edgeEl(page, second)).toHaveAttribute('data-selected', 'false');
+    await expect(edgeElement(page, second)).toHaveAttribute('data-selected', 'false');
     const under = (await pathPoints(page, second, 400)).filter(
       (point) => isInside(firstBox, point) && !isInside(secondBox, point),
     );
@@ -178,9 +178,9 @@ test.describe('Редактор: подписи связей в слое над 
 
     expect(await topAt(page, spot), 'в точке сверху подпись первой связи').toBe(`label:${first}`);
     await page.mouse.click(spot.x, spot.y);
-    await expect(edgeEl(page, first)).toHaveAttribute('data-selected', 'true');
-    await expect(edgeEl(page, second)).toHaveAttribute('data-selected', 'false');
-    await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
+    await expect(edgeElement(page, first)).toHaveAttribute('data-selected', 'true');
+    await expect(edgeElement(page, second)).toHaveAttribute('data-selected', 'false');
+    await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
   });
 
   test('E26: щелчок по подписи петли выделяет петлю', async ({ page }) => {
@@ -192,13 +192,13 @@ test.describe('Редактор: подписи связей в слое над 
     const id = (await takeSnapshot(page)).edges[0]!.id;
 
     await blank(page);
-    await expect(edgeEl(page, id)).toHaveAttribute('data-selected', 'false');
+    await expect(edgeElement(page, id)).toHaveAttribute('data-selected', 'false');
 
     const point = centre(await readRect(edgeLabel(page, id)));
 
     await page.mouse.click(point.x, point.y);
-    await expect(edgeEl(page, id)).toHaveAttribute('data-selected', 'true');
-    await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
-    await expect(tid(page, 'inspector-type')).toHaveText(EDGE_LABEL.generic);
+    await expect(edgeElement(page, id)).toHaveAttribute('data-selected', 'true');
+    await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
+    await expect(byTestId(page, 'inspector-type')).toHaveText(EDGE_LABEL.generic);
   });
 });

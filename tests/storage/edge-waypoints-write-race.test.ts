@@ -10,11 +10,11 @@ import { unwrap } from '@/storage/testing/results';
 import { mustParseSchema, readFixture } from '@tests/format/support';
 import { CLOCK_1, createBackend, SchemaWriteGate, type Backend } from './support';
 
-type Pt = { x: number; y: number };
+type Point = { x: number; y: number };
 const FIXTURE = readFixture('good', 'edge-waypoints.schema.json');
 const EDGE = 'e_1';
 
-function pointsAt(i: number): Pt[] {
+function pointsAt(i: number): Point[] {
   return [
     { x: 200, y: 0 },
     { x: 200 + 10 * i, y: -150.5 + i },
@@ -70,8 +70,8 @@ async function setup(name: 'memory' | 'disk') {
   project = unwrap(await saveSchema({ adapter: gate, project: created.project }, seeded, CLOCK_1));
   const schemaPath = gate.join(project.dir, project.manifest.schemas[0]!.file);
   const loaded = unwrap(await loadSchema(gate, project, seeded.id));
-  const clock = { t: 1_000_000 };
-  const store = createEditorStore(loaded, { now: () => clock.t });
+  const clock = { time: 1_000_000 };
+  const store = createEditorStore(loaded, { now: () => clock.time });
   const persistence = createPersistence({
     store,
     saveSchema: async (schema) => {
@@ -91,8 +91,8 @@ async function setup(name: 'memory' | 'disk') {
   gate.watch(schemaPath);
   gate.attempts = [];
   gate.maxActive = 0;
-  const drag = (points: Pt[], gesture = 'g1') => {
-    clock.t += MERGE_WINDOW_MS * 3;
+  const drag = (points: Point[], gesture = 'g1') => {
+    clock.time += MERGE_WINDOW_MS * 3;
 
     return store
       .getState()
@@ -246,7 +246,7 @@ describe.each(['memory', 'disk'] as const)(
       world.drag(pointsAt(1));
       await tick(AUTOSAVE_DELAY_MS);
       await until(() => world.gate.attempts.length === 1, 'w1');
-      let read: Pt[] | null = null;
+      let read: Point[] | null = null;
       const reading = loadSchema(world.gate, world.project, world.seeded.id).then((result) => {
         read = unwrap(result).layout.edges[EDGE]!.waypoints;
       });

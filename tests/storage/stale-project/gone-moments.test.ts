@@ -79,9 +79,9 @@ async function pass(
   let calls = 0;
 
   for (const op of OPS) {
-    const own = one.st[op].bind(one.st) as (...args: unknown[]) => Promise<unknown>;
+    const own = one.storage[op].bind(one.storage) as (...args: unknown[]) => Promise<unknown>;
 
-    (one.st as unknown as Record<string, unknown>)[op] = async (...args: unknown[]) => {
+    (one.storage as unknown as Record<string, unknown>)[op] = async (...args: unknown[]) => {
       calls += 1;
 
       if (calls === count) {
@@ -94,7 +94,7 @@ async function pass(
 
   const answer = await ACTS[act]!(one);
 
-  return { w: world, one, answer, calls, kept };
+  return { world, one, answer, calls, kept };
 }
 
 /** The window never saw both sides whole: it read project.json before the change and looked for the file after it. */
@@ -119,7 +119,7 @@ describe.each(KINDS)('%s', (kind) => {
       let told = 0;
 
       for (let index = 1; index <= total; index += 1) {
-        const { w, one, answer, kept } = await pass(kind, act, from, to, index);
+        const { world, one, answer, kept } = await pass(kind, act, from, to, index);
         const gone = goneIn(answer);
 
         expect(gone, `before call ${index}`).toEqual(
@@ -129,16 +129,17 @@ describe.each(KINDS)('%s', (kind) => {
 
         // the file another program left is not touched by an operation on another schema
         if (act !== 'renames Y' && to !== 'without Y' && to !== 'without y.json') {
-          expect(await w.get(SCHEMA_Y.file)).toBe(kept.sheet);
+          expect(await world.get(SCHEMA_Y.file)).toBe(kept.sheet);
         }
 
         // what the disk holds now is what the next write says
-        if (to === 'with half of project.json' && (await w.get(MANIFEST)).at(-2) !== '}') {
+        if (to === 'with half of project.json' && (await world.get(MANIFEST)).at(-2) !== '}') {
           continue;
         }
 
-        const entry = (await w.has(MANIFEST)) && !(await idsOnDisk(w)).includes(SCHEMA_Y.id);
-        const lost = entry && !(await w.has(SCHEMA_Y.file));
+        const entry =
+          (await world.has(MANIFEST)) && !(await idsOnDisk(world)).includes(SCHEMA_Y.id);
+        const lost = entry && !(await world.has(SCHEMA_Y.file));
         const next = (await one.rename(SCHEMA_Z.id, `Снова ${index}`)) as { ok: boolean };
 
         expect(next.ok).toBe(true);

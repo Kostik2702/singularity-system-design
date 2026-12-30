@@ -5,7 +5,7 @@
 // и по точкам снимка. Режим эмулирует Chromium; вид вне режима до пикселя сверен с базой один раз при проверке тикета.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { item, openGallery, tabTo } from '@tests/e2e/design-system/support';
-import { canvasOf, tid } from '@tests/e2e/editor/support';
+import { canvasOf, byTestId } from '@tests/e2e/editor/support';
 import {
   inspectPng,
   openSeeded,
@@ -14,7 +14,7 @@ import {
   writtenFiles,
 } from '@tests/e2e/export/support';
 import { chooseTheme, closeSettings, expectTheme, openSettings } from '@tests/e2e/projects/support';
-import { nodeEl, toScreen, type Pt } from './sheet-limit-support';
+import { nodeElement, toScreen, type Point } from './sheet-limit-support';
 
 const SCALE = 2;
 
@@ -87,7 +87,7 @@ async function openSheet(page: Page, theme: Theme, far = false): Promise<void> {
     },
   ]);
   await openSeeded(page, 'Forced', 'Sheet');
-  await expect(tid(page, 'canvas-edge')).toHaveCount(EDGES.length);
+  await expect(byTestId(page, 'canvas-edge')).toHaveCount(EDGES.length);
   // тема приложения выбрана явно, иначе она шла бы за палитрой режима
   await openSettings(page);
   await chooseTheme(page, 'en', theme);
@@ -99,7 +99,7 @@ async function openSheet(page: Page, theme: Theme, far = false): Promise<void> {
   }
 
   await page.keyboard.press('ControlOrMeta+0');
-  await expect(tid(page, 'zoom-level')).toHaveText('100%');
+  await expect(byTestId(page, 'zoom-level')).toHaveText('100%');
 }
 
 async function force(page: Page, theme: Theme, palette: Theme): Promise<void> {
@@ -132,7 +132,7 @@ function sys(box: Locator, name: System): Promise<string> {
  * Точки снимка страницы, названные по образцам, нарисованным внутри `box` поверх `Canvas`; чужой цвет остаётся числом.
  * `Highlight` полупрозрачный: где заливка легла на обводку, он гуще образца, но того же оттенка, и это тоже он.
  */
-async function sample(page: Page, box: Locator, points: readonly Pt[]): Promise<string[]> {
+async function sample(page: Page, box: Locator, points: readonly Point[]): Promise<string[]> {
   const SIDE = 6;
   const at = await box.evaluate(
     (node, { names, SIDE }) => {
@@ -174,10 +174,10 @@ async function sample(page: Page, box: Locator, points: readonly Pt[]): Promise<
 
       canvas.width = image.width;
       canvas.height = image.height;
-      const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+      const context = canvas.getContext('2d', { willReadFrequently: true })!;
 
-      ctx.drawImage(image, 0, 0);
-      const { data } = ctx.getImageData(0, 0, image.width, image.height);
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, image.width, image.height);
 
       return at.map(([x, y]) => {
         const i = (Math.floor(y) * image.width + Math.floor(x)) * 4;
@@ -230,7 +230,7 @@ function most(seen: readonly string[], skip?: string): string | undefined {
 }
 
 /** Квадрат точек со стороной `side` px вокруг `point`. */
-function patch(point: Pt, side: number): Pt[] {
+function patch(point: Point, side: number): Point[] {
   const count = side * SCALE;
 
   return Array.from({ length: count * count }, (_, i) => ({
@@ -244,9 +244,9 @@ function lineOf(page: Page, id: string): Locator {
 }
 
 /** Точки экрана на линии и внутри её наконечников, сбоку от линии. */
-function pointsOf(line: Locator): Promise<{ line: Pt[]; tips: Pt[][] }> {
-  return line.evaluate((el) => {
-    const path = el as unknown as SVGPathElement;
+function pointsOf(line: Locator): Promise<{ line: Point[]; tips: Point[][] }> {
+  return line.evaluate((element) => {
+    const path = element as unknown as SVGPathElement;
     const matrix = path.getScreenCTM()!;
     const total = path.getTotalLength();
     const at = (left: number) => {
@@ -352,7 +352,7 @@ async function selectEdge(page: Page, id: EdgeId): Promise<void> {
   const point = line[Math.floor(line.length / 4)]!;
 
   await page.mouse.click(point.x, point.y);
-  await expect(tid(page, 'canvas-edge').and(page.locator('.selected'))).toHaveAttribute(
+  await expect(byTestId(page, 'canvas-edge').and(page.locator('.selected'))).toHaveAttribute(
     'data-edge-id',
     id,
   );
@@ -402,7 +402,7 @@ test('S-2 фон листа один при любом масштабе', async 
   // масштаб меняется вокруг мыши, поэтому узлы на это место не придут
   const point = { x: box.x + 40, y: box.y + box.height - 60 };
   const dots = page.locator('.react-flow__background');
-  const zoom = async () => parseInt((await tid(page, 'zoom-level').textContent())!, 10);
+  const zoom = async () => parseInt((await byTestId(page, 'zoom-level').textContent())!, 10);
   const ground = async () => {
     const at = await zoom();
 
@@ -445,8 +445,8 @@ async function expectKnob(page: Page, knob: Locator, fill: System, faded = false
 
   await expect
     .poll(() =>
-      ring.evaluate((el) => {
-        const style = getComputedStyle(el);
+      ring.evaluate((element) => {
+        const style = getComputedStyle(element);
 
         return { fill: style.fill, stroke: style.stroke, opacity: style.opacity };
       }),
@@ -463,7 +463,7 @@ async function expectKnob(page: Page, knob: Locator, fill: System, faded = false
   }
 
   const bounds = (await ring.boundingBox())!;
-  const on = (radius: number): Pt[] =>
+  const on = (radius: number): Point[] =>
     DIAGONALS.map(([x, y]) => ({
       x: bounds.x + bounds.width / 2 + x * radius * Math.SQRT1_2,
       y: bounds.y + bounds.height / 2 + y * radius * Math.SQRT1_2,
@@ -495,9 +495,9 @@ for (const palette of ['dark', 'light'] as const) {
     }) => {
       await selectEdge(page, 'bent');
       await expectEdges(page, 'bent');
-      await expect(tid(page, 'canvas-waypoint')).toHaveCount(1);
-      await expectKnob(page, tid(page, 'canvas-waypoint'), 'Canvas');
-      const ghost = tid(page, 'canvas-waypoint-ghost').first();
+      await expect(byTestId(page, 'canvas-waypoint')).toHaveCount(1);
+      await expectKnob(page, byTestId(page, 'canvas-waypoint'), 'Canvas');
+      const ghost = byTestId(page, 'canvas-waypoint-ghost').first();
 
       await expectKnob(page, ghost, 'Canvas', true);
       await ghost.hover();
@@ -506,13 +506,15 @@ for (const palette of ['dark', 'light'] as const) {
 
     test('ручка изгиба в фокусе: обводка и заливка Highlight', async ({ page }) => {
       await selectEdge(page, 'bent');
-      await tabTo(page, tid(page, 'canvas-waypoint'));
-      await expectKnob(page, tid(page, 'canvas-waypoint'), 'Highlight');
+      await tabTo(page, byTestId(page, 'canvas-waypoint'));
+      await expectKnob(page, byTestId(page, 'canvas-waypoint'), 'Highlight');
     });
 
     test('связь ведут: линия Highlight, остальные CanvasText', async ({ page }) => {
-      await nodeEl(page, 'd').hover();
-      const box = (await nodeEl(page, 'd').locator('.react-flow__handle-bottom').boundingBox())!;
+      await nodeElement(page, 'd').hover();
+      const box = (await nodeElement(page, 'd')
+        .locator('.react-flow__handle-bottom')
+        .boundingBox())!;
 
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await page.mouse.down();
@@ -536,16 +538,16 @@ for (const palette of ['dark', 'light'] as const) {
 
 /** Видимые значки сообщения; у круга с «!» точка внизу, то есть `info` перевёрнут. */
 function marksOf(bar: Locator): Promise<string[]> {
-  return bar.evaluate((el) =>
-    [...el.querySelectorAll('svg[data-icon]')]
+  return bar.evaluate((element) =>
+    [...element.querySelectorAll('svg[data-icon]')]
       .filter((svg) => svg.closest('button') === null && svg.getBoundingClientRect().width > 0)
       .map((svg) => `${svg.getAttribute('data-icon')} ${getComputedStyle(svg).rotate}`),
   );
 }
 
 function leftOf(bar: Locator): Promise<string> {
-  return bar.evaluate((el) => {
-    const style = getComputedStyle(el);
+  return bar.evaluate((element) => {
+    const style = getComputedStyle(element);
 
     return `${style.borderLeftStyle} ${style.borderLeftWidth}`;
   });
@@ -583,7 +585,7 @@ async function failSave(page: Page): Promise<void> {
       throw new DOMException('full', 'QuotaExceededError');
     };
   });
-  await nodeEl(page, 'a').focus();
+  await nodeElement(page, 'a').focus();
   await page.keyboard.press('Enter');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ControlOrMeta+s');
@@ -690,10 +692,10 @@ test.describe('S-5 картинка листа не зависит от режи
       page,
     }) => {
       await open(page, theme);
-      await nodeEl(page, 'c').click();
-      await expect(tid(page, 'canvas-node').and(page.locator('[data-selected=true]'))).toHaveCount(
-        1,
-      );
+      await nodeElement(page, 'c').click();
+      await expect(
+        byTestId(page, 'canvas-node').and(page.locator('[data-selected=true]')),
+      ).toHaveCount(1);
       const { normal, forced } = await normalThenForced(page, 'png', theme, palette);
 
       expect((await inspectPng(page, normal)).ink).toBeGreaterThan(10_000);
@@ -728,7 +730,7 @@ test.describe('S-5 картинка листа не зависит от режи
       context,
     }) => {
       await open(page, theme);
-      await nodeEl(page, 'c').click();
+      await nodeElement(page, 'c').click();
       const { normal, forced } = await normalThenForced(page, 'svg', theme, palette);
       const plain = await context.newPage();
       const draw = async (bytes: number[]) => {
@@ -737,13 +739,13 @@ test.describe('S-5 картинка листа не зависит от режи
         await plain.setContent(
           `<body style="margin:0"><img src="data:image/svg+xml;base64,${data}">`,
         );
-        const img = plain.locator('img');
+        const image = plain.locator('img');
 
         await expect
-          .poll(() => img.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+          .poll(() => image.evaluate((element) => (element as HTMLImageElement).naturalWidth))
           .toBeGreaterThan(400);
 
-        return [...(await img.screenshot())];
+        return [...(await image.screenshot())];
       };
 
       const [normalShot, forcedShot] = [await draw(normal), await draw(forced)];
@@ -804,7 +806,7 @@ for (const [theme, palette] of PAIRS) {
       const bounds = (await box.boundingBox())!;
       const across = [-1.75, -1.25, -0.75, -0.25, 0.25, 0.75];
       const along = Array.from({ length: 21 }, (_, i) => (i + 1) / 22);
-      const sides: Record<string, (ratio: number, offset: number) => Pt> = {
+      const sides: Record<string, (ratio: number, offset: number) => Point> = {
         сверху: (ratio, offset) => ({ x: bounds.x + bounds.width * ratio, y: bounds.y + offset }),
         снизу: (ratio, offset) => ({
           x: bounds.x + bounds.width * ratio,
@@ -836,11 +838,13 @@ for (const [theme, palette] of PAIRS) {
     await page.mouse.up();
     await page.keyboard.up('Shift');
     await expect(box).toHaveCount(0);
-    const chosen = tid(page, 'canvas-node').and(page.locator('[data-selected=true]'));
+    const chosen = byTestId(page, 'canvas-node').and(page.locator('[data-selected=true]'));
 
     await expect(chosen).toHaveCount(2);
     expect(
-      await chosen.evaluateAll((els) => els.map((el) => el.getAttribute('data-node-id')).sort()),
+      await chosen.evaluateAll((elements) =>
+        elements.map((element) => element.getAttribute('data-node-id')).sort(),
+      ),
     ).toEqual(['a', 'b']);
   });
 }

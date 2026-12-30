@@ -112,12 +112,15 @@ async function open() {
     </AppContextProvider>,
   );
   await screen.findByTestId('title-block');
-  const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
+  const contractsPath = storage.join(
+    project.dir,
+    contractsFileOf(project.manifest.schemas[0]!.file),
+  );
 
-  return { storage, cPath };
+  return { storage, contractsPath };
 }
 
-function isC(path: string) {
+function isContractsPath(path: string) {
   return path.endsWith('.contracts.json');
 }
 
@@ -129,7 +132,7 @@ function sheetUp() {
   return document.querySelector('.react-flow') !== null;
 }
 
-function nameOfA() {
+function nameOfSchemaA() {
   return probe.store!.getState().schema.nodes.find((node) => node.id === 'a')!.name;
 }
 
@@ -152,7 +155,7 @@ async function reverseWithReadParked() {
   act(() => {
     probe.store!.getState().dispatch({ type: 'updateNode', id: 'a', patch: { name: 'Z' } });
   });
-  const held = world.storage.hold('readText', isC);
+  const held = world.storage.hold('readText', isContractsPath);
 
   fireEvent.click(screen.getByTestId('pick-e1'));
   fireEvent.click(reverseButton());
@@ -215,8 +218,8 @@ describe('SessionView: undo and redo of the reversal of an edge (FR-85)', () => 
 
 describe('SessionView: the history stays still while a reversal waits for the contracts (SSD-753)', () => {
   it('contracts view: keys and buttons move nothing; the reversal is the top step after the read', async () => {
-    const { storage, cPath, held } = await reverseWithReadParked();
-    const before = await storage.readText(cPath);
+    const { storage, contractsPath, held } = await reverseWithReadParked();
+    const before = await storage.readText(contractsPath);
 
     await enterContracts();
     const schema = probe.store!.getState().schema;
@@ -228,12 +231,12 @@ describe('SessionView: the history stays still while a reversal waits for the co
     expect(probe.store!.getState().schema).toBe(schema);
     expect(probe.store!.getState().canUndo).toBe(true);
     expect(probe.store!.getState().canRedo).toBe(false);
-    expect(await storage.readText(cPath)).toBe(before);
+    expect(await storage.readText(contractsPath)).toBe(before);
 
     await act(async () => held.release());
     await waitFor(() => expect(fromOfE1()).toBe('b'));
     expect(probe.store!.getState().undoScope).toEqual({ kind: 'reversal', edges: ['e1'] });
-    expect(nameOfA()).toBe('Z');
+    expect(nameOfSchemaA()).toBe('Z');
   });
 
   it('back on the schema during the read: the button is busy, no second reversal, undo does nothing', async () => {
@@ -248,7 +251,7 @@ describe('SessionView: the history stays still while a reversal waits for the co
     fireEvent.click(reverseButton());
     pressUndo();
     fireEvent.click(screen.getByTestId('btn-undo'));
-    expect(nameOfA()).toBe('Z');
+    expect(nameOfSchemaA()).toBe('Z');
     expect(probe.store!.getState().canRedo).toBe(false);
     expect(status()).toBe('');
 
@@ -256,12 +259,14 @@ describe('SessionView: the history stays still while a reversal waits for the co
     await waitFor(() => expect(reverseButton().getAttribute('aria-busy')).toBeNull());
     expect(reverseButton().getAttribute('aria-disabled')).toBeNull();
     expect(fromOfE1()).toBe('b');
-    expect(storage.log.filter((call) => call.op === 'readText' && isC(call.path))).toHaveLength(1);
+    expect(
+      storage.log.filter((call) => call.op === 'readText' && isContractsPath(call.path)),
+    ).toHaveLength(1);
     // one reversal on top of the step of the schema
     fireEvent.click(screen.getByTestId('btn-undo'));
     expect(fromOfE1()).toBe('a');
     fireEvent.click(screen.getByTestId('btn-undo'));
-    expect(nameOfA()).toBe('A');
+    expect(nameOfSchemaA()).toBe('A');
     expect(probe.store!.getState().canUndo).toBe(false);
   });
 
@@ -285,7 +290,9 @@ describe('SessionView: the history stays still while a reversal waits for the co
     expect(reverseButton().getAttribute('aria-busy')).toBeNull();
     expect(fromOfE1()).toBe('b');
     expect(
-      storage.log.slice(reads).filter((call) => call.op === 'readText' && isC(call.path)),
+      storage.log
+        .slice(reads)
+        .filter((call) => call.op === 'readText' && isContractsPath(call.path)),
     ).toEqual([]);
   });
 });

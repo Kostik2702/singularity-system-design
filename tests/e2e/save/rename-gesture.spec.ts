@@ -13,7 +13,7 @@ import {
   saveButton,
   schemaItem,
   setDelay,
-  tid,
+  byTestId,
 } from './support';
 import {
   DIAGRAM_ONE,
@@ -304,7 +304,7 @@ test.describe('FR-11, FR-10: сразу после жеста ушли', () => {
           const asked = await countDialogs(page);
           const way = await centre(
             page,
-            where === 'Y' ? schemaItem(page, DIAGRAM_TWO) : tid(page, 'btn-back'),
+            where === 'Y' ? schemaItem(page, DIAGRAM_TWO) : byTestId(page, 'btn-back'),
           );
 
           await rename(page, DIAGRAM_ONE, NEW_NAME);
@@ -313,7 +313,7 @@ test.describe('FR-11, FR-10: сразу после жеста ушли', () => {
           await page.mouse.click(way.x, way.y);
 
           if (!autosave) {
-            await expect(tid(page, 'leave-dialog-text')).toContainText(NEW_NAME, {
+            await expect(byTestId(page, 'leave-dialog-text')).toContainText(NEW_NAME, {
               timeout: 15_000,
             });
             await setDelay(page, 0);
@@ -323,7 +323,7 @@ test.describe('FR-11, FR-10: сразу после жеста ушли', () => {
           if (where === 'Y') {
             await expect.poll(() => openName(page), { timeout: 15_000 }).toBe(DIAGRAM_TWO);
           } else {
-            await expect(tid(page, 'project-row')).toHaveCount(1, { timeout: 15_000 });
+            await expect(byTestId(page, 'project-row')).toHaveCount(1, { timeout: 15_000 });
           }
 
           expect(await typesIn(page, NEW_NAME)).toEqual([...OF_X, 'queue']);
@@ -336,7 +336,7 @@ test.describe('FR-11, FR-10: сразу после жеста ушли', () => {
 
   test('переименование отказало: уход не случился, узел и сообщение на месте', async ({ page }) => {
     await start(page);
-    const way = await centre(page, tid(page, 'btn-back'));
+    const way = await centre(page, byTestId(page, 'btn-back'));
 
     await rename(page, DIAGRAM_ONE, NEW_NAME);
     await setDelay(page, SLOW);
@@ -348,7 +348,7 @@ test.describe('FR-11, FR-10: сразу после жеста ушли', () => {
     await expect.poll(() => typesIn(page, DIAGRAM_ONE)).toEqual([...OF_X, 'queue']);
     // строка X стоит полем с набранным названием, проект открыт
     await expect(field(page)).toHaveValue(NEW_NAME);
-    await expect(tid(page, 'title-block')).toContainText(DIAGRAM_ONE);
+    await expect(byTestId(page, 'title-block')).toContainText(DIAGRAM_ONE);
   });
 });
 
@@ -431,10 +431,10 @@ test.describe('FR-8: тип неудавшегося создания не до�
 });
 
 test.describe('FR-16: колонка стоит, где стояла', () => {
-  const scroll = (page: Page) => column(page).evaluate((el) => el.scrollTop);
+  const scroll = (page: Page) => column(page).evaluate((element) => element.scrollTop);
   const roll = async (page: Page, to: number) => {
-    await column(page).evaluate((el, top) => {
-      el.scrollTop = top;
+    await column(page).evaluate((element, top) => {
+      element.scrollTop = top;
     }, to);
     await expect.poll(() => scroll(page)).toBe(to);
   };
@@ -473,7 +473,9 @@ test.describe('FR-16: колонка стоит, где стояла', () => {
         await expect.poll(() => typesOn(page)).toEqual(Array<string>(clicks).fill('queue'));
         expect(await openName(page)).toBe(name);
         // строка предупреждения ушла вместе с полем, и колонка стала ниже: стоять дальше своего конца она не может
-        const max = await column(page).evaluate((el) => el.scrollHeight - el.clientHeight);
+        const max = await column(page).evaluate(
+          (element) => element.scrollHeight - element.clientHeight,
+        );
 
         expect(Math.abs((await scroll(page)) - Math.min(was, max))).toBeLessThanOrEqual(1);
       });
@@ -548,7 +550,7 @@ test.describe('FR-16: колонка стоит, где стояла', () => {
     await schemaItem(page, 'Flow 14').hover();
     await schemaItem(page, 'Flow 14').getByRole('button', { name: 'Delete' }).click();
     await dialogs(page).getByRole('button', { name: 'Delete' }).click();
-    await expect(tid(page, 'schema-item')).toHaveCount(27);
+    await expect(byTestId(page, 'schema-item')).toHaveCount(27);
     await pause(page, 300);
     expect(await scroll(page)).toBe(200);
   });
@@ -618,7 +620,7 @@ test.describe('FR-7: вопрос есть, когда X закрывают и �
         const question = !saves || write === 'отказала';
 
         if (question) {
-          await expect(tid(page, 'leave-dialog-text')).toContainText(DIAGRAM_ONE, {
+          await expect(byTestId(page, 'leave-dialog-text')).toContainText(DIAGRAM_ONE, {
             timeout: 10_000,
           });
           await pause(page, 500);
@@ -685,7 +687,7 @@ test.describe('SSD-921: Enter в поле названия зажат', () => {
       await pause(page, 300);
       expect((await disk(page)).names).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE]);
       expect(await typesOn(page)).toEqual([]);
-      await expect(tid(page, 'project-row')).toHaveCount(0);
+      await expect(byTestId(page, 'project-row')).toHaveCount(0);
       await usable(page);
     });
   }
@@ -699,12 +701,12 @@ test.describe('SSD-921: Enter в поле названия зажат', () => {
     const asked = await countDialogs(page);
 
     await hold(page);
-    await expect(tid(page, 'leave-dialog')).toBeVisible();
+    await expect(byTestId(page, 'leave-dialog')).toBeVisible();
     await page.keyboard.up('Enter');
     await pause(page, 300);
-    await expect(tid(page, 'leave-dialog')).toBeVisible();
+    await expect(byTestId(page, 'leave-dialog')).toBeVisible();
     expect((await disk(page)).names).toEqual([DIAGRAM_ONE, DIAGRAM_TWO]);
-    await tid(page, 'leave-save').focus();
+    await byTestId(page, 'leave-save').focus();
     await page.keyboard.press('Enter');
     await ended(page, DIAGRAM_THREE);
     expect(await asked()).toBe(1);

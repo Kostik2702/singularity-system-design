@@ -66,8 +66,8 @@ interface Action {
 }
 const NAMES = ['x', 'x', 'x', 'y'];
 
-function draw(rand: () => number, kinds: readonly Kind[], windows: number): Action {
-  const pick = (count: number) => Math.floor(rand() * count);
+function draw(random: () => number, kinds: readonly Kind[], windows: number): Action {
+  const pick = (count: number) => Math.floor(random() * count);
 
   return {
     kind: kinds[pick(kinds.length)]!,
@@ -100,11 +100,11 @@ function isSame(left: unknown, right: unknown): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
-function isBak(name: string): boolean {
+function isBackup(name: string): boolean {
   return name.endsWith('.bak.json');
 }
 
-function isC(name: string): boolean {
+function isContractsPath(name: string): boolean {
   return name.endsWith('.contracts.json');
 }
 
@@ -191,7 +191,7 @@ function broken(
       keysIn(before[entry.file]).id === keysIn(inside).id;
     // FR-8: a lost entry comes back when its file cannot be read or does not say whose it is
     const holder = keysIn(inside).id;
-    const blind = one.st.isBroken('readBytes', entry.file) || holder === undefined;
+    const blind = one.storage.isBroken('readBytes', entry.file) || holder === undefined;
 
     if (inside !== undefined && holder !== entry.id && !left && !blind) {
       return `${entry.file} is not of ${entry.id}`;
@@ -201,21 +201,24 @@ function broken(
   // SSD-829: a schema file that names another schema, or is of a newer format, is not touched by a write; a deletion
   // takes only its own files when the entry was gone (FR-20)
   for (const [name, content] of Object.entries(before)) {
-    if (name === 'project.json' || isBak(name) || after[name] === content) {
+    if (name === 'project.json' || isBackup(name) || after[name] === content) {
       continue;
     }
 
     const { id, schemaId, formatVersion } = keysIn(content);
 
     if (kind === 'delete') {
-      if (!was.some((entry) => entry.id === target) && (isC(name) ? schemaId : id) !== target) {
+      if (
+        !was.some((entry) => entry.id === target) &&
+        (isContractsPath(name) ? schemaId : id) !== target
+      ) {
         return `the entry of ${target} was gone, but ${name} of ${id ?? schemaId} went`;
       }
 
       continue;
     }
 
-    if (isC(name)) {
+    if (isContractsPath(name)) {
       continue;
     }
 
@@ -280,17 +283,17 @@ function broken(
     }
 
     const { id, schemaId } = keysIn(content);
-    const owner = isC(name) ? schemaId : id;
+    const owner = isContractsPath(name) ? schemaId : id;
 
-    if (owner === target || isBak(name)) {
-      if (isBak(name)) {
+    if (owner === target || isBackup(name)) {
+      if (isBackup(name)) {
         return `a copy changed: ${name}`;
       }
 
       continue;
     }
 
-    if (owner !== undefined && !live.has(owner) && isC(name)) {
+    if (owner !== undefined && !live.has(owner) && isContractsPath(name)) {
       // the remnant of a deleted schema
       continue;
     }
@@ -303,14 +306,14 @@ function broken(
     // FR-11: the own file that does not say whose it is is written over
     if (
       owner === undefined &&
-      !isC(name) &&
+      !isContractsPath(name) &&
       now.find((entry) => entry.id === target)?.file === name
     ) {
       continue;
     }
 
     const copied = Object.entries(after).some(
-      ([key, otherContent]) => isBak(key) && !(key in before) && otherContent === content,
+      ([key, otherContent]) => isBackup(key) && !(key in before) && otherContent === content,
     );
 
     if (!copied) {
@@ -319,13 +322,13 @@ function broken(
   }
 
   for (const [name, content] of Object.entries(after)) {
-    if (before[name] === content || name === 'project.json' || isBak(name)) {
+    if (before[name] === content || name === 'project.json' || isBackup(name)) {
       continue;
     }
 
     const { id, schemaId } = keysIn(content);
 
-    if ((isC(name) ? schemaId : id) !== target) {
+    if ((isContractsPath(name) ? schemaId : id) !== target) {
       return `${name} written with another owner`;
     }
   }
@@ -438,7 +441,7 @@ async function run(
     const known = bases[action.who]!;
 
     if (kind === 'reopen') {
-      one.project = ok(await openProject(one.st, world.dir));
+      one.project = ok(await openProject(one.storage, world.dir));
       known.clear();
 
       if (stats) {
@@ -462,12 +465,12 @@ async function run(
     let racing: string | undefined;
 
     // one that did not run before belongs to an action that ended early
-    one.st.forget();
+    one.storage.forget();
 
     if (action.mid !== undefined && kind !== 'delete') {
       const { act, when } = action.mid;
       const enter = async (): Promise<void> => {
-        const at = one.st.log[one.st.log.length - 1]!.path.slice(world.dir.length + 1);
+        const at = one.storage.log[one.storage.log.length - 1]!.path.slice(world.dir.length + 1);
 
         if (at === 'project.json' && when === 'before') {
           return;
@@ -500,9 +503,9 @@ async function run(
       };
 
       if (when === 'before') {
-        one.st.before('writeText', '', 1, enter);
+        one.storage.before('writeText', '', 1, enter);
       } else {
-        one.st.before('readText', 'project.json', 2, enter);
+        one.storage.before('readText', 'project.json', 2, enter);
       }
     }
 
@@ -581,7 +584,7 @@ async function run(
 
     if (
       stats &&
-      one.st.log.filter((call) => call.path.endsWith('project.json')).length > 3 &&
+      one.storage.log.filter((call) => call.path.endsWith('project.json')).length > 3 &&
       mid
     ) {
       stats.repeats += result.ok ? 1 : 0;
@@ -696,7 +699,7 @@ async function outside(
     content === undefined ? Promise.resolve() : world.put(file, content);
   const drop = async (file: string) => ((await world.has(file)) ? world.remove(file) : undefined);
   const point = (id: string, file: string) =>
-    world.edit((all) => all.map((x) => (x.id === id ? { ...x, file } : x)));
+    world.edit((all) => all.map((entry) => (entry.id === id ? { ...entry, file } : entry)));
 
   switch (action.kind) {
     case ROOT:
@@ -757,7 +760,7 @@ async function outside(
       }
 
       removed.push({ entry: listedEntry, files: filesOf(snap, listedEntry) });
-      await world.edit((all) => all.filter((x) => x.id !== listedEntry.id));
+      await world.edit((all) => all.filter((entry) => entry.id !== listedEntry.id));
 
       if (action.kind === 'drop the entry and the files') {
         for (const key of Object.keys(filesOf(snap, listedEntry))) {
@@ -775,7 +778,7 @@ async function outside(
       }
 
       const { entry, files } = back;
-      const held = entries.some((x) => x.id === entry.id || x.file === entry.file);
+      const held = entries.some((listed) => listed.id === entry.id || listed.file === entry.file);
       const inside = snap[entry.file];
       const foreign = inside !== undefined && keysIn(inside).id !== entry.id;
 
@@ -886,7 +889,7 @@ async function outside(
 
       for (const one of ones) {
         for (const op of ['readBytes', 'readText'] as const) {
-          one.st.break(op, listedEntry.file);
+          one.storage.break(op, listedEntry.file);
         }
       }
 
@@ -894,15 +897,15 @@ async function outside(
     case 'put it right':
       // every entry gets a file that is its own, and every file can be read
       for (const one of ones) {
-        one.st.mend();
+        one.storage.mend();
       }
 
-      for (const x of entries) {
-        const { id, formatVersion } = keysIn(snap[x.file]);
+      for (const entry of entries) {
+        const { id, formatVersion } = keysIn(snap[entry.file]);
 
-        if (id !== x.id || formatVersion === 2) {
-          await put(x.file, toJsonText(schemaOf(x.id, x.name)));
-          await drop(contractsFileOf(x.file));
+        if (id !== entry.id || formatVersion === 2) {
+          await put(entry.file, toJsonText(schemaOf(entry.id, entry.name)));
+          await drop(contractsFileOf(entry.file));
         }
       }
 
@@ -957,19 +960,19 @@ async function explore(
   seed = SEED,
   middle: readonly Kind[] = [],
 ) {
-  const rand = mulberry32(seed);
+  const random = mulberry32(seed);
   const stats = statsOf();
 
   for (let i = 0; i < runs; i += 1) {
     const actions = Array.from({ length }, () => {
-      const action = draw(rand, kinds, windows);
+      const action = draw(random, kinds, windows);
 
-      if (middle.length === 0 || rand() < 0.5) {
+      if (middle.length === 0 || random() < 0.5) {
         return action;
       }
 
-      const when = rand() < 0.5 ? 'before' : 'after';
-      const act = draw(rand, middle, windows);
+      const when = random() < 0.5 ? 'before' : 'after';
+      const act = draw(random, middle, windows);
 
       return { ...action, mid: { act, when } } as Action;
     });

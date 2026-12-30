@@ -24,9 +24,9 @@ import {
 import type { RawEntry } from '@tests/storage/stale-project/support';
 import { Meddler } from '@tests/storage/stale-project/meddler';
 import type { Event } from '@tests/storage/stale-project/meddler';
-import { XC, edited } from './stage';
+import { CONTRACTS_PATH_X, edited } from './stage';
 import type { Stage } from './stage';
-import { OF_Z, docOf, guardOf, mine } from './move';
+import { OF_SCHEMA_Z, docOf, guardOf, mine } from './move';
 
 afterEach(() => vi.useRealTimers());
 
@@ -91,17 +91,17 @@ type Hand = (typeof HANDS)[number];
 interface Step {
   kind: Kind;
   between?: Outside;
-  mid: { n: number; act: Outside }[];
+  mid: { callNumber: number; act: Outside }[];
   failures: number[];
   answer: 'save' | 'discard';
-  /** What the user does right before the call number `n` of the action. */
-  hands?: { n: number; act: Hand }[];
+  /** What the user does right before the call number `callNumber` of the action. */
+  hands?: { callNumber: number; act: Hand }[];
 }
 
-function draw(rand: () => number): Step {
-  const pick = <Item>(all: readonly Item[]): Item => all[Math.floor(rand() * all.length)]!;
+function draw(random: () => number): Step {
+  const pick = <Item>(all: readonly Item[]): Item => all[Math.floor(random() * all.length)]!;
   const kind = pick(KINDS);
-  const many = rand();
+  const many = random();
   const mid: Step['mid'] = [];
 
   const countOf = () => {
@@ -119,35 +119,35 @@ function draw(rand: () => number): Step {
   const count = countOf();
 
   for (let i = 0; i < count; i += 1) {
-    mid.push({ n: 1 + Math.floor(rand() * 16), act: pick(OUTSIDE) });
+    mid.push({ callNumber: 1 + Math.floor(random() * 16), act: pick(OUTSIDE) });
   }
 
   return {
     kind,
-    between: rand() < 0.35 ? pick(OUTSIDE) : undefined,
+    between: random() < 0.35 ? pick(OUTSIDE) : undefined,
     mid,
-    failures: rand() < 0.25 ? [1 + Math.floor(rand() * 16)] : [],
+    failures: random() < 0.25 ? [1 + Math.floor(random() * 16)] : [],
     answer: pick(['save', 'discard'] as const),
   };
 }
 
-function drawHands(rand: () => number): NonNullable<Step['hands']> {
-  return Array.from({ length: Math.floor(rand() * 3) }, () => ({
-    n: 1 + Math.floor(rand() * 16),
-    act: HANDS[Math.floor(rand() * HANDS.length)]!,
+function drawHands(random: () => number): NonNullable<Step['hands']> {
+  return Array.from({ length: Math.floor(random() * 3) }, () => ({
+    callNumber: 1 + Math.floor(random() * 16),
+    act: HANDS[Math.floor(random() * HANDS.length)]!,
   }));
 }
 
 /** The way to an unedited save over what lies there, too long for chance: saved, X goes, Z is renamed, a half returns. */
-function drawScene(rand: () => number): Step[] {
-  const pick = <Item>(all: readonly Item[]): Item => all[Math.floor(rand() * all.length)]!;
+function drawScene(random: () => number): Step[] {
+  const pick = <Item>(all: readonly Item[]): Item => all[Math.floor(random() * all.length)]!;
   const plain = { mid: [], failures: [], answer: 'save' } as const;
   const save = (between?: Outside): Step => ({
     ...plain,
     mid: [],
     kind: 'save',
     between,
-    failures: rand() < 0.5 ? [1 + Math.floor(rand() * 10)] : [],
+    failures: random() < 0.5 ? [1 + Math.floor(random() * 10)] : [],
   });
   const back = [
     'S returns, C changes',
@@ -161,7 +161,7 @@ function drawScene(rand: () => number): Step[] {
     { ...plain, mid: [], failures: [], kind: 'save' },
     { ...plain, mid: [], failures: [], kind: 'rename Z', between: 'X goes with its files' },
     save(pick(back)),
-    save(rand() < 0.5 ? pick(back) : undefined),
+    save(random() < 0.5 ? pick(back) : undefined),
   ];
 }
 
@@ -235,42 +235,47 @@ async function run(
   };
 
   vi.useFakeTimers();
-  let st!: Meddler;
+  let meddler!: Meddler;
   const stage: Stage = await edited({
     autosave,
     seeds: [SCHEMA_X, SCHEMA_Z, SCHEMA_D],
     wrap: (tap, world) => {
       if (lying) {
-        void world.get(XC).then((contracts) => world.put(XC, withLying(contracts, 'load')));
+        void world
+          .get(CONTRACTS_PATH_X)
+          .then((contracts) => world.put(CONTRACTS_PATH_X, withLying(contracts, 'load')));
       }
 
-      st = new Meddler(tap, world.dir);
+      meddler = new Meddler(tap, world.dir);
 
-      return st;
+      return meddler;
     },
   });
-  // `st.outside` acts past the window: with the tap under it only the calls of the window are numbered
-  const { w } = stage;
-  const manifest = w.path('project.json');
-  const ofZ = await w.get(OF_Z[1]);
+  // `meddler.outside` acts past the window: with the tap under it only the calls of the window are numbered
+  const { world: room } = stage;
+  const manifest = room.path('project.json');
+  const ofSchemaZ = await room.get(OF_SCHEMA_Z[1]);
   const mark = (content: string, tag: string) => (lying ? withLying(content, tag) : content);
-  const first = { S: await w.get(SCHEMA_X.file), C: mark(await w.get(XC), 'first') };
+  const first = {
+    schemaText: await room.get(SCHEMA_X.file),
+    contracts: mark(await room.get(CONTRACTS_PATH_X), 'first'),
+  };
   let count = 0;
   /** Contents this window did not write: each is put once. */
   const foreign = new Set<string>();
   const put = async (file: string, content: string) => {
     foreign.add(content);
-    await w.put(file, content);
+    await room.put(file, content);
   };
 
-  const erase = async (file: string) => ((await w.has(file)) ? w.remove(file) : undefined);
+  const erase = async (file: string) => ((await room.has(file)) ? room.remove(file) : undefined);
   const windowFile = () =>
     stage.session
       .getSnapshot()
       .project.manifest.schemas.find((listedEntry) => listedEntry.id === SCHEMA_X.id)?.file ??
     SCHEMA_X.file;
   const act = async (what: Outside): Promise<void> => {
-    const all = await w.entries();
+    const all = await room.entries();
     const sheetFile =
       all.find((listedEntry) => listedEntry.id === SCHEMA_X.id)?.file ?? windowFile();
     const windowContractsPath = contractsFileOf(sheetFile);
@@ -278,7 +283,7 @@ async function run(
       (listedEntry) => listedEntry.id !== SCHEMA_X.id && listedEntry.file === sheetFile,
     );
     const drop = () =>
-      w.edit((list) => list.filter((listedEntry) => listedEntry.id !== SCHEMA_X.id));
+      room.edit((list) => list.filter((listedEntry) => listedEntry.id !== SCHEMA_X.id));
 
     // the files of Y are its own: this program does not spoil them
     if (taken) {
@@ -287,7 +292,7 @@ async function run(
 
     const back = async () => {
       if (!all.some((listedEntry) => listedEntry.id === SCHEMA_X.id)) {
-        await w.edit((list) => [...list, { id: SCHEMA_X.id, file: sheetFile, name: 'x' }]);
+        await room.edit((list) => [...list, { id: SCHEMA_X.id, file: sheetFile, name: 'x' }]);
       }
     };
 
@@ -312,18 +317,18 @@ async function run(
       case 'the entry returns':
         return back();
       case 'X returns whole':
-        await w.put(sheetFile, first.S);
-        await w.put(windowContractsPath, first.C);
+        await room.put(sheetFile, first.schemaText);
+        await room.put(windowContractsPath, first.contracts);
 
         return back();
       case 'S returns':
-        return w.put(sheetFile, first.S);
+        return room.put(sheetFile, first.schemaText);
       case 'S returns, C changes':
-        await w.put(sheetFile, first.S);
+        await room.put(sheetFile, first.schemaText);
 
         return put(windowContractsPath, mark(mine(`theirs ${count}`), `t${count}`));
       case 'C returns':
-        return w.put(windowContractsPath, first.C);
+        return room.put(windowContractsPath, first.contracts);
       case 'C changes':
       case 'the entry goes, C changes':
         return put(
@@ -341,7 +346,7 @@ async function run(
         await put(sheetFile, toJsonText(schemaOf(`sch_y${count}`, 'x')));
         await put(windowContractsPath, toJsonText(contractsOf(`sch_y${count}`)));
 
-        return w.edit((list) => [...list, { id: `sch_y${count}`, file: sheetFile, name: 'x' }]);
+        return room.edit((list) => [...list, { id: `sch_y${count}`, file: sheetFile, name: 'x' }]);
     }
   };
 
@@ -357,7 +362,7 @@ async function run(
   const sheetOf = (of: Sheet) => `${of.edges[0]!.from.node} ${of.layout.nodes.n_1.x}`;
   const inWindow = () => sheetOf(stage.editor().schema as unknown as Sheet);
 
-  asked.add(inWindow()).add(sheetOf(json<Sheet>(first.S)!));
+  asked.add(inWindow()).add(sheetOf(json<Sheet>(first.schemaText)!));
   /**
    * A save asked for while X was gone and nothing of it was edited (the bar stood): the event it began with and the
    * revisions. It goes on, refused or not, until something is edited or a save has passed.
@@ -370,8 +375,8 @@ async function run(
     const {
       hasUnsavedSchema: schemaDirty,
       hasUnsavedContracts: contractsDirty,
-      schemaRevision: schemaRev,
-      contractsRevision: contractsRev,
+      schemaRevision,
+      contractsRevision,
     } = stage.editor();
     const idle = stage.open().persistence.underWay() === null;
 
@@ -381,7 +386,7 @@ async function run(
       !contractsDirty &&
       isLostBarShown(stage.session.getSnapshot(), autosave)
     ) {
-      bare = { from: st.events.length, schema: schemaRev, contracts: contractsRev };
+      bare = { from: meddler.events.length, schema: schemaRevision, contracts: contractsRevision };
     }
 
     return stage.save();
@@ -406,7 +411,7 @@ async function run(
       return false;
     }
 
-    const own = st.events.slice(bare.from).filter((event) => event.who === 'window');
+    const own = meddler.events.slice(bare.from).filter((event) => event.who === 'window');
 
     return own.some((event, i) => {
       if (
@@ -420,14 +425,17 @@ async function run(
       // a sheet written by this very save counts as found only by the pass that comes after a refusal of project.json
       const mineAt = own.slice(0, i).findLastIndex(wrote);
 
-      if (mineAt !== -1 && !own.slice(mineAt, i).some((x) => x.path === manifest && x.failed)) {
+      if (
+        mineAt !== -1 &&
+        !own.slice(mineAt, i).some((other) => other.path === manifest && other.failed)
+      ) {
         // unless another program has replaced it since
-        const replaced = st.events.some(
-          (x) =>
-            x.who === 'outside' &&
-            x.path === sheetFile &&
-            x.at > own[mineAt]!.at &&
-            x.at < event.at,
+        const replaced = meddler.events.some(
+          (other) =>
+            other.who === 'outside' &&
+            other.path === sheetFile &&
+            other.at > own[mineAt]!.at &&
+            other.at < event.at,
         );
 
         if (!replaced) {
@@ -458,26 +466,27 @@ async function run(
     followed = persistence;
     persistence.subscribe(() => {
       if (persistence.status === 'saving') {
-        passes.push({ at: st.now(), dirty: store.getState().hasUnsavedSchema });
+        passes.push({ at: meddler.now(), dirty: store.getState().hasUnsavedSchema });
       }
     });
   };
 
   const bringsBack = (event: Event) => {
-    const pass = passes.findLast((x) => x.at < event.at);
+    const pass = passes.findLast((earlier) => earlier.at < event.at);
 
     if (pass === undefined || pass.dirty) {
       return false;
     }
 
-    const looks = st.events.filter(
-      (x) => x.who === 'window' && x.at > pass.at && x.at < event.at && !x.failed,
+    const looks = meddler.events.filter(
+      (other) =>
+        other.who === 'window' && other.at > pass.at && other.at < event.at && !other.failed,
     );
 
     return looks.some(
-      (x) =>
-        (x.path === manifest && x.op === 'readText' && !hasX(x.after)) ||
-        (x.path === event.path && x.op.startsWith('read') && x.after === null),
+      (other) =>
+        (other.path === manifest && other.op === 'readText' && !hasX(other.after)) ||
+        (other.path === event.path && other.op.startsWith('read') && other.after === null),
     );
   };
 
@@ -515,12 +524,13 @@ async function run(
   };
 
   const changes = (path: string): Event | undefined =>
-    st.events.findLast(
+    meddler.events.findLast(
       (event) =>
         event.path === path &&
         (event.who === 'outside' || (/^(write|remove)/.test(event.op) && !event.failed)),
     );
-  const hasX = (content: string | null) => entriesIn(content).some((x) => x.id === SCHEMA_X.id);
+  const hasX = (content: string | null) =>
+    entriesIn(content).some((listed) => listed.id === SCHEMA_X.id);
   /**
    * SSD-934: the screen of X was left by "Don't save" while another program had taken its entry out of project.json.
    * What was written before is of a save that was given up: "saved" over X opened again promises no entry, until this
@@ -530,7 +540,7 @@ async function run(
   let lacked: boolean;
   /** The window read project.json without X, and put X there; what went after that reading is not seen (Р-23). */
   const returns = () =>
-    st.events.filter((event, i) => {
+    meddler.events.filter((event, i) => {
       if (
         event.who !== 'window' ||
         event.path !== manifest ||
@@ -540,10 +550,14 @@ async function run(
         return false;
       }
 
-      const read = st.events
+      const read = meddler.events
         .slice(0, i)
         .findLast(
-          (x) => x.who === 'window' && x.path === manifest && x.op === 'readText' && !x.failed,
+          (other) =>
+            other.who === 'window' &&
+            other.path === manifest &&
+            other.op === 'readText' &&
+            !other.failed,
         );
 
       return !hasX(read?.after ?? null) && hasX(event.after);
@@ -581,10 +595,10 @@ async function run(
    */
   let judged = 0;
   const judgeLying = async (): Promise<string | null> => {
-    const beside = await st.files();
-    const since = st.events.slice(judged);
+    const beside = await meddler.files();
+    const since = meddler.events.slice(judged);
 
-    judged = st.events.length;
+    judged = meddler.events.length;
 
     for (const event of since) {
       if (event.who !== 'window' || event.op !== 'writeText' || event.failed) {
@@ -612,13 +626,13 @@ async function run(
         continue;
       }
 
-      const look = st.events.findLast(
-        (x) =>
-          x.who === 'window' &&
-          x.path === event.path &&
-          x.op.startsWith('read') &&
-          !x.failed &&
-          x.at < event.at,
+      const look = meddler.events.findLast(
+        (other) =>
+          other.who === 'window' &&
+          other.path === event.path &&
+          other.op.startsWith('read') &&
+          !other.failed &&
+          other.at < event.at,
       );
 
       if (look?.after === event.before) {
@@ -643,14 +657,14 @@ async function run(
       return lost;
     }
 
-    const events = st.events.slice(from);
+    const events = meddler.events.slice(from);
     const own = events.filter((event) => event.who === 'window');
 
     if (own.length > 160) {
       return `${own.length} calls`;
     }
 
-    const files = await st.files();
+    const files = await meddler.files();
 
     for (const [i, event] of events.entries()) {
       if (event.who !== 'window' || event.failed || !/^(write|remove)/.test(event.op)) {
@@ -676,17 +690,17 @@ async function run(
       }
 
       if (event.path === manifest) {
-        const now = entriesIn(event.after).find((x) => x.id === SCHEMA_X.id);
+        const now = entriesIn(event.after).find((listed) => listed.id === SCHEMA_X.id);
 
         if (now === undefined || !returns().includes(event)) {
           continue;
         }
 
         // rule (e): X does not come to project.json without its file; what went after the last look is not seen
-        const sheetFile = w.path(now.file);
-        const upto = st.events.slice(0, from + i);
-        const there = upto.findLast((x) => x.path === sheetFile);
-        const sheet = there === undefined ? first.S : there.after;
+        const sheetFile = room.path(now.file);
+        const upto = meddler.events.slice(0, from + i);
+        const there = upto.findLast((other) => other.path === sheetFile);
+        const sheet = there === undefined ? first.schemaText : there.after;
 
         // a file that cannot be read is taken for one that is there (FR-8 of SSD-789)
         if (sheet === null && there?.who === 'window' && !there.failed) {
@@ -697,7 +711,7 @@ async function run(
         continue;
       }
 
-      if (event.path === w.path(OF_Z[1])) {
+      if (event.path === room.path(OF_SCHEMA_Z[1])) {
         return 'the contracts of Z were written';
       }
 
@@ -709,8 +723,10 @@ async function run(
         return 'a copy was changed';
       }
 
-      const isC = event.path.endsWith('.contracts.json');
-      const owner = isC ? json<Doc>(event.before)?.schemaId : json<Sheet>(event.before)?.id;
+      const isContractsPath = event.path.endsWith('.contracts.json');
+      const owner = isContractsPath
+        ? json<Doc>(event.before)?.schemaId
+        : json<Sheet>(event.before)?.id;
       const newer = json<{ formatVersion: number }>(event.before)?.formatVersion === 99;
 
       // the user deleted X here: its files go, and so does one of no schema that the deletion knows (rule 5 of SSD-777)
@@ -718,27 +734,28 @@ async function run(
         continue;
       }
 
-      const put = st.events.findLast(
-        (x) => x.path === event.path && x.who === 'outside' && x.at < event.at,
+      const put = meddler.events.findLast(
+        (other) => other.path === event.path && other.who === 'outside' && other.at < event.at,
       )!;
       // a write decides by what its own pass has read, and a pass begins with project.json
       const pass =
-        st.events.findLast((x) => x.path === manifest && x.op === 'readText' && x.at < event.at)
-          ?.at ?? 0;
-      const looks = st.events.filter(
-        (x) =>
-          x.who === 'window' &&
-          x.path === event.path &&
-          x.op.startsWith('read') &&
-          !x.failed &&
-          x.at > pass &&
-          x.at < event.at,
+        meddler.events.findLast(
+          (other) => other.path === manifest && other.op === 'readText' && other.at < event.at,
+        )?.at ?? 0;
+      const looks = meddler.events.filter(
+        (other) =>
+          other.who === 'window' &&
+          other.path === event.path &&
+          other.op.startsWith('read') &&
+          !other.failed &&
+          other.at > pass &&
+          other.at < event.at,
       );
-      const looked = looks.some((x) => x.at > put.at);
+      const looked = looks.some((other) => other.at > put.at);
 
       // nobody edited the contracts here, so the file is read before it is written (G-28)
       if (!looked) {
-        if (settled && isC && looks.length === 0) {
+        if (settled && isContractsPath && looks.length === 0) {
           return 'contracts nobody changed were written unseen';
         }
 
@@ -759,7 +776,7 @@ async function run(
       // the same document in other bytes: nothing of it is lost
       const after = json<object>(event.after);
 
-      if (isC && after !== null && flat(after) === flat(json(event.before))) {
+      if (isContractsPath && after !== null && flat(after) === flat(json(event.before))) {
         note('let: the same contracts in other bytes');
         continue;
       }
@@ -783,7 +800,7 @@ async function run(
     if (new Set(theirs).size !== theirs.length) {
       // SSD-946, G-8: a second copy is let through only when the last thing the window did before writing it, the listing
       // of the folder aside, was a refused read of an earlier copy of the same bytes: it could not know them
-      const made = st.events.filter(
+      const made = meddler.events.filter(
         (event) =>
           event.who === 'window' &&
           event.op === 'writeBytes' &&
@@ -798,18 +815,18 @@ async function run(
       }
 
       for (const [i, event] of made.entries()) {
-        const twins = made.slice(0, i).filter((x) => x.after === event.after);
+        const twins = made.slice(0, i).filter((other) => other.after === event.after);
 
         if (twins.length === 0) {
           continue;
         }
 
-        const prior = st.events.findLast(
-          (x) => x.who === 'window' && x.op !== 'list' && x.at < event.at,
+        const prior = meddler.events.findLast(
+          (other) => other.who === 'window' && other.op !== 'list' && other.at < event.at,
         );
         const unread = prior?.op === 'readBytes' && prior.failed;
 
-        if (!unread || !twins.some((x) => x.path === prior.path)) {
+        if (!unread || !twins.some((other) => other.path === prior.path)) {
           return 'two copies of the same bytes';
         }
 
@@ -817,7 +834,7 @@ async function run(
       }
     }
 
-    if ((await w.get(OF_Z[1])) !== ofZ) {
+    if ((await room.get(OF_SCHEMA_Z[1])) !== ofSchemaZ) {
       return 'the contracts of Z changed';
     }
 
@@ -826,16 +843,16 @@ async function run(
 
   /** Rule (a): the window says "saved". */
   const judgeSaved = async (doc: ReturnType<typeof docOf>): Promise<string | null> => {
-    const outside = st.events.findLast((event) => event.who === 'outside')?.at ?? 0;
-    const entry = (await w.entries()).find((listedEntry) => listedEntry.id === SCHEMA_X.id);
+    const outside = meddler.events.findLast((event) => event.who === 'outside')?.at ?? 0;
+    const entry = (await room.entries()).find((listedEntry) => listedEntry.id === SCHEMA_X.id);
 
     if (entry === undefined) {
       // the record went after that save: what lay beside the sheet and stayed is remembered all the same
       const [windowSheetPath, windowContractsFile] = [
-        w.path(windowFile()),
-        w.path(contractsFileOf(windowFile())),
+        room.path(windowFile()),
+        room.path(contractsFileOf(windowFile())),
       ];
-      const lies = (await st.files()).get(windowContractsFile);
+      const lies = (await meddler.files()).get(windowContractsFile);
       const same = bare !== null && bare.contracts === stage.editor().contractsRevision;
 
       if (
@@ -850,7 +867,7 @@ async function run(
         }
       }
 
-      const ofX = st.events.findLast(
+      const ofX = meddler.events.findLast(
         (event) =>
           event.who === 'window' &&
           event.op === 'writeText' &&
@@ -864,7 +881,7 @@ async function run(
         return null;
       }
 
-      const back = st.events.some(
+      const back = meddler.events.some(
         (event) =>
           event.at > givenUpAt &&
           event.who === 'window' &&
@@ -878,7 +895,7 @@ async function run(
         return 'saved, X is not in the project';
       }
 
-      const there = json<Sheet>(await w.get(windowFile()).catch(() => null));
+      const there = json<Sheet>(await room.get(windowFile()).catch(() => null));
 
       if (there?.id !== SCHEMA_X.id || sheetOf(there) !== inWindow()) {
         return 'saved, X was given up, and the sheet on the disk is not of the window';
@@ -890,16 +907,16 @@ async function run(
     }
 
     const [sheetFile, windowContractsPath] = [
-      w.path(entry.file),
-      w.path(contractsFileOf(entry.file)),
+      room.path(entry.file),
+      room.path(contractsFileOf(entry.file)),
     ];
     const back = last(returns())?.at ?? 0;
-    const files = await st.files();
+    const files = await meddler.files();
     const sheet = json<Sheet>(files.get(sheetFile));
     // put there between the last look at the file and the write of project.json, or that look failed: the gap is not
     // closed (Р-23)
     const unseen = (path: string) => {
-      const look = st.events.findLast(
+      const look = meddler.events.findLast(
         (event) => event.path === path && event.op !== 'exists' && event.at < back,
       );
 
@@ -950,8 +967,8 @@ async function run(
         }
 
         // the sheet is of this save, and these contracts lay there when it began (G-56)
-        const lay = st.events.indexOf(put) < bare.from;
-        const wrote = st.events.slice(bare.from).some(wroteSheet(sheetFile));
+        const lay = meddler.events.indexOf(put) < bare.from;
+        const wrote = meddler.events.slice(bare.from).some(wroteSheet(sheetFile));
 
         if (unedited() && lay && wrote && flat(json(there)) !== flat(doc)) {
           return 'saved, other contracts lie beside the sheet of this save';
@@ -964,7 +981,7 @@ async function run(
       (changes(windowContractsPath)?.who === 'window' ||
         (back > outside && !unseen(windowContractsPath)))
     ) {
-      const blind = st.events.some(
+      const blind = meddler.events.some(
         (event) => event.failed && event.path === windowContractsPath && event.at > outside,
       );
 
@@ -979,7 +996,7 @@ async function run(
     // of a program that put it after all this window did with that file and after the record of X came back, or right
     // after the window wrote it in the same action (the gap before the write of project.json, Р-23)
     if (doc !== null && flat(json(files.get(windowContractsPath))) !== flat(doc)) {
-      const ours = st.events.filter(
+      const ours = meddler.events.filter(
         (event) => event.who === 'window' && event.path === windowContractsPath && !event.failed,
       );
       const wrote = ours.findLast((event) => event.op === 'writeText')?.at ?? 0;
@@ -1021,7 +1038,7 @@ async function run(
   /** Rule (b): after "Don't save" the disk has no half of a reversal that this window wrote. */
   const judgeLeft = async (): Promise<string | null> => {
     const file = windowFile();
-    const [sheetFile, windowContractsPath] = [w.path(file), w.path(contractsFileOf(file))];
+    const [sheetFile, windowContractsPath] = [room.path(file), room.path(contractsFileOf(file))];
 
     if (
       theirSheet ||
@@ -1031,7 +1048,7 @@ async function run(
       return null;
     }
 
-    const files = await st.files();
+    const files = await meddler.files();
     const [sheet, doc] = [
       json<Sheet>(files.get(sheetFile)),
       json<Doc>(files.get(windowContractsPath)),
@@ -1097,13 +1114,13 @@ async function run(
 
       if (step.answer === 'discard') {
         // who took the entry out last: a window that drops it itself is not forgiven
-        const taken = st.events.findLast(
+        const taken = meddler.events.findLast(
           (event) => event.path === manifest && hasX(event.before) && !hasX(event.after),
         );
 
         lacked =
           taken?.who === 'outside' &&
-          !(await w.entries()).some((listedEntry) => listedEntry.id === SCHEMA_X.id);
+          !(await room.entries()).some((listedEntry) => listedEntry.id === SCHEMA_X.id);
       }
 
       if (step.answer === 'save') {
@@ -1119,15 +1136,15 @@ async function run(
   for (const [i, step] of steps.entries()) {
     const label = `step ${i} (${step.kind})`;
 
-    st.arm([], []);
+    meddler.arm([], []);
     follow();
-    starts.push(st.now());
+    starts.push(meddler.now());
 
     if (step.between !== undefined) {
-      await st.outside(() => act(step.between!));
+      await meddler.outside(() => act(step.between!));
     }
 
-    const from = st.events.length;
+    const from = meddler.events.length;
     const doc = docOf(stage);
     // nothing of the contracts is unsaved, and this action does not edit them
     const hands = step.hands ?? [];
@@ -1147,10 +1164,10 @@ async function run(
     const session = stage.open();
     const pressed = bare !== null && unedited();
 
-    st.arm(
+    meddler.arm(
       [
-        ...step.mid.map(({ n: at, act: what }) => [at, () => act(what)] as const),
-        ...hands.map(({ n: at, act: what }) => [at, async () => hand(what)] as const),
+        ...step.mid.map(({ callNumber: at, act: what }) => [at, () => act(what)] as const),
+        ...hands.map(({ callNumber: at, act: what }) => [at, async () => hand(what)] as const),
       ] as never,
       step.failures,
     );
@@ -1224,9 +1241,11 @@ async function run(
           ended = true;
           note('created, and it opened');
           // K-8: X is not on the screen any more, so what came back with this action has its contracts
-          const entry = (await w.entries()).find((listedEntry) => listedEntry.id === SCHEMA_X.id);
+          const entry = (await room.entries()).find(
+            (listedEntry) => listedEntry.id === SCHEMA_X.id,
+          );
           const at = last(returns())?.at ?? 0;
-          const outside = st.events.findLast((event) => event.who === 'outside')?.at ?? 0;
+          const outside = meddler.events.findLast((event) => event.who === 'outside')?.at ?? 0;
 
           if (gaveUp) {
             note('created, the contracts were given up');
@@ -1235,20 +1254,20 @@ async function run(
             settled &&
             doc &&
             at > outside &&
-            at >= (st.events[from]?.at ?? Infinity)
+            at >= (meddler.events[from]?.at ?? Infinity)
           ) {
-            const there = json(await w.get(contractsFileOf(entry.file)).catch(() => null));
-            const sheetFile = w.path(entry.file);
+            const there = json(await room.get(contractsFileOf(entry.file)).catch(() => null));
+            const sheetFile = room.path(entry.file);
             // refused before, that save goes on here: over the sheet of X what lies there stays
             const stays =
               pressed &&
-              changes(w.path(contractsFileOf(entry.file)))?.who === 'outside' &&
+              changes(room.path(contractsFileOf(entry.file)))?.who === 'outside' &&
               foundSheet(sheetFile, true);
             // changed right at the write of project.json that brings X back: no call of the window lies between (Р-23)
-            const windowContractsPath = w.path(contractsFileOf(entry.file));
-            const calls = st.events.filter((event) => event.who === 'window' && event.at < at);
+            const windowContractsPath = room.path(contractsFileOf(entry.file));
+            const calls = meddler.events.filter((event) => event.who === 'window' && event.at < at);
             const seen = last(calls)?.at ?? 0;
-            const raced = st.events.some(
+            const raced = meddler.events.some(
               (event) =>
                 event.who === 'outside' &&
                 event.path === windowContractsPath &&
@@ -1286,7 +1305,7 @@ async function run(
         }
 
         if (lacked) {
-          givenUpAt = st.now();
+          givenUpAt = meddler.now();
         }
 
         if (step.answer === 'discard') {
@@ -1298,7 +1317,7 @@ async function run(
         }
 
         await rest();
-        st.arm([], []);
+        meddler.arm([], []);
         stage.session.select(SCHEMA_X.id);
         await vi.advanceTimersByTimeAsync(50);
 
@@ -1367,15 +1386,15 @@ async function run(
     }
 
     if (gone) {
-      const outside = st.events.slice(from).some((event) => event.who === 'outside');
+      const outside = meddler.events.slice(from).some((event) => event.who === 'outside');
 
-      if (!outside && (await w.fileOf(SCHEMA_X.id)) !== undefined) {
+      if (!outside && (await room.fileOf(SCHEMA_X.id)) !== undefined) {
         return `${label}: X is in the project`;
       }
 
       await vi.advanceTimersByTimeAsync(2500);
 
-      if (!outside && (await w.fileOf(SCHEMA_X.id)) !== undefined) {
+      if (!outside && (await room.fileOf(SCHEMA_X.id)) !== undefined) {
         return `${label}: X came back`;
       }
 
@@ -1389,14 +1408,14 @@ async function run(
     }
 
     if (step.kind === 'rename X') {
-      for (const event of st.events.slice(from)) {
+      for (const event of meddler.events.slice(from)) {
         renames.add(event);
       }
     }
 
-    const file = w.path(windowFile());
+    const file = room.path(windowFile());
 
-    for (const event of st.events.slice(from)) {
+    for (const event of meddler.events.slice(from)) {
       if (event.path !== file) {
         continue;
       }
@@ -1410,9 +1429,9 @@ async function run(
 
     if (
       step.between !== undefined &&
-      last(st.events.slice(0, from).filter((event) => event.path === file))?.who === 'outside'
+      last(meddler.events.slice(0, from).filter((event) => event.path === file))?.who === 'outside'
     ) {
-      const over = st.events
+      const over = meddler.events
         .slice(from)
         .some(
           (event) =>
@@ -1468,25 +1487,27 @@ async function run(
   }
 
   // nobody is in the way any more: one save, and everything is there
-  st.arm([], []);
+  meddler.arm([], []);
   // the entry of X over the file of Y: Y came right before the write of project.json (Р-23)
-  const sheetFile = (await w.entries()).find((listedEntry) => listedEntry.id === SCHEMA_X.id)?.file;
+  const sheetFile = (await room.entries()).find(
+    (listedEntry) => listedEntry.id === SCHEMA_X.id,
+  )?.file;
 
   if (
     sheetFile !== undefined &&
-    json<Sheet>(await w.get(sheetFile).catch(() => null))?.id !== SCHEMA_X.id
+    json<Sheet>(await room.get(sheetFile).catch(() => null))?.id !== SCHEMA_X.id
   ) {
-    await st.outside(() => erase(sheetFile));
+    await meddler.outside(() => erase(sheetFile));
   }
 
   const windowContractsPath = contractsFileOf(windowFile());
 
-  if (await w.has(windowContractsPath)) {
-    const there = await w.get(windowContractsPath);
+  if (await room.has(windowContractsPath)) {
+    const there = await room.get(windowContractsPath);
     const doc = json<Doc & { formatVersion: number }>(there);
 
     if (doc?.schemaId === SCHEMA_Z.id || doc?.formatVersion === 99) {
-      await st.outside(() => w.remove(windowContractsPath));
+      await meddler.outside(() => room.remove(windowContractsPath));
     }
   }
 
@@ -1502,13 +1523,13 @@ async function run(
   }
 
   theirSheet = false;
-  const entry = (await w.entries()).find((listedEntry) => listedEntry.id === SCHEMA_X.id);
+  const entry = (await room.entries()).find((listedEntry) => listedEntry.id === SCHEMA_X.id);
 
   if (entry === undefined) {
     return 'the end: X is not in the project';
   }
 
-  const sheet = json<Sheet>(await w.get(entry.file).catch(() => null));
+  const sheet = json<Sheet>(await room.get(entry.file).catch(() => null));
 
   if (sheet?.id !== SCHEMA_X.id || sheet.layout.nodes.n_1.x !== 7777) {
     return 'the end: no sheet';
@@ -1518,7 +1539,7 @@ async function run(
     return 'the end: the edge';
   }
 
-  const doc = json(await w.get(contractsFileOf(entry.file)).catch(() => null));
+  const doc = json(await room.get(contractsFileOf(entry.file)).catch(() => null));
 
   if (flat(doc) !== flat(docOf(stage))) {
     return 'the end: no contracts';
@@ -1542,7 +1563,10 @@ async function shorten(steps: Step[], autosave: boolean, lying: boolean) {
         best.with(i, { ...step, mid: step.mid.filter((_, position) => position !== index) }),
       ),
       ...(step.hands ?? []).map((_, index) =>
-        best.with(i, { ...step, hands: step.hands!.filter((_h, position) => position !== index) }),
+        best.with(i, {
+          ...step,
+          hands: step.hands!.filter((_hand, position) => position !== index),
+        }),
       ),
       ...(step.failures.length ? [best.with(i, { ...step, failures: [] })] : []),
       ...(step.between ? [best.with(i, { ...step, between: undefined })] : []),
@@ -1599,26 +1623,26 @@ it.each([
 ])(
   `${RUNS} random runs keep every rule, the user acts meanwhile: %s, contracts of an edge the sheet lacks: %s`,
   async (meanwhile, lying) => {
-    const rand = mulberry32(SEED);
-    const randHands = mulberry32(SEED + 1);
-    const randScenes = mulberry32(SEED + 2);
+    const random = mulberry32(SEED);
+    const randomHands = mulberry32(SEED + 1);
+    const randomScenes = mulberry32(SEED + 2);
     const counts: Counts = {};
     const failed: string[] = [];
 
     for (let i = 0; i < RUNS + SCENES && failed.length < (process.env.ACC_ALL ? 40 : 1); i += 1) {
-      const steps = Array.from({ length: 9 }, () => draw(rand));
-      const autosave = rand() < 0.4;
+      const steps = Array.from({ length: 9 }, () => draw(random));
+      const autosave = random() < 0.4;
 
       if (meanwhile) {
         for (const step of steps) {
-          step.hands = drawHands(randHands);
+          step.hands = drawHands(randomHands);
         }
       }
 
       if (i >= RUNS)
       // near the start: a run may end with any way out
       {
-        steps.splice(Math.floor(randScenes() * 2), 0, ...drawScene(randScenes));
+        steps.splice(Math.floor(randomScenes() * 2), 0, ...drawScene(randomScenes));
       }
 
       if (ONLY !== undefined && !ONLY.includes(i)) {

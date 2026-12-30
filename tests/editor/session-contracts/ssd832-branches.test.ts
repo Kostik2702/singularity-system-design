@@ -10,7 +10,7 @@ import { docOf, settleAll, createWorld } from './support';
 
 /** The part built directly, on the real queue and store, with the session state in the hands of the test. */
 async function createPart() {
-  const world = await createWorld({ c: null, index: {} });
+  const world = await createWorld({ contracts: null, index: {} });
   const state = { current: true, settled: true };
   const onAside = vi.fn();
   const store = createEditorStore(world.open().store.getState().schema);
@@ -31,7 +31,7 @@ async function createPart() {
 
   await made.contracts.enter();
 
-  return { w: world, state, onAside, store, ...made };
+  return { world, state, onAside, store, ...made };
 }
 
 describe('SSD-832: write - the copy of a file that appeared is told only to the living session (С-16)', () => {
@@ -39,14 +39,14 @@ describe('SSD-832: write - the copy of a file that appeared is told only to the 
     const part = await createPart();
 
     // a file appears after the read found none: the first write copies it aside
-    await part.w.putOutside(serializeContracts(docOf(part.w.alphaId)));
+    await part.world.putOutside(serializeContracts(docOf(part.world.alphaId)));
 
     if (stampFails) {
-      part.w.storage.failOn('writeText', { match: (path) => path.endsWith('project.json') });
+      part.world.storage.failOn('writeText', { match: (path) => path.endsWith('project.json') });
     }
 
-    const held = part.w.storage.hold('writeText', (path) => path === part.w.cPath);
-    const writing = part.write(docOf(part.w.alphaId, {})).then(
+    const held = part.world.storage.hold('writeText', (path) => path === part.world.contractsPath);
+    const writing = part.write(docOf(part.world.alphaId, {})).then(
       () => 'done',
       () => 'failed',
     );
@@ -60,7 +60,7 @@ describe('SSD-832: write - the copy of a file that appeared is told only to the 
     held.release();
     expect(await writing).toBe(stampFails ? 'failed' : 'done');
     // the copy is made in both cases
-    expect((await part.w.names()).filter((name) => name.includes('.bak'))).toHaveLength(1);
+    expect((await part.world.names()).filter((name) => name.includes('.bak'))).toHaveLength(1);
 
     return part.onAside.mock.calls;
   };
@@ -84,8 +84,8 @@ describe('SSD-832: arm - the release is asked from a microtask, not inside the n
     expect(part.store.getState().contracts.kind).toBe('ready');
     const handed: string[] = [];
 
-    part.store.subscribe((state, prev) =>
-      handed.push(`${prev.contracts.kind}>${state.contracts.kind}`),
+    part.store.subscribe((state, previous) =>
+      handed.push(`${previous.contracts.kind}>${state.contracts.kind}`),
     );
     part.state.settled = true;
     // any change of the store: in the app, the one the writer makes when it marks the part saved

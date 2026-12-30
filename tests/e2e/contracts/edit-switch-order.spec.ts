@@ -3,7 +3,7 @@
 // значениями прежнего контракта, затем исправлялись; 95 e2e и 189 unit этот порядок не ловили (подсадка P7 SSD-625:
 // put данных в layout-эффекте вместо рендера). Ожидания — из критерия SSD-625 (AC2, смена формы), не из кода.
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import {
   AUTH_WORLD,
   enterContracts,
@@ -16,7 +16,7 @@ import {
 test.use({ locale: 'en-US' });
 
 function editor(page: Page) {
-  return tid(page, 'contract-editor');
+  return byTestId(page, 'contract-editor');
 }
 
 const WORLD: World = {
@@ -41,14 +41,14 @@ test('Next to a contract of another form: no newly mounted input changes its val
   await openWorld(page, WORLD);
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
-  await tid(page, 'contract-row').first().locator('[data-row-key]').click();
+  await byTestId(page, 'contract-row').first().locator('[data-row-key]').click();
   await page.getByRole('button', { name: 'Edit' }).click();
   await expect(editor(page)).toBeVisible();
   // наблюдатель: запись на каждое изменение атрибута value у узла, добавленного после старта (сами узлы и их поля)
   await page.evaluate(() => {
-    const testWindow = window as unknown as { __rec: string[] };
+    const testWindow = window as unknown as { __records: string[] };
 
-    testWindow.__rec = [];
+    testWindow.__records = [];
     const added = new Set<Node>();
     const root = document.querySelector('[data-testid="contract-detail"]')!.parentElement!;
 
@@ -57,12 +57,14 @@ test('Next to a contract of another form: no newly mounted input changes its val
         if (record.type === 'childList') {
           record.addedNodes.forEach((node) => {
             added.add(node);
-            (node as Element).querySelectorAll?.('input,textarea').forEach((x) => added.add(x));
+            (node as Element)
+              .querySelectorAll?.('input,textarea')
+              .forEach((field) => added.add(field));
           });
         }
 
         if (record.type === 'attributes' && added.has(record.target)) {
-          testWindow.__rec.push(
+          testWindow.__records.push(
             `${(record.target as HTMLInputElement).name || (record.target as Element).getAttribute('data-field-name') || (record.target as Element).id}:${record.oldValue}->${(record.target as Element).getAttribute('value')}`,
           );
         }
@@ -78,8 +80,10 @@ test('Next to a contract of another form: no newly mounted input changes its val
   await page.getByRole('button', { name: 'Next contract' }).click();
   // контроль: форма generic показана и наблюдатель видел её узлы (иначе пустой список ничего не доказывает)
   await expect(page.getByRole('textbox', { name: 'Operation name' })).toBeVisible();
-  await expect(tid(page, 'contract-detail').locator('h2')).toContainText('Two');
-  const rec = await page.evaluate(() => (window as unknown as { __rec: string[] }).__rec);
+  await expect(byTestId(page, 'contract-detail').locator('h2')).toContainText('Two');
+  const recorded = await page.evaluate(
+    () => (window as unknown as { __records: string[] }).__records,
+  );
 
-  expect(rec).toEqual([]);
+  expect(recorded).toEqual([]);
 });

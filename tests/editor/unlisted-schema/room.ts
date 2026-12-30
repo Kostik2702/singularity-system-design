@@ -36,7 +36,7 @@ export async function begin(
   folder: World,
   prepare: (storage: Tap) => void = () => undefined,
 ): Promise<Room> {
-  const { st: storage, project } = await folder.open();
+  const { storage, project } = await folder.open();
   const onLeave = vi.fn();
   const session = createProjectSession({
     storage,

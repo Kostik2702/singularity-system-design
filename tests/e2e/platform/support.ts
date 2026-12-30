@@ -97,7 +97,7 @@ type FakeWindow = Window & { __FAKE_TAURI__: FakeTauriHandle };
  * long as the page: a reload starts with an empty disk.
  */
 export async function fakeTauri(page: Page, options: FakeTauriOptions = {}): Promise<void> {
-  await page.addInitScript((opts: FakeTauriOptions) => {
+  await page.addInitScript((fakeOptions: FakeTauriOptions) => {
     type Entry = { dir: true } | { dir: false; bytes: Uint8Array };
     type Args = Record<string, unknown>;
     const disk = new Map<string, Entry>([['/', { dir: true }]]);
@@ -254,26 +254,30 @@ export async function fakeTauri(page: Page, options: FakeTauriOptions = {}): Pro
     }
 
     const invoke = async (
-      cmd: string,
+      command: string,
       args: Args = {},
       init: { headers?: Record<string, string> } = {},
     ): Promise<unknown> => {
       const path = args['path'];
 
-      if (opts.settings && typeof path === 'string' && path.startsWith('/home/user/.config')) {
-        if (opts.settings === 'hold') {
+      if (
+        fakeOptions.settings &&
+        typeof path === 'string' &&
+        path.startsWith('/home/user/.config')
+      ) {
+        if (fakeOptions.settings === 'hold') {
           return new Promise(() => {});
         }
 
         throw new Error(`Permission denied (os error 13): ${path}`);
       }
 
-      const run = commands[cmd];
+      const run = commands[command];
 
       if (!run) {
-        handle.unknown.push(cmd);
+        handle.unknown.push(command);
 
-        throw new Error(`fake Tauri: unknown command ${cmd}`);
+        throw new Error(`fake Tauri: unknown command ${command}`);
       }
 
       return run(args, init.headers ?? {});

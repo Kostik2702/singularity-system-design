@@ -4,7 +4,7 @@
 // Проверки — по наблюдаемому: текст и роли DOM, байты файлов в хранилище (тестовая ручка 7.7), текст экспорта.
 // Окно приложения (закрытие с несохранённым, перезапуск процесса) — tests/manual/contracts-acceptance.md.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import { asText, writtenFiles } from '@tests/e2e/export/support';
 import { exportVia, setAutosave } from '@tests/fixtures/contracts/states';
 import { clickEdge, enterContracts, fileText, openWorld, type World } from './support/world';
@@ -12,21 +12,21 @@ import { clickEdge, enterContracts, fileText, openWorld, type World } from './su
 test.use({ locale: 'ru-RU' });
 test.describe.configure({ timeout: 180_000 });
 
-type Rec = Record<string, unknown> & { id: string };
-type CFile = { edges: Record<string, Rec[]> };
+type UnknownRecord = Record<string, unknown> & { id: string };
+type ContractsFile = { edges: Record<string, UnknownRecord[]> };
 
 const SAVE = 'ControlOrMeta+s';
 
 function view(page: Page): Locator {
-  return tid(page, 'contracts-view');
+  return byTestId(page, 'contracts-view');
 }
 
 function rows(page: Page): Locator {
-  return tid(page, 'contract-row');
+  return byTestId(page, 'contract-row');
 }
 
 function editor(page: Page): Locator {
-  return tid(page, 'contract-editor');
+  return byTestId(page, 'contract-editor');
 }
 
 function box(scope: Locator, name: string): Locator {
@@ -52,19 +52,19 @@ async function addField(
   scope: Locator,
   label: string,
   name: string,
-  opts: { type?: string; required?: boolean } = {},
+  options: { type?: string; required?: boolean } = {},
 ): Promise<void> {
   await scope.getByRole('button', { name: `Добавить поле: ${label}` }).click();
   const row = blockOf(scope, label).getByRole('row').last();
 
   await box(row, 'Поле').fill(name);
 
-  if (opts.type) {
+  if (options.type) {
     await row.getByRole('combobox', { name: 'Тип' }).click();
-    await scope.page().getByRole('option', { name: opts.type, exact: true }).click();
+    await scope.page().getByRole('option', { name: options.type, exact: true }).click();
   }
 
-  if (opts.required) {
+  if (options.required) {
     await row.getByRole('switch', { name: 'Обяз.' }).click();
   }
 }
@@ -78,44 +78,44 @@ async function saveNow(page: Page): Promise<void> {
   await expect(status(page)).toHaveText(/^Сохранено/);
 }
 
-async function readC(page: Page, cPath: string): Promise<CFile> {
-  const text = await fileText(page, cPath);
+async function readContracts(page: Page, contractsPath: string): Promise<ContractsFile> {
+  const text = await fileText(page, contractsPath);
 
-  expect(text, `файл контрактов ${cPath} записан`).not.toBeNull();
+  expect(text, `файл контрактов ${contractsPath} записан`).not.toBeNull();
 
-  return JSON.parse(text!) as CFile;
+  return JSON.parse(text!) as ContractsFile;
 }
 
 function names(list: unknown): string[] {
-  return ((list ?? []) as Rec[]).map((field) => field.name as string);
+  return ((list ?? []) as UnknownRecord[]).map((field) => field.name as string);
 }
 
 /** «Перезапуск» веб-сборки: перезагрузка страницы, открыть проект «Chat» из списка (хранилище то же). */
 async function restart(page: Page, nodeCount: number): Promise<void> {
   await page.reload();
-  await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
-  await expect(tid(page, 'title-block')).toBeVisible();
-  await expect(tid(page, 'canvas-node')).toHaveCount(nodeCount);
+  await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
+  await expect(byTestId(page, 'title-block')).toBeVisible();
+  await expect(byTestId(page, 'canvas-node')).toHaveCount(nodeCount);
 }
 
-function unescapeMd(text: string): string {
+function unescapeMarkdown(text: string): string {
   return text.replace(/\\([\\`*_{}[\]()#+\-.!|])/g, '$1');
 }
 
-async function exportMd(page: Page): Promise<string> {
+async function exportMarkdown(page: Page): Promise<string> {
   const out = await exportVia(page, 'currentDiagram', 'markdown', 'ru');
 
   expect(out.error).toBeNull();
-  const md = await writtenFiles(page, '.md');
+  const markdownFile = await writtenFiles(page, '.md');
 
-  expect(md).toHaveLength(1);
+  expect(markdownFile).toHaveLength(1);
 
-  return asText(md[0]!);
+  return asText(markdownFile[0]!);
 }
 
 /** Раздел Markdown от заголовка `title` (любого уровня) до следующего заголовка того же или более высокого уровня. */
-function sectionOf(md: string, title: RegExp): string {
-  const lines = md.split('\n');
+function sectionOf(markdown: string, title: RegExp): string {
+  const lines = markdown.split('\n');
   const at = lines.findIndex((line) => /^#+ /.test(line) && title.test(line.replace(/^#+ /, '')));
 
   if (at < 0) {
@@ -149,24 +149,24 @@ const EXAMPLE_200 = '{"access_token": "abc", "expires_in": 3600}';
 test('путь 1 — S-06.1, S-17.1: Web App → API, POST /oauth/token с ответами 200/400/401 — сохранение, перезапуск, экспорт Markdown', async ({
   page,
 }) => {
-  const { cPath } = await openWorld(page, API_WORLD);
+  const { contractsPath } = await openWorld(page, API_WORLD);
 
   await setAutosave(page, false);
   await clickEdge(page, 'e_web_api');
   await enterContracts(page);
   await page.getByRole('button', { name: 'Добавить контракт' }).click();
-  const ed = editor(page);
+  const editorElement = editor(page);
 
-  await expect(ed).toBeVisible();
+  await expect(editorElement).toBeVisible();
 
   // S-06.1: метод, путь, тело, ответы
-  await box(ed, 'Название').fill('Выдача токена');
-  await ed.getByRole('combobox', { name: 'Метод' }).click();
+  await box(editorElement, 'Название').fill('Выдача токена');
+  await editorElement.getByRole('combobox', { name: 'Метод' }).click();
   await page.getByRole('option', { name: 'POST', exact: true }).click();
-  await box(ed, 'Путь').fill('/oauth/token');
-  await addField(ed, 'Тело запроса', 'grant_type', { required: true });
-  await addField(ed, 'Тело запроса', 'username');
-  await addField(ed, 'Тело запроса', 'password');
+  await box(editorElement, 'Путь').fill('/oauth/token');
+  await addField(editorElement, 'Тело запроса', 'grant_type', { required: true });
+  await addField(editorElement, 'Тело запроса', 'username');
+  await addField(editorElement, 'Тело запроса', 'password');
   const responses: [string, string][] = [
     ['200', ''],
     ['400', 'неверный grant_type'],
@@ -174,8 +174,8 @@ test('путь 1 — S-06.1, S-17.1: Web App → API, POST /oauth/token с от�
   ];
 
   for (const [code, text] of responses) {
-    await ed.getByRole('button', { name: 'Добавить ответ' }).click();
-    const group = ed.getByRole('group', { name: /Ответ \d/ }).last();
+    await editorElement.getByRole('button', { name: 'Добавить ответ' }).click();
+    const group = editorElement.getByRole('group', { name: /Ответ \d/ }).last();
 
     await box(group, 'Код').fill(code);
 
@@ -192,28 +192,28 @@ test('путь 1 — S-06.1, S-17.1: Web App → API, POST /oauth/token с от�
 
   // сохранение: при выключенном автосохранении до Ctrl+S файла контрактов нет, после — он с контрактом
   await blur(page);
-  expect(await fileText(page, cPath), 'до Ctrl+S ничего не записано').toBeNull();
+  expect(await fileText(page, contractsPath), 'до Ctrl+S ничего не записано').toBeNull();
   await saveNow(page);
-  const contractsFile = await readC(page, cPath);
+  const contractsFile = await readContracts(page, contractsPath);
 
   expect(contractsFile.edges.e_web_api).toHaveLength(1);
   const token = contractsFile.edges.e_web_api![0]!;
 
   expect(token).toMatchObject({ method: 'POST', path: '/oauth/token', title: 'Выдача токена' });
   expect(names(token.body)).toEqual(['grant_type', 'username', 'password']);
-  expect((token.body as Rec[])[0]!.required).toBe(true);
-  const resp = token.responses as Rec[];
+  expect((token.body as UnknownRecord[])[0]!.required).toBe(true);
+  const responseList = token.responses as UnknownRecord[];
 
-  expect(resp.map((response) => response.status).sort()).toEqual([200, 400, 401]);
-  const r200 = resp.find((response) => response.status === 200)!;
+  expect(responseList.map((response) => response.status).sort()).toEqual([200, 400, 401]);
+  const r200 = responseList.find((response) => response.status === 200)!;
 
   expect(names(r200.body)).toEqual(['access_token', 'expires_in']);
-  expect((r200.body as Rec[]).map((field) => [field.type, field.required])).toEqual([
+  expect((r200.body as UnknownRecord[]).map((field) => [field.type, field.required])).toEqual([
     ['string', true],
     ['integer', true],
   ]);
   expect(r200.example).toBe(EXAMPLE_200);
-  expect(resp.find((response) => response.status === 401)!.description).toBe(
+  expect(responseList.find((response) => response.status === 401)!.description).toBe(
     'неверные учётные данные',
   );
   expect(contractsFile.edges.e_api_bill ?? [], 'соседняя связь без контрактов').toHaveLength(0);
@@ -221,7 +221,7 @@ test('путь 1 — S-06.1, S-17.1: Web App → API, POST /oauth/token с от�
   // перезапуск: контракт на месте — строка списка и деталь
   await restart(page, 3);
   await clickEdge(page, 'e_web_api');
-  await expect(tid(page, 'contracts-entry')).toHaveText(/Контракты\s*\(?1\)?$/);
+  await expect(byTestId(page, 'contracts-entry')).toHaveText(/Контракты\s*\(?1\)?$/);
   await enterContracts(page);
   await expect(rows(page)).toHaveCount(1);
   // строка списка (S-06.1; вид строки — ux.md раздел 2.1, «Дорожки сторон», доступное имя — вариант A SSD-567)
@@ -236,13 +236,13 @@ test('путь 1 — S-06.1, S-17.1: Web App → API, POST /oauth/token с от�
   await expect(article.getByRole('heading', { name: 'Ответы' })).toBeVisible();
   await expect(article.getByRole('heading', { name: 'Ошибки' })).toBeVisible();
   const detail = (await article.innerText()).replace(/\s+/g, ' ');
-  const [iOk, iErr] = [detail.indexOf('Ответы'), detail.indexOf('Ошибки')];
+  const [okIndex, errorsIndex] = [detail.indexOf('Ответы'), detail.indexOf('Ошибки')];
 
   // «Ответы»: 200; «Ошибки»: 400, 401 — коды под своими заголовками
-  expect(detail.indexOf('200', iOk)).toBeGreaterThan(iOk);
-  expect(detail.indexOf('200', iOk)).toBeLessThan(iErr);
-  expect(detail.slice(iErr)).toMatch(/400[\s\S]*401/);
-  expect(detail.slice(iOk, iErr)).not.toMatch(/\b40[01]\b/);
+  expect(detail.indexOf('200', okIndex)).toBeGreaterThan(okIndex);
+  expect(detail.indexOf('200', okIndex)).toBeLessThan(errorsIndex);
+  expect(detail.slice(errorsIndex)).toMatch(/400[\s\S]*401/);
+  expect(detail.slice(okIndex, errorsIndex)).not.toMatch(/\b40[01]\b/);
 
   for (const field of ['grant_type', 'username', 'password', 'access_token', 'expires_in']) {
     expect(detail).toContain(field);
@@ -252,18 +252,18 @@ test('путь 1 — S-06.1, S-17.1: Web App → API, POST /oauth/token с от�
   await page.getByRole('button', { name: 'К списку' }).click();
   await page.getByRole('button', { name: 'К схеме' }).click();
   await clickEdge(page, 'e_api_bill');
-  await expect(tid(page, 'contracts-entry')).not.toHaveText(/[1-9]/);
+  await expect(byTestId(page, 'contracts-entry')).not.toHaveText(/[1-9]/);
 
   // S-17.1: экспорт текущей схемы на русском — раздел «Контракты» после «Связи», с этим контрактом
-  const md = await exportMd(page);
-  const links = md.search(/^#+ Связи$/m);
-  const at = md.search(/^#+ Контракты$/m);
+  const markdown = await exportMarkdown(page);
+  const links = markdown.search(/^#+ Связи$/m);
+  const at = markdown.search(/^#+ Контракты$/m);
 
   expect(links).toBeGreaterThan(-1);
   expect(at).toBeGreaterThan(links);
-  const contracts = sectionOf(md, /^Контракты$/);
+  const contracts = sectionOf(markdown, /^Контракты$/);
   // текст Markdown без экранирования знаков разметки (`grant\\_type` в исходнике — «grant_type» на странице)
-  const edge = unescapeMd(sectionOf(contracts, /^Web App → API, HTTP/));
+  const edge = unescapeMarkdown(sectionOf(contracts, /^Web App → API, HTTP/));
 
   expect(edge, 'подраздел связи Web App → API').not.toBe('');
   expect(edge).toMatch(/^#+ Выдача токена$/m);
@@ -279,7 +279,7 @@ test('путь 1 — S-06.1, S-17.1: Web App → API, POST /oauth/token с от�
   expect(edge).toContain('неверные учётные данные');
   expect(edge).toContain('```json');
   expect(edge).toContain(EXAMPLE_200);
-  expect(md.match(/POST \/oauth\/token/g), 'контракт в спеке один раз').toHaveLength(1);
+  expect(markdown.match(/POST \/oauth\/token/g), 'контракт в спеке один раз').toHaveLength(1);
   expect(sectionOf(contracts, /^API → Billing/), 'связь без контрактов — без подраздела').toBe('');
 });
 
@@ -304,13 +304,13 @@ function radio(page: Page, name: RegExp) {
   return editor(page).getByRole('radio', { name });
 }
 
-const PUB = /^публикует$/i;
+const PUBLISH_EDGE = /^публикует$/i;
 const READ = /^читает$/i;
 
 /** «Добавить сообщение» → «Новое сообщение» → «Добавить»: открыт редактор пустого сообщения. */
 async function newMessage(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Добавить сообщение' }).first().click();
-  await tid(page, 'pick-message-dialog')
+  await byTestId(page, 'pick-message-dialog')
     .getByRole('button', { name: 'Добавить', exact: true })
     .click();
   await expect(editor(page)).toBeVisible();
@@ -331,7 +331,7 @@ async function toEdge(page: Page, edgeId: string): Promise<void> {
 test('путь 2 — S-12.1, S-12.2, S-12.4, S-12.6, S-17.5: участник публикует и читает через очередь — общее сообщение, сохранение, спека с подразделом очереди', async ({
   page,
 }) => {
-  const { cPath } = await openWorld(page, QUEUE);
+  const { contractsPath } = await openWorld(page, QUEUE);
 
   await setAutosave(page, false);
   await clickEdge(page, 'e_oq');
@@ -339,7 +339,7 @@ test('путь 2 — S-12.1, S-12.2, S-12.4, S-12.6, S-17.5: участник п
 
   // S-12.1: на «Order Service → Orders Queue» новое сообщение — «публикует»
   await newMessage(page);
-  await expect(radio(page, PUB)).toBeChecked();
+  await expect(radio(page, PUBLISH_EDGE)).toBeChecked();
   await fillMessage(page, 'orders', 'OrderCreated');
   await addField(editor(page), 'Полезная нагрузка', 'orderId', { required: true });
   await page.keyboard.press('Tab');
@@ -350,18 +350,18 @@ test('путь 2 — S-12.1, S-12.2, S-12.4, S-12.6, S-17.5: участник п
   await radio(page, READ).click();
   await expect(radio(page, READ)).toBeChecked();
   await page.getByRole('button', { name: 'К списку' }).click();
-  const pub = view(page).locator('[data-group="publishes"]');
-  const rd = view(page).locator('[data-group="reads"]');
+  const publishes = view(page).locator('[data-group="publishes"]');
+  const reads = view(page).locator('[data-group="reads"]');
 
-  await expect(pub).toContainText('OrderCreated @ orders');
-  await expect(pub).not.toContainText('PaymentFailed');
-  await expect(rd).toContainText('PaymentFailed @ payments');
-  await expect(rd).not.toContainText('OrderCreated');
+  await expect(publishes).toContainText('OrderCreated @ orders');
+  await expect(publishes).not.toContainText('PaymentFailed');
+  await expect(reads).toContainText('PaymentFailed @ payments');
+  await expect(reads).not.toContainText('OrderCreated');
 
   // S-12.1 (читает) и S-12.4: на «Orders Queue → Billing» выбрать это сообщение из сообщений очереди
   await toEdge(page, 'e_qb');
   await page.getByRole('button', { name: 'Добавить сообщение' }).first().click();
-  const pick = tid(page, 'pick-message-dialog');
+  const pick = byTestId(page, 'pick-message-dialog');
 
   await expect(pick).toContainText('OrderCreated');
   await expect(pick).not.toContainText('Order Service'); // участники не показываются
@@ -388,7 +388,7 @@ test('путь 2 — S-12.1, S-12.2, S-12.4, S-12.6, S-17.5: участник п
   await page.getByRole('button', { name: 'К списку' }).click();
   await toEdge(page, 'e_iq');
   await newMessage(page);
-  await expect(radio(page, PUB)).toBeChecked();
+  await expect(radio(page, PUBLISH_EDGE)).toBeChecked();
   await fillMessage(page, 'orders', 'OrderCreated');
   await expect(editor(page)).toContainText('Найдено сообщение очереди, описание подставлено');
   await expect(box(editor(page), 'Поле').first()).toHaveValue('orderId');
@@ -396,39 +396,41 @@ test('путь 2 — S-12.1, S-12.2, S-12.4, S-12.6, S-17.5: участник п
   await page.getByRole('button', { name: 'К списку' }).click();
 
   // сохранение: байты файла контрактов
-  expect(await fileText(page, cPath), 'до Ctrl+S ничего не записано').toBeNull();
+  expect(await fileText(page, contractsPath), 'до Ctrl+S ничего не записано').toBeNull();
   await saveNow(page);
-  const contractsFile = await readC(page, cPath);
-  const oc = (edge: string) =>
+  const contractsFile = await readContracts(page, contractsPath);
+  const operationsOf = (edge: string) =>
     contractsFile.edges[edge]!.find((schemaEdge) => schemaEdge.name === 'OrderCreated')!;
 
   for (const edgeId of ['e_oq', 'e_qb', 'e_iq']) {
-    expect(oc(edgeId), `OrderCreated на ${edgeId}`).toMatchObject({
+    expect(operationsOf(edgeId), `OrderCreated на ${edgeId}`).toMatchObject({
       channel: 'orders',
       form: 'async',
     });
-    expect(names(oc(edgeId).payload), `поля OrderCreated на ${edgeId}`).toEqual([
+    expect(names(operationsOf(edgeId).payload), `поля OrderCreated на ${edgeId}`).toEqual([
       'orderId',
       'total',
     ]);
   }
 
   // стрелка: Order Service и Inventory публикуют (по стрелке), Billing читает (по стрелке «очередь → Billing»)
-  expect([oc('e_oq').direction, oc('e_iq').direction, oc('e_qb').direction]).toEqual([
-    'forward',
-    'forward',
-    'forward',
-  ]);
-  const pf = contractsFile.edges.e_oq!.find((message) => message.name === 'PaymentFailed')!;
+  expect([
+    operationsOf('e_oq').direction,
+    operationsOf('e_iq').direction,
+    operationsOf('e_qb').direction,
+  ]).toEqual(['forward', 'forward', 'forward']);
+  const paymentFailed = contractsFile.edges.e_oq!.find(
+    (message) => message.name === 'PaymentFailed',
+  )!;
 
-  expect(pf).toMatchObject({ channel: 'payments', direction: 'backward' });
+  expect(paymentFailed).toMatchObject({ channel: 'payments', direction: 'backward' });
   expect(contractsFile.edges.e_qb).toHaveLength(1);
   expect(contractsFile.edges.e_iq).toHaveLength(1);
 
   // S-17.5: спека — сообщение описано один раз в подразделе «Очередь Orders Queue»
   await page.getByRole('button', { name: 'К схеме' }).click();
-  const md = await exportMd(page);
-  const contracts = sectionOf(md, /^Контракты$/);
+  const markdown = await exportMarkdown(page);
+  const contracts = sectionOf(markdown, /^Контракты$/);
 
   expect(contracts, 'раздел «Контракты»').not.toBe('');
   const queue = sectionOf(contracts, /^Очередь Orders Queue$/);
@@ -438,18 +440,19 @@ test('путь 2 — S-12.1, S-12.2, S-12.4, S-12.6, S-17.5: участник п
 
   expect(heads, 'OrderCreated описано один раз').toHaveLength(1);
   const created = sectionOf(queue, /OrderCreated/);
-  const pubLine = created.split('\n').find((line) => /Публикуют/.test(line)) ?? '';
+  const publishLine = created.split('\n').find((line) => /Публикуют/.test(line)) ?? '';
   const readLine = created.split('\n').find((line) => /Читают/.test(line)) ?? '';
 
-  expect(pubLine).toContain('Order Service');
-  expect(pubLine).toContain('Inventory');
-  expect(pubLine).not.toContain('Billing');
+  expect(publishLine).toContain('Order Service');
+  expect(publishLine).toContain('Inventory');
+  expect(publishLine).not.toContain('Billing');
   expect(readLine).toContain('Billing');
   expect(readLine).not.toContain('Order Service');
-  expect(md.match(/^\|\s*orderId\s*\|/gm), 'таблица полей — один раз во всей спеке').toHaveLength(
-    1,
-  );
-  expect(md.match(/^\|\s*total\s*\|/gm)).toHaveLength(1);
+  expect(
+    markdown.match(/^\|\s*orderId\s*\|/gm),
+    'таблица полей — один раз во всей спеке',
+  ).toHaveLength(1);
+  expect(markdown.match(/^\|\s*total\s*\|/gm)).toHaveLength(1);
   // подраздел связи ссылается на описание в подразделе очереди
   const edge = sectionOf(contracts, /^Order Service → Orders Queue/);
   const link = /\[[^\]]*OrderCreated[^\]]*\]\(#([^)]+)\)/.exec(edge);
@@ -460,7 +463,12 @@ test('путь 2 — S-12.1, S-12.2, S-12.4, S-12.6, S-17.5: участник п
 
 // ——— Путь 3. Цепочка через очередь ———
 
-function msg(id: string, name: string, channel: string, direction: 'forward' | 'backward') {
+function messageContract(
+  id: string,
+  name: string,
+  channel: string,
+  direction: 'forward' | 'backward',
+) {
   return {
     id,
     form: 'async',
@@ -490,24 +498,24 @@ const CHAIN: World = {
   contracts: {
     // Order Service: стрелка в очередь — forward = публикует, backward = читает
     e_oq: [
-      msg('a1', 'OrderCreated', 'orders', 'forward'),
-      msg('a2', 'RefundIssued', 'refunds', 'backward'),
-      msg('a3', 'OrderShipped', 'orders', 'forward'),
-      msg('a4', 'Heartbeat', 'health', 'forward'),
-      msg('a5', 'Replay', 'orders', 'backward'),
+      messageContract('a1', 'OrderCreated', 'orders', 'forward'),
+      messageContract('a2', 'RefundIssued', 'refunds', 'backward'),
+      messageContract('a3', 'OrderShipped', 'orders', 'forward'),
+      messageContract('a4', 'Heartbeat', 'health', 'forward'),
+      messageContract('a5', 'Replay', 'orders', 'backward'),
     ],
     // Billing: стрелка из очереди — forward = читает, backward = публикует
     e_qb: [
-      msg('b1', 'OrderCreated', 'orders', 'forward'),
-      msg('b2', 'RefundIssued', 'refunds', 'backward'),
-      msg('b3', 'StockReserved', 'stock', 'forward'),
-      msg('b4', 'Heartbeat', 'health', 'backward'),
-      msg('b5', 'Replay', 'orders', 'forward'),
+      messageContract('b1', 'OrderCreated', 'orders', 'forward'),
+      messageContract('b2', 'RefundIssued', 'refunds', 'backward'),
+      messageContract('b3', 'StockReserved', 'stock', 'forward'),
+      messageContract('b4', 'Heartbeat', 'health', 'backward'),
+      messageContract('b5', 'Replay', 'orders', 'forward'),
     ],
-    e_iq: [msg('c1', 'StockReserved', 'stock', 'forward')],
+    e_iq: [messageContract('c1', 'StockReserved', 'stock', 'forward')],
     e_qa: [
-      msg('d1', 'OrderCreated', 'orders', 'forward'),
-      msg('d2', 'OrderShipped', 'orders', 'forward'),
+      messageContract('d1', 'OrderCreated', 'orders', 'forward'),
+      messageContract('d2', 'OrderShipped', 'orders', 'forward'),
     ],
   },
 };
@@ -529,7 +537,7 @@ test('путь 3 — S-13.1, S-13.2, S-13.7, S-13.6: цепочка Order Servic
   // S-13.1: две связи Async через очередь — действие цепочки в правой панели
   await clickEdge(page, 'e_oq');
   await clickEdge(page, 'e_qb', 'Shift');
-  const entry = tid(page, 'contracts-entry');
+  const entry = byTestId(page, 'contracts-entry');
 
   await expect(entry).toHaveCount(1);
   await expect(entry).toHaveAccessibleName('Контракты Order Service ⇄ Billing через Orders Queue');
@@ -546,26 +554,26 @@ test('путь 3 — S-13.1, S-13.2, S-13.7, S-13.6: цепочка Order Servic
   // направление именами участников (FR-77): над строками стороны «Order Service · Orders Queue · Billing»,
   // шаг «публикует» стоит между публикующим участником и очередью, «читает» — между очередью и читающим
   // (ux.md раздел 2.1, «Дорожки сторон»; в тексте строки имён нет — см. отчёт SSD-482, вопрос о направлении)
-  const sides = tid(page, 'contracts-sides');
+  const sides = byTestId(page, 'contracts-sides');
 
   await expect(sides).toContainText(/Order Service[\s\S]*Orders Queue[\s\S]*Billing/);
-  const [xO, xQ, xB] = [
+  const [serviceX, queueX, billingX] = [
     await centerX(sides.getByText('Order Service', { exact: true })),
     await centerX(sides.getByText('Orders Queue', { exact: true })),
     await centerX(sides.getByText('Billing', { exact: true })),
   ];
 
-  expect(xO).toBeLessThan(xQ);
-  expect(xQ).toBeLessThan(xB);
+  expect(serviceX).toBeLessThan(queueX);
+  expect(queueX).toBeLessThan(billingX);
   const step = (row: Locator, kind: 'publish' | 'read') =>
     centerX(row.locator(`[data-step="${kind}"]`));
 
   // OrderCreated: Order Service → Billing — публикует слева от очереди, читает справа
-  expect(await step(created, 'publish')).toBeLessThan(xQ);
-  expect(await step(created, 'read')).toBeGreaterThan(xQ);
+  expect(await step(created, 'publish')).toBeLessThan(queueX);
+  expect(await step(created, 'read')).toBeGreaterThan(queueX);
   // RefundIssued: Billing → Order Service — наоборот
-  expect(await step(refund, 'publish')).toBeGreaterThan(xQ);
-  expect(await step(refund, 'read')).toBeLessThan(xQ);
+  expect(await step(refund, 'publish')).toBeGreaterThan(queueX);
+  expect(await step(refund, 'read')).toBeLessThan(queueX);
 
   for (const bad of OTHERS) {
     await expect(view(page)).not.toContainText(bad);
@@ -577,14 +585,14 @@ test('путь 3 — S-13.1, S-13.2, S-13.7, S-13.6: цепочка Order Servic
 
   // S-13.7: «К схеме» — выделены обе связи цепочки и только они
   await page.getByRole('button', { name: 'К схеме' }).click();
-  await expect(tid(page, 'canvas')).toBeVisible();
+  await expect(byTestId(page, 'canvas')).toBeVisible();
   const selected = page.locator('[data-testid=canvas-edge][data-selected=true]');
 
   await expect(selected).toHaveCount(2);
   expect(
     (
-      await selected.evaluateAll((els) =>
-        els.map((element) => element.getAttribute('data-edge-id')),
+      await selected.evaluateAll((elements) =>
+        elements.map((element) => element.getAttribute('data-edge-id')),
       )
     ).sort(),
   ).toEqual(['e_oq', 'e_qb']);

@@ -8,7 +8,7 @@ import type { ContractSelection } from '@/common/types/model/contracts/selection
 import { createEdge, focusRow, http, mount, newStore, createNode, webApi } from './test-support';
 
 const HOLD = '{Enter>6/}';
-const sel: ContractSelection = { kind: 'edge', edgeId: 'e1' };
+const selection: ContractSelection = { kind: 'edge', edgeId: 'e1' };
 
 afterEach(cleanup);
 
@@ -18,7 +18,7 @@ async function openList(ids: string[], extra: Record<string, unknown> = {}) {
     e1: ids.map((id) => http(id, { title: id, path: `/${id}`, ...extra })),
   });
   const user = userEvent.setup();
-  const view = mount(store, sel);
+  const view = mount(store, selection);
 
   await screen.findAllByTestId('contract-row');
 

@@ -4,7 +4,7 @@
 // Остальное: tests/features/ime-keys.test.tsx.
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { openEmptySheet } from '@tests/e2e/editor/support';
-import { backToProjects, blank, gotoProjects, PERSIST_URL, rows, tid } from './support';
+import { backToProjects, blank, gotoProjects, PERSIST_URL, rows, byTestId } from './support';
 
 test.use({ locale: 'en-US' });
 
@@ -52,14 +52,14 @@ function schemaField(page: Page) {
 }
 
 function schemas(page: Page) {
-  return tid(page, 'schema-item');
+  return byTestId(page, 'schema-item');
 }
 
 test('S-7 окно «Создать проект»: Enter ввода проект не создаёт, обычный Enter создаёт один', async ({
   page,
 }) => {
   await gotoProjects(page);
-  await tid(page, 'create-project').click();
+  await byTestId(page, 'create-project').click();
   const field = projectField(page);
 
   await expect(field).toBeFocused();
@@ -85,7 +85,7 @@ test('S-7 окно «Создать проект»: Enter ввода проек�
   await expect(field).toBeFocused();
 
   await page.keyboard.press('Enter');
-  await expect(tid(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
+  await expect(byTestId(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
   await backToProjects(page);
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).getByText('日本', { exact: true })).toBeVisible();
@@ -94,7 +94,7 @@ test('S-7 окно «Создать проект»: Enter ввода проек�
 test('S-8 щелчок мимо посреди составного ввода сохраняет схему один раз', async ({ page }) => {
   await openEmptySheet(page, 'IME', PERSIST_URL);
   await expect(schemas(page)).toHaveCount(1);
-  await tid(page, 'create-schema').click();
+  await byTestId(page, 'create-schema').click();
   const field = schemaField(page);
 
   await expect(field).toBeFocused();
@@ -116,9 +116,9 @@ test('S-8 щелчок мимо посреди составного ввода �
   await expect(schemas(page)).toHaveText(['Diagram 1', 'にほん']);
 
   // то же на диске: после перезагрузки схем по-прежнему две
-  await expect(tid(page, 'save-status')).toHaveAttribute('data-state', 'saved');
+  await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', 'saved');
   await page.reload();
-  await tid(page, 'project-row').click();
+  await byTestId(page, 'project-row').click();
   await expect(schemas(page)).toHaveText(['Diagram 1', 'にほん']);
 });
 
@@ -145,7 +145,7 @@ test('FR-4 Enter зажат на «Создать проект»: окно от�
 }) => {
   await gotoProjects(page);
   await listen(page);
-  await tid(page, 'create-project').focus();
+  await byTestId(page, 'create-project').focus();
   await hold(page);
   const field = projectField(page);
 
@@ -160,7 +160,7 @@ test('FR-4 Enter зажат на «Создать проект»: окно от�
 test('FR-4 Enter зажат на «+» списка схем: поле открыто, схема не создана', async ({ page }) => {
   await openEmptySheet(page, 'Held', PERSIST_URL);
   await listen(page);
-  await tid(page, 'create-schema').focus();
+  await byTestId(page, 'create-schema').focus();
   await hold(page);
   await expect(schemas(page)).toHaveText(['Diagram 1']);
   await expect(schemaField(page)).toBeFocused();

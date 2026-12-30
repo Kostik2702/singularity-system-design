@@ -4,14 +4,14 @@
 // owner approved (G-1), the former ones from the dictionary of 337899e: the rows of S-6 and S-8 pass there too.
 import { expect, test, type Page } from '@playwright/test';
 import { enterContracts } from '@tests/e2e/contracts/support/world';
-import { openExportDialog, seedProjects, tid } from '@tests/e2e/export/support';
+import { openExportDialog, seedProjects, byTestId } from '@tests/e2e/export/support';
 import { edges, nodes } from '@tests/e2e/editor/support';
 import { alerts, schemaItem } from './support';
 
-type Lang = 'ru' | 'en' | 'uk';
+type Language = 'ru' | 'en' | 'uk';
 type Section = 'nodes' | 'edges' | 'layout';
 type Format = 'markdown' | 'png' | 'svg';
-const LANGS = ['ru', 'en', 'uk'] as const;
+const LANGUAGES = ['ru', 'en', 'uk'] as const;
 const FORMATS = ['markdown', 'png', 'svg'] as const;
 const LOCALE = { ru: 'ru-RU', en: 'en-US', uk: 'uk-UA' } as const;
 const PROTO = '__proto__';
@@ -158,13 +158,13 @@ async function start(page: Page, payText: string, name = PAY, folder = 'shop', f
 }
 
 async function openMain(page: Page): Promise<void> {
-  await tid(page, 'project-row').filter({ hasText: 'Shop' }).click();
+  await byTestId(page, 'project-row').filter({ hasText: 'Shop' }).click();
   await schemaItem(page, MAIN).click();
   await mainIsOpen(page);
 }
 
 async function mainIsOpen(page: Page): Promise<void> {
-  await expect(tid(page, 'title-block')).toContainText(MAIN);
+  await expect(byTestId(page, 'title-block')).toContainText(MAIN);
   await expect(nodes(page)).toHaveCount(2);
   await expect(nodes(page).first()).toContainText(MAIN);
 }
@@ -196,11 +196,11 @@ async function exported(page: Page) {
   return Object.keys(await files(page)).filter((key) => /\.(md|png|svg)$/.test(key));
 }
 
-async function exportWhole(page: Page, lang: Lang, format: Format): Promise<void> {
+async function exportWhole(page: Page, language: Language, format: Format): Promise<void> {
   await openExportDialog(page);
-  await tid(page, 'export-scope').getByText(texts[lang].whole, { exact: true }).click();
-  await tid(page, `export-format-${format}`).click();
-  await tid(page, 'export-run').click();
+  await byTestId(page, 'export-scope').getByText(texts[language].whole, { exact: true }).click();
+  await byTestId(page, `export-format-${format}`).click();
+  await byTestId(page, 'export-run').click();
 }
 
 const S1: Record<string, { word: string; section: Section; text: string }> = {
@@ -247,14 +247,14 @@ const S4: Record<string, { section: Section; text: string }> = {
   },
 };
 
-for (const lang of LANGS) {
-  const say = texts[lang];
+for (const language of LANGUAGES) {
+  const say = texts[language];
 
-  test.describe(lang, () => {
-    test.use({ locale: LOCALE[lang] });
+  test.describe(language, () => {
+    test.use({ locale: LOCALE[language] });
 
     for (const [where, row] of Object.entries(S1)) {
-      test(`S-1 ${lang}, ${where}: названы раздел, слово и путь, файл прежний, «Главная» открыта`, async ({
+      test(`S-1 ${language}, ${where}: названы раздел, слово и путь, файл прежний, «Главная» открыта`, async ({
         page,
       }) => {
         await start(page, row.text);
@@ -272,7 +272,7 @@ for (const lang of LANGS) {
       });
     }
 
-    test(`S-2 ${lang}: переименование называет слово, название и файлы прежние`, async ({
+    test(`S-2 ${language}: переименование называет слово, название и файлы прежние`, async ({
       page,
     }) => {
       await start(
@@ -285,7 +285,7 @@ for (const lang of LANGS) {
 
       await item.hover();
       await item.getByRole('button', { name: say.renameButton, exact: true }).click();
-      await tid(page, 'schema-list').getByRole('textbox').fill('Платежи');
+      await byTestId(page, 'schema-list').getByRole('textbox').fill('Платежи');
       await page.keyboard.press('Enter');
       await expect(alerts(page)).toHaveText([
         `${say.rename} ${say.reserved(say.sections.edges, 'constructor', PATH)}`,
@@ -297,7 +297,7 @@ for (const lang of LANGS) {
     });
 
     for (const format of FORMATS) {
-      test(`S-3 ${lang}, ${format}: экспорт называет слово и ничего не пишет; после замены слова пишет`, async ({
+      test(`S-3 ${language}, ${format}: экспорт называет слово и ничего не пишет; после замены слова пишет`, async ({
         page,
       }) => {
         await start(
@@ -307,23 +307,23 @@ for (const lang of LANGS) {
         await openMain(page);
         const before = await files(page);
 
-        await exportWhole(page, lang, format);
-        await expect(tid(page, 'export-error')).toHaveText(
+        await exportWhole(page, language, format);
+        await expect(byTestId(page, 'export-error')).toHaveText(
           `${say.export} ${say.reserved(say.sections.nodes, 'prototype', PATH)}`,
         );
-        await expect(tid(page, 'export-result')).toHaveCount(0);
+        await expect(byTestId(page, 'export-result')).toHaveCount(0);
         expect(await files(page)).toEqual(before);
         expect(await exported(page)).toEqual([]);
         // control: the same query finds the files of an export that went through
         await edit(page, PATH, pay());
-        await tid(page, 'export-run').click();
-        await expect(tid(page, 'export-result')).toBeVisible({ timeout: 30_000 });
+        await byTestId(page, 'export-run').click();
+        await expect(byTestId(page, 'export-result')).toBeVisible({ timeout: 30_000 });
         expect((await exported(page)).length).toBeGreaterThanOrEqual(2);
       });
     }
 
     for (const [where, row] of Object.entries(S4)) {
-      test(`S-4 ${lang}, ключ __proto__ ${where}: раздел по месту слова`, async ({ page }) => {
+      test(`S-4 ${language}, ключ __proto__ ${where}: раздел по месту слова`, async ({ page }) => {
         await start(page, row.text);
         await openMain(page);
         await schemaItem(page, PAY).click();
@@ -333,7 +333,7 @@ for (const lang of LANGS) {
       });
     }
 
-    test(`S-5 ${lang}: слова названы по одному, после последней замены схема открыта`, async ({
+    test(`S-5 ${language}: слова названы по одному, после последней замены схема открыта`, async ({
       page,
     }) => {
       // each step is the file after one more replacement; the last has none left
@@ -380,7 +380,7 @@ for (const lang of LANGS) {
 
       await edit(page, PATH, after(steps.length));
       await schemaItem(page, PAY).click();
-      await expect(tid(page, 'title-block')).toContainText(PAY);
+      await expect(byTestId(page, 'title-block')).toContainText(PAY);
       await expect(nodes(page)).toHaveCount(12);
       await expect(alerts(page)).toHaveCount(0);
     });
@@ -427,7 +427,7 @@ test.describe('прежние тексты', () => {
       await expect(alerts(page)).toHaveText([`${texts.ru.open(PAY)} ${damaged(PATH)}`]);
       await mainIsOpen(page);
       await exportWhole(page, 'ru', 'markdown');
-      await expect(tid(page, 'export-error')).toHaveText(`${texts.ru.export} ${unread(PATH)}`);
+      await expect(byTestId(page, 'export-error')).toHaveText(`${texts.ru.export} ${unread(PATH)}`);
       expect(await files(page)).toEqual(before);
     });
   }
@@ -439,7 +439,7 @@ test.describe('прежние тексты', () => {
     );
     await openMain(page);
     await schemaItem(page, PAY).click();
-    await expect(tid(page, 'title-block')).toContainText(PAY);
+    await expect(byTestId(page, 'title-block')).toContainText(PAY);
     await expect(nodes(page)).toHaveCount(2);
     await expect(edges(page)).toHaveCount(1);
     await expect(alerts(page)).toHaveCount(0);
@@ -464,7 +464,7 @@ test.describe('прежние тексты', () => {
   for (const [what, body] of Object.entries(S8)) {
     test(`S-8 project.json, ${what}: сам проект и список говорят по-прежнему`, async ({ page }) => {
       await start(page, pay());
-      const row = tid(page, 'project-row').filter({ hasText: 'Shop' });
+      const row = byTestId(page, 'project-row').filter({ hasText: 'Shop' });
 
       await expect(row).toHaveCount(1);
       // broken after the list was read: the project itself meets it
@@ -496,12 +496,12 @@ test.describe('прежние тексты', () => {
         toJsonText({ ...body, [section]: { [PROTO_KEY]: [] } }),
       );
       await nodes(page).first().click();
-      await tid(page, 'inspector-edge-row').first().click();
+      await byTestId(page, 'inspector-edge-row').first().click();
       await enterContracts(page);
       await expect(
         page.getByRole('heading', { name: 'Файл контрактов повреждён', exact: true }),
       ).toBeVisible();
-      await expect(tid(page, 'contracts-block-text').locator('p').first()).toHaveText(
+      await expect(byTestId(page, 'contracts-block-text').locator('p').first()).toHaveText(
         `/projects/shop/schemas/main.contracts.json: содержимое не похоже на файл контрактов (${section}.${PROTO}). Исправьте файл или верните его из git и нажмите «Повторить».`,
       );
     });
@@ -521,13 +521,15 @@ test.describe('знаки разметки и подстановки', () => {
       await openMain(page);
       const reason = texts.ru.reserved('Узлы', 'constructor', path);
 
-      await tid(page, 'schema-item').nth(1).click();
+      await byTestId(page, 'schema-item').nth(1).click();
       await expect(alerts(page)).toHaveCount(1);
       expect(await alerts(page).textContent()).toBe(`${texts.ru.open(odd)} ${reason}`);
       await expect(alerts(page).locator('b')).toHaveCount(0);
       await exportWhole(page, 'ru', 'svg');
-      await expect(tid(page, 'export-error')).toBeVisible();
-      expect(await tid(page, 'export-error').textContent()).toBe(`${texts.ru.export} ${reason}`);
+      await expect(byTestId(page, 'export-error')).toBeVisible();
+      expect(await byTestId(page, 'export-error').textContent()).toBe(
+        `${texts.ru.export} ${reason}`,
+      );
     });
   }
 });

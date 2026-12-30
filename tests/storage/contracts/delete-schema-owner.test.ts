@@ -132,36 +132,36 @@ type Entry = readonly [id: string, file: string];
 const SCHEMA_A: Entry = ['sch_a', 'schemas/a.json'];
 const SCHEMA_B: Entry = ['sch_b', 'schemas/b.json'];
 const SCHEMA_D: Entry = ['sch_d', 'schemas/d.json'];
-const AJ = 'a.json';
-const AC = 'a.contracts.json';
+const SHEET_FILE_A = 'a.json';
+const CONTRACTS_PATH_A = 'a.contracts.json';
 
 type Files = Record<string, Content>;
 /** B on its own places. */
-const OWN_B: Files = { 'b.json': sheetOf('sch_b'), 'b.contracts.json': contractsOf('sch_b') };
+const OWN_FILE_B: Files = { 'b.json': sheetOf('sch_b'), 'b.contracts.json': contractsOf('sch_b') };
 /** The schema files of A and B are swapped, the contracts files are where they belong. */
 const SWAPPED: Files = {
-  [AJ]: sheetOf('sch_b'),
-  [AC]: contractsOf('sch_a'),
+  [SHEET_FILE_A]: sheetOf('sch_b'),
+  [CONTRACTS_PATH_A]: contractsOf('sch_a'),
   'b.json': sheetOf('sch_a'),
   'b.contracts.json': contractsOf('sch_b'),
 };
 
 class World {
   constructor(
-    readonly st: Watched,
+    readonly storage: Watched,
     readonly dir: string,
   ) {}
   path(name: string): string {
-    return this.st.join(this.dir, 'schemas', name);
+    return this.storage.join(this.dir, 'schemas', name);
   }
   get manifest(): string {
-    return this.st.join(this.dir, 'project.json');
+    return this.storage.join(this.dir, 'project.json');
   }
   put(name: string, content: Content): Promise<void> {
-    return this.st.inner.writeBytes(this.path(name), bytesOf(content));
+    return this.storage.inner.writeBytes(this.path(name), bytesOf(content));
   }
   async names(): Promise<string[]> {
-    return (await this.st.inner.list(this.st.join(this.dir, 'schemas')))
+    return (await this.storage.inner.list(this.storage.join(this.dir, 'schemas')))
       .map((entry) => entry.name)
       .sort();
   }
@@ -170,11 +170,13 @@ class World {
     expect(await this.names()).toEqual(Object.keys(files).sort());
 
     for (const [name, content] of Object.entries(files)) {
-      expect(hex(await this.st.inner.readBytes(this.path(name))), name).toBe(hex(bytesOf(content)));
+      expect(hex(await this.storage.inner.readBytes(this.path(name))), name).toBe(
+        hex(bytesOf(content)),
+      );
     }
   }
   async raw(): Promise<{ schemas: { id: string; file: string }[] }> {
-    return JSON.parse(await this.st.inner.readText(this.manifest));
+    return JSON.parse(await this.storage.inner.readText(this.manifest));
   }
   async entries(): Promise<Entry[]> {
     return (await this.raw()).schemas.map((schema) => [schema.id, schema.file] as const);
@@ -184,19 +186,23 @@ class World {
     const manifest = await this.raw();
 
     manifest.schemas = entries.map(([id, file]) => ({ id, file, name: `Schema ${id}` }));
-    await this.st.inner.writeText(this.manifest, JSON.stringify(manifest, null, 2));
+    await this.storage.inner.writeText(this.manifest, JSON.stringify(manifest, null, 2));
   }
   /** The project as `project.json` has it now, read without the application. */
   async inMemory(): Promise<Project> {
     return { dir: this.dir, manifest: (await this.raw()) as never };
   }
   async open(): Promise<Project> {
-    return ok(await openProject(this.st, this.dir));
+    return ok(await openProject(this.storage, this.dir));
   }
   /** Deletes the schema and checks that it is gone from `project.json`. */
   async drop(id = 'sch_a', project?: Project): Promise<Project> {
     const done = ok(
-      await deleteSchema({ adapter: this.st, project: project ?? (await this.inMemory()) }, id, at),
+      await deleteSchema(
+        { adapter: this.storage, project: project ?? (await this.inMemory()) },
+        id,
+        at,
+      ),
     );
 
     expect((await this.entries()).map(([entry]) => entry)).not.toContain(id);
@@ -206,7 +212,9 @@ class World {
   }
   /** The calls since the world was made, as `op path`, the project folder cut off. */
   calls(): string[] {
-    return this.st.log.map((call) => `${call.op} ${call.path.slice(this.dir.length + 1)}`.trim());
+    return this.storage.log.map((call) =>
+      `${call.op} ${call.path.slice(this.dir.length + 1)}`.trim(),
+    );
   }
   readsOf(file: string): number {
     return this.calls().filter((call) => /^read/.test(call) && call.endsWith(` ${file}`)).length;
@@ -239,14 +247,14 @@ async function createWorld(kind: Kind, entries: readonly Entry[], files: Files):
   const world = new World(new Watched(inner), dir);
 
   await world.writeEntries(entries);
-  await inner.mkdir(world.st.join(dir, 'schemas'));
+  await inner.mkdir(world.storage.join(dir, 'schemas'));
 
   for (const [name, content] of Object.entries(files)) {
     await world.put(name, content);
   }
 
   await world.expectOnly(files);
-  world.st.log.length = 0;
+  world.storage.log.length = 0;
 
   return world;
 }
@@ -261,7 +269,7 @@ describe.each(KINDS)('[%s] what is deleted and what stays', (kind) => {
 
     await world.drop();
     expect(await world.entries()).toEqual([SCHEMA_B]);
-    const left = pick(SWAPPED, [AJ, 'b.json', 'b.contracts.json']);
+    const left = pick(SWAPPED, [SHEET_FILE_A, 'b.json', 'b.contracts.json']);
 
     await world.expectOnly(left);
     await world.open();
@@ -270,18 +278,18 @@ describe.each(KINDS)('[%s] what is deleted and what stays', (kind) => {
   });
 
   it('S-3 an ordinary deletion removes the two files of the schema and nothing else', async () => {
-    const bak = 'a.contracts.20261224T102030Z.bak.json';
+    const backup = 'a.contracts.20261224T102030Z.bak.json';
     const files = {
-      ...OWN_B,
-      [AJ]: sheetOf('sch_a'),
-      [AC]: contractsOf('sch_a'),
-      [bak]: contractsOf('sch_a'),
+      ...OWN_FILE_B,
+      [SHEET_FILE_A]: sheetOf('sch_a'),
+      [CONTRACTS_PATH_A]: contractsOf('sch_a'),
+      [backup]: contractsOf('sch_a'),
     };
     const world = await createWorld(kind, [SCHEMA_A, SCHEMA_B], files);
 
     await world.drop();
     expect(await world.entries()).toEqual([SCHEMA_B]);
-    await world.expectOnly({ ...OWN_B, [bak]: contractsOf('sch_a') });
+    await world.expectOnly({ ...OWN_FILE_B, [backup]: contractsOf('sch_a') });
   });
 
   it.each<[string, Content, boolean]>([
@@ -289,16 +297,20 @@ describe.each(KINDS)('[%s] what is deleted and what stays', (kind) => {
     ['not JSON', NOT_JSON, false],
     ['contracts of B', contractsOf('sch_b'), true],
   ])('S-10 the read of a.json fails, next to it %s', async (_label, contracts, kept) => {
-    const files = { ...OWN_B, [AJ]: sheetOf('sch_a'), [AC]: contracts };
+    const files = {
+      ...OWN_FILE_B,
+      [SHEET_FILE_A]: sheetOf('sch_a'),
+      [CONTRACTS_PATH_A]: contracts,
+    };
     const world = await createWorld(kind, [SCHEMA_A, SCHEMA_B], files);
 
-    world.st.failOn('readBytes', { match: world.path(AJ), times: Infinity });
-    world.st.failOn('readText', { match: world.path(AJ), times: Infinity });
+    world.storage.failOn('readBytes', { match: world.path(SHEET_FILE_A), times: Infinity });
+    world.storage.failOn('readText', { match: world.path(SHEET_FILE_A), times: Infinity });
     await world.drop();
-    const left = kept ? files : pick(files, [AJ, ...Object.keys(OWN_B)]);
+    const left = kept ? files : pick(files, [SHEET_FILE_A, ...Object.keys(OWN_FILE_B)]);
 
     await world.expectOnly(left);
-    world.st.clearFailures();
+    world.storage.clearFailures();
     await world.open();
     await world.expectOnly(left);
   });
@@ -307,22 +319,25 @@ describe.each(KINDS)('[%s] what is deleted and what stays', (kind) => {
     ['contracts of A', contractsOf('sch_a'), false],
     ['contracts of B', contractsOf('sch_b'), true],
   ])('S-10 a folder in the place of a.json, next to it %s', async (_label, contracts, kept) => {
-    const world = await createWorld(kind, [SCHEMA_A, SCHEMA_B], { ...OWN_B, [AC]: contracts });
+    const world = await createWorld(kind, [SCHEMA_A, SCHEMA_B], {
+      ...OWN_FILE_B,
+      [CONTRACTS_PATH_A]: contracts,
+    });
 
-    await world.st.inner.mkdir(world.path(AJ));
-    const inside = world.st.join(world.path(AJ), 'keep.txt');
+    await world.storage.inner.mkdir(world.path(SHEET_FILE_A));
+    const inside = world.storage.join(world.path(SHEET_FILE_A), 'keep.txt');
 
-    await world.st.inner.writeText(inside, 'keep');
+    await world.storage.inner.writeText(inside, 'keep');
     await world.drop();
 
     for (let i = 0; i < 2; i += 1) {
       expect(await world.names()).toEqual(
-        [AJ, ...(kept ? [AC] : []), ...Object.keys(OWN_B)].sort(),
+        [SHEET_FILE_A, ...(kept ? [CONTRACTS_PATH_A] : []), ...Object.keys(OWN_FILE_B)].sort(),
       );
-      expect(await world.st.inner.readText(inside)).toBe('keep');
+      expect(await world.storage.inner.readText(inside)).toBe('keep');
 
       if (kept) {
-        expect(await world.st.inner.readText(world.path(AC))).toBe(contracts);
+        expect(await world.storage.inner.readText(world.path(CONTRACTS_PATH_A))).toBe(contracts);
       }
 
       await world.open();
@@ -335,23 +350,23 @@ describe('the pair under the name of the deleted schema', () => {
   type Row = [schema: Content | null, contracts: Content | null, left: string[]];
   const pair = async ([schema, contracts, left]: Row, unread: string[] = []) => {
     const files: Files = {
-      ...OWN_B,
+      ...OWN_FILE_B,
       'd.json': sheetOf('sch_d'),
       'd.contracts.json': contractsOf('sch_d'),
     };
 
     if (schema !== null) {
-      files[AJ] = schema;
+      files[SHEET_FILE_A] = schema;
     }
 
     if (contracts !== null) {
-      files[AC] = contracts;
+      files[CONTRACTS_PATH_A] = contracts;
     }
 
     const world = await createWorld('memory', [SCHEMA_A, SCHEMA_B, SCHEMA_D], files);
 
     for (const name of unread) {
-      world.st.failOn('readBytes', { match: world.path(name), times: Infinity });
+      world.storage.failOn('readBytes', { match: world.path(name), times: Infinity });
     }
 
     await world.drop();
@@ -363,52 +378,100 @@ describe('the pair under the name of the deleted schema', () => {
 
     await world.expectOnly(expected);
 
-    return { w: world, expected };
+    return { world, expected };
   };
 
   it.each<[string, ...Row]>([
-    ['schema B | contracts B', sheetOf('sch_b'), contractsOf('sch_b'), [AJ, AC]],
-    ['schema B | contracts D', sheetOf('sch_b'), contractsOf('sch_d'), [AJ, AC]],
-    ['schema B | contracts A', sheetOf('sch_b'), contractsOf('sch_a'), [AJ]],
-    ['schema B | contracts sch_gone', sheetOf('sch_b'), contractsOf('sch_gone'), [AJ, AC]],
-    ['schema B | not JSON', sheetOf('sch_b'), NOT_JSON, [AJ, AC]],
-    ['schema B | schemaId with U+FFFD', sheetOf('sch_b'), contractsOf('sch_\uFFFD'), [AJ, AC]],
-    ['schema B | no file', sheetOf('sch_b'), null, [AJ]],
-    ['not JSON | contracts B', NOT_JSON, contractsOf('sch_b'), [AJ, AC]],
-    ['JSON without id | contracts B', sheetOf(undefined), contractsOf('sch_b'), [AJ, AC]],
-    ['id with U+FFFD | contracts B', sheetOf('sch_\uFFFD'), contractsOf('sch_b'), [AJ, AC]],
+    [
+      'schema B | contracts B',
+      sheetOf('sch_b'),
+      contractsOf('sch_b'),
+      [SHEET_FILE_A, CONTRACTS_PATH_A],
+    ],
+    [
+      'schema B | contracts D',
+      sheetOf('sch_b'),
+      contractsOf('sch_d'),
+      [SHEET_FILE_A, CONTRACTS_PATH_A],
+    ],
+    ['schema B | contracts A', sheetOf('sch_b'), contractsOf('sch_a'), [SHEET_FILE_A]],
+    [
+      'schema B | contracts sch_gone',
+      sheetOf('sch_b'),
+      contractsOf('sch_gone'),
+      [SHEET_FILE_A, CONTRACTS_PATH_A],
+    ],
+    ['schema B | not JSON', sheetOf('sch_b'), NOT_JSON, [SHEET_FILE_A, CONTRACTS_PATH_A]],
+    [
+      'schema B | schemaId with U+FFFD',
+      sheetOf('sch_b'),
+      contractsOf('sch_\uFFFD'),
+      [SHEET_FILE_A, CONTRACTS_PATH_A],
+    ],
+    ['schema B | no file', sheetOf('sch_b'), null, [SHEET_FILE_A]],
+    ['not JSON | contracts B', NOT_JSON, contractsOf('sch_b'), [SHEET_FILE_A, CONTRACTS_PATH_A]],
+    [
+      'JSON without id | contracts B',
+      sheetOf(undefined),
+      contractsOf('sch_b'),
+      [SHEET_FILE_A, CONTRACTS_PATH_A],
+    ],
+    [
+      'id with U+FFFD | contracts B',
+      sheetOf('sch_\uFFFD'),
+      contractsOf('sch_b'),
+      [SHEET_FILE_A, CONTRACTS_PATH_A],
+    ],
   ])('S-4 the schema file stays: %s', async (_label, ...row) => {
-    const { w, expected } = await pair(row);
+    const { world, expected } = await pair(row);
 
-    await w.open();
-    await w.expectOnly(expected);
+    await world.open();
+    await world.expectOnly(expected);
   });
 
   it('S-4 the schema file stays: schema B | contracts A that cannot be read', async () => {
-    const { w, expected } = await pair([sheetOf('sch_b'), contractsOf('sch_a'), [AJ, AC]], [AC]);
+    const { world, expected } = await pair(
+      [sheetOf('sch_b'), contractsOf('sch_a'), [SHEET_FILE_A, CONTRACTS_PATH_A]],
+      [CONTRACTS_PATH_A],
+    );
 
-    w.st.clearFailures();
-    await w.open();
-    await w.expectOnly(expected);
+    world.storage.clearFailures();
+    await world.open();
+    await world.expectOnly(expected);
   });
 
   it.each<[string, ...Row]>([
-    ['schema A | contracts B', sheetOf('sch_a'), contractsOf('sch_b'), [AC]],
+    ['schema A | contracts B', sheetOf('sch_a'), contractsOf('sch_b'), [CONTRACTS_PATH_A]],
     ['schema A | not JSON', sheetOf('sch_a'), NOT_JSON, []],
-    ['schema A | contracts sch_gone', sheetOf('sch_a'), contractsOf('sch_gone'), [AC]],
+    [
+      'schema A | contracts sch_gone',
+      sheetOf('sch_a'),
+      contractsOf('sch_gone'),
+      [CONTRACTS_PATH_A],
+    ],
     ['schema A | no file', sheetOf('sch_a'), null, []],
-    ['schema sch_gone | contracts B', sheetOf('sch_gone'), contractsOf('sch_b'), [AC]],
+    [
+      'schema sch_gone | contracts B',
+      sheetOf('sch_gone'),
+      contractsOf('sch_b'),
+      [CONTRACTS_PATH_A],
+    ],
     ['schema sch_gone | contracts A', sheetOf('sch_gone'), contractsOf('sch_a'), []],
     ['schema sch_gone | not JSON', sheetOf('sch_gone'), NOT_JSON, []],
     ['not JSON | contracts A', NOT_JSON, contractsOf('sch_a'), []],
-    ['not JSON | contracts sch_gone', NOT_JSON, contractsOf('sch_gone'), [AC]],
+    ['not JSON | contracts sch_gone', NOT_JSON, contractsOf('sch_gone'), [CONTRACTS_PATH_A]],
     ['not JSON | not JSON', NOT_JSON, NOT_JSON, []],
-    ['no file | contracts B', null, contractsOf('sch_b'), [AC]],
+    ['no file | contracts B', null, contractsOf('sch_b'), [CONTRACTS_PATH_A]],
     ['no file | not JSON', null, NOT_JSON, []],
     ['contracts A | schema A', contractsOf('sch_a'), sheetOf('sch_a'), []],
     // AC-10: the owner is known by the key of the other kind
-    ['AC-10 contracts A | contracts B', contractsOf('sch_a'), contractsOf('sch_b'), [AC]],
-    ['AC-10 schema B | schema A', sheetOf('sch_b'), sheetOf('sch_a'), [AJ]],
+    [
+      'AC-10 contracts A | contracts B',
+      contractsOf('sch_a'),
+      contractsOf('sch_b'),
+      [CONTRACTS_PATH_A],
+    ],
+    ['AC-10 schema B | schema A', sheetOf('sch_b'), sheetOf('sch_a'), [SHEET_FILE_A]],
   ])(
     'S-5 only what is of a live schema and the contracts of another one stay: %s',
     async (_label, ...row) => {
@@ -420,28 +483,28 @@ describe('the pair under the name of the deleted schema', () => {
     ['schema A', sheetOf('sch_a')],
     ['not JSON', NOT_JSON],
   ])('S-5 the contracts file cannot be read and stays, next to it %s', async (_label, schema) => {
-    await pair([schema, contractsOf('sch_a'), [AC]], [AC]);
+    await pair([schema, contractsOf('sch_a'), [CONTRACTS_PATH_A]], [CONTRACTS_PATH_A]);
   });
 
   it.each<[string, Content, string[]]>([
-    ['the schema of the deleted one | contracts B', sheetOf('sch_\uFFFD'), [AC]],
-    ['schema B | contracts of the deleted one', sheetOf('sch_b'), [AJ]],
+    ['the schema of the deleted one | contracts B', sheetOf('sch_\uFFFD'), [CONTRACTS_PATH_A]],
+    ['schema B | contracts of the deleted one', sheetOf('sch_b'), [SHEET_FILE_A]],
     [
       'id of the deleted one and schemaId of B | contracts of the deleted one',
       sheetOf('sch_\uFFFD', { schemaId: 'sch_b' }),
-      [AJ],
+      [SHEET_FILE_A],
     ],
     // another id with U+FFFD is still no owner: the pair rule keeps both
-    ['another id with U+FFFD | contracts B', sheetOf('x_\uFFFD'), [AJ, AC]],
+    ['another id with U+FFFD | contracts B', sheetOf('x_\uFFFD'), [SHEET_FILE_A, CONTRACTS_PATH_A]],
   ])('the id of the deleted schema holds U+FFFD: %s', async (label, schema, left) => {
     const contracts = label.endsWith('contracts B')
       ? contractsOf('sch_b')
       : contractsOf('sch_\uFFFD');
-    const files = { ...OWN_B, [AJ]: schema, [AC]: contracts };
+    const files = { ...OWN_FILE_B, [SHEET_FILE_A]: schema, [CONTRACTS_PATH_A]: contracts };
     const world = await createWorld('memory', [['sch_\uFFFD', 'schemas/a.json'], SCHEMA_B], files);
 
     await world.drop('sch_\uFFFD');
-    await world.expectOnly(pick(files, [...left, ...Object.keys(OWN_B)]));
+    await world.expectOnly(pick(files, [...left, ...Object.keys(OWN_FILE_B)]));
   });
 });
 
@@ -475,11 +538,15 @@ describe.each<Kind>(['memory', 'tauri adapter', 'disk'])(
       ['U+FFFD in the id of B itself', () => sheetOf('sch_\uFFFD'), 'sch_\uFFFD'],
     ])('%s', async (_label, make, liveId) => {
       const content = make();
-      const files = { [AJ]: content, [AC]: contractsOf('sch_a'), 'b.json': sheetOf('sch_a') };
+      const files = {
+        [SHEET_FILE_A]: content,
+        [CONTRACTS_PATH_A]: contractsOf('sch_a'),
+        'b.json': sheetOf('sch_a'),
+      };
       const world = await createWorld(kind, [SCHEMA_A, [liveId, 'schemas/b.json']], files);
 
       await world.drop();
-      await world.expectOnly(pick(files, [AJ, 'b.json']));
+      await world.expectOnly(pick(files, [SHEET_FILE_A, 'b.json']));
     });
   },
 );
@@ -505,14 +572,14 @@ describe('S-7 a file without a live owner goes with the schema', () => {
     ['sch_gone', sheetOf('sch_gone')],
   ])('%s', async (_label, content) => {
     const world = await createWorld('memory', [SCHEMA_A, SCHEMA_B], {
-      ...OWN_B,
-      [AJ]: content,
-      [AC]: contractsOf('sch_a'),
+      ...OWN_FILE_B,
+      [SHEET_FILE_A]: content,
+      [CONTRACTS_PATH_A]: contractsOf('sch_a'),
     });
 
     await world.drop();
     expect(await world.entries()).toEqual([SCHEMA_B]);
-    await world.expectOnly(OWN_B);
+    await world.expectOnly(OWN_FILE_B);
   });
 });
 
@@ -523,7 +590,7 @@ describe('S-8 a live schema is every one project.json has after the deletion', (
     return first ? [SCHEMA_B, ...rest, SCHEMA_A] : [SCHEMA_A, ...rest, SCHEMA_B];
   };
 
-  const B_FILES = [AJ, 'b.json', 'b.contracts.json'];
+  const FILES_OF_SCHEMA_B = [SHEET_FILE_A, 'b.json', 'b.contracts.json'];
 
   // `entryB`: what project.json has for B afterwards; `left`: the files that stay
   type Row = [string, Entry[], (world: World) => Promise<void>, Entry | null, string[]];
@@ -533,7 +600,7 @@ describe('S-8 a live schema is every one project.json has after the deletion', (
       [SCHEMA_A],
       (world) => world.writeEntries([SCHEMA_A, SCHEMA_B]),
       SCHEMA_B,
-      B_FILES,
+      FILES_OF_SCHEMA_B,
     ],
     // SSD-789 (FR-8): in b.json there is the id of A, so the lost entry of B is not written; the window still has B
     [
@@ -541,14 +608,14 @@ describe('S-8 a live schema is every one project.json has after the deletion', (
       [SCHEMA_A, SCHEMA_B],
       (world) => world.writeEntries([SCHEMA_A]),
       null,
-      B_FILES,
+      FILES_OF_SCHEMA_B,
     ],
     [
       'project.json is gone',
       [SCHEMA_A, SCHEMA_B],
-      (world) => world.st.inner.remove(world.manifest),
+      (world) => world.storage.inner.remove(world.manifest),
       SCHEMA_B,
-      B_FILES,
+      FILES_OF_SCHEMA_B,
     ],
     [
       // SSD-789 (FR-9): the files to remove are those of the path on disk, where each file is with its own schema
@@ -560,10 +627,10 @@ describe('S-8 a live schema is every one project.json has after the deletion', (
           [SCHEMA_B[0], SCHEMA_A[1]],
         ]),
       ['sch_b', 'schemas/a.json'],
-      [AJ, AC, 'b.contracts.json'],
+      [SHEET_FILE_A, CONTRACTS_PATH_A, 'b.contracts.json'],
     ],
-    ['200 schemas, B is the first', many(true), async () => {}, SCHEMA_B, B_FILES],
-    ['200 schemas, B is the last', many(false), async () => {}, SCHEMA_B, B_FILES],
+    ['200 schemas, B is the first', many(true), async () => {}, SCHEMA_B, FILES_OF_SCHEMA_B],
+    ['200 schemas, B is the last', many(false), async () => {}, SCHEMA_B, FILES_OF_SCHEMA_B],
   ])('%s', async (_label, inMemory, onDisk, entryB, left) => {
     const world = await createWorld('memory', inMemory, SWAPPED);
     const project = await world.inMemory();
@@ -583,19 +650,20 @@ describe('S-9 the id of a live schema keeps the file, whichever key holds it', (
   const contractsPathX = 'x.contracts.json';
 
   it.each<[string, string, object]>([
-    [AJ, AJ, { schemaId: 'sch_b' }],
-    [AJ, AJ, { id: 'sch_a', schemaId: 'sch_b' }],
-    [AJ, AJ, { id: 'sch_gone', schemaId: 'sch_b' }],
-    [AJ, AJ, { id: 'sch_b', schemaId: 'sch_a' }],
-    [AJ, AC, { id: 'sch_b' }],
-    [AJ, AC, { schemaId: 'sch_a', id: 'sch_b' }],
-    [AJ, AC, { schemaId: 'sch_gone', id: 'sch_b' }],
+    [SHEET_FILE_A, SHEET_FILE_A, { schemaId: 'sch_b' }],
+    [SHEET_FILE_A, SHEET_FILE_A, { id: 'sch_a', schemaId: 'sch_b' }],
+    [SHEET_FILE_A, SHEET_FILE_A, { id: 'sch_gone', schemaId: 'sch_b' }],
+    [SHEET_FILE_A, SHEET_FILE_A, { id: 'sch_b', schemaId: 'sch_a' }],
+    [SHEET_FILE_A, CONTRACTS_PATH_A, { id: 'sch_b' }],
+    [SHEET_FILE_A, CONTRACTS_PATH_A, { schemaId: 'sch_a', id: 'sch_b' }],
+    [SHEET_FILE_A, CONTRACTS_PATH_A, { schemaId: 'sch_gone', id: 'sch_b' }],
     [contractsPathX, contractsPathX, { schemaId: 'sch_b' }],
   ])('the entry has %s, in %s there is %j', async (schemaFile, where, keys) => {
-    const contractsFile = schemaFile === contractsPathX ? 'x.contracts.contracts.json' : AC;
+    const contractsFile =
+      schemaFile === contractsPathX ? 'x.contracts.contracts.json' : CONTRACTS_PATH_A;
     const text = JSON.stringify({ formatVersion: 1, ...keys });
     const files: Files = {
-      ...OWN_B,
+      ...OWN_FILE_B,
       [schemaFile]: where === schemaFile ? text : sheetOf('sch_a'),
       [contractsFile]: where === contractsFile ? text : contractsOf('sch_a'),
     };
@@ -606,19 +674,19 @@ describe('S-9 the id of a live schema keeps the file, whichever key holds it', (
     );
 
     await world.drop();
-    await world.expectOnly(pick(files, [where, ...Object.keys(OWN_B)]));
+    await world.expectOnly(pick(files, [where, ...Object.keys(OWN_FILE_B)]));
   });
 });
 
 describe('S-11 a path a live schema holds is neither read nor removed', () => {
-  const gone = { [AJ]: sheetOf('sch_a') };
+  const gone = { [SHEET_FILE_A]: sheetOf('sch_a') };
   const untouched = async (world: World): Promise<void> => {
-    expect(await world.st.inner.readText(world.path(AJ))).toBe(gone[AJ]);
-    expect(world.touching(AJ)).toEqual([]);
+    expect(await world.storage.inner.readText(world.path(SHEET_FILE_A))).toBe(gone[SHEET_FILE_A]);
+    expect(world.touching(SHEET_FILE_A)).toEqual([]);
   };
 
   it('project.json on disk has D with this file instead of A', async () => {
-    const world = await createWorld('memory', [SCHEMA_A, SCHEMA_B], { ...OWN_B, ...gone });
+    const world = await createWorld('memory', [SCHEMA_A, SCHEMA_B], { ...OWN_FILE_B, ...gone });
     const project = await world.inMemory();
 
     await world.writeEntries([['sch_d', 'schemas/a.json'], SCHEMA_B]);
@@ -641,7 +709,10 @@ describe('S-11 a path a live schema holds is neither read nor removed', () => {
     const files = { ...gone, 'b.json': sheetOf('sch_a') };
     const world = await createWorld('memory, an id for every file', [SCHEMA_A, SCHEMA_B], files);
 
-    (world.st.inner as MemoryWithIds).sameAs.set(world.path(AJ), world.path('b.json'));
+    (world.storage.inner as MemoryWithIds).sameAs.set(
+      world.path(SHEET_FILE_A),
+      world.path('b.json'),
+    );
     await world.drop();
     await untouched(world);
   });
@@ -649,10 +720,10 @@ describe('S-11 a path a live schema holds is neither read nor removed', () => {
   it('on a disk b.json is a hard link of a.json', async () => {
     const world = await createWorld('disk', [SCHEMA_A, SCHEMA_B], gone);
 
-    await fs.link(world.path(AJ), world.path('b.json'));
+    await fs.link(world.path(SHEET_FILE_A), world.path('b.json'));
     await world.drop();
     await untouched(world);
-    await world.expectOnly({ ...gone, 'b.json': gone[AJ]! });
+    await world.expectOnly({ ...gone, 'b.json': gone[SHEET_FILE_A]! });
   });
 });
 
@@ -661,12 +732,12 @@ describe('project.json, failures and repeats', () => {
     [
       'the write fails',
       'io',
-      async (world) => world.st.failOn('writeText', { match: world.manifest }),
+      async (world) => world.storage.failOn('writeText', { match: world.manifest }),
     ],
     [
       'not JSON',
       'manifest_unreadable',
-      (world) => world.st.inner.writeText(world.manifest, NOT_JSON),
+      (world) => world.storage.inner.writeText(world.manifest, NOT_JSON),
     ],
     [
       'formatVersion 2',
@@ -674,27 +745,27 @@ describe('project.json, failures and repeats', () => {
       async (world) => {
         const written = JSON.stringify({ ...(await world.raw()), formatVersion: 2 });
 
-        await world.st.inner.writeText(world.manifest, written);
+        await world.storage.inner.writeText(world.manifest, written);
       },
     ],
     [
       'the read fails',
       'manifest_unreadable',
-      async (world) => world.st.failOn('readText', { match: world.manifest }),
+      async (world) => world.storage.failOn('readText', { match: world.manifest }),
     ],
   ])('S-12 %s: the answer is %s, no file of the pair is touched', async (_label, code, spoil) => {
     const world = await createWorld('memory', [SCHEMA_A, SCHEMA_B], SWAPPED);
     const project = await world.inMemory();
 
     await spoil(world);
-    const before = await world.st.inner.readText(world.manifest);
+    const before = await world.storage.inner.readText(world.manifest);
 
-    expect(await deleteSchema({ adapter: world.st, project }, 'sch_a', at)).toMatchObject({
+    expect(await deleteSchema({ adapter: world.storage, project }, 'sch_a', at)).toMatchObject({
       ok: false,
       error: { code },
     });
     expect(world.calls().filter((call) => call.includes('schemas/'))).toEqual([]);
-    expect(await world.st.inner.readText(world.manifest)).toBe(before);
+    expect(await world.storage.inner.readText(world.manifest)).toBe(before);
     await world.expectOnly(SWAPPED);
   });
 
@@ -702,39 +773,43 @@ describe('project.json, failures and repeats', () => {
     const world = await createWorld('memory', [SCHEMA_A, SCHEMA_B], SWAPPED);
     const project = await world.inMemory();
 
-    world.st.failOn('writeText', { match: world.manifest });
-    expect((await deleteSchema({ adapter: world.st, project }, 'sch_a', at)).ok).toBe(false);
+    world.storage.failOn('writeText', { match: world.manifest });
+    expect((await deleteSchema({ adapter: world.storage, project }, 'sch_a', at)).ok).toBe(false);
     await world.drop('sch_a', project);
-    await world.expectOnly(pick(SWAPPED, [AJ, 'b.json', 'b.contracts.json']));
+    await world.expectOnly(pick(SWAPPED, [SHEET_FILE_A, 'b.json', 'b.contracts.json']));
   });
 
   it.each<[string, string[], string[]]>([
-    ['a.json', [AJ], [AJ]],
-    ['a.contracts.json', [AC], [AC]],
-    ['both files', [AJ, AC], [AJ, AC]],
-  ])('S-14 the removal of %s fails: the schema is deleted all the same', async (_l, now, later) => {
-    const files = { ...OWN_B, [AJ]: sheetOf('sch_a'), [AC]: contractsOf('sch_a') };
+    ['a.json', [SHEET_FILE_A], [SHEET_FILE_A]],
+    ['a.contracts.json', [CONTRACTS_PATH_A], [CONTRACTS_PATH_A]],
+    ['both files', [SHEET_FILE_A, CONTRACTS_PATH_A], [SHEET_FILE_A, CONTRACTS_PATH_A]],
+  ])('S-14 the removal of %s fails: the schema is deleted all the same', async (_, now, later) => {
+    const files = {
+      ...OWN_FILE_B,
+      [SHEET_FILE_A]: sheetOf('sch_a'),
+      [CONTRACTS_PATH_A]: contractsOf('sch_a'),
+    };
     const world = await createWorld('memory', [SCHEMA_A, SCHEMA_B], files);
 
     for (const name of now) {
-      world.st.failOn('remove', { match: world.path(name), times: Infinity });
+      world.storage.failOn('remove', { match: world.path(name), times: Infinity });
     }
 
     await world.drop();
-    await world.expectOnly(pick(files, [...now, ...Object.keys(OWN_B)]));
-    world.st.clearFailures();
+    await world.expectOnly(pick(files, [...now, ...Object.keys(OWN_FILE_B)]));
+    world.storage.clearFailures();
     const opened = await world.open();
 
     expect(opened.manifest.schemas.map((entry) => entry.id)).toEqual(['sch_b']);
-    await world.expectOnly(pick(files, [...later, ...Object.keys(OWN_B)]));
+    await world.expectOnly(pick(files, [...later, ...Object.keys(OWN_FILE_B)]));
   });
 
   it.each<[string, Files, string[]]>([
-    ['a.json with the schema of B', SWAPPED, [AJ]],
+    ['a.json with the schema of B', SWAPPED, [SHEET_FILE_A]],
     [
       'a.json that is not JSON, contracts of B',
-      { ...OWN_B, [AJ]: NOT_JSON, [AC]: contractsOf('sch_b') },
-      [AJ, AC],
+      { ...OWN_FILE_B, [SHEET_FILE_A]: NOT_JSON, [CONTRACTS_PATH_A]: contractsOf('sch_b') },
+      [SHEET_FILE_A, CONTRACTS_PATH_A],
     ],
   ])('S-15 a new schema «A» does not touch what is left: %s', async (_label, files, kept) => {
     const world = await createWorld('memory', [SCHEMA_A, SCHEMA_B], files);
@@ -742,10 +817,10 @@ describe('project.json, failures and repeats', () => {
     const left = pick(files, [...kept, 'b.json', 'b.contracts.json']);
 
     await world.expectOnly(left);
-    const made = ok(await createSchema({ adapter: world.st, project }, 'A', at));
+    const made = ok(await createSchema({ adapter: world.storage, project }, 'A', at));
 
     expect(made.project.manifest.schemas.at(-1)!.file).toBe('schemas/a-2.json');
-    const text = await world.st.inner.readText(world.path('a-2.json'));
+    const text = await world.storage.inner.readText(world.path('a-2.json'));
 
     expect(JSON.parse(text)).toMatchObject({ id: made.schema.id, name: 'A' });
     await world.expectOnly({ ...left, 'a-2.json': text });
@@ -754,7 +829,7 @@ describe('project.json, failures and repeats', () => {
   });
 
   it.each<[string, string, string]>([
-    ['sch_a', 'sch_b', AJ],
+    ['sch_a', 'sch_b', SHEET_FILE_A],
     ['sch_b', 'sch_a', 'b.json'],
   ])('S-16 %s, then %s are deleted: one whole file is left, %s', async (first, second, stays) => {
     const world = await createWorld('memory', [SCHEMA_A, SCHEMA_B], SWAPPED);
@@ -770,12 +845,12 @@ describe('project.json, failures and repeats', () => {
     const world = await createWorld('memory', [SCHEMA_A, SCHEMA_B], SWAPPED);
     const old = await world.inMemory();
     const project = await world.drop('sch_a', old);
-    const left = pick(SWAPPED, [AJ, 'b.json', 'b.contracts.json']);
+    const left = pick(SWAPPED, [SHEET_FILE_A, 'b.json', 'b.contracts.json']);
 
     await world.drop('sch_a', old);
     expect(await world.entries()).toEqual([SCHEMA_B]);
     await world.expectOnly(left);
-    expect(await deleteSchema({ adapter: world.st, project }, 'sch_a', at)).toMatchObject({
+    expect(await deleteSchema({ adapter: world.storage, project }, 'sch_a', at)).toMatchObject({
       ok: false,
       error: { code: 'schema_not_found' },
     });
@@ -785,8 +860,8 @@ describe('project.json, failures and repeats', () => {
 
   it('the last schema of a project goes with both files; nobody is live, so a file of B goes too', async () => {
     for (const files of [
-      { [AJ]: sheetOf('sch_a'), [AC]: contractsOf('sch_a') },
-      { [AJ]: sheetOf('sch_b'), [AC]: NOT_JSON },
+      { [SHEET_FILE_A]: sheetOf('sch_a'), [CONTRACTS_PATH_A]: contractsOf('sch_a') },
+      { [SHEET_FILE_A]: sheetOf('sch_b'), [CONTRACTS_PATH_A]: NOT_JSON },
     ]) {
       const world = await createWorld('memory', [SCHEMA_A], files);
 
@@ -803,8 +878,8 @@ describe('project.json, failures and repeats', () => {
     });
     const project = await world.inMemory();
     const both = [
-      deleteSchema({ adapter: world.st, project }, 'sch_a', at),
-      deleteSchema({ adapter: world.st, project }, 'sch_d', at),
+      deleteSchema({ adapter: world.storage, project }, 'sch_a', at),
+      deleteSchema({ adapter: world.storage, project }, 'sch_d', at),
     ];
 
     for (const done of await Promise.all(both)) {
@@ -812,28 +887,28 @@ describe('project.json, failures and repeats', () => {
     }
 
     expect((await world.entries()).map(([id]) => id)).toContain('sch_b');
-    await world.expectOnly(pick(SWAPPED, [AJ, 'b.json', 'b.contracts.json']));
+    await world.expectOnly(pick(SWAPPED, [SHEET_FILE_A, 'b.json', 'b.contracts.json']));
   });
 
   it('a deletion right behind a save of the same schema leaves none of its files', async () => {
     const world = await createWorld('memory', [SCHEMA_A, SCHEMA_B], {
-      ...OWN_B,
-      [AJ]: sheetOf('sch_a'),
-      [AC]: contractsOf('sch_a'),
+      ...OWN_FILE_B,
+      [SHEET_FILE_A]: sheetOf('sch_a'),
+      [CONTRACTS_PATH_A]: contractsOf('sch_a'),
     });
     const project = await world.inMemory();
-    const save = saveSchema({ adapter: world.st, project }, schemaDoc('sch_a') as never, at);
-    const drop = deleteSchema({ adapter: world.st, project }, 'sch_a', at);
+    const save = saveSchema({ adapter: world.storage, project }, schemaDoc('sch_a') as never, at);
+    const drop = deleteSchema({ adapter: world.storage, project }, 'sch_a', at);
 
     ok(await save);
     ok(await drop);
     expect(await world.entries()).toEqual([SCHEMA_B]);
-    await world.expectOnly(OWN_B);
+    await world.expectOnly(OWN_FILE_B);
   });
 });
 
 describe('S-18, S-19 the journal of one deletion', () => {
-  const PAIR = [`schemas/${AJ}`, `schemas/${AC}`];
+  const PAIR = [`schemas/${SHEET_FILE_A}`, `schemas/${CONTRACTS_PATH_A}`];
 
   it.each<[string, Content, Content, string[]]>([
     ['schema A, contracts A', sheetOf('sch_a'), contractsOf('sch_a'), PAIR],
@@ -843,13 +918,13 @@ describe('S-18, S-19 the journal of one deletion', () => {
     'S-18 project.json, both reads, then the removals: %s',
     async (_label, schema, contracts, removed) => {
       const world = await createWorld('memory', [SCHEMA_A, SCHEMA_B], {
-        ...OWN_B,
-        [AJ]: schema,
-        [AC]: contracts,
+        ...OWN_FILE_B,
+        [SHEET_FILE_A]: schema,
+        [CONTRACTS_PATH_A]: contracts,
       });
       const project = await world.inMemory();
 
-      ok(await deleteSchema({ adapter: world.st, project }, 'sch_a', at));
+      ok(await deleteSchema({ adapter: world.storage, project }, 'sch_a', at));
       const calls = world.calls();
       const written = calls.indexOf('writeText project.json');
       const reads = PAIR.map((file) =>
@@ -876,7 +951,7 @@ describe('S-18, S-19 the journal of one deletion', () => {
     [
       'the files of A in place',
       SCHEMA_B,
-      { [AJ]: sheetOf('sch_a'), [AC]: contractsOf('sch_a') },
+      { [SHEET_FILE_A]: sheetOf('sch_a'), [CONTRACTS_PATH_A]: contractsOf('sch_a') },
       [],
       1,
       1,
@@ -884,24 +959,35 @@ describe('S-18, S-19 the journal of one deletion', () => {
     [
       'schema B, contracts A',
       SCHEMA_B,
-      { [AJ]: sheetOf('sch_b'), [AC]: contractsOf('sch_a') },
+      { [SHEET_FILE_A]: sheetOf('sch_b'), [CONTRACTS_PATH_A]: contractsOf('sch_a') },
       [],
       1,
       1,
     ],
-    ['not JSON, contracts B', SCHEMA_B, { [AJ]: NOT_JSON, [AC]: contractsOf('sch_b') }, [], 1, 1],
+    [
+      'not JSON, contracts B',
+      SCHEMA_B,
+      { [SHEET_FILE_A]: NOT_JSON, [CONTRACTS_PATH_A]: contractsOf('sch_b') },
+      [],
+      1,
+      1,
+    ],
     [
       'both reads fail',
       SCHEMA_B,
-      { [AJ]: sheetOf('sch_a'), [AC]: contractsOf('sch_a') },
-      [AJ, AC],
+      { [SHEET_FILE_A]: sheetOf('sch_a'), [CONTRACTS_PATH_A]: contractsOf('sch_a') },
+      [SHEET_FILE_A, CONTRACTS_PATH_A],
       1,
       1,
     ],
     [
       'the file of B is schemas/a: the contracts path is shared',
       ['sch_b', 'schemas/a'],
-      { [AJ]: sheetOf('sch_a'), [AC]: contractsOf('sch_a'), a: sheetOf('sch_b') },
+      {
+        [SHEET_FILE_A]: sheetOf('sch_a'),
+        [CONTRACTS_PATH_A]: contractsOf('sch_a'),
+        a: sheetOf('sch_b'),
+      },
       [],
       1,
       0,
@@ -909,25 +995,33 @@ describe('S-18, S-19 the journal of one deletion', () => {
     [
       'the file of B is schemas/A.json',
       ['sch_b', 'schemas/A.json'],
-      { [AJ]: sheetOf('sch_a'), [AC]: contractsOf('sch_a'), 'A.json': sheetOf('sch_b') },
+      {
+        [SHEET_FILE_A]: sheetOf('sch_a'),
+        [CONTRACTS_PATH_A]: contractsOf('sch_a'),
+        'A.json': sheetOf('sch_b'),
+      },
       [],
       0,
       0,
     ],
   ])('S-19 %s', async (_label, entryB, own, unread, schemaReads, contractsReads) => {
-    const files = { ...(entryB === SCHEMA_B ? OWN_B : {}), 'd.json': sheetOf('sch_d'), ...own };
+    const files = {
+      ...(entryB === SCHEMA_B ? OWN_FILE_B : {}),
+      'd.json': sheetOf('sch_d'),
+      ...own,
+    };
     const world = await createWorld('memory', [SCHEMA_A, entryB, SCHEMA_D], files);
     const project = await world.inMemory();
 
     for (const name of unread) {
-      world.st.failOn('readBytes', { match: world.path(name), times: Infinity });
+      world.storage.failOn('readBytes', { match: world.path(name), times: Infinity });
     }
 
-    ok(await deleteSchema({ adapter: world.st, project }, 'sch_a', at));
+    ok(await deleteSchema({ adapter: world.storage, project }, 'sch_a', at));
     expect(world.readsOf('project.json')).toBe(1);
     // "not more than": the exact number is what these states give
-    expect(world.readsOf(`schemas/${AJ}`)).toBe(schemaReads);
-    expect(world.readsOf(`schemas/${AC}`)).toBe(contractsReads);
+    expect(world.readsOf(`schemas/${SHEET_FILE_A}`)).toBe(schemaReads);
+    expect(world.readsOf(`schemas/${CONTRACTS_PATH_A}`)).toBe(contractsReads);
     const others = world
       .calls()
       .filter((call) => /^read/.test(call) && call.includes('schemas/'))
@@ -941,18 +1035,18 @@ it('S-2 the live schema comes back from the file that was left', async () => {
   const world = await createWorld('memory', [SCHEMA_A, SCHEMA_B], SWAPPED);
 
   await world.drop();
-  await world.expectOnly(pick(SWAPPED, [AJ, 'b.json', 'b.contracts.json']));
+  await world.expectOnly(pick(SWAPPED, [SHEET_FILE_A, 'b.json', 'b.contracts.json']));
   // while its file lies under the name of A, B does not open: the control of the return below
-  expect((await loadSchema(world.st, await world.open(), 'sch_b')).ok).toBe(false);
-  await world.st.inner.remove(world.path('b.json'));
-  const left = await world.st.inner.readBytes(world.path(AJ));
+  expect((await loadSchema(world.storage, await world.open(), 'sch_b')).ok).toBe(false);
+  await world.storage.inner.remove(world.path('b.json'));
+  const left = await world.storage.inner.readBytes(world.path(SHEET_FILE_A));
 
-  await world.st.inner.remove(world.path(AJ));
+  await world.storage.inner.remove(world.path(SHEET_FILE_A));
   await world.put('b.json', left);
   const project = await world.open();
 
-  expect(ok(await loadSchema(world.st, project, 'sch_b'))).toEqual(schemaDoc('sch_b'));
-  expect(ok(await loadContracts({ adapter: world.st, project }, 'sch_b'))).toEqual({
+  expect(ok(await loadSchema(world.storage, project, 'sch_b'))).toEqual(schemaDoc('sch_b'));
+  expect(ok(await loadContracts({ adapter: world.storage, project }, 'sch_b'))).toEqual({
     kind: 'ours',
     doc: contractsDoc('sch_b'),
   });

@@ -186,10 +186,13 @@ async function setup(autosave: boolean, peer: string) {
   });
 
   project = unwrap(await saveSchema({ adapter: storage, project }, schema));
-  const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
+  const contractsPath = storage.join(
+    project.dir,
+    contractsFileOf(project.manifest.schemas[0]!.file),
+  );
 
   await storage.writeText(
-    cPath,
+    contractsPath,
     serializeContracts({
       formatVersion: 1,
       schemaId: added.schema.id,
@@ -214,7 +217,7 @@ async function setup(autosave: boolean, peer: string) {
   await vi.waitFor(() => expect(tauri.listener).not.toBeNull());
   const user = userEvent.setup();
   const namesOnDisk = async () => {
-    const file = JSON.parse(await storage.readText(cPath)) as {
+    const file = JSON.parse(await storage.readText(contractsPath)) as {
       edges: Record<string, { name: string }[]>;
     };
 
@@ -246,9 +249,9 @@ async function setup(autosave: boolean, peer: string) {
     expect(name.value).toBe(expected);
   };
 
-  const cWrites = () => writes.filter((path) => path === cPath).length;
+  const contractsWrites = () => writes.filter((path) => path === contractsPath).length;
 
-  return { user, namesOnDisk, enter, typeX, typeMore, cWrites, storage, cPath };
+  return { user, namesOnDisk, enter, typeX, typeMore, contractsWrites, storage, contractsPath };
 }
 
 function requestClose() {
@@ -301,14 +304,14 @@ describe('SSD-568: Tauri close request with a typed queue message name (real gua
 
     await rig.enter();
     await rig.typeX();
-    const before = rig.cWrites();
+    const before = rig.contractsWrites();
     const close = requestClose();
 
     await screen.findByTestId('close-guard-dialog');
     await rig.user.click(screen.getByTestId('close-guard-discard'));
     await close.settled;
     expect(tauri.destroy).toHaveBeenCalledTimes(1);
-    expect(rig.cWrites()).toBe(before);
+    expect(rig.contractsWrites()).toBe(before);
     expect(await rig.namesOnDisk()).toEqual(['OrderCreated', 'Other']);
   });
 
@@ -399,13 +402,13 @@ describe('SSD-568: Tauri close request with a typed queue message name (real gua
     const rig = await setup(false, 'Other');
 
     await rig.enter();
-    const before = rig.cWrites();
+    const before = rig.contractsWrites();
     const close = requestClose();
 
     await close.settled;
     expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
     expect(tauri.destroy).toHaveBeenCalledTimes(1);
-    expect(rig.cWrites()).toBe(before);
+    expect(rig.contractsWrites()).toBe(before);
   });
 
   it('T9 typed in contracts, left the view (field unmount commits), autosave off: the question is asked (control of the unmount path)', async () => {
@@ -476,7 +479,7 @@ describe('SSD-568 return: a second close request after the first one kept the wi
 
     await rig.enter();
     await rig.typeX();
-    rig.storage.failOn('writeText', { match: (path) => path === rig.cPath, times: 1 });
+    rig.storage.failOn('writeText', { match: (path) => path === rig.contractsPath, times: 1 });
     const first = requestClose();
 
     await screen.findByTestId('close-guard-dialog');

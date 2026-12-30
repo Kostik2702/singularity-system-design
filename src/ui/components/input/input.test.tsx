@@ -80,13 +80,13 @@ describe('Input', () => {
   it('сфокусированное клавишей поле в :focus-visible и несёт общее кольцо focusRing', async () => {
     render(<Input label="Name" />);
     await userEvent.tab();
-    const el = screen.getByLabelText('Name');
+    const element = screen.getByLabelText('Name');
 
-    expect(document.activeElement).toBe(el);
-    expect(el.matches(':focus-visible')).toBe(true);
+    expect(document.activeElement).toBe(element);
+    expect(element.matches(':focus-visible')).toBe(true);
 
     for (const token of focusRing.split(' ')) {
-      expect(el.classList.contains(token), token).toBe(true);
+      expect(element.classList.contains(token), token).toBe(true);
     }
   });
 

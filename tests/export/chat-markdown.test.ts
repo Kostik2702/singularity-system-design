@@ -50,13 +50,13 @@ describe('Экспорт Markdown: пример с чатом', () => {
 
   it('X3: узел и связь — по одной строке, число строк равно числу сущностей схемы', () => {
     const schema = chat();
-    const md = exportSchemaMarkdown(schema, labels);
+    const markdown = exportSchemaMarkdown(schema, labels);
     const realNodes = schema.nodes.filter((node) => node.type !== 'note');
 
     expect(realNodes).toHaveLength(7); // контроль входа: эталон правда содержит 7 узлов и 7 связей
     expect(schema.edges).toHaveLength(7);
-    const nodeLines = section(md, 'Узлы');
-    const edgeLines = section(md, 'Связи');
+    const nodeLines = section(markdown, 'Узлы');
+    const edgeLines = section(markdown, 'Связи');
 
     expect(nodeLines).toHaveLength(7);
     expect(edgeLines).toHaveLength(7);
@@ -83,12 +83,12 @@ describe('Экспорт Markdown: пример с чатом', () => {
   });
 
   it('X4: заметка идёт отдельным списком и не попадает ни в узлы, ни в связи', () => {
-    const md = exportSchemaMarkdown(chat(), labels);
+    const markdown = exportSchemaMarkdown(chat(), labels);
 
-    expect(section(md, 'Заметки')).toEqual(['- **Вопрос** — Нужен ли офлайн-режим.']);
-    expect(section(md, 'Узлы').join('\n')).not.toContain('Вопрос');
-    expect(section(md, 'Узлы').join('\n')).not.toContain('(note)');
-    expect(section(md, 'Связи').join('\n')).not.toContain('Вопрос');
+    expect(section(markdown, 'Заметки')).toEqual(['- **Вопрос** — Нужен ли офлайн-режим.']);
+    expect(section(markdown, 'Узлы').join('\n')).not.toContain('Вопрос');
+    expect(section(markdown, 'Узлы').join('\n')).not.toContain('(note)');
+    expect(section(markdown, 'Связи').join('\n')).not.toContain('Вопрос');
   });
 
   it('X5: двусторонняя связь (WebSocket) обозначена «↔», односторонние — только «→»', () => {
@@ -132,10 +132,10 @@ describe('Экспорт Markdown: все узлы и связи, смешанн
   });
 
   it('X6: ничего не потеряно и не задвоено: 7 узлов, 6 связей, 2 заметки', () => {
-    const md = exportSchemaMarkdown(mixed(), labels);
-    const nodeLines = section(md, 'Узлы');
-    const edgeLines = section(md, 'Связи');
-    const noteLines = section(md, 'Заметки');
+    const markdown = exportSchemaMarkdown(mixed(), labels);
+    const nodeLines = section(markdown, 'Узлы');
+    const edgeLines = section(markdown, 'Связи');
+    const noteLines = section(markdown, 'Заметки');
 
     expect(nodeLines).toHaveLength(7);
     expect(edgeLines).toHaveLength(6);
@@ -158,19 +158,19 @@ describe('Экспорт Markdown: все узлы и связи, смешанн
     const schema = mixed();
 
     schema.nodes = schema.nodes.filter((node) => node.type !== 'note');
-    const md = exportSchemaMarkdown(schema, labels);
+    const markdown = exportSchemaMarkdown(schema, labels);
 
-    expect(section(md, 'Заметки')).toEqual([]);
-    expect(md).not.toContain('Заметка');
+    expect(section(markdown, 'Заметки')).toEqual([]);
+    expect(markdown).not.toContain('Заметка');
 
     const noEdges = mixed();
 
     noEdges.edges = [];
-    const md2 = exportSchemaMarkdown(noEdges, labels);
+    const secondMarkdown = exportSchemaMarkdown(noEdges, labels);
 
-    expect(section(md2, 'Связи')).toEqual([]);
-    expect(section(md2, 'Узлы')).toHaveLength(7);
-    expect(md2).not.toMatch(/[→↔]/);
+    expect(section(secondMarkdown, 'Связи')).toEqual([]);
+    expect(section(secondMarkdown, 'Узлы')).toHaveLength(7);
+    expect(secondMarkdown).not.toMatch(/[→↔]/);
   });
 });
 
@@ -186,11 +186,11 @@ describe('Экспорт Markdown: пустая схема', () => {
   });
 
   it('X16: не падает, называет схему и не содержит ни одной строки списка', () => {
-    const md = exportSchemaMarkdown(empty(), labels);
+    const markdown = exportSchemaMarkdown(empty(), labels);
 
-    expect(md).toContain('Пустая');
-    expect(md.split('\n').filter((line) => line.startsWith('- '))).toEqual([]);
-    expect(md).not.toMatch(/[→↔]/);
+    expect(markdown).toContain('Пустая');
+    expect(markdown.split('\n').filter((line) => line.startsWith('- '))).toEqual([]);
+    expect(markdown).not.toMatch(/[→↔]/);
   });
 
   it('X16: контроль — схема с одним узлом и одной связью даёт строки (проверка видит данные)', () => {
@@ -201,8 +201,8 @@ describe('Экспорт Markdown: пустая схема', () => {
       { id: 'b', type: 'database', name: 'Б' },
     ];
     schema.edges = [{ id: 'e', type: 'data', from: { node: 'a' }, to: { node: 'b' } }];
-    const md = exportSchemaMarkdown(schema, labels);
+    const markdown = exportSchemaMarkdown(schema, labels);
 
-    expect(md.split('\n').filter((line) => line.startsWith('- '))).toHaveLength(3);
+    expect(markdown.split('\n').filter((line) => line.startsWith('- '))).toHaveLength(3);
   });
 });

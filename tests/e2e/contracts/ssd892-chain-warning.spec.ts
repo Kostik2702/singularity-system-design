@@ -1,12 +1,12 @@
 // SSD-892 (tester): S-1 and S-7 in a real browser; place of the warning in the empty chain (mockup, question 14 A).
 import { expect, test, type Page } from '@playwright/test';
 import { box, editor, saved } from '@tests/fixtures/contracts/two-files';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import { clickEdge, openWorld, setTheme, type World } from './support/world';
 
 test.use({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
 
-function msg(id: string, direction: string, description: string) {
+function messageContract(id: string, direction: string, description: string) {
   return {
     id,
     form: 'async',
@@ -28,8 +28,8 @@ const WORLD: World = {
     { id: 'e_qb', type: 'async', from: 'n_q', to: 'n_b' },
   ],
   contracts: {
-    e_oq: [msg('m1', 'forward', 'first text')],
-    e_qb: [msg('m2', 'backward', 'second text')],
+    e_oq: [messageContract('m1', 'forward', 'first text')],
+    e_qb: [messageContract('m2', 'backward', 'second text')],
   },
 };
 const WARN = '1 message matches by name but is described differently';
@@ -39,14 +39,14 @@ function openers(page: Page) {
 }
 
 function warning(page: Page) {
-  return tid(page, 'contracts-chain-conflicts');
+  return byTestId(page, 'contracts-chain-conflicts');
 }
 
 async function openChain(page: Page) {
   await clickEdge(page, 'e_oq');
   await clickEdge(page, 'e_qb', 'Shift');
-  await tid(page, 'contracts-entry').click();
-  await expect(tid(page, 'contracts-empty')).toBeVisible();
+  await byTestId(page, 'contracts-entry').click();
+  await expect(byTestId(page, 'contracts-empty')).toBeVisible();
 }
 
 for (const theme of ['light', 'dark'] as const) {
@@ -70,8 +70,8 @@ for (const theme of ['light', 'dark'] as const) {
         return {
           x: Math.round(bounds.x),
           y: Math.round(bounds.y),
-          w: Math.round(bounds.width),
-          h: Math.round(bounds.height),
+          width: Math.round(bounds.width),
+          height: Math.round(bounds.height),
         };
       };
 
@@ -90,14 +90,16 @@ for (const theme of ['light', 'dark'] as const) {
     });
 
     // Under the explanation, a sibling of the empty block, over its whole width, no horizontal overflow.
-    expect(geometry.notice.y).toBeGreaterThanOrEqual(geometry.empty.y + geometry.empty.h);
+    expect(geometry.notice.y).toBeGreaterThanOrEqual(geometry.empty.y + geometry.empty.height);
     expect(Math.abs(geometry.notice.x - geometry.empty.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(geometry.notice.w - geometry.empty.w)).toBeLessThanOrEqual(1);
+    expect(Math.abs(geometry.notice.width - geometry.empty.width)).toBeLessThanOrEqual(1);
     expect(geometry.overflow).toBe(0);
 
     for (const button of geometry.buttons) {
       expect(button.x).toBeGreaterThanOrEqual(geometry.notice.x);
-      expect(button.x + button.w).toBeLessThanOrEqual(geometry.notice.x + geometry.notice.w);
+      expect(button.x + button.width).toBeLessThanOrEqual(
+        geometry.notice.x + geometry.notice.width,
+      );
     }
 
     expect(logs).toEqual([]);
@@ -110,7 +112,7 @@ test('S-1 focus and Tab, S-7 the warning goes away once the descriptions match',
   await openWorld(page, WORLD);
   await openChain(page);
   await expect(warning(page)).toContainText(WARN);
-  await expect(tid(page, 'contracts-empty').getByRole('heading')).toBeFocused();
+  await expect(byTestId(page, 'contracts-empty').getByRole('heading')).toBeFocused();
   await expect(openers(page)).toHaveCount(2);
   await expect(warning(page).getByRole('button')).toHaveCount(2);
   await page.keyboard.press('Tab');
@@ -129,6 +131,6 @@ test('S-1 focus and Tab, S-7 the warning goes away once the descriptions match',
   await expect(warning(page)).toHaveCount(0);
   await expect(openers(page)).toHaveCount(2);
   await expect(
-    tid(page, 'contracts-empty').getByRole('button', { name: /^Contracts / }),
+    byTestId(page, 'contracts-empty').getByRole('button', { name: /^Contracts / }),
   ).toHaveCount(2);
 });

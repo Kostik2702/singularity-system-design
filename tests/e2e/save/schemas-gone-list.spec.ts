@@ -1,6 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fileText } from '@tests/e2e/contracts/support/world';
-import { alerts, createSchema, FIRST_SCHEMA, schemaItem, startPersistent, tid } from './support';
+import {
+  alerts,
+  createSchema,
+  FIRST_SCHEMA,
+  schemaItem,
+  startPersistent,
+  byTestId,
+} from './support';
 
 // SSD-835, S-19: строка пропавшей схемы уходит из списка вместе с фокусом клавиатуры, и он переходит на соседнюю.
 // Ожидания - из сценария и FR-10. Файлы убирают из карты, в которой хранилище страницы их держит (как в
@@ -87,7 +94,7 @@ async function project(page: Page, names: string[]): Promise<void> {
   await schemaItem(page, FIRST_SCHEMA).hover();
   await schemaItem(page, FIRST_SCHEMA).getByRole('button', { name: 'Delete diagram' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
-  await expect(tid(page, 'schema-item')).toHaveCount(names.length);
+  await expect(byTestId(page, 'schema-item')).toHaveCount(names.length);
   const row = schemaItem(page, OPENED);
 
   if ((await row.getAttribute('data-active')) !== 'true') {
@@ -117,7 +124,7 @@ for (const [names, pressed] of [
     await page.keyboard.press('Enter');
     await expect(alerts(page)).toHaveCount(1);
     await expect(alerts(page)).toHaveText(REASON);
-    await expect(tid(page, 'schema-item')).toHaveCount(1);
+    await expect(byTestId(page, 'schema-item')).toHaveCount(1);
     const row = schemaItem(page, OPENED).getByRole('button');
 
     await expect(row.first()).toBeFocused();
@@ -127,7 +134,7 @@ for (const [names, pressed] of [
     await page.keyboard.press('Shift+Tab');
     await expect(row.first()).toBeFocused();
     await page.keyboard.press('Shift+Tab');
-    await expect(tid(page, 'create-schema')).toBeFocused();
+    await expect(byTestId(page, 'create-schema')).toBeFocused();
     expect(errors).toEqual([]);
   });
 }
@@ -153,5 +160,5 @@ test('вопрос об удалении, вынесенный из списка
   await page.keyboard.up('Enter');
   await page.keyboard.press('Escape');
   await expect(question).toHaveCount(0);
-  await expect(tid(page, 'schema-item')).toHaveCount(2);
+  await expect(byTestId(page, 'schema-item')).toHaveCount(2);
 });

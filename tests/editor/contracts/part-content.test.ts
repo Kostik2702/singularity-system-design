@@ -6,7 +6,7 @@ import type { EditorCommand } from '@/common/types/editor/editor-command';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import type { ContractPath } from '@/common/types/model/contracts/contract-path';
-import { contractsSchema, msg, readyDoc, readyStore } from '@/editor/core/test-support';
+import { contractsSchema, messageContract, readyDoc, readyStore } from '@/editor/core/test-support';
 import { emptyContractsFile } from '@/model/contracts';
 import { readContract } from '@/model/contracts/forms';
 import { queueGroupOf } from '@/model/contracts/queue';
@@ -194,17 +194,17 @@ function variants(least: Raw, keys: Keys): Raw[] {
 /** The contract with the list at the path, built without the commands. */
 function withList(raw: Raw, path: ContractPath, list: unknown[]): Raw {
   const copy = structuredClone(raw);
-  let cur: unknown = copy;
+  let current: unknown = copy;
 
   for (const step of path.slice(0, -1)) {
     if (typeof step === 'object') {
-      cur = (cur as Raw[]).find((item) => item['id'] === step.id) as Raw;
+      current = (current as Raw[]).find((item) => item['id'] === step.id) as Raw;
     } else {
-      cur = (cur as Raw)[step as string] ??= {};
+      current = (current as Raw)[step as string] ??= {};
     }
   }
 
-  (cur as Raw)[path[path.length - 1] as string] = list;
+  (current as Raw)[path[path.length - 1] as string] = list;
 
   return copy;
 }
@@ -276,7 +276,7 @@ describe('S-3 the history, the mark of unsaved changes and the file', () => {
   ])('%s: Redo stays, nothing is unsaved, nothing is written', async (_name, part) => {
     const world = await createWorld({
       index: { e1: 1 },
-      c: ({ alpha }) => docOf(alpha, { e1: [httpOf('c1', { title: 'A' })] }),
+      contracts: ({ alpha }) => docOf(alpha, { e1: [httpOf('c1', { title: 'A' })] }),
     });
     const { store } = world.open();
 
@@ -290,13 +290,13 @@ describe('S-3 the history, the mark of unsaved changes and the file', () => {
     expect(answer(store, add(['query'], part, where))).toBe('invalid_path');
     expect(store.getState()).toBe(state);
     await world.open().persistence.save();
-    expect(world.writesOfC()).toEqual([]);
+    expect(world.contractsWriteCalls()).toEqual([]);
     expect(await world.onDisk()).toEqual(disk);
     // the control: the step is redone, and the same save writes the file then
     store.getState().redo();
     expect(contractOf(store, 'e1')['title']).toBe('B');
     await world.open().persistence.save();
-    expect(world.writesOfC()).toHaveLength(1);
+    expect(world.contractsWriteCalls()).toHaveLength(1);
   });
 });
 
@@ -361,7 +361,7 @@ describe('S-7 a key no form names outlives the writing', () => {
   ])('%s', async (list, part) => {
     const world = await createWorld({
       index: { e1: 1 },
-      c: ({ alpha }) => docOf(alpha, { e1: [httpOf('c1')] }),
+      contracts: ({ alpha }) => docOf(alpha, { e1: [httpOf('c1')] }),
     });
 
     await world.open().contracts.enter();
@@ -369,7 +369,7 @@ describe('S-7 a key no form names outlives the writing', () => {
 
     expect(answer(world.open().store, add([list], part, where))).toBe('ok');
     await world.open().persistence.save();
-    expect(world.writesOfC()).toHaveLength(1);
+    expect(world.contractsWriteCalls()).toHaveLength(1);
 
     const again = createProjectSession({
       storage: world.storage,
@@ -444,8 +444,12 @@ describe('S-11 a message of a queue', () => {
     const { store } = readyStore({
       ...emptyContractsFile('sch_1'),
       edges: {
-        out: [msg({ id: 'a', name: 'OrderCreated', direction: 'forward', extra: shared })],
-        in: [msg({ id: 'b', name: 'OrderCreated', direction: 'forward', extra: shared })],
+        out: [
+          messageContract({ id: 'a', name: 'OrderCreated', direction: 'forward', extra: shared }),
+        ],
+        in: [
+          messageContract({ id: 'b', name: 'OrderCreated', direction: 'forward', extra: shared }),
+        ],
       },
     });
     const copies = () =>

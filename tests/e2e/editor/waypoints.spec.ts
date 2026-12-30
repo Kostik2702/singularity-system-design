@@ -9,12 +9,12 @@ import {
   recordDialogs,
   startPersistent,
 } from '@tests/e2e/save/support';
-import { blank, connect, edges, nodes, openEmptySheet, place, tid } from './support';
+import { blank, connect, edges, nodes, openEmptySheet, place, byTestId } from './support';
 
 type Point = { x: number; y: number };
 
 function handles(page: Page): Locator {
-  return tid(page, 'canvas-waypoint');
+  return byTestId(page, 'canvas-waypoint');
 }
 
 function edgePath(page: Page): Locator {
@@ -25,10 +25,10 @@ function undoKey(page: Page) {
   return page.keyboard.press('ControlOrMeta+z');
 }
 
-/** Точка линии связи на экране, `frac` — доля длины пути. */
-async function onLine(page: Page, frac: number): Promise<Point> {
-  return edgePath(page).evaluate((el, fraction) => {
-    const path = el as unknown as SVGPathElement;
+/** Точка линии связи на экране, `share` — доля длины пути. */
+async function onLine(page: Page, share: number): Promise<Point> {
+  return edgePath(page).evaluate((element, fraction) => {
+    const path = element as unknown as SVGPathElement;
     const matrix = path.getScreenCTM()!;
     const point = path.getPointAtLength(path.getTotalLength() * fraction);
 
@@ -36,17 +36,17 @@ async function onLine(page: Page, frac: number): Promise<Point> {
       x: point.x * matrix.a + point.y * matrix.c + matrix.e,
       y: point.x * matrix.b + point.y * matrix.d + matrix.f,
     };
-  }, frac);
+  }, share);
 }
 
 /** Та же точка линии в координатах листа. */
-function flowAt(page: Page, frac: number): Promise<Point> {
-  return edgePath(page).evaluate((el, fraction) => {
-    const path = el as unknown as SVGPathElement;
+function flowAt(page: Page, share: number): Promise<Point> {
+  return edgePath(page).evaluate((element, fraction) => {
+    const path = element as unknown as SVGPathElement;
     const point = path.getPointAtLength(path.getTotalLength() * fraction);
 
     return { x: point.x, y: point.y };
-  }, frac);
+  }, share);
 }
 
 async function lineD(page: Page) {
@@ -79,10 +79,10 @@ function expectRightAngled(pathData: string): void {
   const tokens = pathData.match(/[MLQ]|-?\d+(?:\.\d+)?(?:e-?\d+)?/gi) ?? [];
 
   expect(tokens.length, `путь разобран: ${pathData}`).toBeGreaterThan(3);
-  let cmd = '';
-  let cur: Point | null = null;
-  const nums: number[] = [];
-  const seg = (left: Point, right: Point) => {
+  let command = '';
+  let current: Point | null = null;
+  const numbers: number[] = [];
+  const segment = (left: Point, right: Point) => {
     const ok = Math.abs(left.x - right.x) < 0.01 || Math.abs(left.y - right.y) < 0.01;
 
     expect(
@@ -92,40 +92,40 @@ function expectRightAngled(pathData: string): void {
   };
 
   const flush = () => {
-    if (cmd === 'M' && nums.length >= 2) {
-      cur = { x: nums[0]!, y: nums[1]! };
+    if (command === 'M' && numbers.length >= 2) {
+      current = { x: numbers[0]!, y: numbers[1]! };
     }
 
-    if (cmd === 'L') {
-      for (let i = 0; i + 1 < nums.length; i += 2) {
-        const next = { x: nums[i]!, y: nums[i + 1]! };
+    if (command === 'L') {
+      for (let i = 0; i + 1 < numbers.length; i += 2) {
+        const next = { x: numbers[i]!, y: numbers[i + 1]! };
 
-        seg(cur!, next);
-        cur = next;
+        segment(current!, next);
+        current = next;
       }
     }
 
-    if (cmd === 'Q') {
-      for (let i = 0; i + 3 < nums.length; i += 4) {
-        const corner = { x: nums[i]!, y: nums[i + 1]! };
-        const next = { x: nums[i + 2]!, y: nums[i + 3]! };
+    if (command === 'Q') {
+      for (let i = 0; i + 3 < numbers.length; i += 4) {
+        const corner = { x: numbers[i]!, y: numbers[i + 1]! };
+        const next = { x: numbers[i + 2]!, y: numbers[i + 3]! };
 
-        seg(cur!, corner);
-        seg(corner, next);
-        cur = next;
+        segment(current!, corner);
+        segment(corner, next);
+        current = next;
       }
     }
 
-    nums.length = 0;
+    numbers.length = 0;
   };
 
-  for (const tk of tokens) {
-    if (/^[MLQ]$/i.test(tk)) {
+  for (const styleToken of tokens) {
+    if (/^[MLQ]$/i.test(styleToken)) {
       flush();
-      cmd = tk.toUpperCase();
-      expect(tk, 'команды пути абсолютные').toBe(tk.toUpperCase());
+      command = styleToken.toUpperCase();
+      expect(styleToken, 'команды пути абсолютные').toBe(styleToken.toUpperCase());
     } else {
-      nums.push(Number(tk));
+      numbers.push(Number(styleToken));
     }
   }
 
@@ -170,10 +170,10 @@ test.describe('Ручки изломов', () => {
     await expect(handles(page).first()).toBeVisible();
     expectRightAngled(await lineD(page));
     // ручка сверху: точка её центра попадает в неё, а не в линию или лист
-    const hc = await centre(handles(page).first());
+    const handleCentre = await centre(handles(page).first());
     const hit = await page.evaluate(
       ({ x, y }) => !!document.elementFromPoint(x, y)?.closest('[data-testid=canvas-waypoint]'),
-      hc,
+      handleCentre,
     );
 
     expect(hit, 'ручка принимает указатель в своём центре').toBe(true);
@@ -221,7 +221,7 @@ test.describe('Ручки изломов', () => {
     await expectState(page, 'saved');
     const handle = handles(page).first();
     const start = await bend(handle);
-    const dBefore = await lineD(page);
+    const directionsBefore = await lineD(page);
     const point = await centre(handle);
 
     await page.mouse.move(point.x, point.y);
@@ -240,7 +240,7 @@ test.describe('Ручки изломов', () => {
     expectRightAngled(await lineD(page));
     // один шаг истории
     await undoKey(page);
-    await expect.poll(() => lineD(page)).toBe(dBefore);
+    await expect.poll(() => lineD(page)).toBe(directionsBefore);
     await expect.poll(async () => bend(handles(page).first())).toEqual(start);
     await page.keyboard.press('ControlOrMeta+Shift+z');
     await expect.poll(async () => bend(handles(page).first())).toEqual(end);
@@ -266,9 +266,9 @@ test.describe('Ручки изломов', () => {
     const keep = await bend(handles(page).nth(0));
     const gone = handles(page).nth(1);
     const goneAt = await bend(gone);
-    const gc = await centre(gone);
+    const goneCentre = await centre(gone);
 
-    await page.mouse.dblclick(gc.x, gc.y);
+    await page.mouse.dblclick(goneCentre.x, goneCentre.y);
     await expect(handles(page)).toHaveCount(1);
     const left = await bend(handles(page).first());
 
@@ -390,7 +390,7 @@ test.describe('Ручки изломов', () => {
     const from = await bend(first);
     const other = await bend(handles(page).nth(1));
     const zoom = await edgePath(page).evaluate(
-      (el) => (el as unknown as SVGPathElement).getScreenCTM()!.a,
+      (element) => (element as unknown as SVGPathElement).getScreenCTM()!.a,
     );
     const point = await centre(first);
 
@@ -415,9 +415,9 @@ test.describe('Ручки изломов', () => {
     await expect(handles(page)).toHaveCount(1);
     expect(await bend(handles(page).first())).toEqual(dragged);
     // удалить первую двойным щелчком по ручке
-    const gc = await centre(handles(page).first());
+    const goneCentre = await centre(handles(page).first());
 
-    await page.mouse.dblclick(gc.x, gc.y);
+    await page.mouse.dblclick(goneCentre.x, goneCentre.y);
     await expect(handles(page)).toHaveCount(0);
     await expect(edges(page)).toHaveCount(1);
     expect(await nodes(page).count()).toBe(2);
@@ -464,8 +464,8 @@ for (const [locale, word] of [
 
       await page.mouse.dblclick(at.x, at.y);
       await expect(handles(page)).toHaveCount(2);
-      const names = await handles(page).evaluateAll((els) =>
-        els.map((element) => element.getAttribute('aria-label') ?? ''),
+      const names = await handles(page).evaluateAll((elements) =>
+        elements.map((element) => element.getAttribute('aria-label') ?? ''),
       );
 
       expect(names[0]).toMatch(word);

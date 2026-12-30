@@ -180,26 +180,36 @@ function typedFiles(root) {
   };
 }
 
-/** What the names of the product code are held to; the tests get the same under a task of their own. */
-function productNames(root, testFiles) {
-  const ignores = [...testFiles, ...MORE_TEST_SUPPORT, '**/*.{test,spec}.*'];
+/** The types of a set of files: from the nearest project, or from the one named. */
+function typesFrom(root, parserOptions) {
+  return { parserOptions: { ...parserOptions, tsconfigRootDir: path.resolve(root) } };
+}
+
+/** What every declared name is held to, in the product code and in the tests. */
+function wholeNames(root) {
   const scripts = ['scripts/**/*.{ts,mts,js,mjs}', 'eslint-rules/**/*.{ts,js}'];
+  const letters = { 'local/letter-meaning': 'error' };
 
   return [
     {
-      files: ['src/**/*.{ts,tsx}', ...scripts],
-      ignores,
+      files: ['src/**/*.{ts,tsx}', 'tests/**/*.{ts,tsx}', ...scripts],
       rules: { 'local/whole-words': 'error' },
     },
-    // the types of `src/**` come from the block of typed files above
-    { files: ['src/**/*.{ts,tsx}'], ignores, rules: { 'local/letter-meaning': 'error' } },
+    // the types of the other files of `src/**` come from the block of typed files above
+    { files: ['src/**/*.{ts,tsx}'], rules: letters },
     {
-      files: scripts,
-      ignores,
-      languageOptions: {
-        parserOptions: { project: './tsconfig.node.json', tsconfigRootDir: path.resolve(root) },
-      },
-      rules: { 'local/letter-meaning': 'error' },
+      files: ['src/**/*.test.{ts,tsx}'],
+      languageOptions: typesFrom(root, { projectService: true }),
+    },
+    {
+      files: [...scripts, 'tests/**/*.ts'],
+      languageOptions: typesFrom(root, { project: './tsconfig.node.json' }),
+      rules: letters,
+    },
+    {
+      files: ['tests/**/*.tsx'],
+      languageOptions: typesFrom(root, { project: './tsconfig.tests-dom.json' }),
+      rules: letters,
     },
   ];
 }
@@ -209,7 +219,7 @@ export function styleConfig({ root, testFiles }) {
   return [
     EVERY_FILE,
     typedFiles(root),
-    ...productNames(root, testFiles),
+    ...wholeNames(root),
     { files: ['**/*.{tsx,jsx}'], rules: { 'local/one-component': 'error' } },
     {
       files: ['**/*.{test,spec}.*'],

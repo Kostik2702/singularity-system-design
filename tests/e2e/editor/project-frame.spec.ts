@@ -8,7 +8,7 @@ import {
   openSheet,
   row,
   settingsDialog,
-  tid,
+  byTestId,
 } from '@tests/e2e/projects/support';
 
 // UX-07 (SSD-347), проверка SSD-376: каркас экрана проекта. Ожидания — из критериев 1–7 спеки
@@ -33,8 +33,8 @@ async function setDelay(page: Page, ms: number): Promise<void> {
 
 /** Шапка → список проектов (кнопкой проекта в шапке; в пустом проекте имя «К проектам» у двух кнопок). */
 async function toList(page: Page): Promise<void> {
-  await tid(page, 'btn-back').click();
-  await expect(tid(page, 'create-project')).toBeVisible();
+  await byTestId(page, 'btn-back').click();
+  await expect(byTestId(page, 'create-project')).toBeVisible();
 }
 
 /** Считает появления [role=tooltip] за `ms` миллисекунд (наблюдатель DOM, не одна выборка). */
@@ -43,13 +43,13 @@ async function tooltipsDuring(page: Page, ms: number): Promise<number> {
     (wait) =>
       new Promise<number>((resolve) => {
         let seen = document.querySelectorAll('[role=tooltip]').length;
-        const obs = new MutationObserver(() => {
+        const observer = new MutationObserver(() => {
           seen = Math.max(seen, document.querySelectorAll('[role=tooltip]').length);
         });
 
-        obs.observe(document.body, { childList: true, subtree: true });
+        observer.observe(document.body, { childList: true, subtree: true });
         setTimeout(() => {
-          obs.disconnect();
+          observer.disconnect();
           resolve(Math.max(seen, document.querySelectorAll('[role=tooltip]').length));
         }, wait);
       }),
@@ -91,13 +91,13 @@ test.describe('UX-07 каркас экрана проекта', () => {
     await createProject(page, 'Frame-NoButtons');
 
     for (const id of SCHEMA_BUTTONS) {
-      await expect(tid(page, id)).toHaveCount(0);
+      await expect(byTestId(page, id)).toHaveCount(0);
     }
 
     await openSheet(page); // контроль поиска: тот же запрос находит кнопки, когда схема открыта
 
     for (const id of SCHEMA_BUTTONS) {
-      await expect(tid(page, id)).toHaveCount(1);
+      await expect(byTestId(page, id)).toHaveCount(1);
     }
   });
 
@@ -107,15 +107,15 @@ test.describe('UX-07 каркас экрана проекта', () => {
     await gotoProjects(page);
     await createProject(page, 'Frame-Delete');
     await openSheet(page);
-    await expect(tid(page, 'btn-save')).toHaveCount(1);
-    await tid(page, 'schema-item').hover();
-    await tid(page, 'schema-item').getByRole('button', { name: 'Delete diagram' }).click();
+    await expect(byTestId(page, 'btn-save')).toHaveCount(1);
+    await byTestId(page, 'schema-item').hover();
+    await byTestId(page, 'schema-item').getByRole('button', { name: 'Delete diagram' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
-    await expect(tid(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
+    await expect(byTestId(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
     await expect(header(page)).toBeVisible();
     await expect(header(page).getByTestId('btn-back')).toContainText('Frame-Delete');
     await expect(header(page).getByTestId('btn-settings')).toBeVisible();
-    await expect(tid(page, 'btn-save')).toHaveCount(0);
+    await expect(byTestId(page, 'btn-save')).toHaveCount(0);
   });
 
   test('PF3 (кр. 3): setDelay(1500) — «Opening the project…», шапка с «К проектам» и «Настройки»', async ({
@@ -132,7 +132,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
     await expect(header(page).getByRole('button', { name: BACK })).toBeVisible();
     await expect(header(page).getByTestId('btn-settings')).toBeVisible();
     // негатив: текст загрузки уходит, когда проект прочитан
-    await expect(tid(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty', {
+    await expect(byTestId(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty', {
       timeout: 15_000,
     });
     await expect(page.getByText('Opening the project…')).toHaveCount(0);
@@ -147,14 +147,14 @@ test.describe('UX-07 каркас экрана проекта', () => {
     await expect(header(page).locator('svg[data-icon=chevron-down]')).toHaveCount(0);
     // контроль поиска по data-icon: в шапке находится значок настроек
     await expect(header(page).locator('svg[data-icon=settings]')).toHaveCount(1);
-    await expect(tid(page, 'btn-back').locator('svg[data-icon=arrow-left]')).toHaveCount(1);
-    await expect(tid(page, 'btn-back').locator('svg[data-icon=arrow-left]')).toBeVisible();
+    await expect(byTestId(page, 'btn-back').locator('svg[data-icon=arrow-left]')).toHaveCount(1);
+    await expect(byTestId(page, 'btn-back').locator('svg[data-icon=arrow-left]')).toBeVisible();
     const back = page.getByRole('button', { name: BACK });
 
     await expect(back).toHaveCount(1);
     await expect(back).toHaveAttribute('data-testid', 'btn-back');
     await back.click();
-    await expect(tid(page, 'create-project')).toBeVisible();
+    await expect(byTestId(page, 'create-project')).toBeVisible();
   });
 
   for (const withSchema of [false, true]) {
@@ -172,7 +172,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
       await row(page, 'Frame-Focus').focus();
       await page.keyboard.press('Enter');
       await expect(header(page)).toBeVisible();
-      await expect(tid(page, 'create-project')).toHaveCount(0);
+      await expect(byTestId(page, 'create-project')).toHaveCount(0);
       await expect
         .poll(() =>
           page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? 'BODY'),
@@ -273,7 +273,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
       if (close === 'Escape') {
         await page.keyboard.press('Escape');
       } else {
-        await tid(page, 'settings-done').focus();
+        await byTestId(page, 'settings-done').focus();
         await page.keyboard.press('Enter');
       }
 
@@ -282,7 +282,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
         .poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-testid')))
         .toBe('btn-settings');
       expect(await tooltipsDuring(page, 1000)).toBe(0);
-      await tid(page, 'btn-settings').hover();
+      await byTestId(page, 'btn-settings').hover();
       await expect(page.getByRole('tooltip')).toHaveText('Settings');
     });
   }
@@ -309,7 +309,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
       .toBe('btn-back');
     await pastGrace(page);
     await page.keyboard.press('Enter');
-    await expect(tid(page, 'create-project')).toBeVisible();
+    await expect(byTestId(page, 'create-project')).toBeVisible();
   });
 
   test('PF8b (окно 400 мс, −): клик по btn-back сразу после открытия уводит на список', async ({
@@ -317,8 +317,8 @@ test.describe('UX-07 каркас экрана проекта', () => {
   }) => {
     await gotoProjects(page);
     await createProject(page, 'Frame-Click');
-    await tid(page, 'btn-back').click();
-    await expect(tid(page, 'create-project')).toBeVisible();
+    await byTestId(page, 'btn-back').click();
+    await expect(byTestId(page, 'create-project')).toBeVisible();
   });
 
   test('PF8c (окно 400 мс, −): Space по btn-back позже окна уводит на список', async ({ page }) => {
@@ -329,6 +329,6 @@ test.describe('UX-07 каркас экрана проекта', () => {
       .toBe('btn-back');
     await pastGrace(page);
     await page.keyboard.press('Space');
-    await expect(tid(page, 'create-project')).toBeVisible();
+    await expect(byTestId(page, 'create-project')).toBeVisible();
   });
 });

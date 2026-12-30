@@ -10,7 +10,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
-  document.body.querySelectorAll('[data-test-overlay]').forEach((el) => el.remove());
+  document.body.querySelectorAll('[data-test-overlay]').forEach((element) => element.remove());
   document.body.removeAttribute('inert');
 });
 

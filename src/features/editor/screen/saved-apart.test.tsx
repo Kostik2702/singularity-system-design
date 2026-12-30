@@ -61,7 +61,7 @@ async function createStage(autosave = false) {
   return {
     storage,
     user,
-    X: sheetPathX,
+    schemaPathX: sheetPathX,
     MANIFEST,
     manifest,
     file,
@@ -101,7 +101,7 @@ describe('the lost open schema without edits (FR-12, FR-20)', () => {
     await stage.drop();
     await stage.learn();
     await stage.user.click(await saveButton());
-    await waitFor(async () => expect(await stage.storage.exists(stage.X)).toBe(true));
+    await waitFor(async () => expect(await stage.storage.exists(stage.schemaPathX)).toBe(true));
     await waitFor(() => expect(screen.queryByText(REMOVED)).toBeNull());
     await quiet();
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -116,10 +116,10 @@ describe('the lost open schema without edits (FR-12, FR-20)', () => {
     const other = stage.file.replace('"X"', '"Returned"');
 
     await stage.storage.writeText(stage.MANIFEST, stage.manifest);
-    await stage.storage.writeText(stage.X, other);
+    await stage.storage.writeText(stage.schemaPathX, other);
     await stage.user.click(button);
     await waitFor(() => expect(screen.queryByText(REMOVED)).toBeNull());
-    expect(await stage.storage.readText(stage.X)).toBe(other);
+    expect(await stage.storage.readText(stage.schemaPathX)).toBe(other);
     expect(await stage.storage.readText(stage.MANIFEST)).toBe(stage.manifest);
   });
 
@@ -148,7 +148,7 @@ describe('the window "saved separately" (FR-11, FR-16 to FR-18)', () => {
     await stage.user.click(keep);
     await quiet();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(await stage.storage.exists(stage.X)).toBe(true);
+    expect(await stage.storage.exists(stage.schemaPathX)).toBe(true);
   });
 
   it('waits while the focus is in a text field', async () => {
@@ -157,7 +157,7 @@ describe('the window "saved separately" (FR-11, FR-16 to FR-18)', () => {
     await stage.drop();
     await stage.user.click(screen.getByText('edit sheet'));
     await stage.user.click(screen.getByRole('button', { name: 'New diagram' }));
-    await waitFor(async () => expect(await stage.storage.exists(stage.X)).toBe(true), {
+    await waitFor(async () => expect(await stage.storage.exists(stage.schemaPathX)).toBe(true), {
       timeout: 3000,
     });
     await quiet();
@@ -175,7 +175,7 @@ describe('the window "saved separately" (FR-11, FR-16 to FR-18)', () => {
       await screen.findByRole('button', { name: 'Delete diagram' }, { timeout: 2000 }),
     );
     await stage.user.click(await screen.findByRole('button', { name: 'Delete' }));
-    await waitFor(async () => expect(await stage.storage.exists(stage.X)).toBe(false));
+    await waitFor(async () => expect(await stage.storage.exists(stage.schemaPathX)).toBe(false));
     // the open one is gone and its neighbour opened: the focus is on that row, as after a delete from the list
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Z' })),

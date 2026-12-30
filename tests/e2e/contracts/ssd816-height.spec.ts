@@ -2,7 +2,7 @@
 // меркой (support/ssd816.ts, fitOf), а не с копией, на которой её держит код.
 import { expect, test, type Page } from '@playwright/test';
 import { box, editor } from '@tests/fixtures/contracts/two-files';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import { setTheme } from './support/world';
 import { bodyOf, descriptionAt, expectFits, fieldRow, fitOf, openEdit } from './support/ssd816';
 
@@ -23,13 +23,15 @@ function noFieldSizing(page: Page) {
 function columns(page: Page) {
   return editor(page)
     .locator('[data-block="body"] th')
-    .evaluateAll((ths) => ths.map((th) => Math.round(th.getBoundingClientRect().width * 10) / 10));
+    .evaluateAll((headCells) =>
+      headCells.map((headCell) => Math.round(headCell.getBoundingClientRect().width * 10) / 10),
+    );
 }
 
 function regionOverflow(page: Page) {
   return editor(page)
     .locator('[data-block="body"] [role=region]')
-    .evaluate((el) => el.scrollWidth - el.clientWidth);
+    .evaluate((element) => element.scrollWidth - element.clientWidth);
 }
 
 for (const [name, text, tall] of [
@@ -60,19 +62,21 @@ for (const [name, text, tall] of [
 
     if (name === 'три строки') {
       // на две строки текста больше: высота строки из вычисленного стиля поля
-      const line = await field.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+      const line = await field.evaluate((element) =>
+        parseFloat(getComputedStyle(element).lineHeight),
+      );
 
       expect(fit.height - 32).toBeCloseTo(2 * line, 0);
     }
 
     if (name === 'одна строка') {
-      const tops = await fieldRow(page, 0).evaluate((tr) =>
-        Array.from(tr.querySelectorAll('input,textarea'), (el) => {
-          const [rect, style] = [el.getBoundingClientRect(), getComputedStyle(el)];
+      const tops = await fieldRow(page, 0).evaluate((row) =>
+        Array.from(row.querySelectorAll('input,textarea'), (element) => {
+          const [rect, style] = [element.getBoundingClientRect(), getComputedStyle(element)];
           const line = parseFloat(style.lineHeight);
 
           // первая строка: у однострочного поля текст по центру, у многострочного - от верхнего отступа
-          return el.tagName === 'INPUT'
+          return element.tagName === 'INPUT'
             ? rect.top + rect.height / 2
             : rect.top + parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop) + line / 2;
         }),
@@ -105,18 +109,18 @@ for (const width of [800, 700, 640]) {
     await page.setViewportSize({ width, height: 800 });
     const block = editor(page).locator('[data-block="body"]');
     const field = descriptionAt(page, 0);
-    const own = await field.evaluate((el) => el.getBoundingClientRect().width);
-    const column = await field.evaluate((el) => el.closest('td')!.cellIndex);
+    const own = await field.evaluate((element) => element.getBoundingClientRect().width);
+    const column = await field.evaluate((element) => element.closest('td')!.cellIndex);
     const now = await columns(page);
     // каждая ячейка описания получает копию поля имени своей строки (подпись и ввод), шрифт - обычный, как у описания
-    const single = await block.locator('tbody tr').evaluateAll((trs) =>
-      trs
-        .map((tr) => {
-          const copy = tr.querySelector('input')!.parentElement!.cloneNode(true) as HTMLElement;
+    const single = await block.locator('tbody tr').evaluateAll((rows) =>
+      rows
+        .map((row) => {
+          const copy = row.querySelector('input')!.parentElement!.cloneNode(true) as HTMLElement;
           const input = copy.querySelector('input')!;
 
           input.classList.remove('font-mono');
-          tr.querySelector('textarea')!.closest('td')!.replaceChildren(copy);
+          row.querySelector('textarea')!.closest('td')!.replaceChildren(copy);
 
           return input;
         })
@@ -129,8 +133,8 @@ for (const width of [800, 700, 640]) {
     // собственная ширина однострочного поля на этой машине: копия вне таблицы, где её ничто не растягивает
     const natural = await block
       .locator(`tbody tr:first-child td:nth-child(${column + 1}) input`)
-      .evaluate((el) => {
-        const loose = el.cloneNode() as HTMLInputElement;
+      .evaluate((element) => {
+        const loose = element.cloneNode() as HTMLInputElement;
 
         loose.style.width = 'auto';
         document.body.append(loose);
@@ -212,13 +216,13 @@ test.describe('S-5 текст сменился не набором', () => {
     const tall = (await expectFits(field, 'три строки')).height;
 
     while ((await field.inputValue()) !== 'one') {
-      await tid(page, 'btn-undo').click();
+      await byTestId(page, 'btn-undo').click();
     }
 
     expect((await expectFits(field, 'после отмены')).height).toBe(32);
 
-    while (await tid(page, 'btn-redo').isEnabled()) {
-      await tid(page, 'btn-redo').click();
+    while (await byTestId(page, 'btn-redo').isEnabled()) {
+      await byTestId(page, 'btn-redo').click();
     }
 
     await expect(field).toHaveValue('one\ntwo\nthree');
@@ -264,8 +268,8 @@ test('S-6 набор в последнем из 50 полей не дёргае�
   await expect
     .poll(
       async () => {
-        const moved = await editor(page).evaluate((el) => {
-          let element = el.parentElement!;
+        const moved = await editor(page).evaluate((fieldElement) => {
+          let element = fieldElement.parentElement!;
 
           while (!/auto|scroll/.test(getComputedStyle(element).overflowY)) {
             element = element.parentElement!;
@@ -286,10 +290,10 @@ test('S-6 набор в последнем из 50 полей не дёргае�
     )
     .toBeGreaterThan(5);
   const place = () =>
-    field.evaluate((el) => {
-      const at = [Math.round(el.getBoundingClientRect().top)];
+    field.evaluate((fieldElement) => {
+      const at = [Math.round(fieldElement.getBoundingClientRect().top)];
 
-      for (let element = el.parentElement; element; element = element.parentElement) {
+      for (let element = fieldElement.parentElement; element; element = element.parentElement) {
         if (element.scrollHeight > element.clientHeight) {
           at.push(Math.round(element.scrollTop));
         }
@@ -419,13 +423,13 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Back to list' }).click();
     await page.getByRole('button', { name: 'Back to schema' }).click();
     await setTheme(page, theme);
-    await tid(page, 'contracts-entry').click();
-    await tid(page, 'contract-row').first().locator('[data-row-key]').click();
+    await byTestId(page, 'contracts-entry').click();
+    await byTestId(page, 'contract-row').first().locator('[data-row-key]').click();
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
     const field = descriptionAt(page, 0);
     const name = box(fieldRow(page, 0), 'Field');
-    const look = (el: typeof field) =>
-      el.evaluate((node) => {
+    const look = (element: typeof field) =>
+      element.evaluate((node) => {
         const style = getComputedStyle(node);
 
         return {
@@ -458,10 +462,10 @@ for (const theme of ['light', 'dark'] as const) {
     expect(focusName.outline).not.toBe(calm.outline);
     await shot('focus');
     // рамка фокуса (2px и отступ 1px) не обрезана ни одним предком
-    const cut = await field.evaluate((el) => {
-      const rect = el.getBoundingClientRect();
+    const cut = await field.evaluate((fieldElement) => {
+      const rect = fieldElement.getBoundingClientRect();
 
-      for (let element = el.parentElement; element; element = element.parentElement) {
+      for (let element = fieldElement.parentElement; element; element = element.parentElement) {
         const style = getComputedStyle(element);
 
         if (style.overflowX === 'visible' && !/paint|strict|content/.test(style.contain)) {
@@ -484,8 +488,8 @@ for (const theme of ['light', 'dark'] as const) {
 
     expect(cut).toBeNull();
 
-    for (const el of [field, name]) {
-      await el.evaluate((node) => {
+    for (const element of [field, name]) {
+      await element.evaluate((node) => {
         (node as HTMLInputElement).disabled = true;
       });
     }

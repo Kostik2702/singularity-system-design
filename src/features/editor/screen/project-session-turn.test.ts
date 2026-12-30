@@ -409,79 +409,79 @@ describe('the question that came up in the middle of the queue (G-24, G-25)', ()
     expect(state(stage.session).leaveQuestion).not.toBeNull();
     expect(state(stage.session).isBusy).toBe(true);
 
-    return { s: stage, list, renamed };
+    return { stage, list, renamed };
   }
 
   it.each(['discard', 'save'] as const)(
     '"%s" waits for the name and is carried out',
     async (answer) => {
-      const { s, list, renamed } = await asked();
+      const { stage, list, renamed } = await asked();
 
-      s.storage.clearFailures();
-      s.session.answerLeave(answer);
-      expect(openId(s.session)).toBe(s.main);
+      stage.storage.clearFailures();
+      stage.session.answerLeave(answer);
+      expect(openId(stage.session)).toBe(stage.main);
       list.release();
       await settle();
       await expect(renamed).resolves.toEqual({ ok: true });
-      expect(openId(s.session)).toBe(s.alpha);
+      expect(openId(stage.session)).toBe(stage.alpha);
     },
   );
 
   it('"cancel" drops both ways out', async () => {
-    const { s, list } = await asked((stage) => stage.session.select(stage.gamma));
+    const { stage: scene, list } = await asked((stage) => stage.session.select(stage.gamma));
 
-    s.session.answerLeave('cancel');
+    scene.session.answerLeave('cancel');
     list.release();
     await settle();
-    expect(openId(s.session)).toBe(s.main);
-    expect(unsaved(s.session)).toBe(true);
-    expect(names(s.session)).toContain('Beta2');
+    expect(openId(scene.session)).toBe(scene.main);
+    expect(unsaved(scene.session)).toBe(true);
+    expect(names(scene.session)).toContain('Beta2');
   });
 
   it('the answer goes to the latest choice, not through the first one', async () => {
-    const { s, list } = await asked((stage) => stage.session.select(stage.gamma));
+    const { stage: scene, list } = await asked((stage) => stage.session.select(stage.gamma));
 
     list.release();
     await settle();
-    s.session.answerLeave('discard');
+    scene.session.answerLeave('discard');
     await settle();
-    expect(openId(s.session)).toBe(s.gamma);
-    expect(s.reads('alpha')).toBe(0);
+    expect(openId(scene.session)).toBe(scene.gamma);
+    expect(scene.reads('alpha')).toBe(0);
   });
 
   it('the answer goes out of the project when that was the latest', async () => {
-    const { s, list } = await asked((stage) => stage.session.leave());
+    const { stage: scene, list } = await asked((stage) => stage.session.leave());
 
-    s.session.answerLeave('discard');
+    scene.session.answerLeave('discard');
     list.release();
     await settle();
-    expect(s.onLeave).toHaveBeenCalledTimes(1);
-    expect(s.reads('alpha')).toBe(0);
+    expect(scene.onLeave).toHaveBeenCalledTimes(1);
+    expect(scene.reads('alpha')).toBe(0);
   });
 
   it('a name that failed: nothing is given up and nobody leaves', async () => {
-    const { s, list, renamed } = await asked();
+    const { stage, list, renamed } = await asked();
 
-    s.session.answerLeave('discard');
+    stage.session.answerLeave('discard');
     list.fail(new Error('full'));
     await settle();
     await expect(renamed).resolves.toMatchObject({ ok: false });
-    expect(openId(s.session)).toBe(s.main);
-    expect(unsaved(s.session)).toBe(true);
-    expect(state(s.session).notice?.kind).toBe('rename');
+    expect(openId(stage.session)).toBe(stage.main);
+    expect(unsaved(stage.session)).toBe(true);
+    expect(state(stage.session).notice?.kind).toBe('rename');
   });
 
   it('a name that failed: "save" still saves, the failure stays said', async () => {
-    const { s, list } = await asked();
+    const { stage, list } = await asked();
 
     list.fail(new Error('full'));
     await settle();
-    s.storage.clearFailures();
-    s.session.answerLeave('save');
+    stage.storage.clearFailures();
+    stage.session.answerLeave('save');
     await settle();
-    expect(openId(s.session)).toBe(s.main);
-    expect(unsaved(s.session)).toBe(false);
-    expect(state(s.session).notice?.kind).toBe('rename');
+    expect(openId(stage.session)).toBe(stage.main);
+    expect(unsaved(stage.session)).toBe(false);
+    expect(state(stage.session).notice?.kind).toBe('rename');
   });
 
   it('a creation is still created, and the way out follows it', async () => {

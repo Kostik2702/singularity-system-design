@@ -14,7 +14,7 @@ import {
   ok,
   toJsonText,
 } from '@tests/storage/stale-project/support';
-import { XC, createStage } from './stage';
+import { CONTRACTS_PATH_X, createStage } from './stage';
 import type { Stage } from './stage';
 
 const SHEETS = ['no sheet', 'the same sheet', 'another sheet', 'a damaged sheet'] as const;
@@ -73,15 +73,15 @@ function turn() {
 
 async function quiet(stage: Stage) {
   for (let calm = 0; calm < 8;) {
-    const { length } = stage.st.log;
+    const { length } = stage.storage.log;
 
     await turn();
-    calm = stage.st.log.length === length && stage.status() !== 'saving' ? calm + 1 : 0;
+    calm = stage.storage.log.length === length && stage.status() !== 'saving' ? calm + 1 : 0;
   }
 }
 
 function limit(stage: Stage) {
-  const { log } = stage.st;
+  const { log } = stage.storage;
   const from = log.length;
   const push = log.push.bind(log);
 
@@ -99,25 +99,28 @@ function limit(stage: Stage) {
 /** Plays the row; the answers say what is wrong by the rule, none when nothing is. */
 async function play(row: Row): Promise<string[]> {
   const stage = await createStage({ autosave: false });
-  const { w } = stage;
+  const { world } = stage;
 
   if (row.loaded) {
     await stage.open().contracts.enter();
   }
 
-  const own = { sheet: await w.get(SCHEMA_X.file), contracts: await w.get(XC) };
-  const entry = (await w.entries()).find((listedEntry) => listedEntry.id === SCHEMA_X.id)!;
+  const own = {
+    sheet: await world.get(SCHEMA_X.file),
+    contracts: await world.get(CONTRACTS_PATH_X),
+  };
+  const entry = (await world.entries()).find((listedEntry) => listedEntry.id === SCHEMA_X.id)!;
   const lay = async (file: string, content: string | null) => {
     if (content !== null) {
-      await w.put(file, content);
-    } else if (await w.has(file)) {
-      await w.remove(file);
+      await world.put(file, content);
+    } else if (await world.has(file)) {
+      await world.remove(file);
     }
   };
 
   await stage.dropEntry();
   await lay(SCHEMA_X.file, null);
-  await lay(XC, null);
+  await lay(CONTRACTS_PATH_X, null);
   expect((await stage.session.rename(SCHEMA_Z.id, 'zed')).ok).toBe(true);
   expect(isLostBarShown(stage.session.getSnapshot(), false)).toBe(true);
   const used = limit(stage);
@@ -132,11 +135,15 @@ async function play(row: Row): Promise<string[]> {
   };
 
   if (row.refused !== 'nothing') {
-    const file = { 'the sheet': '/x.json', 'the contracts': XC, 'the record': 'project.json' };
+    const file = {
+      'the sheet': '/x.json',
+      'the contracts': CONTRACTS_PATH_X,
+      'the record': 'project.json',
+    };
 
-    stage.st.break('writeText', file[row.refused]);
+    stage.storage.break('writeText', file[row.refused]);
     await press();
-    stage.st.mend();
+    stage.storage.mend();
     expect(stage.status()).toBe('error');
   }
 
@@ -151,7 +158,7 @@ async function play(row: Row): Promise<string[]> {
     }[row.sheet],
   );
   await lay(
-    XC,
+    CONTRACTS_PATH_X,
     {
       'no contracts': null,
       'the same contracts': own.contracts,
@@ -168,11 +175,11 @@ async function play(row: Row): Promise<string[]> {
   await stage.dropEntry();
 
   if (row.record === 'entry') {
-    await w.edit((all) => [entry, ...all]);
+    await world.edit((all) => [entry, ...all]);
   }
 
   if (row.record === 'no project.json') {
-    await w.remove('project.json');
+    await world.remove('project.json');
   }
 
   if (row.edit === 'the sheet, undone') {
@@ -187,14 +194,14 @@ async function play(row: Row): Promise<string[]> {
     stage.editor().undo();
   }
 
-  const before = await w.snap();
+  const before = await world.snap();
 
   await press();
   const calls = used();
 
   await new Promise((done) => setTimeout(done, 5));
   await quiet(stage);
-  const after = await w.snap();
+  const after = await world.snap();
 
   const wrong: string[] = [];
   const same = (name: string, what: string) => {
@@ -216,8 +223,8 @@ async function play(row: Row): Promise<string[]> {
   }
 
   const lies = parsed(before[SCHEMA_X.file])?.id === SCHEMA_X.id;
-  const there0 = before[XC] !== undefined;
-  const alien = parsedContracts(before[XC]) !== SCHEMA_X.id;
+  const there0 = before[CONTRACTS_PATH_X] !== undefined;
+  const alien = parsedContracts(before[CONTRACTS_PATH_X]) !== SCHEMA_X.id;
   // a name is free only while nothing of another lies under it; an entry, or no project.json at all, holds the name
   const taken = row.sheet === 'a damaged sheet' || (there0 && alien);
   const file = !lies && row.record === 'no entry' && taken ? 'schemas/x-2.json' : SCHEMA_X.file;
@@ -236,9 +243,11 @@ async function play(row: Row): Promise<string[]> {
     same(SCHEMA_X.file, 'the sheet that lay');
     const equal = row.contracts === 'the same contracts' && copies.length === 0;
     const kept =
-      after[XC] === before[XC] || equal || copies.some((content) => after[content] === before[XC]);
+      after[CONTRACTS_PATH_X] === before[CONTRACTS_PATH_X] ||
+      equal ||
+      copies.some((content) => after[content] === before[CONTRACTS_PATH_X]);
 
-    if (row.loaded ? !kept : after[XC] !== before[XC]) {
+    if (row.loaded ? !kept : after[CONTRACTS_PATH_X] !== before[CONTRACTS_PATH_X]) {
       wrong.push('the contracts that lay are lost');
     }
 
@@ -255,7 +264,7 @@ async function play(row: Row): Promise<string[]> {
     same(SCHEMA_X.file, 'the sheet that lay');
 
     if (there) {
-      same(XC, 'the contracts that lay');
+      same(CONTRACTS_PATH_X, 'the contracts that lay');
     }
 
     if (copies.length > 0) {
@@ -277,11 +286,11 @@ async function play(row: Row): Promise<string[]> {
     refusal = row.loaded && there && (newer || row.contracts === 'contracts of Z');
 
     if (!row.loaded || refusal || row.contracts === 'the same contracts') {
-      same(XC, 'the contracts beside');
+      same(CONTRACTS_PATH_X, 'the contracts beside');
     }
 
     if (file !== SCHEMA_X.file) {
-      same(XC, 'the contracts beside the damaged file');
+      same(CONTRACTS_PATH_X, 'the contracts beside the damaged file');
     }
 
     const replaced = row.loaded && there && !refusal && row.contracts !== 'the same contracts';
@@ -332,19 +341,19 @@ async function play(row: Row): Promise<string[]> {
     return [...wrong, 'no project.json'];
   }
 
-  const ids = (await w.entries()).map((listedEntry) => listedEntry.id).sort();
+  const ids = (await world.entries()).map((listedEntry) => listedEntry.id).sort();
 
   if (ids.join() !== [SCHEMA_X.id, SCHEMA_Z.id].sort().join()) {
     wrong.push(`the entries are ${ids.join()}`);
   }
 
-  if ((await w.fileOf(SCHEMA_X.id)) !== file) {
-    wrong.push(`X is at ${await w.fileOf(SCHEMA_X.id)}`);
+  if ((await world.fileOf(SCHEMA_X.id)) !== file) {
+    wrong.push(`X is at ${await world.fileOf(SCHEMA_X.id)}`);
   }
 
   // opened again, the project shows what lies there
-  const again = await w.open();
-  const shown = await loadSchema(again.st, again.project, SCHEMA_X.id);
+  const again = await world.open();
+  const shown = await loadSchema(again.storage, again.project, SCHEMA_X.id);
 
   if (!shown.ok) {
     wrong.push(`X does not open: ${shown.error.code}`);
@@ -354,8 +363,8 @@ async function play(row: Row): Promise<string[]> {
 
   if (row.loaded && !there) {
     if (
-      ok(await loadContracts({ adapter: again.st, project: again.project }, SCHEMA_X.id)).kind !==
-      'ours'
+      ok(await loadContracts({ adapter: again.storage, project: again.project }, SCHEMA_X.id))
+        .kind !== 'ours'
     ) {
       wrong.push('the contracts do not open');
     }

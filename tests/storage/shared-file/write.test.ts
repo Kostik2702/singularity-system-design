@@ -31,7 +31,7 @@ import {
 import type { Kind } from './support';
 
 afterEach(cleanup);
-const ZC = 'schemas/z.contracts.json';
+const CONTRACTS_PATH_Z = 'schemas/z.contracts.json';
 
 type Answer = { ok: boolean; error?: { code: string } };
 type Act = (one: Window) => Promise<Answer>;
@@ -100,7 +100,7 @@ describe.each(KINDS)('%s', (kind: Kind) => {
       'manifest_unreadable',
       [],
     ],
-  ])('S-7 the shared file %s: %s%s', async (_l, spoil, _a, act, code, changes) => {
+  ])('S-7 the shared file %s: %s%s', async (_label, spoil, _action, act, code, changes) => {
     const world = await broken({ kind });
 
     await putContracts(world, SCHEMA_Z);
@@ -140,13 +140,13 @@ describe.each(KINDS)('%s', (kind: Kind) => {
       ['schemas/x.contracts.20261225T100000Z.bak.json', PLACE],
     ],
     ['create N', (one) => one.create('N'), [SCHEMA_Z.id, SCHEMA_Y.id, 'N'], ['schemas/n.json']],
-    ['delete Z', (one) => one.drop(SCHEMA_Z.id), [SCHEMA_Y.id], [ZC, SCHEMA_Z.file]],
+    ['delete Z', (one) => one.drop(SCHEMA_Z.id), [SCHEMA_Y.id], [CONTRACTS_PATH_Z, SCHEMA_Z.file]],
     ['delete Y', (one) => one.drop(SCHEMA_Y.id), [SCHEMA_Z.id], [PLACE, SHARED]],
   ];
 
   it.each(TOUCHES)(
     'S-11 the first write is %s: project.json is put right',
-    async (_l, act, left, files) => {
+    async (_, act, left, files) => {
       const world = await broken({ kind });
 
       await putContracts(world, SCHEMA_Y);
@@ -166,7 +166,7 @@ describe.each(KINDS)('%s', (kind: Kind) => {
   it.each<[string, Pick<Seed, 'id'>, string[]]>([
     ['is of Y', SCHEMA_Y, [SCHEMA_Z.id]],
     ['is of X by now', SCHEMA_X, [SCHEMA_X.id, SCHEMA_Z.id]],
-  ])('S-17 Y is deleted, the shared file %s', async (_l, inside, left) => {
+  ])('S-17 Y is deleted, the shared file %s', async (_, inside, left) => {
     const world = await broken({ kind });
     const one = await world.open();
 
@@ -197,7 +197,7 @@ describe.each(KINDS)('%s', (kind: Kind) => {
     ],
     ['X starts over', async (one) => ok(await one.startOver(SCHEMA_X.id)), 'copy'],
     ['X is deleted', async (one) => ok(await one.drop(SCHEMA_X.id)), 'place'],
-  ])('S-18 the contracts of Y stay when %s', async (_l, act, where) => {
+  ])('S-18 the contracts of Y stay when %s', async (_, act, where) => {
     const world = await broken({ kind, inside: SCHEMA_X });
 
     await putBytes(world, PLACE, OF_Y);
@@ -229,27 +229,27 @@ describe('S-8 a save puts the lost shared file back', () => {
       [SCHEMA_Z.id, SCHEMA_Y.id],
     ],
     ['X, opened before the damage, the file is gone', SCHEMA_X, null, [SCHEMA_X.id, SCHEMA_Z.id]],
-  ])('%s', async (_l, one, inside, left) => {
+  ])('%s', async (_, one, inside, left) => {
     let chosen;
 
     if (one === SCHEMA_X) {
       chosen = await openedBefore(SCHEMA_X, SCHEMA_Y).then((result) => ({
-        w: result.w,
+        world: result.world,
         window: result.one,
       }));
     } else {
-      chosen = await broken().then(async (made) => ({ w: made, window: await made.open() }));
+      chosen = await broken().then(async (made) => ({ world: made, window: await made.open() }));
     }
 
-    const { w, window } = chosen;
+    const { world, window } = chosen;
 
-    await put(w, inside);
+    await put(world, inside);
     ok(await window.save(one.id, 'edit'));
-    expect(JSON.parse(await w.get(SHARED))).toMatchObject({ id: one.id });
-    expect(await w.markIn(one.id)).toBe('edit');
-    expect(await ids(w)).toEqual(left);
-    expect(await w.names()).toEqual(['x.json', 'z.json']);
-    await calm(w);
+    expect(JSON.parse(await world.get(SHARED))).toMatchObject({ id: one.id });
+    expect(await world.markIn(one.id)).toBe('edit');
+    expect(await ids(world)).toEqual(left);
+    expect(await world.names()).toEqual(['x.json', 'z.json']);
+    await calm(world);
   });
 });
 
@@ -274,7 +274,7 @@ it.each(KINDS)(
 
     expect(idsIn(again)).toEqual([SCHEMA_Z.id, SCHEMA_Y.id]);
     expect(await world.snap()).toEqual(before);
-    const writes = [...one.st.log, ...again.st.log].filter((call) =>
+    const writes = [...one.storage.log, ...again.storage.log].filter((call) =>
       /^(write|mkdir)/.test(call.op),
     );
 
@@ -284,7 +284,7 @@ it.each(KINDS)(
 
 describe('S-12 unknown fields and long numbers', () => {
   // twenty digits each: a number of JavaScript cannot hold one of them
-  const num = (index: number): string => `1234567890123456789${index}`;
+  const bigNumberText = (index: number): string => `1234567890123456789${index}`;
   const entry = (one: Seed, index: number, at?: string): string =>
     [
       '    {',
@@ -292,12 +292,12 @@ describe('S-12 unknown fields and long numbers', () => {
       `      "file": "${one.file}",`,
       `      "name": "${one.name}",`,
       ...(at === undefined ? [] : [`      "updatedAt": "${at}",`]),
-      `      "x-n": ${num(index)},`,
-      `      "x-deep": { "list": [${num(index)}, 1.5, "ж"] }`,
+      `      "x-n": ${bigNumberText(index)},`,
+      `      "x-deep": { "list": [${bigNumberText(index)}, 1.5, "ж"] }`,
       '    }',
     ].join('\n');
   const manifest = (entries: string[], at: string): string =>
-    `{\n  "formatVersion": 1,\n  "id": "prj_1",\n  "name": "Shop",\n  "createdAt": "2026-01-01T00:00:00.000Z",\n  "updatedAt": "${at}",\n  "x-n": ${num(0)},\n  "schemas": [\n${entries.join(',\n')}\n  ]\n}\n`;
+    `{\n  "formatVersion": 1,\n  "id": "prj_1",\n  "name": "Shop",\n  "createdAt": "2026-01-01T00:00:00.000Z",\n  "updatedAt": "${at}",\n  "x-n": ${bigNumberText(0)},\n  "schemas": [\n${entries.join(',\n')}\n  ]\n}\n`;
   /** What the text says, every number as it is written: `#1234...`. The order of the keys is not promised. */
   const exact = (value: string): { schemas: unknown[] } =>
     (
@@ -314,7 +314,7 @@ describe('S-12 unknown fields and long numbers', () => {
     ['the contracts of Y are written', (one) => one.contracts(SCHEMA_Y.id, '/n'), 3],
   ])(
     '%s: all but the entry of X and the dates is as it was, digit by digit',
-    async (_l, act, own) => {
+    async (_, act, own) => {
       const world = await broken();
       const all = [entry(SCHEMA_X, 1, WAS), entry(SCHEMA_Z, 2, WAS), entry(SCHEMA_Y, 3, WAS)];
 
@@ -329,9 +329,11 @@ describe('S-12 unknown fields and long numbers', () => {
       const written = await world.get('project.json');
 
       expect(exact(written)).toEqual(exact(manifest(left, T9)));
-      expect(written).not.toContain(num(1));
+      expect(written).not.toContain(bigNumberText(1));
       // the control: the comparison tells the last digit
-      expect(exact(written)).not.toEqual(exact(manifest(left, T9).replaceAll(num(3), num(4))));
+      expect(exact(written)).not.toEqual(
+        exact(manifest(left, T9).replaceAll(bigNumberText(3), bigNumberText(4))),
+      );
     },
   );
 });
@@ -341,10 +343,10 @@ it('S-13 project.json is not written: nothing is put right, the next opening lea
   const one = await world.open();
   const before = await world.snap();
 
-  one.st.break('writeText', 'project.json');
+  one.storage.break('writeText', 'project.json');
   expect(await one.rename(SCHEMA_Z.id, 'New')).toMatchObject({ ok: false, error: { code: 'io' } });
   expect(await world.snap()).toEqual(before);
-  one.st.mend();
+  one.storage.mend();
   const again = await world.open();
 
   expect(idsIn(again)).toEqual([SCHEMA_Z.id, SCHEMA_Y.id]);

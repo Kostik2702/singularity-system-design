@@ -4,7 +4,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   SCHEMA_X,
-  XC,
+  CONTRACTS_PATH_X,
   alerts,
   apart,
   comes,
@@ -49,8 +49,8 @@ function escape({ user }: Room) {
 }
 
 /** Clicks without a pointer, so that one hindrance does not end another. */
-function click(el: HTMLElement) {
-  return fireEvent.click(el);
+function click(element: HTMLElement) {
+  return fireEvent.click(element);
 }
 
 const HINDRANCES: Record<string, Hindrance> = {
@@ -90,11 +90,11 @@ const HINDRANCES: Record<string, Hindrance> = {
 };
 
 async function back(room: Room) {
-  await takeOut(room.w, SCHEMA_X);
+  await takeOut(room.world, SCHEMA_X);
   const x = move();
 
   return async () => {
-    await placed(room.w, SCHEMA_X.file, x);
+    await placed(room.world, SCHEMA_X.file, x);
     await is('saved');
   };
 }
@@ -238,12 +238,12 @@ describe('a switch, a creation and a deletion under way', () => {
   it('the read of Y is held', async () => {
     const room = await enter();
 
-    await takeOut(room.w, SCHEMA_X);
+    await takeOut(room.world, SCHEMA_X);
     const gate = hold(room.tap, 'readText', 'y.json');
     const x = move();
 
     await room.user.click(opener('Оплата'));
-    await placed(room.w, SCHEMA_X.file, x);
+    await placed(room.world, SCHEMA_X.file, x);
     await waitFor(() => expect(gate.reached()).toBe(true));
     await settle();
     expect(room.seen.windows).toEqual([]);
@@ -272,13 +272,13 @@ describe('a switch, a creation and a deletion under way', () => {
 it('a hindrance that begins while the disk is asked about the contracts is waited for as well', async () => {
   const room = await enter();
 
-  await takeOut(room.w, SCHEMA_X);
+  await takeOut(room.world, SCHEMA_X);
   const x = move();
 
   down();
-  await placed(room.w, SCHEMA_X.file, x);
+  await placed(room.world, SCHEMA_X.file, x);
   await is('saved');
-  const gate = hold(room.tap, 'exists', XC);
+  const gate = hold(room.tap, 'exists', CONTRACTS_PATH_X);
 
   up();
   await waitFor(() => expect(gate.reached()).toBe(true), { timeout: 3000 });

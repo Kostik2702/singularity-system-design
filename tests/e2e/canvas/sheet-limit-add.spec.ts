@@ -1,9 +1,9 @@
 /// <reference lib="dom" />
 // SSD-198, S-8 и S-9: новый узел и новый излом, когда на виду часть листа за границей (±8000, место ±7992).
 import { expect, test, type Page } from '@playwright/test';
-import { canvasOf, nodes, tid } from '@tests/e2e/editor/support';
+import { canvasOf, nodes, byTestId } from '@tests/e2e/editor/support';
 import {
-  bendEls,
+  bendElements,
   bendsAt,
   expectBends,
   openSheet,
@@ -12,7 +12,7 @@ import {
   save,
   toScreen,
   undoOnly,
-  type Pt,
+  type Point,
 } from './sheet-limit-support';
 
 test.use({ locale: 'en-US' });
@@ -27,7 +27,7 @@ test.describe('S-8 новый узел, когда лист прокручен �
     [{ x: 12000, y: 12000 }, 'перетаскивание'],
     [{ x: -14000, y: 0 }, 'щелчок'],
     [{ x: 7600, y: 0 }, 'перетаскивание к правому краю'],
-  ] as [Pt, string][]) {
+  ] as [Point, string][]) {
     test(`вид от ${view.x}, ${view.y}: ${how}`, async ({ page }) => {
       await openSheet(page, { nodes: [{ id: 'A', x: 0, y: 0 }] });
       await panTo(page, view, { x: 0, y: 0 });
@@ -47,7 +47,7 @@ test.describe('S-8 новый узел, когда лист прокручен �
 
       const added = await page
         .locator('.react-flow__node:not([data-id="A"])')
-        .evaluateAll((els) => els.map((el) => el.getAttribute('data-id')!));
+        .evaluateAll((elements) => elements.map((element) => element.getAttribute('data-id')!));
       const saved = await save(page);
       const places = added.map((id) => saved.nodes[id]!);
 
@@ -81,7 +81,7 @@ test.describe('S-8 новый узел у границы: не в чужой т�
   for (const [name, view] of [
     ['вид целиком за границей', { x: 12000, y: 12000 }],
     ['угол листа на виду', { x: -8250, y: -8200 }],
-  ] as [string, Pt][]) {
+  ] as [string, Point][]) {
     test(`Enter 40 раз подряд, ${name}: двух в одной точке нет`, async ({ page }) => {
       await openSheet(page, { nodes: [{ id: 'A', x: 0, y: 7000 }] });
       await panTo(page, view, { x: 0, y: 0 });
@@ -104,7 +104,7 @@ test.describe('S-8 новый узел у границы: не в чужой т�
     }) => {
       await openSheet(page, { nodes: [{ id: 'A', x: 0, y: 0 }] });
       const canvasBox = (await canvasOf(page).boundingBox())!;
-      const box = (await tid(page, 'title-block').boundingBox())!;
+      const box = (await byTestId(page, 'title-block').boundingBox())!;
       const left = side === 'левая';
 
       // граница проходит так, что узел, прижатый к ней после выбора места, лёг бы под штамп
@@ -150,7 +150,7 @@ test.describe('S-9 новый излом на линии за границей',
       { x: 7992, y: 300 },
     ],
     [{ x: 0, y: 0 }, { x: 600, y: 0 }, { x: 390, y: 32 }, null],
-  ] as [Pt, Pt, Pt, Pt | null][]) {
+  ] as [Point, Point, Point, Point | null][]) {
     test(`узлы на ${firstPoint.x}, ${firstPoint.y} и ${secondPoint.x}, ${secondPoint.y}`, async ({
       page,
     }) => {
@@ -163,12 +163,12 @@ test.describe('S-9 новый излом на линии за границей',
       });
       await panTo(page, firstPoint, { x: 60, y: 60 });
       await pickEdge(page, 'e1');
-      await expect(bendEls(page)).toHaveCount(0);
+      await expect(bendElements(page)).toHaveCount(0);
       const before = await line(page);
       const spot = await toScreen(page, at);
 
       await page.mouse.dblclick(spot.x, spot.y);
-      await expect(bendEls(page)).toHaveCount(1);
+      await expect(bendElements(page)).toHaveCount(1);
 
       if (bend !== null) {
         await expectBends(page, [bend]);
@@ -188,9 +188,9 @@ test.describe('S-9 новый излом на линии за границей',
       expect(saved.nodes.A).toEqual(firstPoint);
       expect(saved.nodes.B).toEqual(secondPoint);
       await undoOnly(page);
-      await expect(bendEls(page)).toHaveCount(0);
+      await expect(bendElements(page)).toHaveCount(0);
       expect(await line(page), 'линия прежняя').toBe(before);
-      await expect(tid(page, 'btn-redo')).toBeEnabled();
+      await expect(byTestId(page, 'btn-redo')).toBeEnabled();
     });
   }
 });

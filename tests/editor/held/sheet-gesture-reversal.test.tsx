@@ -65,28 +65,28 @@ describe('a reversal started during the wait', () => {
     expect([rig.taken(to), rig.session.getSnapshot().isUnlocked]).toEqual([false, true]);
     const read = await rig.wait();
 
-    return { t: rig, read, taken: () => rig.taken(to) };
+    return { rig, read, taken: () => rig.taken(to) };
   };
 
   /** The read ends before the button is let go or after it; until both are over nobody leaves. */
   const finish = async (
-    { t, read, taken }: Awaited<ReturnType<typeof begun>>,
+    { rig, read, taken }: Awaited<ReturnType<typeof begun>>,
     readEnds: (typeof ENDS)[number],
     between?: () => void,
   ) => {
     if (readEnds === 'before') {
-      await t.release(read);
+      await rig.release(read);
     } else {
       await mouse.up(between);
     }
 
     await turns();
-    expect([taken(), t.openId()]).toEqual([false, t.ids.alpha]);
+    expect([taken(), rig.openId()]).toEqual([false, rig.ids.alpha]);
 
     if (readEnds === 'before') {
       await mouse.up(between);
     } else {
-      await t.release(read);
+      await rig.release(read);
     }
 
     await turns();
@@ -101,48 +101,48 @@ describe('a reversal started during the wait', () => {
 
     await finish(gesture, ends);
     expect(gesture.taken()).toBe(true);
-    expect(await gesture.t.pair()).toEqual(REVERSED);
-    expect([gesture.t.questions, gesture.t.notices]).toEqual([[], []]);
-    rest(gesture.t);
+    expect(await gesture.rig.pair()).toEqual(REVERSED);
+    expect([gesture.rig.questions, gesture.rig.notices]).toEqual([[], []]);
+    rest(gesture.rig);
   });
   it.each(both(WAYS))('done, autosave off: %s, the read ends %s the release', async (to, ends) => {
     const gesture = await begun({ to, autosave: false });
 
     await finish(gesture, ends);
     expect(gesture.taken()).toBe(false);
-    expect(gesture.t.questions).toEqual([{ name: 'Alpha', error: null }]);
-    expect(await gesture.t.files()).toEqual(gesture.t.initial);
-    await gesture.t.answer('save');
+    expect(gesture.rig.questions).toEqual([{ name: 'Alpha', error: null }]);
+    expect(await gesture.rig.files()).toEqual(gesture.rig.initial);
+    await gesture.rig.answer('save');
     expect(gesture.taken()).toBe(true);
-    expect(await gesture.t.pair()).toEqual(REVERSED);
-    rest(gesture.t);
+    expect(await gesture.rig.pair()).toEqual(REVERSED);
+    rest(gesture.rig);
   });
   it.each(ENDS)('with a change of the sheet, the read ends %s the release', async (ends) => {
     const gesture = await begun();
 
-    await finish(gesture, ends, () => gesture.t.rename('moved'));
+    await finish(gesture, ends, () => gesture.rig.rename('moved'));
     expect(gesture.taken()).toBe(true);
-    expect(await gesture.t.pair()).toEqual(REVERSED);
-    expect((await gesture.t.schemaOnDisk()).nodes[0]!.name).toBe('moved');
-    expect(gesture.t.questions).toEqual([]);
+    expect(await gesture.rig.pair()).toEqual(REVERSED);
+    expect((await gesture.rig.schemaOnDisk()).nodes[0]!.name).toBe('moved');
+    expect(gesture.rig.questions).toEqual([]);
   });
   it.each(ENDS)(
     'with a change and a write of it, autosave off, the read ends %s the release',
     async (ends) => {
       const gesture = await begun({ autosave: false });
 
-      gesture.t.rename('by a key');
-      const write = holdWrite(gesture.t, gesture.t.paths.schema);
+      gesture.rig.rename('by a key');
+      const write = holdWrite(gesture.rig, gesture.rig.paths.schema);
 
-      gesture.t.box.commands.save();
+      gesture.rig.box.commands.save();
       await turns();
       await finish(gesture, ends);
-      expect([gesture.taken(), gesture.t.questions]).toEqual([false, []]);
+      expect([gesture.taken(), gesture.rig.questions]).toEqual([false, []]);
       write.release();
       await turns();
-      expect([gesture.taken(), gesture.t.questions]).toEqual([true, []]);
-      expect(await gesture.t.pair()).toEqual(REVERSED);
-      expect((await gesture.t.schemaOnDisk()).nodes[0]!.name).toBe('by a key');
+      expect([gesture.taken(), gesture.rig.questions]).toEqual([true, []]);
+      expect(await gesture.rig.pair()).toEqual(REVERSED);
+      expect((await gesture.rig.schemaOnDisk()).nodes[0]!.name).toBe('by a key');
     },
   );
   it.each(both([true, false]))(
@@ -151,55 +151,55 @@ describe('a reversal started during the wait', () => {
       const gesture = await begun({ autosave, refused: true });
 
       await finish(gesture, ends);
-      expect([gesture.taken(), gesture.t.openId()]).toEqual([false, gesture.t.ids.alpha]);
-      expect(gesture.t.notice()).not.toBeNull();
-      expect(gesture.t.notices).toHaveLength(1);
-      expect(gesture.t.questions).toEqual([]);
-      expect(await gesture.t.files()).toEqual(gesture.t.initial);
-      rest(gesture.t);
+      expect([gesture.taken(), gesture.rig.openId()]).toEqual([false, gesture.rig.ids.alpha]);
+      expect(gesture.rig.notice()).not.toBeNull();
+      expect(gesture.rig.notices).toHaveLength(1);
+      expect(gesture.rig.questions).toEqual([]);
+      expect(await gesture.rig.files()).toEqual(gesture.rig.initial);
+      rest(gesture.rig);
       // the refusal has been told: the next choice goes
-      await gesture.t.go('open Beta');
+      await gesture.rig.go('open Beta');
       expect(gesture.taken()).toBe(true);
     },
   );
   it('refused, and the way out is chosen again before the release: it goes', async () => {
     const gesture = await begun({ refused: true });
 
-    await gesture.t.release(gesture.read);
-    expect(gesture.t.notice()).not.toBeNull();
-    await gesture.t.go('open Beta');
+    await gesture.rig.release(gesture.read);
+    expect(gesture.rig.notice()).not.toBeNull();
+    await gesture.rig.go('open Beta');
     await mouse.up();
     await turns();
     expect(gesture.taken()).toBe(true);
-    rest(gesture.t);
+    rest(gesture.rig);
   });
   it.each(ENDS)('"Save" about earlier changes, the read ends %s the release', async (ends) => {
     const gesture = await begun({ earlier: 'save' });
 
     await finish(gesture, ends);
     expect(gesture.taken()).toBe(true);
-    expect(await gesture.t.pair()).toEqual(REVERSED);
-    expect((await gesture.t.schemaOnDisk()).nodes[0]!.name).toBe('earlier');
-    expect(gesture.t.questions).toHaveLength(1);
-    rest(gesture.t);
+    expect(await gesture.rig.pair()).toEqual(REVERSED);
+    expect((await gesture.rig.schemaOnDisk()).nodes[0]!.name).toBe('earlier');
+    expect(gesture.rig.questions).toHaveLength(1);
+    rest(gesture.rig);
   });
   it.each(ENDS)('"Save", refused %s the release: X stays with everything', async (ends) => {
     const gesture = await begun({ earlier: 'save', refused: true });
 
     await finish(gesture, ends);
-    expect([gesture.taken(), gesture.t.openId(), gesture.t.nameOfA()]).toEqual([
+    expect([gesture.taken(), gesture.rig.openId(), gesture.rig.nameOfSchemaA()]).toEqual([
       false,
-      gesture.t.ids.alpha,
+      gesture.rig.ids.alpha,
       'earlier',
     ]);
-    expect(gesture.t.notice()).not.toBeNull();
-    rest(gesture.t);
+    expect(gesture.rig.notice()).not.toBeNull();
+    rest(gesture.rig);
     // nothing is given up: the next way out asks about the changes
-    await gesture.t.go('open Beta');
-    expect(gesture.t.questions).toHaveLength(2);
-    await gesture.t.answer('save');
+    await gesture.rig.go('open Beta');
+    expect(gesture.rig.questions).toHaveLength(2);
+    await gesture.rig.answer('save');
     expect(gesture.taken()).toBe(true);
-    expect((await gesture.t.schemaOnDisk()).nodes[0]!.name).toBe('earlier');
+    expect((await gesture.rig.schemaOnDisk()).nodes[0]!.name).toBe('earlier');
   });
   // "Do not save" gives up all that was done to X, an unfinished reversal too: it is not waited for (G-6)
   it.each(both([false, true]))(
@@ -208,43 +208,43 @@ describe('a reversal started during the wait', () => {
       const gesture = await begun({ earlier: 'discard', refused });
 
       if (ends === 'before') {
-        await gesture.t.release(gesture.read);
+        await gesture.rig.release(gesture.read);
       }
 
       // a refusal is told over X, and goes with it
-      expect([gesture.taken(), gesture.t.notice() !== null]).toEqual([
+      expect([gesture.taken(), gesture.rig.notice() !== null]).toEqual([
         false,
         refused && ends === 'before',
       ]);
       await mouse.up();
       await turns();
       expect(gesture.taken()).toBe(true);
-      rest(gesture.t);
+      rest(gesture.rig);
 
       if (ends === 'after') {
-        await gesture.t.release(gesture.read);
+        await gesture.rig.release(gesture.read);
       }
 
       await turns();
-      expect([gesture.taken(), gesture.t.question(), gesture.t.questions.length]).toEqual([
+      expect([gesture.taken(), gesture.rig.question(), gesture.rig.questions.length]).toEqual([
         true,
         null,
         1,
       ]);
-      expect(await gesture.t.files()).toEqual(gesture.t.initial);
-      expect(gesture.t.notice()).toBeNull();
-      rest(gesture.t);
+      expect(await gesture.rig.files()).toEqual(gesture.rig.initial);
+      expect(gesture.rig.notice()).toBeNull();
+      rest(gesture.rig);
     },
   );
   it.each(ENDS)('the window is closed too, the read ends %s the release', async (ends) => {
     const gesture = await begun();
-    const closing = gesture.t.closeWindow();
+    const closing = gesture.rig.closeWindow();
 
     await turns();
     expect(closing.state).toBe('deciding');
 
     if (ends === 'before') {
-      await gesture.t.release(gesture.read);
+      await gesture.rig.release(gesture.read);
     } else {
       await mouse.up();
     }
@@ -255,23 +255,23 @@ describe('a reversal started during the wait', () => {
     if (ends === 'before') {
       await mouse.up();
     } else {
-      await gesture.t.release(gesture.read);
+      await gesture.rig.release(gesture.read);
     }
 
     await turns();
     expect(closing.state).toBe('closed');
-    expect(await gesture.t.pair()).toEqual(REVERSED);
+    expect(await gesture.rig.pair()).toEqual(REVERSED);
   });
   it('let go and pressed again at once: the reversal is waited for after the second press', async () => {
     const gesture = await begun();
 
     void mouse.up();
     await mouse.down('pane');
-    await gesture.t.release(gesture.read);
+    await gesture.rig.release(gesture.read);
     expect(gesture.taken()).toBe(false);
     await mouse.up();
     await turns();
     expect(gesture.taken()).toBe(true);
-    expect(await gesture.t.pair()).toEqual(REVERSED);
+    expect(await gesture.rig.pair()).toEqual(REVERSED);
   });
 });

@@ -16,9 +16,9 @@ function settle() {
 async function createStage() {
   const storage = new ScriptedStorage(new MemoryStorage());
   const empty = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }));
-  const x = unwrap(await createSchema({ adapter: storage, project: empty }, 'X'));
-  const created = unwrap(await createSchema({ adapter: storage, project: x.project }, 'Z'));
-  const id = x.schema.id;
+  const createdX = unwrap(await createSchema({ adapter: storage, project: empty }, 'X'));
+  const created = unwrap(await createSchema({ adapter: storage, project: createdX.project }, 'Z'));
+  const id = createdX.schema.id;
   const schema = contractsSchema();
   const project = unwrap(
     await saveSchema(
@@ -35,9 +35,12 @@ async function createStage() {
   const dir = project.dir;
   const MANIFEST = `${dir}/project.json`;
   const sheetPathX = `${dir}/schemas/x.json`;
-  const XC = `${dir}/schemas/x.contracts.json`;
+  const CONTRACTS_PATH_X = `${dir}/schemas/x.contracts.json`;
 
-  await storage.writeText(XC, serializeContracts({ ...contractsDoc(), schemaId: id }));
+  await storage.writeText(
+    CONTRACTS_PATH_X,
+    serializeContracts({ ...contractsDoc(), schemaId: id }),
+  );
 
   const session = createProjectSession({
     storage,
@@ -77,8 +80,8 @@ async function createStage() {
     session,
     id,
     zId: created.schema.id,
-    X: sheetPathX,
-    XC,
+    schemaPathX: sheetPathX,
+    CONTRACTS_PATH_X,
     read,
     has,
     entries,
@@ -86,7 +89,7 @@ async function createStage() {
     open,
     listed: async () => (await entries()).some((entry) => entry.id === id),
     title: async () =>
-      (JSON.parse(await read(XC)) as ReturnType<typeof contractsDoc>).edges.web![0]!,
+      (JSON.parse(await read(CONTRACTS_PATH_X)) as ReturnType<typeof contractsDoc>).edges.web![0]!,
     retitle: () =>
       open()
         .store.getState()
@@ -114,13 +117,13 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
     const stage = await createStage();
 
     await stage.drop();
-    await stage.storage.inner.remove(stage.X);
-    await stage.storage.inner.remove(stage.XC);
+    await stage.storage.inner.remove(stage.schemaPathX);
+    await stage.storage.inner.remove(stage.CONTRACTS_PATH_X);
     stage.retitle();
     await stage.save();
     expect(stage.open().persistence.status).toBe('saved');
     expect(await stage.listed()).toBe(true);
-    expect(await stage.has(stage.X)).toBe(true);
+    expect(await stage.has(stage.schemaPathX)).toBe(true);
     expect(await stage.title()).toMatchObject({ title: 'Edited' });
   });
 
@@ -128,15 +131,15 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
     const stage = await createStage();
 
     await stage.drop();
-    await stage.storage.inner.remove(stage.X);
+    await stage.storage.inner.remove(stage.schemaPathX);
     const from = stage.storage.log.length;
 
     stage.retitle();
     await stage.save();
     expect(stage.open().persistence.status).toBe('saved');
     expect(await stage.listed()).toBe(true);
-    expect(await stage.has(stage.X)).toBe(true);
-    expect(stage.calls('writeText', stage.XC, from)).toBe(1);
+    expect(await stage.has(stage.schemaPathX)).toBe(true);
+    expect(stage.calls('writeText', stage.CONTRACTS_PATH_X, from)).toBe(1);
     expect(await stage.copies()).toEqual([]);
   });
 
@@ -144,12 +147,12 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
     const stage = await createStage();
 
     await stage.drop();
-    await stage.storage.inner.remove(stage.XC);
+    await stage.storage.inner.remove(stage.CONTRACTS_PATH_X);
     stage.rename();
     await stage.save();
     expect(stage.open().persistence.status).toBe('saved');
     expect(await stage.listed()).toBe(true);
-    expect(await stage.has(stage.XC)).toBe(true);
+    expect(await stage.has(stage.CONTRACTS_PATH_X)).toBe(true);
   });
 
   it('a file beside it that someone changed is copied; an equal one is not written (G-28)', async () => {
@@ -161,7 +164,7 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
       if (changed) {
         const doc = { ...contractsDoc(), schemaId: stage.id, edges: {} };
 
-        await stage.storage.inner.writeText(stage.XC, serializeContracts(doc));
+        await stage.storage.inner.writeText(stage.CONTRACTS_PATH_X, serializeContracts(doc));
       }
 
       const from = stage.storage.log.length;
@@ -170,7 +173,7 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
       await stage.save();
       expect(stage.open().persistence.status).toBe('saved');
       expect((await stage.copies()).length).toBe(changed ? 1 : 0);
-      expect(stage.calls('writeText', stage.XC, from)).toBe(changed ? 1 : 0);
+      expect(stage.calls('writeText', stage.CONTRACTS_PATH_X, from)).toBe(changed ? 1 : 0);
     }
   });
 
@@ -181,13 +184,15 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
       contracts: { kind: 'ready', doc: { formatVersion: 1, schemaId: stage.id, edges: {} } },
     });
     await stage.drop();
-    await stage.storage.inner.remove(stage.XC);
+    await stage.storage.inner.remove(stage.CONTRACTS_PATH_X);
     const from = stage.storage.log.length;
 
     stage.rename();
     await stage.save();
     expect(stage.open().persistence.status).toBe('saved');
-    expect(stage.storage.log.slice(from).filter((call) => call.path === stage.XC)).toEqual([]);
+    expect(
+      stage.storage.log.slice(from).filter((call) => call.path === stage.CONTRACTS_PATH_X),
+    ).toEqual([]);
   });
 
   it.each([
@@ -207,14 +212,14 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
       'creates a schema',
       (stage: Awaited<ReturnType<typeof createStage>>) => stage.session.create('New'),
     ],
-  ])('the user %s: the record comes back with the contracts (G-41)', async (_n, act) => {
+  ])('the user %s: the record comes back with the contracts (G-41)', async (_, act) => {
     const stage = await createStage();
 
     await stage.drop();
-    await stage.storage.inner.remove(stage.XC);
+    await stage.storage.inner.remove(stage.CONTRACTS_PATH_X);
     await act(stage);
     expect(await stage.listed()).toBe(true);
-    expect(await stage.has(stage.XC)).toBe(true);
+    expect(await stage.has(stage.CONTRACTS_PATH_X)).toBe(true);
   });
 
   it.each([
@@ -228,8 +233,11 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
     const before = stage.open();
 
     await stage.drop();
-    await stage.storage.inner.remove(stage.XC);
-    stage.storage.failOn('writeText', { match: (path) => path === stage.XC, times: Infinity });
+    await stage.storage.inner.remove(stage.CONTRACTS_PATH_X);
+    stage.storage.failOn('writeText', {
+      match: (path) => path === stage.CONTRACTS_PATH_X,
+      times: Infinity,
+    });
     await act(stage);
     expect(stage.open()).toBe(before);
     expect(before.persistence.status).toBe('error');
@@ -242,13 +250,16 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
     const before = stage.open();
 
     await stage.drop();
-    await stage.storage.inner.remove(stage.XC);
-    stage.storage.failOn('writeText', { match: (path) => path === stage.XC, times: 1 });
+    await stage.storage.inner.remove(stage.CONTRACTS_PATH_X);
+    stage.storage.failOn('writeText', {
+      match: (path) => path === stage.CONTRACTS_PATH_X,
+      times: 1,
+    });
     const from = stage.storage.log.length;
 
     await stage.session.create('New');
-    expect(stage.calls('writeText', stage.XC, from)).toBe(2);
-    expect(await stage.has(stage.XC)).toBe(true);
+    expect(stage.calls('writeText', stage.CONTRACTS_PATH_X, from)).toBe(2);
+    expect(await stage.has(stage.CONTRACTS_PATH_X)).toBe(true);
     expect(before.persistence.status).not.toBe('error');
     expect(stage.open().schemaId).not.toBe(stage.id);
     expect(stage.open().store.getState().schema.name).toBe('New');
@@ -265,8 +276,8 @@ describe('the write of the contracts after another action is a cycle of the writ
 
     await prepare?.(stage);
     await stage.drop();
-    await stage.storage.inner.remove(stage.XC);
-    const held = stage.storage.hold('writeText', (path) => path === stage.XC);
+    await stage.storage.inner.remove(stage.CONTRACTS_PATH_X);
+    const held = stage.storage.hold('writeText', (path) => path === stage.CONTRACTS_PATH_X);
     const acting =
       act === 'rename' ? stage.session.rename(stage.zId, 'Y') : stage.session.create('New');
 
@@ -282,12 +293,12 @@ describe('the write of the contracts after another action is a cycle of the writ
       const before = stage.open();
 
       await stage.drop();
-      await stage.storage.inner.remove(stage.X);
+      await stage.storage.inner.remove(stage.schemaPathX);
       stage.held.release();
       await stage.acting;
       expect(await stage.listed()).toBe(true);
-      expect(await stage.has(stage.X)).toBe(true);
-      expect(await stage.has(stage.XC)).toBe(true);
+      expect(await stage.has(stage.schemaPathX)).toBe(true);
+      expect(await stage.has(stage.CONTRACTS_PATH_X)).toBe(true);
       expect(before.persistence.status).toBe('saved');
       expect(stage.open() === before).toBe(act === 'rename');
     },
@@ -318,7 +329,10 @@ describe('the write of the contracts after another action is a cycle of the writ
         reverse(stage);
       }
 
-      stage.storage.failOn('writeText', { match: (path) => path === stage.XC, times: Infinity });
+      stage.storage.failOn('writeText', {
+        match: (path) => path === stage.CONTRACTS_PATH_X,
+        times: Infinity,
+      });
       stage.held.fail();
       await stage.acting;
       expect(stage.open().store.getState().hasHalfSavedLink).toBe(false);
@@ -330,7 +344,10 @@ describe('the write of the contracts after another action is a cycle of the writ
     const stage = await parked();
 
     stage.open().contracts.leave();
-    stage.storage.failOn('writeText', { match: (path) => path === stage.XC, times: Infinity });
+    stage.storage.failOn('writeText', {
+      match: (path) => path === stage.CONTRACTS_PATH_X,
+      times: Infinity,
+    });
     stage.held.fail();
     await stage.acting;
     expect(stage.open().store.getState().contracts.kind).toBe('ready');
@@ -338,7 +355,7 @@ describe('the write of the contracts after another action is a cycle of the writ
     stage.storage.clearFailures();
     await stage.save();
     expect(stage.open().persistence.status).toBe('saved');
-    expect(await stage.has(stage.XC)).toBe(true);
+    expect(await stage.has(stage.CONTRACTS_PATH_X)).toBe(true);
   });
 });
 
@@ -364,8 +381,8 @@ describe('a save asked for while the next schema is made or read (SSD-946)', () 
     const stage = await createStage();
 
     await stage.drop();
-    await stage.storage.inner.remove(stage.X);
-    await stage.storage.inner.remove(stage.XC);
+    await stage.storage.inner.remove(stage.schemaPathX);
+    await stage.storage.inner.remove(stage.CONTRACTS_PATH_X);
     await stage.session.rename(stage.zId, 'Y');
     expect(stage.session.getSnapshot().removed.has(stage.id)).toBe(true);
 
@@ -401,7 +418,7 @@ describe('a save asked for while the next schema is made or read (SSD-946)', () 
       const next = going(stage, way);
 
       await next.reached;
-      const write = stage.storage.hold('writeText', (path) => path === stage.XC);
+      const write = stage.storage.hold('writeText', (path) => path === stage.CONTRACTS_PATH_X);
 
       void stage.save();
       void stage.save();
@@ -416,7 +433,7 @@ describe('a save asked for while the next schema is made or read (SSD-946)', () 
       write.release();
       await idle(stage);
       expect(stage.open()).not.toBe(before);
-      expect(await stage.has(stage.XC)).toBe(true);
+      expect(await stage.has(stage.CONTRACTS_PATH_X)).toBe(true);
       expect(stage.session.getSnapshot().notice).toBeNull();
     },
   );
@@ -438,7 +455,7 @@ describe('a save asked for while the next schema is made or read (SSD-946)', () 
       await settle();
     }
 
-    const write = stage.storage.hold('writeText', (path) => path === stage.XC);
+    const write = stage.storage.hold('writeText', (path) => path === stage.CONTRACTS_PATH_X);
 
     header.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
     void stage.save();
@@ -467,7 +484,7 @@ describe('a save asked for while the next schema is made or read (SSD-946)', () 
     const next = going(stage, way);
 
     await next.reached;
-    const path = file === 'sheet' ? stage.X : stage.XC;
+    const path = file === 'sheet' ? stage.schemaPathX : stage.CONTRACTS_PATH_X;
 
     stage.storage.failOn('writeText', { match: (written) => written === path, times: Infinity });
     void stage.save();
@@ -485,7 +502,7 @@ describe('a save asked for while the next schema is made or read (SSD-946)', () 
     await stage.save();
     expect(before.persistence.status).toBe('saved');
     expect(await stage.listed()).toBe(true);
-    expect(await stage.has(stage.XC)).toBe(true);
+    expect(await stage.has(stage.CONTRACTS_PATH_X)).toBe(true);
   });
 
   it.each(['create', 'select'] as const)(
@@ -495,7 +512,10 @@ describe('a save asked for while the next schema is made or read (SSD-946)', () 
       const before = stage.open();
 
       stage.retitle();
-      stage.storage.failOn('writeText', { match: (path) => path === stage.XC, times: Infinity });
+      stage.storage.failOn('writeText', {
+        match: (path) => path === stage.CONTRACTS_PATH_X,
+        times: Infinity,
+      });
       await stage.save();
       expect(before.persistence.status).toBe('error');
 
@@ -518,7 +538,10 @@ describe('a save asked for while the next schema is made or read (SSD-946)', () 
     await next.reached;
     expect(stage.session.addLater!({ type: 'service' })).toBe(true);
     stage.retitle();
-    stage.storage.failOn('writeText', { match: (path) => path === stage.XC, times: Infinity });
+    stage.storage.failOn('writeText', {
+      match: (path) => path === stage.CONTRACTS_PATH_X,
+      times: Infinity,
+    });
     void stage.save();
     next.release();
     await idle(stage);

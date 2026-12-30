@@ -169,12 +169,12 @@ export const at = {
   rowButton: (id: string) =>
     at
       .rows()
-      .find((el) => el.dataset.schemaId === id)
+      .find((element) => element.dataset.schemaId === id)
       ?.querySelector('button') ?? null,
   tool: (id: string, index: 1 | 2) =>
     at
       .rows()
-      .find((el) => el.dataset.schemaId === id)
+      .find((element) => element.dataset.schemaId === id)
       ?.querySelectorAll('button')[index] ?? null,
   open: () => query('[data-schema-id][data-active=true]')?.dataset.schemaId ?? null,
   /** The title on the sheet: the open one also while a field stands in place of its row. */
@@ -190,11 +190,11 @@ export const at = {
 };
 
 /** A whole click with nothing between its parts. */
-export function press(el: HTMLElement) {
-  fireEvent.pointerDown(el, { buttons: 1 });
-  fireEvent.mouseDown(el, { buttons: 1 });
-  act(() => el.focus());
-  fireEvent.pointerUp(el);
-  fireEvent.mouseUp(el);
-  fireEvent.click(el);
+export function press(element: HTMLElement) {
+  fireEvent.pointerDown(element, { buttons: 1 });
+  fireEvent.mouseDown(element, { buttons: 1 });
+  act(() => element.focus());
+  fireEvent.pointerUp(element);
+  fireEvent.mouseUp(element);
+  fireEvent.click(element);
 }

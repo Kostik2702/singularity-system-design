@@ -70,14 +70,14 @@ function tick(ms: number) {
 }
 
 interface World {
-  b: Backend;
+  backend: Backend;
   gate: SchemaWriteGate;
   project: Project;
   schemaId: string;
   schemaPath: string;
   store: EditorStore;
   persistence: Persistence;
-  clock: { t: number };
+  clock: { time: number };
   /** Один шаг перетаскивания: пауза дольше окна слияния правок, затем setEdgeWaypoints того же жеста. */
   drag(points: Point[], gesture?: string): void;
   /** Текст файла схемы, прочитанный прямо из хранилища, мимо продукта. */
@@ -103,8 +103,8 @@ async function setup(name: 'memory' | 'disk'): Promise<World> {
   const schemaPath = gate.join(project.dir, project.manifest.schemas[0]!.file);
   const loaded = unwrap(await loadSchema(gate, project, seeded.id));
 
-  const clock = { t: 1_000_000 };
-  const store = createEditorStore(loaded, { now: () => clock.t });
+  const clock = { time: 1_000_000 };
+  const store = createEditorStore(loaded, { now: () => clock.time });
   const persistence = createPersistence({
     store,
     // как в use-editor-session: отказ репозитория становится ошибкой записи
@@ -128,7 +128,7 @@ async function setup(name: 'memory' | 'disk'): Promise<World> {
   gate.maxActive = 0;
 
   return {
-    b: backend,
+    backend,
     gate,
     get project() {
       return project;
@@ -139,7 +139,7 @@ async function setup(name: 'memory' | 'disk'): Promise<World> {
     persistence,
     clock,
     drag(points, gesture = 'g1') {
-      clock.t += MERGE_WINDOW_MS * 3;
+      clock.time += MERGE_WINDOW_MS * 3;
       const result = store
         .getState()
         .dispatch({ type: 'setEdgeWaypoints', id: EDGE, waypoints: points }, { gesture });

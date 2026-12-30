@@ -31,15 +31,15 @@ const graph = { nodes, edges } as unknown as SchemaGraph;
 const reversed = { nodes, edges: [...edges].reverse() } as unknown as SchemaGraph;
 
 type Role = 'pub' | 'read';
-type M = [Role, string, string, (string | undefined)?, Raw?];
-let seq = 0;
+type MessageRow = [Role, string, string, (string | undefined)?, Raw?];
+let sequenceNumber = 0;
 
-function rec(edge: 'e1' | 'e2' | 'e3', [role, name, content, channel, extra]: M) {
+function record(edge: 'e1' | 'e2' | 'e3', [role, name, content, channel, extra]: MessageRow) {
   // on `e1` the publisher writes forward, on the other edges backward
   const forwardRole: Role = edge === 'e1' ? 'pub' : 'read';
 
   return {
-    id: `m${seq++}`,
+    id: `m${sequenceNumber++}`,
     form: 'async',
     name,
     direction: role === forwardRole ? 'forward' : 'backward',
@@ -49,16 +49,21 @@ function rec(edge: 'e1' | 'e2' | 'e3', [role, name, content, channel, extra]: M)
   };
 }
 
-function run(first: M[], second: M[], third: M[] = [], schemaGraph: SchemaGraph = graph) {
+function run(
+  first: MessageRow[],
+  second: MessageRow[],
+  third: MessageRow[] = [],
+  schemaGraph: SchemaGraph = graph,
+) {
   return chainMessages(
     schemaGraph,
     {
       formatVersion: 1,
       schemaId: 's',
       edges: {
-        e1: first.map((message) => rec('e1', message)),
-        e2: second.map((message) => rec('e2', message)),
-        e3: third.map((message) => rec('e3', message)),
+        e1: first.map((message) => record('e1', message)),
+        e2: second.map((message) => record('e2', message)),
+        e3: third.map((message) => record('e3', message)),
       },
     } as unknown as ContractsFile,
     { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] },
@@ -70,7 +75,7 @@ const PUBLISH = 'pub' as const;
 const READ = 'read' as const;
 
 describe('SSD-892 S-2: a key counts once, in any roles', () => {
-  const rows: [string, M[], M[], number][] = [
+  const rows: [string, MessageRow[], MessageRow[], number][] = [
     ['r01 read/read', [[READ, 'M', labelX]], [[READ, 'M', labelY]], 1],
     ['r02 publish/read', [[PUBLISH, 'M', labelX]], [[READ, 'M', labelY]], 1],
     [
@@ -184,7 +189,7 @@ describe('SSD-892 S-2: a key counts once, in any roles', () => {
   });
   it('other separators do not glue keys together', () => {
     for (const separator of ['.', '/', '|', ' ', ',', '"', ':', '\u0000']) {
-      const first: M[] = [
+      const first: MessageRow[] = [
         [PUBLISH, `b${separator}c`, labelX, 'a'],
         [PUBLISH, 'c', labelY, `a${separator}b`],
       ];
@@ -196,7 +201,7 @@ describe('SSD-892 S-2: a key counts once, in any roles', () => {
 
 describe('SSD-892 S-4 (model): no false difference', () => {
   const field = (id: string) => ({ payload: [{ id, name: 'orderId', type: 'string' }] });
-  const rows: [string, M[], M[], M[]][] = [
+  const rows: [string, MessageRow[], MessageRow[], MessageRow[]][] = [
     [
       'field ids differ',
       [[PUBLISH, 'M', labelX, undefined, field('p1')]],
@@ -275,13 +280,13 @@ describe('SSD-892 S-6 and neighbours', () => {
     }
   });
   it('items keep order by name, channel, publisher on the first edge', () => {
-    const first: M[] = [
+    const first: MessageRow[] = [
       [PUBLISH, 'b', labelX],
       [PUBLISH, 'a', labelX, 'z'],
       [READ, 'a', labelX, 'a'],
       [READ, 'b', labelX],
     ];
-    const second: M[] = [
+    const second: MessageRow[] = [
       [READ, 'b', labelX],
       [READ, 'a', labelX, 'z'],
       [PUBLISH, 'a', labelX, 'a'],
@@ -289,7 +294,9 @@ describe('SSD-892 S-6 and neighbours', () => {
     ];
     const got = run(first, second);
 
-    expect(got.items.map((i) => [i.key.name, i.key.channel, i.publisher.edgeId])).toEqual([
+    expect(
+      got.items.map((item) => [item.key.name, item.key.channel, item.publisher.edgeId]),
+    ).toEqual([
       ['a', 'a', 'e2'],
       ['a', 'z', 'e1'],
       ['b', '', 'e1'],

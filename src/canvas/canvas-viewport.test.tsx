@@ -111,7 +111,9 @@ describe('Canvas releases the lanes of its edges', () => {
 
   it('leaves nothing in the cache after the sheet is unmounted, and builds it again on mount', () => {
     const paths = () =>
-      screen.getAllByTestId('canvas-edge').map((el) => el.querySelector('path')?.getAttribute('d'));
+      screen
+        .getAllByTestId('canvas-edge')
+        .map((element) => element.querySelector('path')?.getAttribute('d'));
     const first = mountDoubled();
 
     expect(laneCacheSize()).toBeGreaterThan(0);

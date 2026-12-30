@@ -78,8 +78,12 @@ export async function shop(kind: Kind, seeds: readonly Seed[]): Promise<World> {
   return makeWorld(inner, root, seeds);
 }
 
-export function putBytes(world: World, rel: string, content: string | Uint8Array): Promise<void> {
-  return world.inner.writeBytes(world.path(rel), Buffer.from(content as string));
+export function putBytes(
+  world: World,
+  relativePath: string,
+  content: string | Uint8Array,
+): Promise<void> {
+  return world.inner.writeBytes(world.path(relativePath), Buffer.from(content as string));
 }
 
 /** What `git checkout` does to the files it tracks: project.json and the schema files. The contracts files stay. */
@@ -108,8 +112,8 @@ export async function copies(world: World): Promise<string[]> {
   return (await copyNames(world)).map((name) => snap[`schemas/${name}`]!);
 }
 
-export async function bytesAt(world: World, rel: string): Promise<string | undefined> {
-  return (await world.snap())[rel];
+export async function bytesAt(world: World, relativePath: string): Promise<string | undefined> {
+  return (await world.snap())[relativePath];
 }
 
 /** The contracts at the place are those of the schema, with the one path the test wrote. */
@@ -117,9 +121,9 @@ export async function expectMine(
   world: World,
   id: string,
   mark: string,
-  rel = PLACE,
+  relativePath = PLACE,
 ): Promise<void> {
-  expect(JSON.parse(await world.get(rel))).toEqual(contractsOf(id, mark));
+  expect(JSON.parse(await world.get(relativePath))).toEqual(contractsOf(id, mark));
 }
 
 /** The window reads the contracts of the schema; gives the base of its first write. */
@@ -130,11 +134,13 @@ export async function read(one: Window, id: string) {
     return expect.fail(JSON.stringify(answer.error));
   }
 
-  one.st.log = [];
+  one.storage.log = [];
 
   return answer.value;
 }
 
 export function callsOf(world: World, one: Window): string[] {
-  return one.st.log.map((call) => `${call.op} ${call.path.slice(world.dir.length + 1) || '.'}`);
+  return one.storage.log.map(
+    (call) => `${call.op} ${call.path.slice(world.dir.length + 1) || '.'}`,
+  );
 }

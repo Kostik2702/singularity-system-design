@@ -69,12 +69,12 @@ describe('openProject leaves every contracts file alone (SSD-804)', () => {
     ['of a newer format', '{"formatVersion":9,"schemaId":"sch_gone","edges":{}}'],
   ])('a file %s stays and is not touched, the temporary file goes', async (_label, content) => {
     const storage = new ScriptedStorage(new MemoryStorage());
-    const bak = 'old.contracts.20261218T102030Z.bak.json';
+    const backup = 'old.contracts.20261218T102030Z.bak.json';
 
     await projectWith(
       storage,
       ['schemas/b.json'],
-      ['b.json', bak, '.old.contracts.json.k3j9x.tmp'],
+      ['b.json', backup, '.old.contracts.json.k3j9x.tmp'],
     );
     await storage.writeText(`${SCHEMAS}/old.contracts.json`, content);
     storage.log.length = 0;
@@ -84,7 +84,7 @@ describe('openProject leaves every contracts file alone (SSD-804)', () => {
     );
 
     expect(touched).toEqual([]);
-    expect(await names(storage)).toEqual(['b.json', bak, 'old.contracts.json']);
+    expect(await names(storage)).toEqual(['b.json', backup, 'old.contracts.json']);
     expect(await storage.readText(`${SCHEMAS}/old.contracts.json`)).toBe(content);
   });
 
@@ -172,10 +172,10 @@ describe.each(FOLDED_PAIRS)('paths compare as APFS folds them: %s and %s', (wide
 // key ends in NFC: Greek iota with dialytika and tonos is one code point (U+0390) or a capital letter plus an accent
 // (U+03AA U+0301), and a sharp s with an accent folds to "ss" plus the accent, which NFC composes to "s" and an accented
 // "s" (U+015B) on the other spelling's side: without the last NFC these pairs get different keys.
-const SHARP_S = ['stra\u1e9ee', 'stra\u00dfe', 'strasse'] as const;
+const SHARP_ESS = ['stra\u1e9ee', 'stra\u00dfe', 'strasse'] as const;
 const ALIASES: (readonly [string, string])[] = [
-  ...SHARP_S.flatMap((left) =>
-    SHARP_S.filter((right) => right !== left).map((right) => [left, right] as const),
+  ...SHARP_ESS.flatMap((left) =>
+    SHARP_ESS.filter((right) => right !== left).map((right) => [left, right] as const),
   ),
   ['\u0390', '\u03aa\u0301'],
   ['\u03aa\u0301', '\u0390'],
@@ -238,7 +238,7 @@ describe('createSchema and the contracts files', () => {
     ['a contracts file on disk, other case', [], ['FOO.CONTRACTS.JSON']],
     ['an entry of project.json pointing at it', ['schemas/foo.contracts.json'], []],
     ['an entry pointing at it, other case', ['schemas/Foo.Contracts.json'], []],
-  ] as const)('does not give a name taken by %s', async (_n, listed, onDisk) => {
+  ] as const)('does not give a name taken by %s', async (_, listed, onDisk) => {
     const storage = new MemoryStorage();
     const project = await projectWith(storage, listed, onDisk);
     const made = unwrap(await createSchema({ adapter: storage, project }, 'Foo', at(T0)));

@@ -477,44 +477,44 @@ describe('S-4 an untouched rename field is closed by a press of the mouse', () =
     expect(noField()).toBe(true);
     expectHeld(world.sheets);
 
-    return { w: world, release: () => user.pointer({ keys: '[/MouseLeft]', target: element }) };
+    return { world, release: () => user.pointer({ keys: '[/MouseLeft]', target: element }) };
   }
 
   it('on the row W: W opens, X never', async () => {
-    const { w, release } = await pressed(() => select('W'));
+    const { world, release } = await pressed(() => select('W'));
 
     await release();
     await isOpen('W');
-    expect(w.sheets).toEqual(['W']);
+    expect(world.sheets).toEqual(['W']);
   });
 
   it('on "Back to projects"', async () => {
-    const { w, release } = await pressed(back);
+    const { world, release } = await pressed(back);
 
     await release();
     await screen.findByTestId('project-row');
     await settle();
-    expect(w.sheets).toEqual([]);
+    expect(world.sheets).toEqual([]);
   });
 
   it('on "+": the create field, X never; Esc then opens it', async () => {
-    const { w, release } = await pressed(plus);
+    const { world, release } = await pressed(plus);
 
     await release();
     await settle();
     expect(field()).toBeTruthy();
-    expectHeld(w.sheets);
+    expectHeld(world.sheets);
     await escape();
     await isOpen('X');
   });
 
   it('on the pencil of W: the second field holds X', async () => {
-    const { w, release } = await pressed(() => rowButton('W', 'editor.left.rename'));
+    const { world, release } = await pressed(() => rowButton('W', 'editor.left.rename'));
 
     await release();
     await settle();
     expect(field().value).toBe('W');
-    expectHeld(w.sheets);
+    expectHeld(world.sheets);
     await escape();
     await isOpen('X');
   });
@@ -527,7 +527,7 @@ describe('S-4 an untouched rename field is closed by a press of the mouse', () =
   });
 
   it('the release got lost: a move without buttons of the same pointer counts as it', async () => {
-    const { w } = await pressed(() => screen.getByRole('heading', { name: 'Diagrams' }));
+    const { world } = await pressed(() => screen.getByRole('heading', { name: 'Diagrams' }));
     const move = (pointerId: number) => {
       const event = new MouseEvent('pointermove', { bubbles: true, buttons: 0 });
 
@@ -540,7 +540,7 @@ describe('S-4 an untouched rename field is closed by a press of the mouse', () =
       move(77);
       await calm();
     });
-    expectHeld(w.sheets);
+    expectHeld(world.sheets);
     // userEvent gives its mouse the pointerId 1
     await act(async () => {
       move(1);

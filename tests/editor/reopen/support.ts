@@ -342,19 +342,21 @@ export function idsOf(doc: ContractsFile): unknown[] {
 
 /** The files as they lie, past the application. */
 export function folder(inner: StorageAdapter, dir: string) {
-  const at = (rel: string) => inner.join(dir, rel);
-  const json = async (rel: string) => JSON.parse(await inner.readText(at(rel))) as unknown;
-  const names = async (rel: string) => (await inner.list(at(rel))).map((entry) => entry.name);
+  const at = (relativePath: string) => inner.join(dir, relativePath);
+  const json = async (relativePath: string) =>
+    JSON.parse(await inner.readText(at(relativePath))) as unknown;
+  const names = async (relativePath: string) =>
+    (await inner.list(at(relativePath))).map((entry) => entry.name);
 
   return {
     json,
     manifest: async () => (await json('project.json')) as Project['manifest'],
-    nodes: async (rel = CONTRACTS_PATH_X.file) =>
-      ((await json(rel)) as SchemaFile).nodes.map((node) => node.name),
-    from: async (rel = CONTRACTS_PATH_X.file) =>
-      ((await json(rel)) as SchemaFile).edges[0]?.from.node,
-    contracts: async (rel = CONTRACTS_PATH_X.contracts) =>
-      idsOf((await json(rel)) as ContractsFile),
+    nodes: async (relativePath = CONTRACTS_PATH_X.file) =>
+      ((await json(relativePath)) as SchemaFile).nodes.map((node) => node.name),
+    from: async (relativePath = CONTRACTS_PATH_X.file) =>
+      ((await json(relativePath)) as SchemaFile).edges[0]?.from.node,
+    contracts: async (relativePath = CONTRACTS_PATH_X.contracts) =>
+      idsOf((await json(relativePath)) as ContractsFile),
     names,
     temps: async () =>
       [...(await names('')), ...(await names('schemas'))]

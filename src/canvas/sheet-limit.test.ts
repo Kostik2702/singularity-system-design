@@ -3,10 +3,10 @@ import { abcSchema, blankSchema } from '@/model/fixtures';
 import { SHEET_LAST, SHEET_LIMIT, SNAP_STEP } from './metrics';
 import { clampPoint, countBeyondLimit, limitedMoves } from './sheet-limit';
 
-function move(fx: number, fy: number, tx: number, ty: number) {
+function move(fromX: number, fromY: number, targetX: number, targetY: number) {
   return {
-    from: { x: fx, y: fy },
-    to: { x: tx, y: ty },
+    from: { x: fromX, y: fromY },
+    to: { x: targetX, y: targetY },
   };
 }
 

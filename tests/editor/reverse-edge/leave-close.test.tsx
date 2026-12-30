@@ -39,7 +39,7 @@ async function closing(options: Parameters<typeof stand>[0], slow = false, edit 
 
   expect(close.state).toBe('deciding');
 
-  return { t: rig, held, close };
+  return { rig, held, close };
 }
 
 function gone(rig: Stand, close: Closing, asked: string[]) {
@@ -51,30 +51,30 @@ function gone(rig: Stand, close: Closing, asked: string[]) {
 
 describe('S-9: the window closes after the reversal', () => {
   it('autosave on: no question, both parts are written', async () => {
-    const { t, held, close } = await closing({});
+    const { rig, held, close } = await closing({});
 
     await pass(4000);
-    expect(t.windowAsked).toEqual([]);
+    expect(rig.windowAsked).toEqual([]);
     expect(close.state).toBe('deciding');
-    await t.release(held);
-    gone(t, close, []);
-    expect(await t.pair()).toEqual(REVERSED);
+    await rig.release(held);
+    gone(rig, close, []);
+    expect(await rig.pair()).toEqual(REVERSED);
   });
   it.each(['discard', 'save'] as const)('autosave off: one question, "%s"', async (answer) => {
-    const { t, held, close } = await closing({ autosave: false });
+    const { rig, held, close } = await closing({ autosave: false });
 
     await pass(4000);
-    expect(t.windowAsked).toEqual([]);
-    await t.release(held);
-    expect(t.window()).toBe('unsaved');
+    expect(rig.windowAsked).toEqual([]);
+    await rig.release(held);
+    expect(rig.window()).toBe('unsaved');
     expect(close.state).toBe('deciding');
-    await t.answerWindow(answer);
-    gone(t, close, ['unsaved']);
+    await rig.answerWindow(answer);
+    gone(rig, close, ['unsaved']);
 
     if (answer === 'save') {
-      expect(await t.pair()).toEqual(REVERSED);
+      expect(await rig.pair()).toEqual(REVERSED);
     } else {
-      expect(await t.files()).toEqual(t.initial);
+      expect(await rig.files()).toEqual(rig.initial);
     }
   });
 });
@@ -117,52 +117,52 @@ describe('S-10: the read never ends', () => {
 
 describe('S-11: the read ends under "wait or close"', () => {
   it('autosave on: the question goes by itself, the window closes', async () => {
-    const { t, held, close } = await closing({}, true);
+    const { rig, held, close } = await closing({}, true);
 
-    await t.release(held);
-    gone(t, close, ['slow']);
-    expect(await t.pair()).toEqual(REVERSED);
+    await rig.release(held);
+    gone(rig, close, ['slow']);
+    expect(await rig.pair()).toEqual(REVERSED);
   });
   it('autosave off: the usual question takes its place', async () => {
-    const { t, held, close } = await closing({ autosave: false }, true);
+    const { rig, held, close } = await closing({ autosave: false }, true);
 
-    await t.release(held);
-    expect(t.window()).toBe('unsaved');
-    expect(t.windowAsked).toEqual(['slow', 'unsaved']);
+    await rig.release(held);
+    expect(rig.window()).toBe('unsaved');
+    expect(rig.windowAsked).toEqual(['slow', 'unsaved']);
     expect(close.state).toBe('deciding');
     await pass(20_000);
-    expect(t.windowAsked).toEqual(['slow', 'unsaved']);
+    expect(rig.windowAsked).toEqual(['slow', 'unsaved']);
   });
   it.each(['the answer, then the read', 'the read, then the answer'])(
     'autosave off, "close anyway" in the same task: %s',
     async (order) => {
-      const { t, held, close } = await closing({ autosave: false }, true);
+      const { rig, held, close } = await closing({ autosave: false }, true);
 
       if (order === 'the read, then the answer') {
         held.release();
       }
 
-      t.guard.answer('discard');
+      rig.guard.answer('discard');
 
       if (order === 'the answer, then the read') {
         held.release();
       }
 
       await calm();
-      gone(t, close, ['slow']);
+      gone(rig, close, ['slow']);
       await pass(20_000);
-      expect(await t.files()).toEqual(t.initial);
-      expect(t.windowAsked).toEqual(['slow']);
+      expect(await rig.files()).toEqual(rig.initial);
+      expect(rig.windowAsked).toEqual(['slow']);
     },
   );
   it('autosave on, "wait" and the end of the read in the same task', async () => {
-    const { t, held, close } = await closing({}, true);
+    const { rig, held, close } = await closing({}, true);
 
-    t.guard.answer('wait');
+    rig.guard.answer('wait');
     held.release();
     await calm();
-    gone(t, close, ['slow']);
-    expect(await t.pair()).toEqual(REVERSED);
+    gone(rig, close, ['slow']);
+    expect(await rig.pair()).toEqual(REVERSED);
   });
 });
 
@@ -173,16 +173,16 @@ describe('S-12: the reversal is refused while the window waits', () => {
     ['before 5 seconds', 'discard'],
   ] as const)('%s; "%s"', async (when, answer) => {
     const slow = when !== 'before 5 seconds';
-    const { t, held, close } = await closing(CORRUPT, slow);
+    const { rig, held, close } = await closing(CORRUPT, slow);
 
-    await t.release(held);
-    expect(t.window()).toBe('operation');
-    expect(t.windowAsked).toEqual([...(slow ? ['slow'] : []), 'operation']);
+    await rig.release(held);
+    expect(rig.window()).toBe('operation');
+    expect(rig.windowAsked).toEqual([...(slow ? ['slow'] : []), 'operation']);
     // not told as a failed write
-    expect(t.guard.getState().error).toBeInstanceOf(Error);
-    expect(t.guard.getState().error).not.toBeInstanceOf(ProjectOpError);
-    await t.answerWindow(answer);
-    expect(await t.files()).toEqual(t.initial);
+    expect(rig.guard.getState().error).toBeInstanceOf(Error);
+    expect(rig.guard.getState().error).not.toBeInstanceOf(ProjectOpError);
+    await rig.answerWindow(answer);
+    expect(await rig.files()).toEqual(rig.initial);
 
     if (answer === 'discard') {
       expect(close.state).toBe('closed');
@@ -191,14 +191,14 @@ describe('S-12: the reversal is refused while the window waits', () => {
     }
 
     expect(close.state).toBe('stays');
-    expect(t.openId()).toBe(t.ids.alpha);
-    expect(t.notice()?.kind).toBe('reverseBlocked');
-    const asked = [...t.windowAsked];
-    const again = t.closeWindow();
+    expect(rig.openId()).toBe(rig.ids.alpha);
+    expect(rig.notice()?.kind).toBe('reverseBlocked');
+    const asked = [...rig.windowAsked];
+    const again = rig.closeWindow();
 
     await calm();
     expect(again.state).toBe('closed');
-    expect(t.windowAsked).toEqual(asked);
+    expect(rig.windowAsked).toEqual(asked);
   });
 });
 
@@ -315,31 +315,34 @@ describe('S-15: the tab of a browser is closed', () => {
 
 describe('S-26: the read ends under "wait or close" and a write goes on', () => {
   it.each(['contracts', 'schema'] as const)('of the %s file: asked until its end', async (what) => {
-    const { t, held, close } = await closing({}, true);
-    const write = holdWrite(t, t.paths[what]);
+    const { rig, held, close } = await closing({}, true);
+    const write = holdWrite(rig, rig.paths[what]);
 
-    await t.release(held);
+    await rig.release(held);
     await write.reached;
-    expect(t.window()).toBe('slow');
+    expect(rig.window()).toBe('slow');
     expect(close.state).toBe('deciding');
-    await t.release(write);
-    gone(t, close, ['slow']);
-    expect(await t.pair()).toEqual(REVERSED);
+    await rig.release(write);
+    gone(rig, close, ['slow']);
+    expect(await rig.pair()).toEqual(REVERSED);
   });
   it('of the contracts file, and it fails: the usual question with the reason', async () => {
-    const { t, held, close } = await closing({}, true);
-    const write = holdWrite(t, t.paths.contracts);
+    const { rig, held, close } = await closing({}, true);
+    const write = holdWrite(rig, rig.paths.contracts);
 
-    await t.release(held);
+    await rig.release(held);
     await write.reached;
-    expect(t.windowAsked).toEqual(['slow']);
-    t.storage.failOn('writeText', { match: (path) => path === t.paths.contracts, times: Infinity });
+    expect(rig.windowAsked).toEqual(['slow']);
+    rig.storage.failOn('writeText', {
+      match: (path) => path === rig.paths.contracts,
+      times: Infinity,
+    });
     write.fail();
     await calm();
-    expect(t.windowAsked).toEqual(['slow', 'unsaved']);
-    expect(t.guard.getState().error).toBeInstanceOf(ProjectOpError);
+    expect(rig.windowAsked).toEqual(['slow', 'unsaved']);
+    expect(rig.guard.getState().error).toBeInstanceOf(ProjectOpError);
     expect(close.state).toBe('deciding');
-    expect(await t.files()).toEqual(t.initial);
+    expect(await rig.files()).toEqual(rig.initial);
   });
 });
 
@@ -347,82 +350,82 @@ describe('S-27, S-32: "close anyway", and the window did not close', () => {
   const step = (rig: Stand) => rig.editor().canUndo;
 
   it('the read ended while it was closing: nothing is changed, "Reverse" works again', async () => {
-    const { t, held, close } = await closing({}, true);
+    const { rig, held, close } = await closing({}, true);
 
-    await t.answerWindow('discard');
+    await rig.answerWindow('discard');
     expect(close.state).toBe('closed');
-    await t.release(held);
-    t.guard.onCloseFailed();
+    await rig.release(held);
+    rig.guard.onCloseFailed();
     await pass(1000);
-    expect(t.from()).toBe('a');
-    expect(step(t)).toBe(false);
-    expect(await t.files()).toEqual(t.initial);
-    expect(t.notices).toEqual([]);
-    expect(t.box.commands.isReversePending).toBe(false);
-    await t.press();
+    expect(rig.from()).toBe('a');
+    expect(step(rig)).toBe(false);
+    expect(await rig.files()).toEqual(rig.initial);
+    expect(rig.notices).toEqual([]);
+    expect(rig.box.commands.isReversePending).toBe(false);
+    await rig.press();
     await pass(1000);
-    expect(await t.pair()).toEqual(REVERSED);
-    const again = t.closeWindow();
+    expect(await rig.pair()).toEqual(REVERSED);
+    const again = rig.closeWindow();
 
     await calm();
     expect(again.state).toBe('closed');
-    expect(t.windowAsked).toEqual(['slow']);
+    expect(rig.windowAsked).toEqual(['slow']);
   });
   it('the read ended after that: the reversal is made by itself, one step', async () => {
-    const { t, held } = await closing({}, true);
+    const { rig, held } = await closing({}, true);
 
-    await t.answerWindow('discard');
-    t.guard.onCloseFailed();
-    expect(t.box.commands.isReversePending).toBe(true);
-    await t.release(held);
+    await rig.answerWindow('discard');
+    rig.guard.onCloseFailed();
+    expect(rig.box.commands.isReversePending).toBe(true);
+    await rig.release(held);
     await pass(1000);
-    expect(await t.pair()).toEqual(REVERSED);
-    expect(t.notices).toEqual([]);
-    const again = t.closeWindow();
+    expect(await rig.pair()).toEqual(REVERSED);
+    expect(rig.notices).toEqual([]);
+    const again = rig.closeWindow();
 
     await calm();
     expect(again.state).toBe('closed');
-    expect(t.windowAsked).toEqual(['slow']);
-    t.guard.onCloseFailed(); // a closed window takes no step
-    t.box.commands.undo();
-    expect(t.from()).toBe('a');
-    expect(step(t)).toBe(false);
+    expect(rig.windowAsked).toEqual(['slow']);
+    rig.guard.onCloseFailed(); // a closed window takes no step
+    rig.box.commands.undo();
+    expect(rig.from()).toBe('a');
+    expect(step(rig)).toBe(false);
   });
 });
 
 describe('S-28: refused at the close, and there are other edits', () => {
   it.each(['save', 'discard', 'cancel'] as const)('two questions, then "%s"', async (answer) => {
-    const { t, held, close } = await closing({ autosave: false, ...CORRUPT }, false, true);
+    const { rig, held, close } = await closing({ autosave: false, ...CORRUPT }, false, true);
 
-    await t.release(held);
-    expect(t.windowAsked).toEqual(['operation']);
-    await t.answerWindow('discard');
+    await rig.release(held);
+    expect(rig.windowAsked).toEqual(['operation']);
+    await rig.answerWindow('discard');
     expect(close.state).toBe('deciding');
-    expect(t.windowAsked).toEqual(['operation', 'unsaved']);
-    await t.answerWindow(answer);
-    expect(t.window()).toBeNull();
-    expect(t.windowAsked).toEqual(['operation', 'unsaved']);
+    expect(rig.windowAsked).toEqual(['operation', 'unsaved']);
+    await rig.answerWindow(answer);
+    expect(rig.window()).toBeNull();
+    expect(rig.windowAsked).toEqual(['operation', 'unsaved']);
     expect(close.state).toBe(answer === 'cancel' ? 'stays' : 'closed');
-    const files = await t.files();
+    const files = await rig.files();
 
-    expect(files.contracts).toBe(t.initial.contracts);
+    expect(files.contracts).toBe(rig.initial.contracts);
 
     if (answer === 'save') {
-      const schema = await t.schemaOnDisk();
+      const schema = await rig.schemaOnDisk();
 
       expect([schema.nodes[0]!.name, schema.edges[0]!.from.node]).toEqual(['Z', 'a']);
 
       return;
     }
 
-    expect(files.schema).toBe(t.initial.schema);
+    expect(files.schema).toBe(rig.initial.schema);
 
     if (answer === 'discard') {
       return;
     }
 
-    expect(t.nameOfA()).toBe('Z');
-    expect(t.alpha.persistence.hasUnsavedChanges()).toBe(true);
-    expect(t.notice()?.kind).toBe('reverseBlocked');
+    expect(rig.nameOfSchemaA()).toBe('Z');
+    expect(rig.alpha.persistence.hasUnsavedChanges()).toBe(true);
+    expect(rig.notice()?.kind).toBe('reverseBlocked');
   });
 });

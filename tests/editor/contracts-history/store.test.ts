@@ -36,7 +36,7 @@ function loaded(schema: SchemaFile = buildSchema(), doc: ContractsFile = createD
 
   store.getState().settleContractsLoad(token, { kind: 'doc', doc });
 
-  return { store, c: clock };
+  return { store, clock };
 }
 
 function docOf(store: EditorStore): ContractsFile {
@@ -49,8 +49,8 @@ function docOf(store: EditorStore): ContractsFile {
   return phase.doc;
 }
 
-function ok(store: EditorStore, cmd: EditorCommand) {
-  const result = store.getState().dispatch(cmd);
+function ok(store: EditorStore, command: EditorCommand) {
+  const result = store.getState().dispatch(command);
 
   if (!result.ok) {
     throw result.error;
@@ -61,7 +61,7 @@ function countOf(schema: SchemaFile, id: string) {
   return schema.edges.find((edge) => edge.id === id)?.contractCount ?? 0;
 }
 
-function lenOf(doc: ContractsFile, id: string) {
+function lengthOf(doc: ContractsFile, id: string) {
   return (doc.edges[id] ?? []).length;
 }
 
@@ -81,21 +81,21 @@ function set(
 }
 
 /** Each of the 10 commands; `count` — whether it changes the number of contracts (criterion 1). */
-const COMMANDS: { name: string; cmd: ContractCommand; count: boolean }[] = [
+const COMMANDS: { name: string; command: ContractCommand; count: boolean }[] = [
   {
     name: 'addContract',
-    cmd: { type: 'addContract', edgeId: 'web', contract: http('h3') as never },
+    command: { type: 'addContract', edgeId: 'web', contract: http('h3') as never },
     count: true,
   },
-  { name: 'setContractValue', cmd: set('web', 'h1', ['path'], '/z'), count: false },
+  { name: 'setContractValue', command: set('web', 'h1', ['path'], '/z'), count: false },
   {
     name: 'removeContract',
-    cmd: { type: 'removeContract', edgeId: 'web', contractId: 'h1' },
+    command: { type: 'removeContract', edgeId: 'web', contractId: 'h1' },
     count: true,
   },
   {
     name: 'duplicateContract',
-    cmd: {
+    command: {
       type: 'duplicateContract',
       edgeId: 'web',
       contractId: 'h1',
@@ -107,12 +107,12 @@ const COMMANDS: { name: string; cmd: ContractCommand; count: boolean }[] = [
   },
   {
     name: 'moveContract',
-    cmd: { type: 'moveContract', edgeId: 'web', contractId: 'h2', to: 0 },
+    command: { type: 'moveContract', edgeId: 'web', contractId: 'h2', to: 0 },
     count: false,
   },
   {
     name: 'addContractPart',
-    cmd: {
+    command: {
       type: 'addContractPart',
       edgeId: 'plain',
       contractId: 'p',
@@ -123,7 +123,7 @@ const COMMANDS: { name: string; cmd: ContractCommand; count: boolean }[] = [
   },
   {
     name: 'removeContractPart',
-    cmd: {
+    command: {
       type: 'removeContractPart',
       edgeId: 'plain',
       contractId: 'p',
@@ -134,7 +134,7 @@ const COMMANDS: { name: string; cmd: ContractCommand; count: boolean }[] = [
   },
   {
     name: 'moveContractPart',
-    cmd: {
+    command: {
       type: 'moveContractPart',
       edgeId: 'plain',
       contractId: 'p',
@@ -146,12 +146,12 @@ const COMMANDS: { name: string; cmd: ContractCommand; count: boolean }[] = [
   },
   {
     name: 'joinQueueMessage',
-    cmd: { type: 'joinQueueMessage', edgeId: 'pay', contractId: 'c' },
+    command: { type: 'joinQueueMessage', edgeId: 'pay', contractId: 'c' },
     count: false,
   },
   {
     name: 'attachQueueMessage',
-    cmd: {
+    command: {
       type: 'attachQueueMessage',
       edgeId: 'pay',
       newId: 'c2',
@@ -163,19 +163,19 @@ const COMMANDS: { name: string; cmd: ContractCommand; count: boolean }[] = [
 ];
 
 describe('K1 criterion 1: each contract command is exactly one history entry', () => {
-  it.each(COMMANDS)('K1 $name', ({ cmd, count }) => {
+  it.each(COMMANDS)('K1 $name', ({ command, count }) => {
     const { store } = loaded();
-    const s0 = store.getState();
+    const schemaBefore = store.getState();
     const d0 = docOf(store);
 
-    expect(s0.canUndo).toBe(false);
-    ok(store, cmd);
+    expect(schemaBefore.canUndo).toBe(false);
+    ok(store, command);
     const s1 = store.getState();
     const d1 = docOf(store);
 
     expect(canon(d1)).not.toBe(canon(d0));
     expect(s1.canUndo).toBe(true);
-    expect(s1.contractsRevision).not.toBe(s0.contractsRevision);
+    expect(s1.contractsRevision).not.toBe(schemaBefore.contractsRevision);
     expect(s1.hasUnsavedContracts).toBe(true);
     // scope = exactly the edges whose records changed
     expect(s1.undoScope?.kind).toBe('contracts');
@@ -184,15 +184,15 @@ describe('K1 criterion 1: each contract command is exactly one history entry', (
     );
 
     if (count) {
-      expect(s1.schemaRevision).not.toBe(s0.schemaRevision);
+      expect(s1.schemaRevision).not.toBe(schemaBefore.schemaRevision);
       expect(s1.hasUnsavedSchema).toBe(true);
 
       for (const edge of s1.schema.edges) {
-        expect(countOf(s1.schema, edge.id)).toBe(lenOf(d1, edge.id));
+        expect(countOf(s1.schema, edge.id)).toBe(lengthOf(d1, edge.id));
       }
     } else {
-      expect(s1.schema).toBe(s0.schema);
-      expect(s1.schemaRevision).toBe(s0.schemaRevision);
+      expect(s1.schema).toBe(schemaBefore.schema);
+      expect(s1.schemaRevision).toBe(schemaBefore.schemaRevision);
       expect(s1.hasUnsavedSchema).toBe(false);
     }
 
@@ -201,12 +201,12 @@ describe('K1 criterion 1: each contract command is exactly one history entry', (
     const s2 = store.getState();
 
     expect(canon(docOf(store))).toBe(canon(d0));
-    expect(s2.schema).toEqual(s0.schema);
+    expect(s2.schema).toEqual(schemaBefore.schema);
     expect(s2.canUndo).toBe(false);
     expect(s2.hasUnsavedSchema).toBe(false);
     expect(s2.hasUnsavedContracts).toBe(false);
-    expect(s2.schemaRevision).toBe(s0.schemaRevision);
-    expect(s2.contractsRevision).toBe(s0.contractsRevision);
+    expect(s2.schemaRevision).toBe(schemaBefore.schemaRevision);
+    expect(s2.contractsRevision).toBe(schemaBefore.contractsRevision);
     store.getState().redo();
     expect(canon(docOf(store))).toBe(canon(d1));
     expect(store.getState().schema).toEqual(s1.schema);
@@ -227,10 +227,10 @@ describe('K1 criterion 1: each contract command is exactly one history entry', (
         }
       }
 
-      const s0 = store.getState();
+      const schemaBefore = store.getState();
 
-      for (const { cmd } of COMMANDS) {
-        const result = store.getState().dispatch(cmd);
+      for (const { command } of COMMANDS) {
+        const result = store.getState().dispatch(command);
 
         expect(result.ok).toBe(false);
         expect(!result.ok && result.error.code).toBe('contracts_unavailable');
@@ -238,12 +238,12 @@ describe('K1 criterion 1: each contract command is exactly one history entry', (
 
       const s1 = store.getState();
 
-      expect(s1.contracts).toBe(s0.contracts);
-      expect(s1.schema).toBe(s0.schema);
+      expect(s1.contracts).toBe(schemaBefore.contracts);
+      expect(s1.schema).toBe(schemaBefore.schema);
       expect([s1.canUndo, s1.schemaRevision, s1.contractsRevision, s1.isDirty]).toEqual([
         false,
-        s0.schemaRevision,
-        s0.contractsRevision,
+        schemaBefore.schemaRevision,
+        schemaBefore.contractsRevision,
         false,
       ]);
     },
@@ -262,7 +262,7 @@ describe('K1 criterion 1: each contract command is exactly one history entry', (
 
 describe('K2 criterion 2: isDirtyPart by part', () => {
   it('K2.1 a contract edit leaves the schema clean; a schema edit leaves the contracts clean', () => {
-    const { store, c } = loaded();
+    const { store, clock } = loaded();
 
     ok(store, set('web', 'h1', ['path'], '/z'));
     expect([
@@ -272,7 +272,7 @@ describe('K2 criterion 2: isDirtyPart by part', () => {
     ]).toEqual([false, true, true]);
     store.getState().markSaved('contracts');
     expect(store.getState().isDirty).toBe(false);
-    c.tick(5000);
+    clock.tick(5000);
     ok(store, { type: 'renameSchema', name: 'Other' });
     expect([store.getState().hasUnsavedSchema, store.getState().hasUnsavedContracts]).toEqual([
       true,
@@ -281,11 +281,11 @@ describe('K2 criterion 2: isDirtyPart by part', () => {
   });
 
   it('K2.2 undo to the saved state of the part makes it clean; redo dirty again', () => {
-    const { store, c } = loaded();
+    const { store, clock } = loaded();
 
     ok(store, set('web', 'h1', ['path'], '/1'));
     store.getState().markSaved('contracts');
-    c.tick(5000);
+    clock.tick(5000);
     ok(store, set('web', 'h1', ['path'], '/2'));
     expect(store.getState().hasUnsavedContracts).toBe(true);
     store.getState().undo();
@@ -299,7 +299,7 @@ describe('K2 criterion 2: isDirtyPart by part', () => {
   it('K2.3 a count-changing command dirties both parts; markSaved(schema) does not clean the contracts', () => {
     const { store } = loaded();
 
-    ok(store, COMMANDS[0]!.cmd);
+    ok(store, COMMANDS[0]!.command);
     expect([store.getState().hasUnsavedSchema, store.getState().hasUnsavedContracts]).toEqual([
       true,
       true,
@@ -323,15 +323,15 @@ describe('K2 criterion 2: isDirtyPart by part', () => {
     const store = createEditorStore(buildSchema({ ...DEFAULT_COUNTS, web: 5 }), { now: clock.now });
 
     ok(store, { type: 'renameSchema', name: 'Before' });
-    const s0 = store.getState();
+    const schemaBefore = store.getState();
 
-    expect([s0.canUndo, s0.hasUnsavedSchema]).toEqual([true, true]);
-    const ticket = s0.beginContractsLoad();
+    expect([schemaBefore.canUndo, schemaBefore.hasUnsavedSchema]).toEqual([true, true]);
+    const ticket = schemaBefore.beginContractsLoad();
 
-    s0.settleContractsLoad(ticket, { kind: 'doc', doc: createDoc() });
+    schemaBefore.settleContractsLoad(ticket, { kind: 'doc', doc: createDoc() });
     const s1 = store.getState();
 
-    expect(s1.schema).not.toBe(s0.schema);
+    expect(s1.schema).not.toBe(schemaBefore.schema);
     expect(countOf(s1.schema, 'web')).toBe(2);
     expect([
       s1.schemaRevision,
@@ -340,7 +340,14 @@ describe('K2 criterion 2: isDirtyPart by part', () => {
       s1.canRedo,
       s1.hasUnsavedSchema,
       s1.hasUnsavedContracts,
-    ]).toEqual([s0.schemaRevision, s0.contractsRevision, true, false, true, false]);
+    ]).toEqual([
+      schemaBefore.schemaRevision,
+      schemaBefore.contractsRevision,
+      true,
+      false,
+      true,
+      false,
+    ]);
     // undo of the earlier schema step does not bring the wrong index back
     store.getState().undo();
     expect(store.getState().schema.name).toBe('Overview');
@@ -402,13 +409,13 @@ describe('K3 criterion 3: scope of a step', () => {
     store.getState().undo();
     expect(store.getState().redoScope).toEqual({ kind: 'contracts', edges: ['web'] });
     expect(store.getState().undoScope).toBeNull();
-    const sc = scopeOf(set('x', 'y', ['path'], 'v'), [
+    const scope = scopeOf(set('x', 'y', ['path'], 'v'), [
       { op: 'replace', path: ['edges', 'e9', 0, 'path'], value: 'v' },
       { op: 'replace', path: ['edges', 'e8', 1, 'path'], value: 'v' },
     ]);
 
-    expect(sc.kind).toBe('contracts');
-    expect([...(sc as unknown as { edges: string[] }).edges].sort()).toEqual(['e8', 'e9']);
+    expect(scope.kind).toBe('contracts');
+    expect([...(scope as unknown as { edges: string[] }).edges].sort()).toEqual(['e8', 'e9']);
   });
 });
 
@@ -432,10 +439,10 @@ describe('K4 criterion 4: input merge', () => {
     [MERGE_WINDOW_MS, 1],
     [MERGE_WINDOW_MS + 1, 2],
   ])('K4.1 same field, pause %i ms -> %i entries', (pause, want) => {
-    const { store, c } = loaded();
+    const { store, clock } = loaded();
 
     ok(store, set('web', 'h1', ['path'], '/a'));
-    c.tick(pause);
+    clock.tick(pause);
     ok(store, set('web', 'h1', ['path'], '/ab'));
     expect(entries(store)).toBe(want);
     expect(docOf(store).edges.web![0]).toMatchObject({ path: '/x' });
@@ -461,21 +468,21 @@ describe('K4 criterion 4: input merge', () => {
     ['another field', set('web', 'h1', ['method'], 'POST')],
     ['another contract', set('web', 'h2', ['path'], '/q')],
     ['another edge', set('plain', 'p', ['name'], 'Plain2')],
-  ])('K4.3 %s within the window -> a new entry', (_n, second) => {
-    const { store, c } = loaded();
+  ])('K4.3 %s within the window -> a new entry', (_, second) => {
+    const { store, clock } = loaded();
 
     ok(store, set('web', 'h1', ['path'], '/a'));
-    c.tick(10);
+    clock.tick(10);
     ok(store, second);
     expect(entries(store)).toBe(2);
   });
 
   it('K4.4 an undo closes merging; markSaved(contracts) closes merging', () => {
-    const { store, c } = loaded();
+    const { store, clock } = loaded();
 
     ok(store, set('web', 'h1', ['path'], '/a'));
     store.getState().markSaved('contracts');
-    c.tick(10);
+    clock.tick(10);
     ok(store, set('web', 'h1', ['path'], '/ab'));
     expect(store.getState().hasUnsavedContracts).toBe(true);
     store.getState().undo();
@@ -534,15 +541,15 @@ describe('K5 criterion 5: phases and token', () => {
 
   it('K5.3 settle outside loading (twice with the same token) changes nothing', () => {
     const { store } = loaded();
-    const s0 = store.getState();
+    const schemaBefore = store.getState();
 
-    s0.settleContractsLoad(1, {
+    schemaBefore.settleContractsLoad(1, {
       kind: 'doc',
       doc: { formatVersion: 1, schemaId: 'sch_1', edges: {} } as ContractsFile,
     });
-    s0.settleContractsLoad(1, { kind: 'blocked', block: { code: 'io', path: 'p' } });
-    expect(store.getState().contracts).toBe(s0.contracts);
-    expect(store.getState().schema).toBe(s0.schema);
+    schemaBefore.settleContractsLoad(1, { kind: 'blocked', block: { code: 'io', path: 'p' } });
+    expect(store.getState().contracts).toBe(schemaBefore.contracts);
+    expect(store.getState().schema).toBe(schemaBefore.schema);
   });
 
   it('K5.4 absent with index sum > 0 -> blocked missing with expected and the given path (С-07); sum 0 -> ready empty', () => {
@@ -596,14 +603,14 @@ describe('K6 criterion 6: settle drops orphans, reconciles, keeps revs/undo/dirt
       args: { id: 'fresh', type: 'http', from: 'order', to: 'billing' },
     });
     store.getState().undo(); // fresh gone, but seen in the session
-    const s0 = store.getState();
+    const schemaBefore = store.getState();
     const disk = createDoc();
 
     (disk.edges as Record<string, unknown[]>).ghost = [http('g1')];
     (disk.edges as Record<string, unknown[]>).fresh = [http('f1')];
-    const ticket = s0.beginContractsLoad();
+    const ticket = schemaBefore.beginContractsLoad();
 
-    s0.settleContractsLoad(ticket, { kind: 'doc', doc: disk });
+    schemaBefore.settleContractsLoad(ticket, { kind: 'doc', doc: disk });
     const s1 = store.getState();
     const doc = docOf(store);
 
@@ -616,11 +623,11 @@ describe('K6 criterion 6: settle drops orphans, reconciles, keeps revs/undo/dirt
       s1.hasUnsavedSchema,
       s1.hasUnsavedContracts,
     ]).toEqual([
-      s0.schemaRevision,
-      s0.contractsRevision,
-      s0.canUndo,
-      s0.canRedo,
-      s0.hasUnsavedSchema,
+      schemaBefore.schemaRevision,
+      schemaBefore.contractsRevision,
+      schemaBefore.canUndo,
+      schemaBefore.canRedo,
+      schemaBefore.hasUnsavedSchema,
       false,
     ]);
     // undo the removal: the edge comes back with its index, the contracts doc is the same object
@@ -667,12 +674,12 @@ describe('K7 criterion 7: releaseContracts', () => {
   });
 
   it('K7.4 contract step cut from redo by a new schema step: released only once saved/clean', () => {
-    const { store, c } = loaded();
+    const { store, clock } = loaded();
 
     ok(store, set('web', 'h1', ['path'], '/z'));
     store.getState().markSaved('contracts');
     store.getState().undo(); // dirty against the saved /z
-    c.tick(5000);
+    clock.tick(5000);
     ok(store, { type: 'renameSchema', name: 'N' }); // cuts the redo
     expect(store.getState().hasUnsavedContracts).toBe(true);
     expect(store.getState().releaseContracts()).toBe(false);
@@ -681,13 +688,13 @@ describe('K7 criterion 7: releaseContracts', () => {
   });
 
   it('K7.5 a contract step evicted by the history limit no longer holds a saved document; undo to the bottom does not throw', () => {
-    const { store, c } = loaded();
+    const { store, clock } = loaded();
 
     ok(store, set('web', 'h1', ['path'], '/z'));
     store.getState().markSaved('contracts');
 
     for (let i = 0; i < 200; i += 1) {
-      c.tick(5000);
+      clock.tick(5000);
       ok(store, { type: 'moveNodes', moves: [{ id: 'order', x: i + 1, y: 0 }] });
     }
 
@@ -716,17 +723,17 @@ describe('K8 criterion 8: schema commands never touch the contracts document', (
 
   it.each(SCHEMA.map((command) => [command.type, command] as const))(
     'K8.1 %s keeps the document reference; undo restores the index',
-    (_t, cmd) => {
+    (_, command) => {
       const { store } = loaded();
       const doc = docOf(store);
-      const s0 = store.getState();
+      const schemaBefore = store.getState();
 
-      ok(store, cmd);
+      ok(store, command);
       expect(docOf(store)).toBe(doc);
-      expect(store.getState().contractsRevision).toBe(s0.contractsRevision);
+      expect(store.getState().contractsRevision).toBe(schemaBefore.contractsRevision);
       expect(store.getState().hasUnsavedContracts).toBe(false);
       store.getState().undo();
-      expect(store.getState().schema).toEqual(s0.schema);
+      expect(store.getState().schema).toEqual(schemaBefore.schema);
       expect(docOf(store)).toBe(doc);
     },
   );
@@ -742,7 +749,7 @@ describe('K8 criterion 8: schema commands never touch the contracts document', (
     store.getState().settleContractsLoad(ticket, { kind: 'doc', doc: createDoc() });
     const doc = docOf(store);
 
-    expect(lenOf(doc, 'web')).toBe(2);
+    expect(lengthOf(doc, 'web')).toBe(2);
     store.getState().undo();
     expect(store.getState().schema).toEqual(before);
     expect(docOf(store)).toBe(doc);

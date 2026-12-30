@@ -14,7 +14,7 @@ enablePatches();
 
 // Properties over generated documents: the generator is a seeded PRNG, so a failure repeats.
 
-function rng(seed: number): () => number {
+function seededRandom(seed: number): () => number {
   let state = seed >>> 0;
 
   return () => {
@@ -28,17 +28,17 @@ function rng(seed: number): () => number {
   };
 }
 
-type Rand = () => number;
+type Random = () => number;
 
-function int(random: Rand, limit: number) {
+function nextInteger(random: Random, limit: number) {
   return Math.floor(random() * limit);
 }
 
-function pick<Item>(random: Rand, xs: readonly Item[]): Item {
-  return xs[int(random, xs.length)]!;
+function pick<Item>(random: Random, xs: readonly Item[]): Item {
+  return xs[nextInteger(random, xs.length)]!;
 }
 
-function chance(random: Rand, probability: number) {
+function chance(random: Random, probability: number) {
   return random() < probability;
 }
 
@@ -54,7 +54,7 @@ const CHANNELS = [undefined, 'orders', 'billing'];
 const TYPES = ['async', 'async', 'async', 'http', 'grpc', 'data', 'generic', 'mystery'];
 
 function generate(seed: number): Case {
-  const random = rng(seed);
+  const random = seededRandom(seed);
   let counter = 0;
   const next = (prefix: string) => `${prefix}${counter++}`;
   const nodes: SchemaNode[] = [
@@ -62,7 +62,7 @@ function generate(seed: number): Case {
     ...['q1', 'q2'].map((id) => ({ id, type: 'queue', name: id })),
     { id: 'db', type: 'database', name: 'db' },
   ];
-  const edges: SchemaEdge[] = Array.from({ length: 5 + int(random, 9) }, (_, i) => ({
+  const edges: SchemaEdge[] = Array.from({ length: 5 + nextInteger(random, 9) }, (_, i) => ({
     id: `e${i}`,
     type: pick(random, TYPES),
     from: { node: pick(random, nodes).id },
@@ -124,7 +124,7 @@ function generate(seed: number): Case {
 
     docEdges[schemaEdge.id] = chance(random, 0.1)
       ? []
-      : Array.from({ length: 1 + int(random, 4) }, () =>
+      : Array.from({ length: 1 + nextInteger(random, 4) }, () =>
           chance(random, 0.6) ? createMessage() : other(),
         );
   }
@@ -143,8 +143,8 @@ function generate(seed: number): Case {
       const queues = [schemaEdge.from.node, schemaEdge.to.node].filter((nodeId) =>
         nodeId.startsWith('q'),
       );
-      const near = edges.filter((x) =>
-        queues.some((queue) => x.from.node === queue || x.to.node === queue),
+      const near = edges.filter((edge) =>
+        queues.some((queue) => edge.from.node === queue || edge.to.node === queue),
       );
 
       if (near.length === 0) {
@@ -195,7 +195,7 @@ function asRecords(xs: readonly unknown[] | undefined): Record<string, unknown>[
 }
 
 /** A random valid call of one operation, or null when the document has nothing to apply it to. */
-function createStep(kind: string, testCase: Case, doc: ContractsFile, random: Rand): Step | null {
+function createStep(kind: string, testCase: Case, doc: ContractsFile, random: Random): Step | null {
   const graph = testCase.graph;
   const withContracts = graph.edges.filter(
     (schemaEdge) => asRecords(doc.edges[schemaEdge.id]).length > 0,
@@ -207,7 +207,7 @@ function createStep(kind: string, testCase: Case, doc: ContractsFile, random: Ra
 
     const schemaEdge = pick(random, withContracts);
 
-    return { e: schemaEdge, c: pick(random, asRecords(doc.edges[schemaEdge.id])) };
+    return { edge: schemaEdge, contract: pick(random, asRecords(doc.edges[schemaEdge.id])) };
   };
 
   const partLists = ['payload', 'headers', 'body', 'input', 'query'];
@@ -255,7 +255,8 @@ function createStep(kind: string, testCase: Case, doc: ContractsFile, random: Ra
 
       const lists = partLists.filter(
         (partList) =>
-          Array.isArray(contract.c[partList]) && (contract.c[partList] as unknown[]).length > 0,
+          Array.isArray(contract.contract[partList]) &&
+          (contract.contract[partList] as unknown[]).length > 0,
       );
       const choices: { path: (string | number | { id: string })[]; value: unknown }[] = [
         { path: ['title'], value: pick(random, ['', 'New', '  x\n ', undefined]) },
@@ -272,29 +273,29 @@ function createStep(kind: string, testCase: Case, doc: ContractsFile, random: Ra
       ];
 
       for (const list of lists) {
-        const part = pick(random, contract.c[list] as { id: string }[]);
+        const part = pick(random, contract.contract[list] as { id: string }[]);
 
         choices.push({
           path: [list, { id: part.id }, 'description'],
           value: pick(random, ['', 'd']),
         });
         choices.push({
-          path: [list, int(random, (contract.c[list] as unknown[]).length), 'name'],
+          path: [list, nextInteger(random, (contract.contract[list] as unknown[]).length), 'name'],
           value: pick(random, ['', 'nn']),
         });
       }
 
-      const ch = pick(random, choices);
+      const chosen = pick(random, choices);
 
       return {
         name: kind,
-        edgeIds: [contract.e.id],
-        target: { edgeId: contract.e.id, contractId: contract.c['id'] as string },
+        edgeIds: [contract.edge.id],
+        target: { edgeId: contract.edge.id, contractId: contract.contract['id'] as string },
         run: (draft) =>
           ops.setContractValue(draft, graph, {
-            edgeId: contract.e.id,
-            contractId: contract.c['id'] as string,
-            ...ch,
+            edgeId: contract.edge.id,
+            contractId: contract.contract['id'] as string,
+            ...chosen,
           }),
       };
     }
@@ -306,11 +307,11 @@ function createStep(kind: string, testCase: Case, doc: ContractsFile, random: Ra
         ? null
         : {
             name: kind,
-            edgeIds: [contract.e.id],
+            edgeIds: [contract.edge.id],
             run: (draft) =>
               ops.removeContract(draft, graph, {
-                edgeId: contract.e.id,
-                contractId: contract.c['id'] as string,
+                edgeId: contract.edge.id,
+                contractId: contract.contract['id'] as string,
               }),
           };
     }
@@ -326,11 +327,11 @@ function createStep(kind: string, testCase: Case, doc: ContractsFile, random: Ra
 
       return {
         name: kind,
-        edgeIds: [contract.e.id],
+        edgeIds: [contract.edge.id],
         run: (draft) =>
           ops.duplicateContract(draft, graph, {
-            edgeId: contract.e.id,
-            contractId: contract.c['id'] as string,
+            edgeId: contract.edge.id,
+            contractId: contract.contract['id'] as string,
             newId,
             titleSuffix: '(копия)',
             queueNameSuffix: 'Copy',
@@ -345,22 +346,22 @@ function createStep(kind: string, testCase: Case, doc: ContractsFile, random: Ra
         return null;
       }
 
-      const to = int(
+      const to = nextInteger(
         random,
-        asRecords(doc.edges[contract.e.id]).length ===
-          (doc.edges[contract.e.id] as unknown[]).length
-          ? (doc.edges[contract.e.id] as unknown[]).length
+        asRecords(doc.edges[contract.edge.id]).length ===
+          (doc.edges[contract.edge.id] as unknown[]).length
+          ? (doc.edges[contract.edge.id] as unknown[]).length
           : 1,
       );
 
       return {
         name: kind,
-        edgeIds: [contract.e.id],
+        edgeIds: [contract.edge.id],
         run: (draft) =>
           ops.moveContract(draft, graph, {
-            edgeId: contract.e.id,
-            contractId: contract.c['id'] as string,
-            to: Math.min(to, (doc.edges[contract.e.id] as unknown[]).length - 1),
+            edgeId: contract.edge.id,
+            contractId: contract.contract['id'] as string,
+            to: Math.min(to, (doc.edges[contract.edge.id] as unknown[]).length - 1),
           }),
       };
     }
@@ -373,16 +374,16 @@ function createStep(kind: string, testCase: Case, doc: ContractsFile, random: Ra
       }
 
       const base = {
-        edgeId: contract.e.id,
-        contractId: contract.c['id'] as string,
+        edgeId: contract.edge.id,
+        contractId: contract.contract['id'] as string,
         path: [pick(random, partLists)],
       };
       const part = { id: testCase.next('p'), name: 'added', type: 'string' };
 
       return {
         name: kind,
-        edgeIds: [contract.e.id],
-        target: { edgeId: contract.e.id, contractId: contract.c['id'] as string },
+        edgeIds: [contract.edge.id],
+        target: { edgeId: contract.edge.id, contractId: contract.contract['id'] as string },
         run: (draft) => ops.addContractPart(draft, graph, { ...base, part }),
       };
     }
@@ -390,14 +391,16 @@ function createStep(kind: string, testCase: Case, doc: ContractsFile, random: Ra
     case 'removeContractPart':
     case 'moveContractPart': {
       const candidates = withContracts.flatMap((withContract) =>
-        asRecords(doc.edges[withContract.id]).flatMap((ct) =>
+        asRecords(doc.edges[withContract.id]).flatMap((contract) =>
           partLists
             .filter(
               (partList) =>
-                Array.isArray(ct[partList]) &&
-                (ct[partList] as { id?: unknown }[]).some((item) => typeof item?.id === 'string'),
+                Array.isArray(contract[partList]) &&
+                (contract[partList] as { id?: unknown }[]).some(
+                  (item) => typeof item?.id === 'string',
+                ),
             )
-            .map((partList) => ({ e: withContract, ct, k: partList })),
+            .map((partList) => ({ edge: withContract, contract, partList })),
         ),
       );
 
@@ -405,19 +408,19 @@ function createStep(kind: string, testCase: Case, doc: ContractsFile, random: Ra
         return null;
       }
 
-      const { e, ct, k } = pick(random, candidates);
-      const arr = ct[k] as { id?: unknown }[];
+      const { edge, contract, partList: listName } = pick(random, candidates);
+      const list = contract[listName] as { id?: unknown }[];
       const part = pick(
         random,
-        arr.filter((item) => typeof item?.id === 'string'),
+        list.filter((item) => typeof item?.id === 'string'),
       );
-      const base = { edgeId: e.id, contractId: ct['id'] as string, path: [k] };
+      const base = { edgeId: edge.id, contractId: contract['id'] as string, path: [listName] };
 
       if (kind === 'removeContractPart') {
         return {
           name: kind,
-          edgeIds: [e.id],
-          target: { edgeId: e.id, contractId: ct['id'] as string },
+          edgeIds: [edge.id],
+          target: { edgeId: edge.id, contractId: contract['id'] as string },
           run: (draft) =>
             ops.removeContractPart(draft, graph, { ...base, partId: part.id as string }),
         };
@@ -425,13 +428,13 @@ function createStep(kind: string, testCase: Case, doc: ContractsFile, random: Ra
 
       return {
         name: kind,
-        edgeIds: [e.id],
-        target: { edgeId: e.id, contractId: ct['id'] as string },
+        edgeIds: [edge.id],
+        target: { edgeId: edge.id, contractId: contract['id'] as string },
         run: (draft) =>
           ops.moveContractPart(draft, graph, {
             ...base,
             partId: part.id as string,
-            to: int(random, arr.length),
+            to: nextInteger(random, list.length),
           }),
       };
     }
@@ -443,11 +446,11 @@ function createStep(kind: string, testCase: Case, doc: ContractsFile, random: Ra
         ? null
         : {
             name: kind,
-            edgeIds: [contract.e.id],
+            edgeIds: [contract.edge.id],
             run: (draft) =>
               ops.joinQueueMessage(draft, graph, {
-                edgeId: contract.e.id,
-                contractId: contract.c['id'] as string,
+                edgeId: contract.edge.id,
+                contractId: contract.contract['id'] as string,
               }),
           };
     }
@@ -470,7 +473,7 @@ function createStep(kind: string, testCase: Case, doc: ContractsFile, random: Ra
         return null;
       }
 
-      const src = pick(random, members);
+      const source = pick(random, members);
       const target = pick(random, targets);
       const newId = testCase.next('a');
 
@@ -481,7 +484,7 @@ function createStep(kind: string, testCase: Case, doc: ContractsFile, random: Ra
           ops.attachQueueMessage(draft, graph, {
             edgeId: target.id,
             newId,
-            source: { edgeId: src.copy.edgeId, contractId: src.copy.contractId },
+            source: { edgeId: source.copy.edgeId, contractId: source.copy.contractId },
             role: pick(random, ['publishes', 'reads']),
           }),
       };
@@ -561,7 +564,7 @@ function expectInScope(
       ? []
       : [
           `${step.target.edgeId}/${step.target.contractId}`,
-          ...(group?.copies ?? []).map((cp) => `${cp.edgeId}/${cp.contractId}`),
+          ...(group?.copies ?? []).map((copy) => `${copy.edgeId}/${copy.contractId}`),
         ],
   );
   const allowed = new Set([
@@ -647,13 +650,13 @@ function groupsWithOtherIds(graph: SchemaGraph, doc: ContractsFile): number {
   for (const id of queueIds(graph)) {
     const members = queueMembers(graph, doc, id);
 
-    for (const grp of queueMessages(graph, doc, id)) {
+    for (const group of queueMessages(graph, doc, id)) {
       const texts = new Set(
-        grp.copies.map((cp) =>
+        group.copies.map((copy) =>
           JSON.stringify(
             members.find(
               (member) =>
-                member.copy.edgeId === cp.edgeId && member.copy.contractId === cp.contractId,
+                member.copy.edgeId === copy.edgeId && member.copy.contractId === copy.contractId,
             )!.raw['payload'] ?? null,
           ),
         ),
@@ -677,30 +680,33 @@ function expectGroupsSound(graph: SchemaGraph, doc: ContractsFile) {
   for (const id of queueIds(graph)) {
     const members = queueMembers(graph, doc, id);
     const groups = queueMessages(graph, doc, id);
-    const seen = groups.flatMap((x) => x.copies.map((cp) => `${cp.edgeId}/${cp.contractId}`));
+    const seen = groups.flatMap((group) =>
+      group.copies.map((copy) => `${copy.edgeId}/${copy.contractId}`),
+    );
 
     expect(seen.length).toBe(new Set(seen).size);
     expect([...seen].sort()).toEqual(
       members.map((member) => `${member.copy.edgeId}/${member.copy.contractId}`).sort(),
     );
 
-    for (const grp of groups) {
-      const ms = grp.copies.map((cp) =>
+    for (const group of groups) {
+      const ms = group.copies.map((copy) =>
         members.find(
-          (member) => member.copy.edgeId === cp.edgeId && member.copy.contractId === cp.contractId,
+          (member) =>
+            member.copy.edgeId === copy.edgeId && member.copy.contractId === copy.contractId,
         )!,
       );
 
       for (const member of ms) {
-        expect([member.channel, member.name]).toEqual([grp.key.channel, grp.key.name]);
+        expect([member.channel, member.name]).toEqual([group.key.channel, group.key.name]);
         expect(hasSameContent(member.raw, ms[0]!.raw)).toBe(true);
         // the invariant of SSD-526, checked by a comparison that is not the model's: equal data without part ids
         expect(sharedData(member.raw)).toBe(sharedData(ms[0]!.raw));
       }
 
       // a message without a name is in no group with others
-      if (!isNamed(grp.key.name)) {
-        expect(grp.copies).toHaveLength(1);
+      if (!isNamed(group.key.name)) {
+        expect(group.copies).toHaveLength(1);
       }
     }
   }
@@ -715,7 +721,7 @@ describe('the reverse patches of every operation restore the document byte for b
 
       for (let seed = 1; seed <= DOCS; seed++) {
         const testCase = generate(seed * 7919);
-        const random = rng(seed);
+        const random = seededRandom(seed);
         const step = createStep(kind, testCase, testCase.doc, random);
 
         if (step === null) {
@@ -766,7 +772,7 @@ describe('a random sequence of operations keeps the data sound', () => {
   for (const seed of [11, 22, 33, 44]) {
     it(`seed ${seed}: 500 operations`, () => {
       const testCase = generate(seed);
-      const random = rng(seed * 31);
+      const random = seededRandom(seed * 31);
       let doc = testCase.doc;
       const schema: SchemaFile = {
         formatVersion: 1,
@@ -826,12 +832,12 @@ describe('a random sequence of operations keeps the data sound', () => {
           queueIds(testCase.graph)
             .flatMap((id) => queueMessages(testCase.graph, next, id))
             .forEach((group, i) =>
-              group.copies.forEach((cp) => where.set(`${cp.edgeId}/${cp.contractId}`, i)),
+              group.copies.forEach((copy) => where.set(`${copy.edgeId}/${copy.contractId}`, i)),
             );
 
           for (const before of groupsBefore) {
             const homes = new Set(
-              before.copies.map((cp) => where.get(`${cp.edgeId}/${cp.contractId}`)),
+              before.copies.map((copy) => where.get(`${copy.edgeId}/${copy.contractId}`)),
             );
             const named = isNamed(
               queueMembers(testCase.graph, next, before.key.queueId).find(
@@ -902,10 +908,10 @@ describe('a random sequence of operations keeps the data sound', () => {
 
     for (let seed = 1; seed <= 200; seed++) {
       const testCase = generate(seed * 104729);
-      const random = rng(seed);
+      const random = seededRandom(seed);
       const message = asRecords(Object.values(testCase.doc.edges).flat() as unknown[])[0];
       const edge = testCase.graph.edges.find((schemaEdge) =>
-        asRecords(testCase.doc.edges[schemaEdge.id]).some((x) => x === message),
+        asRecords(testCase.doc.edges[schemaEdge.id]).some((contract) => contract === message),
       );
 
       if (message === undefined || edge === undefined) {

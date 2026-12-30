@@ -3,7 +3,7 @@
 import { expect, type Page } from '@playwright/test';
 import { blank, nodes, type NodeType } from '@tests/e2e/editor/support';
 import { http, openWorld, viewOf } from '@tests/e2e/contracts/support/world';
-import { expectState, nodeByName, reloadAndReopen, setAutosave, tid } from './support';
+import { expectState, nodeByName, reloadAndReopen, setAutosave, byTestId } from './support';
 
 export const DIAGRAM_ONE = 'Diagram 1';
 export const DIAGRAM_TWO = 'Diagram 2';
@@ -31,7 +31,7 @@ export function field(page: Page) {
 }
 
 export function inspectorName(page: Page) {
-  return tid(page, 'inspector-name');
+  return byTestId(page, 'inspector-name');
 }
 
 export function dialogs(page: Page) {
@@ -59,7 +59,7 @@ export async function centre(page: Page, of: ReturnType<typeof getPaletteItem>):
 
 /** Точка пустого места листа: далеко от штампа и от обоих узлов X. */
 export async function emptySpot(page: Page): Promise<Point> {
-  const box = (await tid(page, 'canvas').boundingBox())!;
+  const box = (await byTestId(page, 'canvas').boundingBox())!;
 
   return { x: box.x + box.width * 0.62, y: box.y + box.height * 0.3 };
 }
@@ -70,7 +70,9 @@ export async function openName(page: Page) {
 
 export async function typesOn(page: Page) {
   return (
-    await nodes(page).evaluateAll((all) => all.map((el) => el.getAttribute('data-node-type')))
+    await nodes(page).evaluateAll((all) =>
+      all.map((element) => element.getAttribute('data-node-type')),
+    )
   ).sort();
 }
 
@@ -193,14 +195,14 @@ export async function start(
     [options.total ?? 2, options.contract ? http('c_1') : null] as const,
   );
   await reloadAndReopen(page);
-  await expect(tid(page, 'schema-item')).toHaveCount(options.total ?? 2);
+  await expect(byTestId(page, 'schema-item')).toHaveCount(options.total ?? 2);
   await expect(nodes(page)).toHaveCount(2);
   await setAutosave(page, options.autosave ?? true);
   await expectState(page, 'saved');
 }
 
 export async function plus(page: Page, name = DIAGRAM_THREE): Promise<void> {
-  await tid(page, 'create-schema').click();
+  await byTestId(page, 'create-schema').click();
   await expect(field(page)).toBeFocused();
   await expect(field(page)).toHaveValue(name);
 }
@@ -301,12 +303,18 @@ export async function ended(
   await expect(field(page)).toHaveCount(0);
   await expect.poll(async () => (await disk(page)).names, { timeout: 10_000 }).toEqual(list);
   await expect
-    .poll(async () => (await tid(page, 'schema-item').allInnerTexts()).map((text) => text.trim()))
+    .poll(async () =>
+      (await byTestId(page, 'schema-item').allInnerTexts()).map((text) => text.trim()),
+    )
     .toEqual(list);
 }
 
 /** В Z на листе и, с автосохранением, на диске ровно эти типы; в X по-прежнему двое. */
-export async function nodesOfZ(page: Page, types: string[], name = DIAGRAM_THREE): Promise<void> {
+export async function nodesOfSheet(
+  page: Page,
+  types: string[],
+  name = DIAGRAM_THREE,
+): Promise<void> {
   await expect.poll(() => typesOn(page)).toEqual([...types].sort());
   await expect.poll(() => typesIn(page, name), { timeout: 10_000 }).toEqual([...types].sort());
   expect(await typesIn(page, DIAGRAM_ONE)).toEqual(['client', 'database']);
@@ -317,7 +325,7 @@ export async function usable(page: Page): Promise<void> {
   await expect(dialogs(page)).toHaveCount(0);
   await expect(page.locator('main [inert]')).toHaveCount(0);
   await blank(page);
-  await tid(page, 'create-schema').click();
+  await byTestId(page, 'create-schema').click();
   await expect(field(page)).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(field(page)).toHaveCount(0);
@@ -449,5 +457,5 @@ export function refuseX(page: Page) {
 }
 
 export function answer(page: Page, what: 'save' | 'discard' | 'cancel') {
-  return tid(page, `leave-${what}`).click();
+  return byTestId(page, `leave-${what}`).click();
 }

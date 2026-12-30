@@ -243,7 +243,7 @@ describe('S-6: the question about earlier changes, the node still in hand', () =
 describe('S-7: another choice while the node is held', () => {
   const choices: [what: string, choose: (world: World) => void, end: string][] = [
     ['the same again', (world: World) => world.session.select(A.id), 'Y'],
-    ['the third one', (world: World) => world.session.select(world.b.id), 'Beta'],
+    ['the third one', (world: World) => world.session.select(world.entryB.id), 'Beta'],
     ['the open one', (world: World) => world.session.select(CONTRACTS_PATH_X.id), 'X'],
     ['the projects', (world: World) => world.session.leave(), 'projects'],
     [
@@ -310,7 +310,7 @@ describe('S-8: the way out meets another work with the disk', () => {
     await mouse.down('node');
     const gate = world.stop('writeText', 'project.json');
 
-    void world.session.rename(world.b.id, 'Zed');
+    void world.session.rename(world.entryB.id, 'Zed');
     await calm();
     expect(gate.reached()).toBe(true);
     world.session.select(A.id);
@@ -430,7 +430,7 @@ describe('a write started during the wait', () => {
     expect(gate.reached()).toBe(true);
 
     return {
-      w: world,
+      world,
       gate,
       gone: () => (to === 'Y' ? world.open() === 'Y' : world.onLeave.mock.calls.length > 0),
     };
@@ -439,62 +439,62 @@ describe('a write started during the wait', () => {
   const cases = [true, false].flatMap((autosave) => ways.map((to) => [autosave, to] as const));
 
   it.each(cases)('it passes: autosave %s, %s', async (autosave, to) => {
-    const { w, gate, gone } = await begun(autosave, to);
+    const { world, gate, gone } = await begun(autosave, to);
 
     await mouse.up();
     await calm();
-    expect([w.now().leaveQuestion, gone()]).toEqual([null, false]);
+    expect([world.now().leaveQuestion, gone()]).toEqual([null, false]);
     gate.release();
     await calm();
-    expect([w.now().leaveQuestion, gone()]).toEqual([null, true]);
-    expect(await inFile(w)).toContain('by a key');
-    expect(w.disk.writesOf(CONTRACTS_PATH_X.file)).toBe(1);
-    free(w);
+    expect([world.now().leaveQuestion, gone()]).toEqual([null, true]);
+    expect(await inFile(world)).toContain('by a key');
+    expect(world.disk.writesOf(CONTRACTS_PATH_X.file)).toBe(1);
+    free(world);
   });
   it.each(cases)('every write is refused: autosave %s, %s', async (autosave, to) => {
-    const { w, gate, gone } = await begun(autosave, to);
-    const before = await inFile(w);
+    const { world, gate, gone } = await begun(autosave, to);
+    const before = await inFile(world);
 
     await mouse.up();
     await calm();
-    expect([w.now().leaveQuestion, gone()]).toEqual([null, false]);
-    w.disk.failOn('writeText', CONTRACTS_PATH_X.file);
+    expect([world.now().leaveQuestion, gone()]).toEqual([null, false]);
+    world.disk.failOn('writeText', CONTRACTS_PATH_X.file);
     gate.fail();
     await calm();
-    expect([w.open(), gone()]).toEqual(['X', false]);
-    expect(w.now().leaveQuestion?.name).toBe('X');
-    expect(w.now().leaveQuestion?.error).not.toBeNull();
-    expect(onSheet(w)).toContain('by a key');
-    expect(await inFile(w)).toEqual(before);
-    w.disk.mend();
-    w.session.answerLeave('save');
+    expect([world.open(), gone()]).toEqual(['X', false]);
+    expect(world.now().leaveQuestion?.name).toBe('X');
+    expect(world.now().leaveQuestion?.error).not.toBeNull();
+    expect(onSheet(world)).toContain('by a key');
+    expect(await inFile(world)).toEqual(before);
+    world.disk.mend();
+    world.session.answerLeave('save');
     await calm();
     expect(gone()).toBe(true);
-    expect(await inFile(w)).toContain('by a key');
-    free(w);
+    expect(await inFile(world)).toContain('by a key');
+    free(world);
   });
   it('the gesture ends while it runs: both changes are on the disk, nothing is asked', async () => {
-    const { w, gate, gone } = await begun(false, 'Y');
+    const { world, gate, gone } = await begun(false, 'Y');
 
-    await mouse.up(drop(w));
+    await mouse.up(drop(world));
     await calm();
     gate.release();
     await calm();
-    expect([w.now().leaveQuestion, gone()]).toEqual([null, true]);
-    expect(await inFile(w)).toEqual(expect.arrayContaining(['by a key', 'moved']));
-    free(w);
+    expect([world.now().leaveQuestion, gone()]).toEqual([null, true]);
+    expect(await inFile(world)).toEqual(expect.arrayContaining(['by a key', 'moved']));
+    free(world);
   });
   it('it is over before the gesture ends: the question is about the gesture only', async () => {
-    const { w, gate, gone } = await begun(false, 'Y');
+    const { world, gate, gone } = await begun(false, 'Y');
 
     gate.release();
     await calm();
-    expect(isLive(w)).toBe(true);
-    await mouse.up(drop(w));
+    expect(isLive(world)).toBe(true);
+    await mouse.up(drop(world));
     await calm();
-    expect([w.now().leaveQuestion?.name, gone()]).toEqual(['X', false]);
-    expect(await inFile(w)).toContain('by a key');
-    expect(await inFile(w)).not.toContain('moved');
+    expect([world.now().leaveQuestion?.name, gone()]).toEqual(['X', false]);
+    expect(await inFile(world)).toContain('by a key');
+    expect(await inFile(world)).not.toContain('moved');
   });
   it('"Save" is the answer about earlier changes, then a write is started', async () => {
     const world = await createWorld({ autosave: false });

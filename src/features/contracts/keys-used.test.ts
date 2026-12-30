@@ -5,8 +5,8 @@ import en from '@/i18n/locales/contracts/en.json';
 import ru from '@/i18n/locales/contracts/ru.json';
 import uk from '@/i18n/locales/contracts/uk.json';
 
-function flatten(obj: object, prefix = ''): string[] {
-  return Object.entries(obj).flatMap(([key, value]) =>
+function flatten(source: object, prefix = ''): string[] {
+  return Object.entries(source).flatMap(([key, value]) =>
     value !== null && typeof value === 'object'
       ? flatten(value, `${prefix}${key}.`)
       : [`${prefix}${key}`],
@@ -38,12 +38,12 @@ describe('ключи, которые вид контрактов читает л
     expect(used.has('queue.renameQuestion')).toBe(true);
   });
 
-  for (const [lang, bundle] of [
+  for (const [language, bundle] of [
     ['en', en],
     ['ru', ru],
     ['uk', uk],
   ] as const) {
-    it(`${lang}: каждый ключ существует`, () => {
+    it(`${language}: каждый ключ существует`, () => {
       const keys = new Set(flatten(bundle));
 
       expect([...used].filter((key) => !has(keys, key))).toEqual([]);

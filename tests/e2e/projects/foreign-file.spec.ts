@@ -1,9 +1,9 @@
 // SSD-790 (tester): in the browser, S-1 (rows 1 and 4, at the entry into the project) and S-4 (row 3): what the person
 // reads when the file of a diagram holds another one, and after that diagram is deleted. Texts: the approved ones.
 import { expect, test, type Page } from '@playwright/test';
-import { LANGS, say } from '@tests/storage/foreign-file/texts';
-import type { Lang } from '@tests/storage/foreign-file/texts';
-import { rows, tid } from './support';
+import { LANGUAGES, say } from '@tests/storage/foreign-file/texts';
+import type { Language } from '@tests/storage/foreign-file/texts';
+import { rows, byTestId } from './support';
 
 const SNAPSHOT_KEY = 'ssd.web-storage.v1';
 const DIR = '/projects/shop';
@@ -29,13 +29,13 @@ const SCHEMA_A = schema('sch_a', 'Заказы');
 const SCHEMA_B = schema('sch_b', 'Оплата');
 const OUTSIDER = schema('sch_z', 'Чужая');
 
-const OPEN: Record<Lang, string> = {
+const OPEN: Record<Language, string> = {
   ru: 'Не удалось открыть схему «Заказы».',
   en: 'Could not open the diagram “Заказы”.',
   uk: 'Не вдалося відкрити схему «Заказы».',
 };
 
-async function enter(page: Page, language: Lang, left: string, right: string): Promise<void> {
+async function enter(page: Page, language: Language, left: string, right: string): Promise<void> {
   const files: Record<string, string> = {
     '/settings.json': JSON.stringify({
       formatVersion: 1,
@@ -96,10 +96,10 @@ async function enter(page: Page, language: Lang, left: string, right: string): P
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/?storage=session');
   await rows(page).filter({ hasText: 'Магазин' }).click();
-  await expect(tid(page, 'schema-item')).toHaveCount(2);
+  await expect(byTestId(page, 'schema-item')).toHaveCount(2);
 }
 
-for (const language of LANGS) {
+for (const language of LANGUAGES) {
   test(`S-1 the file holds another diagram of the project (${language})`, async ({ page }) => {
     await enter(page, language, SCHEMA_B, SCHEMA_B);
     await expect(page.getByRole('alert')).toHaveText(
@@ -122,18 +122,18 @@ test('S-4 swapped files, the diagram deleted: one yellow bar, closed by its butt
 }) => {
   await enter(page, 'ru', SCHEMA_B, SCHEMA_A);
   await expect(page.getByRole('alert')).toBeVisible();
-  const item = tid(page, 'schema-item').filter({ hasText: 'Заказы' });
+  const item = byTestId(page, 'schema-item').filter({ hasText: 'Заказы' });
 
   await item.hover();
   await item.getByRole('button', { name: 'Удалить схему' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Удалить', exact: true }).click();
-  const bar = tid(page, 'warning-bars').getByRole('status');
+  const bar = byTestId(page, 'warning-bars').getByRole('status');
 
   await expect(bar).toHaveText(
     say('deletedFileKept', 'ru', { name: 'Заказы', owner: 'Оплата', path: PATH, file: 'b.json' }),
   );
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await expect(tid(page, 'title-block')).toHaveCount(0);
+  await expect(byTestId(page, 'title-block')).toHaveCount(0);
   await page.getByRole('button', { name: 'Закрыть' }).click();
   await expect(bar).toHaveCount(0);
 });

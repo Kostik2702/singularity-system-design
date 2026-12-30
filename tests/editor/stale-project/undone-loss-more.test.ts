@@ -8,7 +8,7 @@ import {
   SCHEMA_D,
   LOSSES,
   SCHEMA_X,
-  XC,
+  CONTRACTS_PATH_X,
   SCHEMA_Z,
   atLook,
   comesBack,
@@ -71,7 +71,7 @@ describe('the autosave writes by its timer, nobody presses Ctrl+S', () => {
       expect(stage.calls().length - calls).toBeLessThanOrEqual(10);
       owes(stage);
       await asks(stage);
-      stage.st.mend();
+      stage.storage.mend();
       // the next edit starts the timer
       stage.move(50);
       await sleep(5000);
@@ -88,7 +88,7 @@ describe('«Вернуть» after the refusal and «Отменить»', () => 
     redo(stage);
     owes(stage);
     await asks(stage);
-    stage.st.mend();
+    stage.storage.mend();
     await stage.save();
     await whole(stage, { title: 't1' });
   });
@@ -97,12 +97,12 @@ describe('«Вернуть» after the refusal and «Отменить»', () => 
 
     await refused(stage, loss, 'the contracts are written');
     await comesBack(stage);
-    const sheet = await stage.w.get(SCHEMA_X.file);
+    const sheet = await stage.world.get(SCHEMA_X.file);
 
     redo(stage);
-    stage.st.mend();
+    stage.storage.mend();
     await stage.save();
-    expect(await stage.w.get(SCHEMA_X.file)).toBe(sheet);
+    expect(await stage.world.get(SCHEMA_X.file)).toBe(sheet);
     expect(await stage.titleOnDisk()).toBe('t1');
     expect(stage.status()).toBe('saved');
   });
@@ -113,7 +113,7 @@ describe('«Вернуть» after the refusal and «Отменить»', () => 
 
       await refused(stage, loss, 'the contracts are written');
       stage.move(50);
-      stage.st.mend();
+      stage.storage.mend();
       await stage.save();
       await whole(stage, { x: 50 });
     },
@@ -124,12 +124,12 @@ describe('«Вернуть» after the refusal and «Отменить»', () => 
       const stage = await createRoom();
 
       await refused(stage, loss, 'the contracts are written');
-      stage.st.mend();
+      stage.storage.mend();
       stage.move(50);
-      stage.st.break('writeText', 'project.json');
+      stage.storage.break('writeText', 'project.json');
       await stage.save();
       undo(stage);
-      stage.st.mend();
+      stage.storage.mend();
       await stage.save();
       await until(() => expect(stage.status()).toBe('saved'));
       expect((await stage.nodeOnDisk()).x).toBe(0);
@@ -145,7 +145,7 @@ describe('another schema is opened while the refusal stands', () => {
       const stage = await createRoom();
 
       await refused(stage, loss, 'the contracts are written');
-      stage.st.mend();
+      stage.storage.mend();
       stage.session.select(SCHEMA_Z.id);
       await until(() => expect(stage.question()).not.toBeNull());
       stage.session.answerLeave('save');
@@ -188,8 +188,8 @@ describe('another schema is opened while the refusal stands', () => {
     await until(() => expect(stage.question()).not.toBeNull());
     stage.session.answerLeave('discard');
     await until(() => expect(stage.open().schemaId).toBe(SCHEMA_Z.id));
-    stage.st.mend();
-    const from = stage.st.log.length;
+    stage.storage.mend();
+    const from = stage.storage.log.length;
 
     stage.session.select(SCHEMA_X.id);
     await until(() =>
@@ -222,12 +222,14 @@ describe('a reversal: the contracts are first, the return of the sheet is refuse
     await stage.save();
     expect(hook.fired()).toBe(true);
     owes(stage);
-    expect([await stage.w.has(SCHEMA_X.file), await stage.w.has(XC)]).toEqual([false, false]);
+    expect([await stage.world.has(SCHEMA_X.file), await stage.world.has(CONTRACTS_PATH_X)]).toEqual(
+      [false, false],
+    );
     const question = await stage.leave();
 
     expect(question.hasHalfSavedLink ?? false).toBe(false);
     await cancelQuestion(stage);
-    stage.st.mend();
+    stage.storage.mend();
     await stage.save();
     expect(stage.status()).toBe('saved');
     expect(await pairAt(stage, SCHEMA_X.file)).toEqual(edit === 'undone' ? FORWARD : REVERSED);
@@ -244,11 +246,11 @@ describe('a reversal: the contracts are first, the return of the sheet is refuse
       undo(stage);
       owes(stage);
       await comesBack(stage);
-      const before = part(await stage.w.snap(), [SCHEMA_X.file, XC]);
+      const before = part(await stage.world.snap(), [SCHEMA_X.file, CONTRACTS_PATH_X]);
 
-      stage.st.mend();
+      stage.storage.mend();
       await stage.save();
-      expect(part(await stage.w.snap(), [SCHEMA_X.file, XC])).toEqual(before);
+      expect(part(await stage.world.snap(), [SCHEMA_X.file, CONTRACTS_PATH_X])).toEqual(before);
       expect(stage.status()).toBe('saved');
     },
   );
@@ -271,7 +273,7 @@ describe('X is lost twice', () => {
       await stage.save();
       expect(again.fired()).toBe(true);
       owes(stage);
-      expect(await stage.w.has(SCHEMA_X.file)).toBe(false);
+      expect(await stage.world.has(SCHEMA_X.file)).toBe(false);
       await stage.save();
       await whole(stage);
     },
@@ -305,16 +307,16 @@ describe('Y takes the place while the refusal stands', () => {
 
     await refused(stage, loss, undone ? 'the contracts are written' : null);
     await stage.dropEntry();
-    await stage.w.put(SCHEMA_X.file, toJsonText(schemaOf('sch_y', 'y')));
-    await stage.w.put(XC, toJsonText(contractsOf('sch_y')));
-    await stage.w.edit((all) => [...all, { id: 'sch_y', file: SCHEMA_X.file, name: 'y' }]);
-    const before = part(await stage.w.snap(), [SCHEMA_X.file, XC]);
+    await stage.world.put(SCHEMA_X.file, toJsonText(schemaOf('sch_y', 'y')));
+    await stage.world.put(CONTRACTS_PATH_X, toJsonText(contractsOf('sch_y')));
+    await stage.world.edit((all) => [...all, { id: 'sch_y', file: SCHEMA_X.file, name: 'y' }]);
+    const before = part(await stage.world.snap(), [SCHEMA_X.file, CONTRACTS_PATH_X]);
 
-    stage.st.mend();
+    stage.storage.mend();
     await stage.save();
     await whole(stage, { file: 'schemas/x-2.json', title: undone ? 'loaded' : 't1' });
-    expect(part(await stage.w.snap(), [SCHEMA_X.file, XC])).toEqual(before);
-    expect(await stage.w.fileOf('sch_y')).toBe(SCHEMA_X.file);
+    expect(part(await stage.world.snap(), [SCHEMA_X.file, CONTRACTS_PATH_X])).toEqual(before);
+    expect(await stage.world.fileOf('sch_y')).toBe(SCHEMA_X.file);
     expect(await stage.copies()).toEqual([]);
   });
 });
@@ -338,7 +340,7 @@ describe('another action while the refusal stands', () => {
     await refused(stage, loss, 'the contracts are written');
 
     if (mended) {
-      stage.st.mend();
+      stage.storage.mend();
     }
 
     await ACTIONS[what]!(stage);
@@ -352,7 +354,7 @@ describe('another action while the refusal stands', () => {
       await asks(stage);
     }
 
-    stage.st.mend();
+    stage.storage.mend();
     await stage.save();
     await whole(stage);
     expect(await stage.copies()).toEqual([]);
@@ -363,7 +365,7 @@ describe('the files of X came back without its entry, and a rename of Z brings t
   it.each([
     ['the sheet of the save was written before the loss', true],
     ['the return was refused', false],
-  ])('%s, the edit is undone: the sheet that came back stays', async (_n, written) => {
+  ])('%s, the edit is undone: the sheet that came back stays', async (_, written) => {
     const stage = await createRoom();
 
     if (written) {
@@ -383,19 +385,19 @@ describe('the files of X came back without its entry, and a rename of Z brings t
     }
 
     owes(stage);
-    stage.st.mend();
+    stage.storage.mend();
     await comesBack(stage);
     await stage.dropEntry();
-    const sheet = await stage.w.get(SCHEMA_X.file);
+    const sheet = await stage.world.get(SCHEMA_X.file);
 
     expect(await stage.session.rename(SCHEMA_Z.id, 'New')).toEqual({ ok: true });
     await until(() => expect(stage.open().persistence.underWay()).toBeNull());
-    expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+    expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
     await stage.save();
     expect(stage.status()).toBe('saved');
-    expect(await stage.w.get(SCHEMA_X.file)).toBe(sheet);
+    expect(await stage.world.get(SCHEMA_X.file)).toBe(sheet);
     // the contracts that came with it are on the disk still: in their place or in a copy
-    const all = await stage.w.snap();
+    const all = await stage.world.snap();
 
     expect(Object.values(all).some((content) => content.includes('"theirs"'))).toBe(true);
   });

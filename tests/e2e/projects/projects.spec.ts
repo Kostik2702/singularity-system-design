@@ -11,7 +11,7 @@ import {
   place,
   rows,
   row,
-  tid,
+  byTestId,
 } from './support';
 
 test.describe('проекты: сквозной сценарий', () => {
@@ -20,7 +20,7 @@ test.describe('проекты: сквозной сценарий', () => {
   }) => {
     await gotoProjects(page);
     await expect(rows(page)).toHaveCount(0);
-    await expect(tid(page, 'projects-empty')).toContainText('Your projects will appear here');
+    await expect(byTestId(page, 'projects-empty')).toContainText('Your projects will appear here');
     await createProject(page, 'Alpha project');
     await backToProjects(page);
     await expect(row(page, 'Alpha project')).toHaveCount(1);
@@ -46,9 +46,9 @@ test.describe('проекты: сквозной сценарий', () => {
     await expect(nodeByName(page, 'Gateway-A')).toHaveCount(1);
     await expect(nodeByName(page, 'Billing-B')).toHaveCount(1);
     await expect(edges(page)).toHaveCount(1);
-    await expect(tid(page, 'node-count')).toContainText('2');
-    await expect(tid(page, 'edge-count')).toContainText('1');
-    await expect(tid(page, 'title-block')).toContainText('Chat');
+    await expect(byTestId(page, 'node-count')).toContainText('2');
+    await expect(byTestId(page, 'edge-count')).toContainText('1');
+    await expect(byTestId(page, 'title-block')).toContainText('Chat');
   });
 
   test('P3: то же после перезагрузки страницы между возвратом и повторным открытием', async ({
@@ -120,7 +120,7 @@ test.describe('проекты: сквозной сценарий', () => {
     await expect(row(page, 'Same').filter({ hasText: '0 diagrams' })).toHaveCount(1);
 
     await row(page, 'Same').filter({ hasText: '0 diagrams' }).click();
-    await expect(tid(page, 'create-first-schema')).toBeVisible();
+    await expect(byTestId(page, 'create-first-schema')).toBeVisible();
     await expect(nodes(page)).toHaveCount(0);
     await backToProjects(page);
 
@@ -131,7 +131,7 @@ test.describe('проекты: сквозной сценарий', () => {
 
   test('P6: пустое и пробельное имя проект не создаёт', async ({ page }) => {
     await gotoProjects(page);
-    await tid(page, 'create-project').click();
+    await byTestId(page, 'create-project').click();
     const dialog = page.getByRole('dialog');
     const create = dialog.getByRole('button', { name: 'Create' });
 
@@ -147,14 +147,14 @@ test.describe('проекты: сквозной сценарий', () => {
     await dialog.locator('input').fill('Real');
     await expect(create).toBeEnabled();
     await page.keyboard.press('Enter');
-    await expect(tid(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
+    await expect(byTestId(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
     await backToProjects(page);
     await expect(rows(page)).toHaveCount(1);
   });
 
   test('P6b: отмена создания проекта ничего не создаёт', async ({ page }) => {
     await gotoProjects(page);
-    await tid(page, 'create-project').click();
+    await byTestId(page, 'create-project').click();
     await page.getByRole('dialog').locator('input').fill('Never');
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByRole('dialog')).toBeHidden();

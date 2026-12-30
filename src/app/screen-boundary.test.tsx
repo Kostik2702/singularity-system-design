@@ -98,8 +98,8 @@ describe('ErrorPanel for a failed start', () => {
   it.each([
     ['ru', 'Не удалось запустить приложение'],
     ['uk', 'Не вдалося запустити застосунок'],
-  ] as const)('is told in %s', async (lang, text) => {
-    await setLanguage(lang);
+  ] as const)('is told in %s', async (language, text) => {
+    await setLanguage(language);
 
     try {
       render(<ErrorPanel onRetry={() => {}} />);

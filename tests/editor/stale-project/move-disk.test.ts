@@ -41,11 +41,11 @@ async function openOnDisk() {
 
   doc.edges.e_1 = doc.edges.e_1.map((contract) => ({ ...contract, responsibility: { from: 'A' } }));
   await world.put('schemas/x.contracts.json', toJsonText(doc));
-  const at = (rel: string) => path.join(world.dir, rel);
+  const at = (relativePath: string) => path.join(world.dir, relativePath);
   const start = async () => {
-    const { st, project } = await world.open();
+    const { storage, project } = await world.open();
     const session = createProjectSession({
-      storage: st,
+      storage,
       initial: project,
       isAutosaveOn: () => false,
       onLeave: vi.fn(),
@@ -78,8 +78,8 @@ async function openOnDisk() {
     start,
     /** The branch without X, as `git checkout` leaves it; what X had is kept by the other program. */
     async without() {
-      for (const rel of OF_X) {
-        branch.set(rel, await fs.readFile(at(rel)));
+      for (const relativePath of OF_X) {
+        branch.set(relativePath, await fs.readFile(at(relativePath)));
       }
 
       const raw = JSON.parse(branch.get('project.json')!.toString()) as {
@@ -89,16 +89,17 @@ async function openOnDisk() {
       raw.schemas = raw.schemas.filter((sheet) => sheet.id !== SCHEMA_X.id);
       await fs.writeFile(at('project.json'), toJsonText(raw));
 
-      for (const rel of OF_X.slice(1)) {
-        await fs.unlink(at(rel));
+      for (const relativePath of OF_X.slice(1)) {
+        await fs.unlink(at(relativePath));
       }
     },
     async back() {
-      for (const [rel, bytes] of branch) {
-        await fs.writeFile(at(rel), bytes);
+      for (const [relativePath, bytes] of branch) {
+        await fs.writeFile(at(relativePath), bytes);
       }
     },
-    json: async (rel: string) => JSON.parse(await fs.readFile(at(rel), 'utf8')) as never,
+    json: async (relativePath: string) =>
+      JSON.parse(await fs.readFile(at(relativePath), 'utf8')) as never,
     names: async () => (await fs.readdir(at('schemas'))).sort(),
   };
 }

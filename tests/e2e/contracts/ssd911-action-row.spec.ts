@@ -3,7 +3,7 @@
 // Ожидания: 21 px = отступ области 20 и рамка листа 1 (G-6); 24 px из AC-5; высоты строк без переноса текста
 // (заданная высота поля и line-height) и число узлов - замер на 2ecd9a4.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import { AUTH_WORLD, enterContracts, http, openWorld, selectEdge } from './support/world';
 
 test.use({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
@@ -23,19 +23,19 @@ function bar(page: Page): Locator {
 }
 
 function names(page: Page): Locator {
-  return tid(page, 'contract-editor').getByRole('textbox', { name: 'Field', exact: true });
+  return byTestId(page, 'contract-editor').getByRole('textbox', { name: 'Field', exact: true });
 }
 
 async function openList(page: Page, contracts: Record<string, unknown>[]) {
   await openWorld(page, { ...AUTH_WORLD, contracts: { e_web_auth: contracts } });
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
-  await expect(tid(page, 'contract-row').first()).toBeVisible();
+  await expect(byTestId(page, 'contract-row').first()).toBeVisible();
 }
 
 async function openRead(page: Page, body: unknown[] = fields(50)) {
   await openList(page, [http('c1', { method: 'POST', path: '/one', title: 'One', body })]);
-  await tid(page, 'contract-row').first().locator('[data-row-key]').click();
+  await byTestId(page, 'contract-row').first().locator('[data-row-key]').click();
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
 }
 
@@ -47,8 +47,8 @@ async function openEdit(page: Page, body: unknown[] = fields(50)) {
 
 /** Прокручивает область вида и ждёт, пока положение строки действий перестанет меняться. */
 async function scrollArea(page: Page, to: number | 'end'): Promise<void> {
-  const got = await bar(page).evaluate(async (el, to) => {
-    let area = el.parentElement!;
+  const got = await bar(page).evaluate(async (element, to) => {
+    let area = element.parentElement!;
 
     while (!/auto|scroll/.test(getComputedStyle(area).overflowY)) {
       area = area.parentElement!;
@@ -61,7 +61,7 @@ async function scrollArea(page: Page, to: number | 'end'): Promise<void> {
       // высота невиденных строк приблизительная, поэтому конец задаётся заново на каждом кадре
       area.scrollTop = to === 'end' ? area.scrollHeight : to;
       await frame();
-      const now = `${area.scrollTop} ${area.scrollHeight} ${el.getBoundingClientRect().top}`;
+      const now = `${area.scrollTop} ${area.scrollHeight} ${element.getBoundingClientRect().top}`;
 
       still = now === last ? still + 1 : 0;
       last = now;
@@ -84,14 +84,14 @@ async function scrollArea(page: Page, to: number | 'end'): Promise<void> {
  */
 function strip(page: Page, from: number, to: number, step = 1) {
   return bar(page).evaluate(
-    (el, [from, to, step]) => {
-      let area = el.parentElement!;
+    (element, [from, to, step]) => {
+      let area = element.parentElement!;
 
       while (!/auto|scroll/.test(getComputedStyle(area).overflowY)) {
         area = area.parentElement!;
       }
 
-      const sheet = el.parentElement!;
+      const sheet = element.parentElement!;
       const bounds = area.getBoundingClientRect();
       const rect = sheet.getBoundingClientRect();
       const xs = [rect.left + 1.5, rect.left + 8.5, rect.right - 8.5, rect.right - 1.5];
@@ -108,7 +108,7 @@ function strip(page: Page, from: number, to: number, step = 1) {
           // один верхний элемент, без всего стека под точкой: на этом тест не укладывался в срок на CI (SSD-950)
           const top = document.elementFromPoint(x, y)!;
 
-          if (el.contains(top)) {
+          if (element.contains(top)) {
             seen.bar++;
           } else if (top === sheet) {
             seen.sheet++;
@@ -126,7 +126,7 @@ function strip(page: Page, from: number, to: number, step = 1) {
         }
       }
 
-      return { gap: el.getBoundingClientRect().top - bounds.top, seen, foreign };
+      return { gap: element.getBoundingClientRect().top - bounds.top, seen, foreign };
     },
     [from, to, step],
   );
@@ -137,7 +137,7 @@ function strip(page: Page, from: number, to: number, step = 1) {
  * Палитра выбирается тем же атрибутом, что ставит приложение, и возвращается в том же кадре.
  */
 function barBackground(page: Page) {
-  return bar(page).evaluate((el) => {
+  return bar(page).evaluate((element) => {
     const root = document.documentElement;
     const was = root.getAttribute('data-theme')!;
     // цвет рисуется на холсте, поэтому запись любая: rgb, oklch, color(), transparent
@@ -146,7 +146,7 @@ function barBackground(page: Page) {
       root.setAttribute('data-theme', theme);
       paint.clearRect(0, 0, 1, 1);
       paint.fillStyle = 'transparent'; // непонятая холстом запись оставит его, и проверка покраснеет
-      paint.fillStyle = getComputedStyle(el).backgroundColor;
+      paint.fillStyle = getComputedStyle(element).backgroundColor;
       paint.fillRect(0, 0, 1, 1);
 
       return {
@@ -274,26 +274,26 @@ test('S-3 выключатель «Обяз.» и значки стоят по �
 
   for (const [i, want] of ROWS.entries()) {
     const row = names(page).nth(i).locator('xpath=ancestor::tr[1]');
-    const got = await row.evaluate((tr) => {
+    const got = await row.evaluate((tableRow) => {
       const mid = (element: Element) => {
         const rect = element.getBoundingClientRect();
 
         return rect.top + rect.height / 2;
       };
 
-      const name = tr.querySelector('input')!;
+      const name = tableRow.querySelector('input')!;
       const controls = [
-        tr.querySelector('[role=switch]')!,
-        ...tr.querySelector('td:last-child')!.querySelectorAll('button'),
+        tableRow.querySelector('[role=switch]')!,
+        ...tableRow.querySelector('td:last-child')!.querySelectorAll('button'),
       ];
       // Высота, которую строке задают поля: содержимое самой высокой ячейки с полем (и предупреждением под ним),
       // отступы ячейки и линия строки. Ячейки выключателя и значков не в счёт: они растянуть строку не должны.
       const px = (value: string) => parseFloat(value);
       const byFields = Math.max(
-        ...[...tr.children]
-          .filter((td) => td.querySelector('input, textarea, [role=combobox]') !== null)
-          .map((td) => {
-            const inner = [...td.children].map((element) => {
+        ...[...tableRow.children]
+          .filter((cell) => cell.querySelector('input, textarea, [role=combobox]') !== null)
+          .map((cell) => {
+            const inner = [...cell.children].map((element) => {
               const rect = element.getBoundingClientRect();
               const style = getComputedStyle(element);
 
@@ -302,14 +302,14 @@ test('S-3 выключатель «Обяз.» и значки стоят по �
                 rect.bottom + px(style.marginBottom),
               ] as const;
             });
-            const own = getComputedStyle(td);
+            const own = getComputedStyle(cell);
             // border-collapse: строке достаётся половина линии сверху и половина снизу (у последней своей линии нет)
             const under = (row: Element) => px(getComputedStyle(row).borderBottomWidth);
-            const line = (under(tr.previousElementSibling ?? tr) + under(tr)) / 2;
+            const line = (under(tableRow.previousElementSibling ?? tableRow) + under(tableRow)) / 2;
 
             return (
-              Math.max(...inner.map((x) => x[1])) -
-              Math.min(...inner.map((x) => x[0])) +
+              Math.max(...inner.map((range) => range[1])) -
+              Math.min(...inner.map((range) => range[0])) +
               px(own.paddingTop) +
               px(own.paddingBottom) +
               line
@@ -319,8 +319,8 @@ test('S-3 выключатель «Обяз.» и значки стоят по �
 
       return {
         byFields,
-        height: tr.getBoundingClientRect().height,
-        nodes: tr.querySelectorAll('*').length,
+        height: tableRow.getBoundingClientRect().height,
+        nodes: tableRow.querySelectorAll('*').length,
         off: controls.map((control) => Math.round((mid(control) - mid(name)) * 100) / 100),
       };
     });
@@ -351,22 +351,22 @@ test('S-6 Shift+Tab вверх по правке не прячет элемен�
     await page.keyboard.press('Shift+Tab');
     const seen = await page.evaluate(async () => {
       await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-      const el = document.activeElement!;
+      const element = document.activeElement!;
       const bar = document.querySelector('[data-actions]')!;
       const sheet = bar.parentElement!;
 
-      if (!sheet.contains(el) || bar.contains(el)) {
+      if (!sheet.contains(element) || bar.contains(element)) {
         return null;
       }
 
-      const rect = el.getBoundingClientRect();
+      const rect = element.getBoundingClientRect();
       const barBottom = bar.getBoundingClientRect().bottom;
       const bottom = sheet.parentElement!.getBoundingClientRect().bottom;
 
       return {
         whole: rect.top >= barBottom - 0.5,
         shown: Math.min(rect.bottom, bottom) - Math.max(rect.top, barBottom),
-        what: `${el.tagName} ${el.getAttribute('aria-label') ?? ''}`,
+        what: `${element.tagName} ${element.getAttribute('aria-label') ?? ''}`,
       };
     });
 

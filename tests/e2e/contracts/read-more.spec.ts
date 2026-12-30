@@ -1,6 +1,6 @@
 // SSD-478 CT-T5 (второй заход), группа «чтение, дополнение»: S-02.3, S-02.7, S-03.2, S-03.8, S-19.2, S-19.3.
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import {
   AUTH_WORLD,
   TYPES_WORLD,
@@ -14,7 +14,7 @@ import {
 test.use({ locale: 'en-US' });
 
 function rows(page: Page) {
-  return tid(page, 'contract-row');
+  return byTestId(page, 'contract-row');
 }
 
 function rowTarget(page: Page, i: number) {
@@ -22,7 +22,7 @@ function rowTarget(page: Page, i: number) {
 }
 
 function view(page: Page) {
-  return tid(page, 'contracts-view');
+  return byTestId(page, 'contracts-view');
 }
 
 async function openAuth(page: Page): Promise<void> {
@@ -106,8 +106,8 @@ test.describe('строки списка по формам и счётчик', (
 
   for (const [locale, count, text] of COUNTS) {
     test(`S-02.7 склонение счётчика: ${locale} n=${count} → «${text}»`, async ({ browser }) => {
-      const ctx = await browser.newContext({ locale });
-      const page = await ctx.newPage();
+      const context = await browser.newContext({ locale });
+      const page = await context.newPage();
       const list = Array.from({ length: count }, (_, i) =>
         http(`c${i + 1}`, { path: `/p${i + 1}` }),
       );
@@ -116,7 +116,7 @@ test.describe('строки списка по формам и счётчик', (
       await selectEdge(page, 'Web App', 'Auth Service');
       await enterContracts(page);
       await expect(view(page).getByTestId('contracts-count')).toHaveText(text);
-      await ctx.close();
+      await context.close();
     });
   }
 });
@@ -200,13 +200,13 @@ test.describe('деталь, дополнение', () => {
     await openAuth(page);
     await page.getByRole('button', { name: 'Add contract' }).click();
     await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Draft');
-    await expect(tid(page, 'contract-editor')).toBeVisible();
-    await tid(page, 'btn-undo').click(); // шаг ввода названия
-    await tid(page, 'btn-undo').click(); // шаг создания
+    await expect(byTestId(page, 'contract-editor')).toBeVisible();
+    await byTestId(page, 'btn-undo').click(); // шаг ввода названия
+    await byTestId(page, 'btn-undo').click(); // шаг создания
     await expect(view(page)).toHaveAttribute('data-level', 'list');
     await expect(rows(page)).toHaveCount(2);
     await expect(view(page)).not.toContainText('Draft');
-    await expect(tid(page, 'contracts-announcement')).toContainText('Contract deleted');
+    await expect(byTestId(page, 'contracts-announcement')).toContainText('Contract deleted');
   });
 });
 
@@ -222,17 +222,17 @@ test.describe('клавиатура, дополнение', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('listbox')).toHaveCount(0);
     await expect(view(page)).toHaveAttribute('data-level', 'detail');
-    await expect(tid(page, 'contract-editor')).toBeVisible();
+    await expect(byTestId(page, 'contract-editor')).toBeVisible();
   });
 
   test('S-19.3 объявление удаления: «Contract deleted» с действием «Undo»', async ({ page }) => {
     await openAuth(page);
     await rows(page).first().getByRole('button', { name: 'Delete contract' }).click();
-    const ann = tid(page, 'contracts-announcement');
+    const announcement = byTestId(page, 'contracts-announcement');
 
-    await expect(ann).toContainText('Contract deleted');
-    await expect(ann.getByRole('button', { name: 'Undo' })).toBeVisible();
-    await ann.getByRole('button', { name: 'Undo' }).click();
+    await expect(announcement).toContainText('Contract deleted');
+    await expect(announcement.getByRole('button', { name: 'Undo' })).toBeVisible();
+    await announcement.getByRole('button', { name: 'Undo' }).click();
     await expect(rows(page)).toHaveCount(2);
   });
 });

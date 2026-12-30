@@ -159,8 +159,8 @@ describe('RadioCard', () => {
 });
 
 describe('RadioCard: высокая контрастность', () => {
-  const forced = (el: Element) =>
-    [...el.classList].filter((className) => className.startsWith('forced-colors:'));
+  const forced = (element: Element) =>
+    [...element.classList].filter((className) => className.startsWith('forced-colors:'));
 
   it('у выбранной рамка 2 px с отступом на 1 px меньше, кружок и точка Highlight', () => {
     render(<Controlled />);

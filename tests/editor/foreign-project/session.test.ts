@@ -9,7 +9,7 @@ import {
   KINDS,
   MANIFEST,
   NEW_ID,
-  XC,
+  CONTRACTS_PATH_X,
   cleanup,
   treeOf,
 } from '@tests/storage/foreign-project/support';
@@ -27,17 +27,17 @@ const BROKEN = '<<<<<<< HEAD\n{"was": "mine"}';
 
 describe('S-13 contracts written at the moment of the swap are not taken for saved', () => {
   it.each([
-    ['before the empty file is written', 'writeText', XC, 1],
+    ['before the empty file is written', 'writeText', CONTRACTS_PATH_X, 1],
     ['before the second reading of project.json', 'readText', MANIFEST, 2],
   ] as const)('the folder is swapped %s', async (_label, op, path, nth) => {
     const room = await createRoom();
 
-    await room.w.put(XC, BROKEN);
+    await room.world.put(CONTRACTS_PATH_X, BROKEN);
     const screen = await room.start();
 
     await screen.open().contracts.enter();
     expect(screen.editor().contracts.kind).toBe('blocked');
-    screen.st.before(op, path, nth, room.swap);
+    screen.storage.before(op, path, nth, room.swap);
     const refused = await screen
       .open()
       .contracts.startOver()
@@ -49,13 +49,16 @@ describe('S-13 contracts written at the moment of the swap are not taken for sav
     expect(refused).toBe(MISMATCH);
     expect(screen.editor().contracts.kind).toBe('blocked');
     await room.back();
-    const copies = async () => (await room.w.names()).filter((name) => name.endsWith('.bak.json'));
+    const copies = async () =>
+      (await room.world.names()).filter((name) => name.endsWith('.bak.json'));
 
     expect(await copies()).toHaveLength(1);
     expect(await screen.open().contracts.startOver()).not.toBeNull();
     expect(screen.editor().contracts.kind).toBe('ready');
     // the empty file of the refused start may get a copy of its own (G-18), the broken one has exactly one
-    const kept = await Promise.all((await copies()).map((copy) => room.w.get(`schemas/${copy}`)));
+    const kept = await Promise.all(
+      (await copies()).map((copy) => room.world.get(`schemas/${copy}`)),
+    );
 
     expect(kept.filter((content) => content === BROKEN)).toHaveLength(1);
 
@@ -64,7 +67,7 @@ describe('S-13 contracts written at the moment of the swap are not taken for sav
       expect(kept).toHaveLength(1);
     }
 
-    expect(JSON.parse(await room.w.get(XC))).toEqual({
+    expect(JSON.parse(await room.world.get(CONTRACTS_PATH_X))).toEqual({
       formatVersion: 1,
       schemaId: SCHEMA_X.id,
       edges: {},
@@ -150,9 +153,9 @@ describe.each(KINDS)('S-19 the folder came back, nothing is opened anew: %s', (k
     expect(await room.titleOnDisk()).toBe('edited');
     expect(Object.keys(await room.now()).sort()).toEqual(files);
     expect(screen.list()).toEqual(list);
-    expect((await room.w.raw()).id).toBe('prj_1');
+    expect((await room.world.raw()).id).toBe('prj_1');
     expect(await treeOf(room.inner, room.inner.join(room.root, 'proj-new'))).toEqual(room.theirs);
-    await room.w.healthy();
+    await room.world.healthy();
   });
 });
 
@@ -224,7 +227,7 @@ describe('S-22 a refusal does not change the list of the window', () => {
 
     expect(again.list()).toEqual(list);
     expect(await acts[what]!(again)).toEqual({ ok: true });
-    const names = (await room.w.entries()).map((entry) => entry.name);
+    const names = (await room.world.entries()).map((entry) => entry.name);
 
     expect(names).toEqual(
       { 'creates W': ['x', 'z', 'w'], 'renames Z': ['x', 'New'], 'deletes Z': ['x'] }[what],
@@ -240,155 +243,161 @@ describe('a reversal and the folder of another project', () => {
     await screen.open().contracts.enter();
     expect(await room.pair()).toEqual(FORWARD);
 
-    return { r: room, s: screen };
+    return { room, reversedScreen: screen };
   };
 
   /** The contracts and the date are written into the own folder, the schema is not yet. */
   const half = async (autosave = false) => {
-    const { r, s } = await reversed(autosave);
+    const { room, reversedScreen } = await reversed(autosave);
 
-    s.st.log = [];
-    s.st.before('readText', MANIFEST, 3, r.swap);
-    s.reverse();
+    reversedScreen.storage.log = [];
+    reversedScreen.storage.before('readText', MANIFEST, 3, room.swap);
+    reversedScreen.reverse();
 
     if (autosave) {
-      await until(() => expect(s.status()).toBe('error'));
+      await until(() => expect(reversedScreen.status()).toBe('error'));
     } else {
-      await s.save();
+      await reversedScreen.save();
     }
 
-    expect(s.st.log.map((call) => `${call.op} ${call.path.slice(r.dir.length + 1)}`)).toEqual([
+    expect(
+      reversedScreen.storage.log.map(
+        (call) => `${call.op} ${call.path.slice(room.dir.length + 1)}`,
+      ),
+    ).toEqual([
       'readText project.json',
       'readBytes schemas/x.json',
-      `writeText ${XC}`,
+      `writeText ${CONTRACTS_PATH_X}`,
       'readText project.json',
       'writeText project.json',
       'readText project.json',
     ]);
-    expect(s.status()).toBe('error');
-    expect(s.failure()).toBe(MISMATCH);
-    expect(s.editor().hasHalfSavedLink).toBe(true);
-    await r.intact();
+    expect(reversedScreen.status()).toBe('error');
+    expect(reversedScreen.failure()).toBe(MISMATCH);
+    expect(reversedScreen.editor().hasHalfSavedLink).toBe(true);
+    await room.intact();
 
-    return { r, s };
+    return { room, reversedScreen };
   };
 
   it('S-23 swapped before the save: not even half of it is written', async () => {
-    const { r, s } = await reversed();
+    const { room, reversedScreen } = await reversed();
 
-    s.reverse();
-    await r.swap();
-    await s.save();
-    expect(s.status()).toBe('error');
-    expect(s.editor().hasHalfSavedLink).toBe(false);
-    expect(s.editor().schema.edges[0]!.from).toEqual({ node: 'n_2' });
-    await r.intact();
-    s.session.leave();
-    const question = await s.asked();
+    reversedScreen.reverse();
+    await room.swap();
+    await reversedScreen.save();
+    expect(reversedScreen.status()).toBe('error');
+    expect(reversedScreen.editor().hasHalfSavedLink).toBe(false);
+    expect(reversedScreen.editor().schema.edges[0]!.from).toEqual({ node: 'n_2' });
+    await room.intact();
+    reversedScreen.session.leave();
+    const question = await reversedScreen.asked();
 
     expect(question.hasHalfSavedLink ?? false).toBe(false);
-    s.session.answerLeave('cancel');
-    await until(() => expect(s.question()).toBeNull());
-    await r.back();
-    expect(await r.pair()).toEqual(FORWARD);
-    await s.save();
-    expect(s.status()).toBe('saved');
-    expect(await r.pair()).toEqual(REVERSED);
+    reversedScreen.session.answerLeave('cancel');
+    await until(() => expect(reversedScreen.question()).toBeNull());
+    await room.back();
+    expect(await room.pair()).toEqual(FORWARD);
+    await reversedScreen.save();
+    expect(reversedScreen.status()).toBe('saved');
+    expect(await room.pair()).toEqual(REVERSED);
   });
 
   it('S-25 swapped between its halves: the folder comes back and the other half follows', async () => {
-    const { r, s } = await half();
+    const { room, reversedScreen } = await half();
 
     // autosave off: the question is asked before a write is tried, the reason comes with "Save" (the lead, 27.12)
-    s.session.leave();
-    expect((await s.asked()).error).toBeNull();
-    s.session.answerLeave('save');
-    await until(() => expect(s.session.getSnapshot().notice).toEqual({ kind: 'unsaved' }));
-    expect(s.failure()).toBe(MISMATCH);
-    expect(s.onLeave).not.toHaveBeenCalled();
-    s.session.leave();
-    await s.asked();
-    s.session.answerLeave('cancel');
-    await until(() => expect(s.question()).toBeNull());
-    expect(s.editor().schema.edges[0]!.from).toEqual({ node: 'n_2' });
-    await r.back();
+    reversedScreen.session.leave();
+    expect((await reversedScreen.asked()).error).toBeNull();
+    reversedScreen.session.answerLeave('save');
+    await until(() =>
+      expect(reversedScreen.session.getSnapshot().notice).toEqual({ kind: 'unsaved' }),
+    );
+    expect(reversedScreen.failure()).toBe(MISMATCH);
+    expect(reversedScreen.onLeave).not.toHaveBeenCalled();
+    reversedScreen.session.leave();
+    await reversedScreen.asked();
+    reversedScreen.session.answerLeave('cancel');
+    await until(() => expect(reversedScreen.question()).toBeNull());
+    expect(reversedScreen.editor().schema.edges[0]!.from).toEqual({ node: 'n_2' });
+    await room.back();
     // what lies there now is the half: the contracts turned, the schema not
-    expect(await r.pair()).toEqual({ from: 'n_1', side: { to: 'A' } });
-    await s.save();
-    expect(s.status()).toBe('saved');
-    expect(await r.pair()).toEqual(REVERSED);
-    s.session.leave();
-    await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
-    expect(s.question()).toBeNull();
+    expect(await room.pair()).toEqual({ from: 'n_1', side: { to: 'A' } });
+    await reversedScreen.save();
+    expect(reversedScreen.status()).toBe('saved');
+    expect(await room.pair()).toEqual(REVERSED);
+    reversedScreen.session.leave();
+    await until(() => expect(reversedScreen.onLeave).toHaveBeenCalledTimes(1));
+    expect(reversedScreen.question()).toBeNull();
   });
 
   it('S-25 the half is not forgotten: the own folder came back and cannot be written', async () => {
-    const { r, s } = await half();
+    const { room, reversedScreen } = await half();
 
-    await r.back();
-    s.st.break('writeText', SCHEMA_X.file);
-    await s.save();
-    expect(s.failure()).toBe('io');
-    s.session.leave();
-    expect((await s.asked()).hasHalfSavedLink).toBe(true);
-    s.session.answerLeave('discard');
-    expect(s.onLeave).not.toHaveBeenCalled();
-    expect(s.question()).not.toBeNull();
+    await room.back();
+    reversedScreen.storage.break('writeText', SCHEMA_X.file);
+    await reversedScreen.save();
+    expect(reversedScreen.failure()).toBe('io');
+    reversedScreen.session.leave();
+    expect((await reversedScreen.asked()).hasHalfSavedLink).toBe(true);
+    reversedScreen.session.answerLeave('discard');
+    expect(reversedScreen.onLeave).not.toHaveBeenCalled();
+    expect(reversedScreen.question()).not.toBeNull();
   });
 
   it.each(['to the projects', 'and closes the window', 'to Z'])(
     'S-26 half of it does not lock the person in: the way out %s',
     async (way) => {
-      const { r, s } = await half();
+      const { room, reversedScreen } = await half();
 
       if (way === 'and closes the window') {
-        const closing = s.close();
-        const state = await s.closing();
+        const closing = reversedScreen.close();
+        const state = await reversedScreen.closing();
 
         expect(state.hasHalfSavedLink ?? false).toBe(false);
         // the reason is told once "Save" was tried under the question: a decision of the lead (27.12)
-        s.guard.answer('save');
-        await until(() => expect(s.guard.getState().error).not.toBeNull());
-        expect(s.codeOf((await s.closing()).error)).toBe(MISMATCH);
-        expect(s.guard.getState().hasHalfSavedLink ?? false).toBe(false);
-        s.guard.answer('discard');
+        reversedScreen.guard.answer('save');
+        await until(() => expect(reversedScreen.guard.getState().error).not.toBeNull());
+        expect(reversedScreen.codeOf((await reversedScreen.closing()).error)).toBe(MISMATCH);
+        expect(reversedScreen.guard.getState().hasHalfSavedLink ?? false).toBe(false);
+        reversedScreen.guard.answer('discard');
         await closing.done;
         expect(closing.stopped()).toBe(false);
       } else {
         if (way === 'to Z') {
-          s.session.select(SCHEMA_Z.id);
+          reversedScreen.session.select(SCHEMA_Z.id);
         } else {
-          s.session.leave();
+          reversedScreen.session.leave();
         }
 
-        const question = await s.asked();
+        const question = await reversedScreen.asked();
 
         expect(question.hasHalfSavedLink ?? false).toBe(false);
-        s.session.answerLeave('discard');
+        reversedScreen.session.answerLeave('discard');
 
         if (way === 'to Z') {
-          await until(() => expect(s.question()).toBeNull());
+          await until(() => expect(reversedScreen.question()).toBeNull());
         } else {
-          await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
+          await until(() => expect(reversedScreen.onLeave).toHaveBeenCalledTimes(1));
         }
       }
 
       await twoAutosaves();
-      await r.intact();
+      await room.intact();
     },
   );
 
   it('S-26 autosave on: the question has the reason at once and lets go', async () => {
-    const { r, s } = await half(true);
+    const { room, reversedScreen } = await half(true);
 
-    s.session.leave();
-    const question = await s.asked();
+    reversedScreen.session.leave();
+    const question = await reversedScreen.asked();
 
-    expect(s.codeOf(question.error)).toBe(MISMATCH);
+    expect(reversedScreen.codeOf(question.error)).toBe(MISMATCH);
     expect(question.hasHalfSavedLink ?? false).toBe(false);
-    s.session.answerLeave('discard');
-    await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
+    reversedScreen.session.answerLeave('discard');
+    await until(() => expect(reversedScreen.onLeave).toHaveBeenCalledTimes(1));
     await twoAutosaves();
-    await r.intact();
+    await room.intact();
   });
 });

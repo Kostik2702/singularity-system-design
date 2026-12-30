@@ -3,7 +3,7 @@
 // очищенное до "" поле после ухода (или Ctrl+S) пусто в модели (шаг отмены есть и возвращает текст) и на диске.
 // Q1 (решение лида: «Undo» верхней панели недоступна, пока черновик не внесён) — наблюдение для Имени/Канала.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import {
   QUEUE_WORLD,
   clickEdge,
@@ -15,38 +15,38 @@ import {
 
 test.use({ locale: 'en-US' });
 
-type Rec = Record<string, unknown> & { id: string };
-type CFile = { edges: Record<string, Rec[]> };
+type UnknownRecord = Record<string, unknown> & { id: string };
+type ContractsFile = { edges: Record<string, UnknownRecord[]> };
 
 function rows(page: Page) {
-  return tid(page, 'contract-row');
+  return byTestId(page, 'contract-row');
 }
 
 function editor(page: Page) {
-  return tid(page, 'contract-editor');
+  return byTestId(page, 'contract-editor');
 }
 
 function undo(page: Page) {
-  return tid(page, 'btn-undo');
+  return byTestId(page, 'btn-undo');
 }
 
-async function diskC(
+async function contractsOnDisk(
   page: Page,
-  cPath: string,
-  until: (contractsFile: CFile) => boolean,
-): Promise<CFile> {
-  let last: CFile = { edges: {} };
+  contractsPath: string,
+  until: (contractsFile: ContractsFile) => boolean,
+): Promise<ContractsFile> {
+  let last: ContractsFile = { edges: {} };
 
   await expect
     .poll(
       async () => {
-        const text = await fileText(page, cPath);
+        const text = await fileText(page, contractsPath);
 
         if (text === null) {
           return false;
         }
 
-        last = JSON.parse(text) as CFile;
+        last = JSON.parse(text) as ContractsFile;
 
         return until(last);
       },
@@ -57,7 +57,7 @@ async function diskC(
   return last;
 }
 
-function msg(extra: Record<string, unknown>) {
+function message(extra: Record<string, unknown>) {
   return {
     id: 'm1',
     form: 'async',
@@ -68,12 +68,18 @@ function msg(extra: Record<string, unknown>) {
   };
 }
 
-function first(contractsFile: CFile): Rec | undefined {
+function first(contractsFile: ContractsFile): UnknownRecord | undefined {
   return contractsFile.edges['e_oq']?.[0];
 }
 
-function listItem(contractsFile: CFile, key: string, id: string): Rec | undefined {
-  return ((first(contractsFile)?.[key] as Rec[] | undefined) ?? []).find((x) => x.id === id);
+function listItem(
+  contractsFile: ContractsFile,
+  key: string,
+  id: string,
+): UnknownRecord | undefined {
+  return ((first(contractsFile)?.[key] as UnknownRecord[] | undefined) ?? []).find(
+    (entry) => entry.id === id,
+  );
 }
 
 function empty(value: unknown) {
@@ -85,7 +91,7 @@ const KINDS: {
   key: string;
   extra: Record<string, unknown>;
   field: (page: Page) => Locator;
-  read: (contractsFile: CFile) => unknown;
+  read: (contractsFile: ContractsFile) => unknown;
   start: string;
 }[] = [
   {
@@ -118,8 +124,8 @@ const KINDS: {
 ];
 
 async function openMessage(page: Page, extra: Record<string, unknown>): Promise<string> {
-  const world: World = { ...QUEUE_WORLD, contracts: { e_oq: [msg(extra)] } };
-  const { cPath } = await openWorld(page, world);
+  const world: World = { ...QUEUE_WORLD, contracts: { e_oq: [message(extra)] } };
+  const { contractsPath } = await openWorld(page, world);
 
   await clickEdge(page, 'e_oq');
   await enterContracts(page);
@@ -127,7 +133,7 @@ async function openMessage(page: Page, extra: Record<string, unknown>): Promise<
   await page.getByRole('button', { name: 'Edit' }).click();
   await expect(editor(page)).toBeVisible();
 
-  return cPath;
+  return contractsPath;
 }
 
 /** Стереть поле до пустой строки нажатиями (как пользователь). */
@@ -146,14 +152,14 @@ test.describe('пустой черновик вносится', () => {
       }) => {
         // контроль читателя диска — в конце: после отмены тот же читатель находит исходное значение
         // (файл, положенный миром, в снимок хранилища попадает только с первой записью приложения)
-        const cPath = await openMessage(page, kind.extra);
+        const contractsPath = await openMessage(page, kind.extra);
 
         await expect(undo(page)).toBeDisabled();
         const field = kind.field(page);
 
         await clear(page, field);
         await page.keyboard.press(via);
-        const contractsFile = await diskC(page, cPath, (contractsFile) =>
+        const contractsFile = await contractsOnDisk(page, contractsPath, (contractsFile) =>
           empty(kind.read(contractsFile)),
         );
 
@@ -169,7 +175,11 @@ test.describe('пустой черновик вносится', () => {
         await expect(undo(page)).toBeEnabled();
         await undo(page).click();
         await expect(field).toHaveValue(kind.start);
-        await diskC(page, cPath, (contractsFile) => kind.read(contractsFile) === kind.start);
+        await contractsOnDisk(
+          page,
+          contractsPath,
+          (contractsFile) => kind.read(contractsFile) === kind.start,
+        );
       });
     }
   }

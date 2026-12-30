@@ -128,16 +128,16 @@ describe('registry lists', () => {
   it('every node type matches the contract', () => {
     expect(NODE_TYPES).toEqual(EXPECTED_NODES);
 
-    for (const exp of EXPECTED_NODES) {
-      expect(getNodeType(exp.key)).toEqual(exp);
+    for (const expected of EXPECTED_NODES) {
+      expect(getNodeType(expected.key)).toEqual(expected);
     }
   });
 
   it('every edge type matches the contract', () => {
     expect(EDGE_TYPES).toEqual(EXPECTED_EDGES);
 
-    for (const exp of EXPECTED_EDGES) {
-      expect(getEdgeType(exp.key)).toEqual(exp);
+    for (const expected of EXPECTED_EDGES) {
+      expect(getEdgeType(expected.key)).toEqual(expected);
     }
   });
 
@@ -213,9 +213,9 @@ describe('icon and color token names', () => {
     const icons: readonly string[] = ICON_NAMES;
     const tokens: readonly string[] = COLOR_TOKEN_NAMES;
 
-    for (const def of [...NODE_TYPES, getNodeType('mystery')]) {
-      expect(icons).toContain(def.icon);
-      expect(tokens).toContain(def.colorToken);
+    for (const nodeType of [...NODE_TYPES, getNodeType('mystery')]) {
+      expect(icons).toContain(nodeType.icon);
+      expect(tokens).toContain(nodeType.colorToken);
     }
   });
 });
@@ -252,8 +252,8 @@ describe('immutability', () => {
 
 describe('edgeArrow', () => {
   it('picks the arrow by the type registry for every type', () => {
-    for (const def of EDGE_TYPES) {
-      expect(edgeArrow(def.key)).toBe(def.arrows === 'both' ? '↔' : '→');
+    for (const edgeType of EDGE_TYPES) {
+      expect(edgeArrow(edgeType.key)).toBe(edgeType.arrows === 'both' ? '↔' : '→');
     }
 
     expect(edgeArrow('websocket')).toBe('↔');

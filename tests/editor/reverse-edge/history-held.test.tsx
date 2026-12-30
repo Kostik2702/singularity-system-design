@@ -143,7 +143,7 @@ function now() {
   return new Date(2020, 0, 2, 12);
 }
 
-async function open(cText?: string) {
+async function open(contractsText?: string) {
   const storage = new ScriptedStorage(new MemoryStorage());
   const created = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }, { now }));
   const first = unwrap(
@@ -199,7 +199,7 @@ async function open(cText?: string) {
 
   await storage.writeText(
     storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file)),
-    cText ?? serializeContracts(file),
+    contractsText ?? serializeContracts(file),
   );
   const app = (
     <AppContextProvider value={fakeAppContext({ storage })}>
@@ -209,13 +209,16 @@ async function open(cText?: string) {
 
   render(app);
   await screen.findByTestId('title-block');
-  const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
-  const sPath = storage.join(project.dir, project.manifest.schemas[0]!.file);
+  const contractsPath = storage.join(
+    project.dir,
+    contractsFileOf(project.manifest.schemas[0]!.file),
+  );
+  const schemaPath = storage.join(project.dir, project.manifest.schemas[0]!.file);
 
-  return { storage, cPath, sPath };
+  return { storage, contractsPath, schemaPath };
 }
 
-function isC(path: string) {
+function isContractsPath(path: string) {
   return path.endsWith('.contracts.json');
 }
 
@@ -232,11 +235,11 @@ function redo() {
 }
 
 /** Dimmed: the attribute, and the classes of Button that answer to it (their computed look is in the e2e specs). */
-function dimmed(el: HTMLButtonElement) {
+function dimmed(element: HTMLButtonElement) {
   return (
-    el.getAttribute('aria-disabled') === 'true' &&
+    element.getAttribute('aria-disabled') === 'true' &&
     ['aria-disabled:cursor-not-allowed', 'aria-disabled:opacity-50'].every((className) =>
-      el.classList.contains(className),
+      element.classList.contains(className),
     )
   );
 }
@@ -245,20 +248,20 @@ function dimmed(el: HTMLButtonElement) {
  * What the button is for the user: on, held (a step that has to wait), off (no step) or hint (FR-84). The markup of
  * held and off is one and the same (SSD-841), so the step is asked of the store. `disabled` is broken: it drops the focus.
  */
-function stateOf(el: HTMLButtonElement): 'held' | 'off' | 'hint' | 'on' | 'broken' {
-  const said = el.getAttribute('aria-description');
+function stateOf(element: HTMLButtonElement): 'held' | 'off' | 'hint' | 'on' | 'broken' {
+  const said = element.getAttribute('aria-description');
   const { canUndo, canRedo } = probe.store!.getState();
-  const step = el.dataset['testid'] === 'btn-undo' ? canUndo : canRedo;
+  const step = element.dataset['testid'] === 'btn-undo' ? canUndo : canRedo;
 
-  if (el.hasAttribute('disabled')) {
+  if (element.hasAttribute('disabled')) {
     return 'broken';
   }
 
-  if (!el.hasAttribute('aria-disabled')) {
+  if (!element.hasAttribute('aria-disabled')) {
     return said === null && step ? 'on' : 'broken';
   }
 
-  if (!dimmed(el)) {
+  if (!dimmed(element)) {
     return 'broken';
   }
 
@@ -283,7 +286,7 @@ function state() {
   return probe.store!.getState();
 }
 
-function nameOfA() {
+function nameOfSchemaA() {
   return state().schema.nodes.find((node) => node.id === 'a')!.name;
 }
 
@@ -351,7 +354,7 @@ function pressReverse() {
 }
 
 async function reverseParked(world: Awaited<ReturnType<typeof open>>) {
-  const held = world.storage.hold('readText', isC);
+  const held = world.storage.hold('readText', isContractsPath);
 
   pressReverse();
   await held.reached;
@@ -378,20 +381,20 @@ function back() {
 }
 
 /** Every state the button is seen in from now on, and every change of its `aria-disabled` and `disabled`. */
-function startRecording(el: HTMLButtonElement) {
+function startRecording(element: HTMLButtonElement) {
   const seen: string[] = [];
   const changed: string[] = [];
   const take = (list: MutationRecord[]) => {
     changed.push(...list.map((record) => record.attributeName!));
 
     if (list.length > 0) {
-      seen.push(stateOf(el));
+      seen.push(stateOf(element));
     }
   };
 
   const observer = new MutationObserver(take);
 
-  observer.observe(el, {
+  observer.observe(element, {
     attributes: true,
     attributeFilter: ['aria-disabled', 'disabled', 'class'],
   });
@@ -402,7 +405,7 @@ function startRecording(el: HTMLButtonElement) {
     stop() {
       take(observer.takeRecords());
       observer.disconnect();
-      expect(el.isConnected).toBe(true); // the same button all along, or the record means nothing
+      expect(element.isConnected).toBe(true); // the same button all along, or the record means nothing
     },
   };
 }
@@ -429,14 +432,14 @@ describe('S-2: a press of a held button does nothing', () => {
 
     stepEachWay();
     const bytes = async () => [
-      await world.storage.inner.readText(world.sPath),
-      await world.storage.inner.readText(world.cPath),
+      await world.storage.inner.readText(world.schemaPath),
+      await world.storage.inner.readText(world.contractsPath),
     ];
     const held = await reverseParked(world);
 
     // the autosave of the steps (1 s after the last one) lands before the bytes are taken, not during the press
     await waitFor(async () =>
-      expect(await world.storage.inner.readText(world.sPath)).toContain('"name": "Y"'),
+      expect(await world.storage.inner.readText(world.schemaPath)).toContain('"name": "Y"'),
     );
     const before = await bytes();
     const { schema } = state();
@@ -541,18 +544,18 @@ describe('S-5, S-7: the start of the wait', () => {
     async (id) => {
       await open();
       stepEachWay();
-      const el = button(id);
+      const element = button(id);
 
-      act(() => el.focus());
-      const log = startRecording(el);
+      act(() => element.focus());
+      const log = startRecording(element);
 
       act(() => probe.hold!(true));
-      expect(document.activeElement).toBe(el);
-      expect(stateOf(el)).toBe('held');
+      expect(document.activeElement).toBe(element);
+      expect(stateOf(element)).toBe('held');
       act(() => probe.hold!(false));
       log.stop();
-      expect(document.activeElement).toBe(el);
-      expect(button(id)).toBe(el);
+      expect(document.activeElement).toBe(element);
+      expect(button(id)).toBe(element);
       expect(log.changed).toContain('aria-disabled');
       expect(log.changed).not.toContain('disabled');
     },
@@ -607,7 +610,7 @@ describe('S-8: any outcome gives the buttons back to the history', () => {
 
       // the button is not only drawn as available
       fireEvent.click(undo());
-      expect([nameOfA(), fromOfE1()]).toEqual(outcome === 'done' ? ['Y', 'a'] : ['A', 'a']);
+      expect([nameOfSchemaA(), fromOfE1()]).toEqual(outcome === 'done' ? ['Y', 'a'] : ['A', 'a']);
       const due = outcome === 'exception' ? ['boom'] : [];
 
       // the exception that is due is an event; that there is nothing else is looked at after the pause
@@ -632,11 +635,11 @@ describe('S-10: another schema does not inherit the wait', () => {
     expect(states()).toEqual(['held', 'off']);
     fireEvent.click(screen.getByText('Beta'));
     await settle();
-    expect(nameOfA()).toBe('Z');
+    expect(nameOfSchemaA()).toBe('Z');
     expect(states()).toEqual(['held', 'off']);
     await act(async () => held.release());
     await waitOver(wait);
-    await waitFor(() => expect(nameOfA()).toBe('BA'));
+    await waitFor(() => expect(nameOfSchemaA()).toBe('BA'));
     expect(states()).toEqual(['off', 'off']);
     setName('BZ');
     expect(states()).toEqual(['on', 'off']);
@@ -655,8 +658,8 @@ describe('S-11: nothing to wait for', () => {
   it.each([
     ['in memory', undefined, 'ready'],
     ['a newer version, already known', NEWER, 'blocked'],
-  ] as const)('%s: aria-disabled never appears', async (_, cText, phase) => {
-    const world = await open(cText);
+  ] as const)('%s: aria-disabled never appears', async (_, contractsText, phase) => {
+    const world = await open(contractsText);
 
     fireEvent.click(screen.getByTestId('pick-e1'));
     await enterContracts();
@@ -674,7 +677,8 @@ describe('S-11: nothing to wait for', () => {
     expect(state().contracts.kind).toBe(phase);
     expect(states()).toEqual(['on', 'off']);
     const reads = () =>
-      world.storage.log.filter((call) => call.op === 'readText' && isC(call.path)).length;
+      world.storage.log.filter((call) => call.op === 'readText' && isContractsPath(call.path))
+        .length;
     const before = reads();
     const log = startRecording(undo());
 
@@ -707,14 +711,14 @@ describe('S-11: nothing to wait for', () => {
   // `disabled`, and dimmed by it.
   it('the attributes of both buttons in both views are those of the base e19b34f', async () => {
     const seen = () =>
-      [undo(), redo()].map((el) => {
-        const own = el
+      [undo(), redo()].map((element) => {
+        const own = element
           .getAttributeNames()
           .filter((name) => name !== 'type' && name !== 'class' && !name.startsWith('data-'))
           .sort()
-          .map((name) => `${name}=${el.getAttribute(name)}`);
+          .map((name) => `${name}=${element.getAttribute(name)}`);
 
-        return [...own, ...(dimmed(el) ? ['dimmed'] : [])];
+        return [...own, ...(dimmed(element) ? ['dimmed'] : [])];
       });
     const UNDO = ['aria-keyshortcuts=Control+Z', 'aria-label=Отменить'];
     const REDO = ['aria-keyshortcuts=Control+Y Control+Shift+Z', 'aria-label=Повторить'];

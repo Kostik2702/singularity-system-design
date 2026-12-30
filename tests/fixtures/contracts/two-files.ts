@@ -2,11 +2,15 @@
 // общий мир CT-T5 — tests/e2e/contracts/support/world.ts). Ожидания — из сценариев requirements.md US-14…US-17,
 // а не из кода: значения контрактов заданы здесь руками.
 import { expect, type Locator, type Page } from '@playwright/test';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import { fileText, http, type World } from '@tests/e2e/contracts/support/world';
 
-export type Rec = Record<string, unknown> & { id: string };
-export type CFile = { formatVersion?: number; schemaId?: string; edges: Record<string, Rec[]> };
+export type UnknownRecord = Record<string, unknown> & { id: string };
+export type ContractsFile = {
+  formatVersion?: number;
+  schemaId?: string;
+  edges: Record<string, UnknownRecord[]>;
+};
 
 export const UNDO = 'ControlOrMeta+z';
 export const REDO = 'ControlOrMeta+Shift+z';
@@ -29,7 +33,7 @@ export const TOKEN = http('c_token', {
 export const PROFILE = http('c_profile', { title: 'Profile', method: 'GET', path: '/me' });
 
 /** Предыстория US-14/US-15: Web App → Auth Service (HTTP) с контрактами; Auth Service → Billing — без контрактов. */
-export function tokenWorld(contracts: Rec[] = [TOKEN]): World {
+export function tokenWorld(contracts: UnknownRecord[] = [TOKEN]): World {
   return {
     nodes: [
       { id: 'n_web', type: 'client', name: 'Web App', x: 120, y: 120 },
@@ -45,8 +49,8 @@ export function tokenWorld(contracts: Rec[] = [TOKEN]): World {
 }
 
 /** Путь файла схемы по пути файла контрактов. */
-export function sPathOf(cPath: string): string {
-  return cPath.replace(/\.contracts\.json$/, '.json');
+export function schemaPathOf(contractsPath: string): string {
+  return contractsPath.replace(/\.contracts\.json$/, '.json');
 }
 
 /** Ждёт, пока файл на «диске» хранилища удовлетворит условию; возвращает его текст. */
@@ -71,18 +75,18 @@ export async function diskText(
   return last;
 }
 
-export async function diskC(
+export async function contractsOnDisk(
   page: Page,
-  cPath: string,
-  until: (contractsFile: CFile) => boolean,
-): Promise<CFile> {
+  contractsPath: string,
+  until: (contractsFile: ContractsFile) => boolean,
+): Promise<ContractsFile> {
   const text = await diskText(
     page,
-    cPath,
-    (content) => content !== null && until(JSON.parse(content) as CFile),
+    contractsPath,
+    (content) => content !== null && until(JSON.parse(content) as ContractsFile),
   );
 
-  return JSON.parse(text!) as CFile;
+  return JSON.parse(text!) as ContractsFile;
 }
 
 /** Видимая строка состояния (в виде контрактов лист со своей строкой скрыт, но остаётся в DOM). */
@@ -109,11 +113,11 @@ export async function dragNode(page: Page, node: Locator, dx: number, dy: number
 }
 
 export function editor(page: Page): Locator {
-  return tid(page, 'contract-editor');
+  return byTestId(page, 'contract-editor');
 }
 
 export function rows(page: Page): Locator {
-  return tid(page, 'contract-row');
+  return byTestId(page, 'contract-row');
 }
 
 export function box(scope: Locator, name: string): Locator {
@@ -132,12 +136,12 @@ export async function blurField(page: Page): Promise<void> {
 }
 
 /**
- * SSD-893: the copies beside the contracts file `cPath` (`<name>.contracts.<time>[-n].bak.json`), path and text. The
- * application writes them, so they are in the snapshot of the storage.
+ * SSD-893: the copies beside the contracts file `contractsPath` (`<name>.contracts.<time>[-n].bak.json`), path and
+ * text. The application writes them, so they are in the snapshot of the storage.
  */
 export async function copiesOf(
   page: Page,
-  cPath: string,
+  contractsPath: string,
 ): Promise<{ path: string; text: string }[]> {
   const all = await page.evaluate(() => {
     const snap = JSON.parse(window.sessionStorage.getItem('ssd.web-storage.v1')!) as {
@@ -153,7 +157,7 @@ export async function copiesOf(
         ),
       }));
   });
-  const stem = cPath.slice(0, -'.json'.length);
+  const stem = contractsPath.slice(0, -'.json'.length);
 
   return all.filter(
     (file) =>
@@ -174,15 +178,15 @@ export const LYING_BAR = {
 /** One copy with the text `was`, and the bar with its full path; no red bar. */
 export async function keptBeside(
   page: Page,
-  cPath: string,
+  contractsPath: string,
   was: string,
-  lng: keyof typeof LYING_BAR = 'en',
+  language: keyof typeof LYING_BAR = 'en',
 ): Promise<Locator> {
   await expect
-    .poll(async () => (await copiesOf(page, cPath)).map((otherCopy) => otherCopy.text))
+    .poll(async () => (await copiesOf(page, contractsPath)).map((otherCopy) => otherCopy.text))
     .toEqual([was]);
-  const [copy] = await copiesOf(page, cPath);
-  const bar = page.getByText(LYING_BAR[lng](copy!.path), { exact: true });
+  const [copy] = await copiesOf(page, contractsPath);
+  const bar = page.getByText(LYING_BAR[language](copy!.path), { exact: true });
 
   await expect(bar).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);

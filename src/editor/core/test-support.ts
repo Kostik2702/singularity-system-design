@@ -64,7 +64,7 @@ interface FixtureMessage {
   extra?: Record<string, unknown>;
 }
 
-export function msg({ id, name, direction, extra = {} }: FixtureMessage): Contract {
+export function messageContract({ id, name, direction, extra = {} }: FixtureMessage): Contract {
   return { id, form: EDGE_TYPE.async, name, direction, ...extra } as Contract;
 }
 
@@ -115,7 +115,7 @@ export function contractsDoc(): ContractsFile {
     ...emptyContractsFile('sch_1'),
     edges: {
       out: [
-        msg({
+        messageContract({
           id: 'a',
           name: 'OrderCreated',
           direction: MESSAGE_DIRECTION.forward,
@@ -123,7 +123,7 @@ export function contractsDoc(): ContractsFile {
         }),
       ],
       in: [
-        msg({
+        messageContract({
           id: 'b',
           name: 'OrderCreated',
           direction: MESSAGE_DIRECTION.forward,
@@ -135,7 +135,7 @@ export function contractsDoc(): ContractsFile {
         }),
       ],
       elsewhere: [
-        msg({
+        messageContract({
           id: 'x',
           name: 'OrderCreated',
           direction: MESSAGE_DIRECTION.forward,
@@ -155,7 +155,7 @@ export function readyStore(doc: ContractsFile = contractsDoc(), schema = contrac
 
   store.getState().settleContractsLoad(token, { kind: CONTRACTS_LOAD_RESULT.doc, doc });
 
-  return { store, c: fakeClock };
+  return { store, clock: fakeClock };
 }
 
 /** The documents as the writer would write them: tests compare the store in this form. */

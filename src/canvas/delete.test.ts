@@ -66,32 +66,34 @@ function deleteDeps(overrides: Partial<Parameters<typeof handleDelete>[1]> = {})
 
 describe('handleDelete: edges', () => {
   it('removes the selected edges with one removeEdges, and nothing else', () => {
-    const ctx = deleteDeps();
+    const context = deleteDeps();
 
-    handleDelete({ nodes: [], edges: ['e_1', 'e_2'] }, ctx.deps);
-    expect(ctx.commands).toEqual([{ type: 'removeEdges', ids: ['e_1', 'e_2'] }]);
+    handleDelete({ nodes: [], edges: ['e_1', 'e_2'] }, context.deps);
+    expect(context.commands).toEqual([{ type: 'removeEdges', ids: ['e_1', 'e_2'] }]);
   });
 
   it('sends one removeSelection: the node and only the edge selected on its own', () => {
-    const ctx = deleteDeps();
+    const context = deleteDeps();
 
     // React Flow lists e_1 and e_2 because n_ext goes; only e_3 was selected on its own
-    handleDelete({ nodes: ['n_ext'], edges: ['e_1', 'e_2', 'e_3'] }, ctx.deps);
-    expect(ctx.commands).toEqual([{ type: 'removeSelection', nodes: ['n_ext'], edges: ['e_3'] }]);
+    handleDelete({ nodes: ['n_ext'], edges: ['e_1', 'e_2', 'e_3'] }, context.deps);
+    expect(context.commands).toEqual([
+      { type: 'removeSelection', nodes: ['n_ext'], edges: ['e_3'] },
+    ]);
   });
 
   it('sends no removeEdges when every listed edge belongs to a removed node', () => {
-    const ctx = deleteDeps();
+    const context = deleteDeps();
 
-    handleDelete({ nodes: ['n_ext'], edges: ['e_1', 'e_2'] }, ctx.deps);
-    expect(ctx.commands).toEqual([{ type: 'removeNodes', ids: ['n_ext'] }]);
+    handleDelete({ nodes: ['n_ext'], edges: ['e_1', 'e_2'] }, context.deps);
+    expect(context.commands).toEqual([{ type: 'removeNodes', ids: ['n_ext'] }]);
   });
 
   it('skips an edge id the schema does not have instead of failing the whole delete', () => {
-    const ctx = deleteDeps();
+    const context = deleteDeps();
 
-    handleDelete({ nodes: [], edges: ['ghost', 'e_2'] }, ctx.deps);
-    expect(ctx.commands).toEqual([{ type: 'removeEdges', ids: ['e_2'] }]);
+    handleDelete({ nodes: [], edges: ['ghost', 'e_2'] }, context.deps);
+    expect(context.commands).toEqual([{ type: 'removeEdges', ids: ['e_2'] }]);
     const none = deleteDeps();
 
     handleDelete({ nodes: [], edges: ['ghost'] }, none.deps);
@@ -100,11 +102,11 @@ describe('handleDelete: edges', () => {
 
   it('reports a rejected removeSelection once; it is the only command sent', () => {
     const error = new ModelError('not_found', 'gone');
-    const ctx = deleteDeps({ dispatch: () => ({ ok: false, error }) });
-    const dispatch = vi.spyOn(ctx.deps, 'dispatch');
+    const context = deleteDeps({ dispatch: () => ({ ok: false, error }) });
+    const dispatch = vi.spyOn(context.deps, 'dispatch');
 
-    handleDelete({ nodes: ['n_ui'], edges: ['e_2'] }, ctx.deps);
-    expect(ctx.onRejected).toHaveBeenCalledExactlyOnceWith(error);
+    handleDelete({ nodes: ['n_ui'], edges: ['e_2'] }, context.deps);
+    expect(context.onRejected).toHaveBeenCalledExactlyOnceWith(error);
     expect(dispatch).toHaveBeenCalledOnce();
   });
 

@@ -9,15 +9,15 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import {
-  LANGS,
+  LANGUAGES,
   TEXT,
   chooseLanguage,
-  langBox,
+  languageBox,
   openSettings,
   row,
   settingsDialog,
-  tid,
-  type Lang,
+  byTestId,
+  type Language,
 } from '@tests/e2e/projects/support';
 import {
   APP_URL,
@@ -30,7 +30,7 @@ import {
 
 type Pack = 'ru' | 'uk';
 type Answer = 'serve' | 'hold' | 'refuse';
-type Shown = { text: string; lang: string };
+type Shown = { text: string; language: string };
 type Recorded = Window & { __SHOWN__: Shown[] };
 
 const PACKS: Pack[] = ['ru', 'uk'];
@@ -61,9 +61,11 @@ function leaves(value: unknown): string[] {
   return typeof value === 'string' ? [value] : Object.values(value as object).flatMap(leaves);
 }
 
-/** The path of the file of the build that carries the translation `lang` and nothing else; '' if there is none. */
-function packPath(lang: Pack): string {
-  const source = fileURLToPath(new URL(`../../../src/i18n/locales/${lang}.json`, import.meta.url));
+/** The path of the file of the build that carries the translation `language` and nothing else; '' if there is none. */
+function packPath(language: Pack): string {
+  const source = fileURLToPath(
+    new URL(`../../../src/i18n/locales/${language}.json`, import.meta.url),
+  );
   const strings = leaves(JSON.parse(readFileSync(source, 'utf8'))).filter(
     (leaf) => !/["'`\\\n]/.test(leaf),
   );
@@ -83,7 +85,7 @@ function packPath(lang: Pack): string {
 
 interface Start {
   /** The language in the settings file; without it there is no file. */
-  setting?: Lang;
+  setting?: Language;
   answers?: Partial<Record<Pack, Answer>>;
   /** The storage is refused, so the app cannot start. */
   broken?: boolean;
@@ -97,9 +99,9 @@ interface App {
   asked: Pack[];
   answers: Record<Pack, Answer>;
   /** The file held so far arrives and has been run by the page. */
-  arrive(lang: Pack): Promise<void>;
+  arrive(language: Pack): Promise<void>;
   /** Writes about a translation that has not come, by its language. */
-  reasons(lang: Pack): number;
+  reasons(language: Pack): number;
   /** No refusal nobody has handled. */
   expectNoStrayFailures(): Promise<void>;
 }
@@ -120,27 +122,27 @@ async function start(page: Page, options: Start = {}): Promise<App> {
   });
   page.on('pageerror', (error) => stray.push(error.message));
   page.on('request', (request) => {
-    const lang = PACKS.find((pack) => new URL(request.url()).pathname === paths[pack]);
+    const language = PACKS.find((pack) => new URL(request.url()).pathname === paths[pack]);
 
-    if (lang) {
-      asked.push(lang);
+    if (language) {
+      asked.push(language);
     }
   });
 
   await serveBuilt(page, built);
 
-  for (const lang of PACKS) {
-    if (paths[lang] === '') {
+  for (const language of PACKS) {
+    if (paths[language] === '') {
       continue;
     }
 
-    await page.route(`${APP_URL.slice(0, -1)}${paths[lang]}`, async (route) => {
-      if (answers[lang] === 'refuse') {
+    await page.route(`${APP_URL.slice(0, -1)}${paths[language]}`, async (route) => {
+      if (answers[language] === 'refuse') {
         return route.fulfill({ status: 404, body: '' });
       }
 
-      if (answers[lang] === 'hold') {
-        await new Promise<void>((go) => gates[lang].push(go));
+      if (answers[language] === 'hold') {
+        await new Promise<void>((go) => gates[language].push(go));
       }
 
       return route.fallback();
@@ -207,7 +209,7 @@ async function start(page: Page, options: Start = {}): Promise<App> {
         const text = parts.join('\n');
 
         if (text !== (testWindow.__SHOWN__.at(-1)?.text ?? '')) {
-          testWindow.__SHOWN__.push({ text, lang: document.documentElement.lang });
+          testWindow.__SHOWN__.push({ text, language: document.documentElement.lang });
         }
       };
 
@@ -226,20 +228,20 @@ async function start(page: Page, options: Start = {}): Promise<App> {
   return {
     asked,
     answers,
-    async arrive(lang) {
-      answers[lang] = 'serve';
-      gates[lang].splice(0).forEach((go) => go());
+    async arrive(language) {
+      answers[language] = 'serve';
+      gates[language].splice(0).forEach((go) => go());
       // The same module of the same page: it has run, and what the app waits for it with has had its turn.
       await page.evaluate(
-        `import(${JSON.stringify(paths[lang])}).then(() => new Promise((done) => {
+        `import(${JSON.stringify(paths[language])}).then(() => new Promise((done) => {
           const { port1, port2 } = new MessageChannel();
           port1.onmessage = done;
           port2.postMessage(0);
         }))`,
       );
     },
-    reasons: (lang) =>
-      log.filter((message) => message.startsWith(`Translation "${lang}" is not loaded`)).length,
+    reasons: (language) =>
+      log.filter((message) => message.startsWith(`Translation "${language}" is not loaded`)).length,
     async expectNoStrayFailures() {
       const specimen = 'specimen: nobody handles this';
 
@@ -267,12 +269,12 @@ async function savedLanguage(page: Page): Promise<unknown> {
     .language;
 }
 
-/** The list of projects in `lang`: the title, the button, the date of the project, `<html lang>`. */
-async function expectList(page: Page, lang: Lang): Promise<void> {
-  await expect(page.locator('h1')).toHaveText(TEXT[lang].projectsTitle);
-  await expect(tid(page, 'create-project')).toContainText(TEXT[lang].newProject);
-  await expect(row(page, 'Chat')).toContainText(DATE[lang]);
-  await expect(page.locator('html')).toHaveAttribute('lang', lang);
+/** The list of projects in `language`: the title, the button, the date of the project, `<html language>`. */
+async function expectList(page: Page, language: Language): Promise<void> {
+  await expect(page.locator('h1')).toHaveText(TEXT[language].projectsTitle);
+  await expect(byTestId(page, 'create-project')).toContainText(TEXT[language].newProject);
+  await expect(row(page, 'Chat')).toContainText(DATE[language]);
+  await expect(page.locator('html')).toHaveAttribute('lang', language);
 }
 
 /** What is not translated in any language: the name of the app, of the project, and paths. */
@@ -292,19 +294,19 @@ function expectNoLatin(records: Shown[]): void {
 }
 
 /** The languages of the headings in one record of the page. */
-function languagesOf(text: string): Lang[] {
-  return LANGS.filter((lang) =>
+function languagesOf(text: string): Language[] {
+  return LANGUAGES.filter((language) =>
     [
-      TEXT[lang].projectsTitle,
-      TEXT[lang].newProject,
-      TEXT[lang].settings,
-      TEXT[lang].autosave,
+      TEXT[language].projectsTitle,
+      TEXT[language].newProject,
+      TEXT[language].settings,
+      TEXT[language].autosave,
     ].some((phrase) => text.split('\n').includes(phrase)),
   );
 }
 
 test.describe('S-1 the start loads only the translations it needs', () => {
-  const cases: { locale: string; setting?: Lang; files: Pack[]; screen: Lang }[] = [
+  const cases: { locale: string; setting?: Language; files: Pack[]; screen: Language }[] = [
     { locale: 'en-US', files: [], screen: 'en' },
     { locale: 'fr-FR', files: [], screen: 'en' },
     { locale: 'ru-RU', files: ['ru'], screen: 'ru' },
@@ -323,8 +325,8 @@ test.describe('S-1 the start loads only the translations it needs', () => {
         await expectList(page, screen);
         expect(app.asked).toEqual(files);
 
-        for (const lang of PACKS) {
-          expect(packPath(lang), `the file of ${lang}`).not.toBe('');
+        for (const language of PACKS) {
+          expect(packPath(language), `the file of ${language}`).not.toBe('');
         }
 
         await expectFakeComplete(page);
@@ -345,7 +347,7 @@ test.describe('the system is Russian', () => {
     await expectList(page, 'ru');
     const records = await readShown(page);
 
-    expect(records[0]).toEqual({ text: LOADING.ru, lang: 'ru' });
+    expect(records[0]).toEqual({ text: LOADING.ru, language: 'ru' });
     expectNoLatin(records);
   });
 
@@ -354,7 +356,7 @@ test.describe('the system is Russian', () => {
 
     await expect.poll(() => app.asked).toEqual(['ru', 'uk']);
     expect((await readShown(page)).map((shown) => shown.text)).toEqual([LOADING.ru]);
-    await expect(tid(page, 'create-project')).toHaveCount(0);
+    await expect(byTestId(page, 'create-project')).toHaveCount(0);
     await app.arrive('uk');
     await expectList(page, 'uk');
     const lists = (await readShown(page)).filter((shown) => languagesOf(shown.text).length > 0);
@@ -432,7 +434,7 @@ test.describe('the system is Russian', () => {
 });
 
 test.describe('S-8 the translation has not loaded at the start', () => {
-  for (const { locale, setting, file } of <{ locale: string; setting?: Lang; file: Pack }[]>[
+  for (const { locale, setting, file } of <{ locale: string; setting?: Language; file: Pack }[]>[
     { locale: 'ru-RU', file: 'ru' },
     { locale: 'en-US', setting: 'uk', file: 'uk' },
   ]) {
@@ -470,7 +472,7 @@ test.describe('the system is Ukrainian', () => {
 
 test.describe('S-13 the file of the translation is silent at the start', () => {
   for (const { locale, setting, before, screen } of <
-    { locale: string; setting?: Lang; before: string[]; screen: Lang }[]
+    { locale: string; setting?: Language; before: string[]; screen: Language }[]
   >[
     { locale: 'ru-RU', before: [], screen: 'en' },
     { locale: 'uk-UA', setting: 'ru', before: [LOADING.uk], screen: 'uk' },
@@ -503,7 +505,7 @@ test.describe('S-13 the file of the translation is silent at the start', () => {
         await page.clock.resume();
         app.asked.length = 0;
         await openSettings(page, screen);
-        const other: Lang = screen === 'en' ? 'uk' : 'en';
+        const other: Language = screen === 'en' ? 'uk' : 'en';
 
         await chooseLanguage(page, other);
         await expectList(page, other);
@@ -520,9 +522,9 @@ test.describe('the language is changed in the settings, the screen is English', 
   test.use({ locale: 'en-US' });
 
   /** The window of the settings and the list behind it. */
-  async function expectScreen(page: Page, lang: Lang): Promise<void> {
-    await expect(settingsDialog(page)).toContainText(TEXT[lang].autosave);
-    await expectList(page, lang);
+  async function expectScreen(page: Page, language: Language): Promise<void> {
+    await expect(settingsDialog(page)).toContainText(TEXT[language].autosave);
+    await expectList(page, language);
   }
 
   test('S-5 the screen waits for the translation, the setting does not', async ({ page }) => {
@@ -531,7 +533,7 @@ test.describe('the language is changed in the settings, the screen is English', 
     await openSettings(page);
     await forget(page);
     await chooseLanguage(page, 'ru');
-    await expect(langBox(page)).toContainText('Русский');
+    await expect(languageBox(page)).toContainText('Русский');
     await expect.poll(() => savedLanguage(page)).toBe('ru');
     await expect.poll(() => app.asked).toEqual(['ru']);
     await expectScreen(page, 'en');
@@ -563,7 +565,7 @@ test.describe('the language is changed in the settings, the screen is English', 
       await app.arrive('ru');
       await expectScreen(page, 'uk');
       expect(await readShown(page), 'the file of the first choice changes nothing').toEqual([]);
-      await expect(langBox(page)).toContainText('Українська');
+      await expect(languageBox(page)).toContainText('Українська');
       await expect.poll(() => savedLanguage(page)).toBe('uk');
     });
 
@@ -574,12 +576,12 @@ test.describe('the language is changed in the settings, the screen is English', 
       await chooseLanguage(page, 'ru');
       await expect.poll(() => app.asked).toEqual(['ru']);
       await chooseLanguage(page, 'en');
-      await expect(langBox(page)).toContainText('English');
+      await expect(languageBox(page)).toContainText('English');
       await forget(page);
       await app.arrive('ru');
       await expectScreen(page, 'en');
       expect(await readShown(page), 'the file of the first choice changes nothing').toEqual([]);
-      await expect(langBox(page)).toContainText('English');
+      await expect(languageBox(page)).toContainText('English');
       await expect.poll(() => savedLanguage(page)).toBe('en');
     });
 
@@ -602,18 +604,18 @@ test.describe('the language is changed in the settings, the screen is English', 
 
     await openSettings(page);
 
-    for (const lang of ['ru', 'uk', 'en'] as const) {
-      await chooseLanguage(page, lang);
-      await expectScreen(page, lang);
+    for (const language of ['ru', 'uk', 'en'] as const) {
+      await chooseLanguage(page, language);
+      await expectScreen(page, language);
     }
 
     expect(app.asked, 'specimen: the files were asked for').toEqual(['ru', 'uk']);
     app.answers.ru = 'refuse';
     app.answers.uk = 'refuse';
 
-    for (const lang of ['ru', 'uk', 'en'] as const) {
-      await chooseLanguage(page, lang);
-      await expectScreen(page, lang);
+    for (const language of ['ru', 'uk', 'en'] as const) {
+      await chooseLanguage(page, language);
+      await expectScreen(page, language);
     }
 
     expect(app.asked).toEqual(['ru', 'uk']);
@@ -636,7 +638,7 @@ test.describe('the language is changed in the settings, the screen is English', 
 });
 
 test.describe('the messages of the start are in the language of the system', () => {
-  for (const [locale, lang] of [
+  for (const [locale, language] of [
     ['ru-RU', 'ru'],
     ['uk-UA', 'uk'],
     ['fr-FR', 'en'],
@@ -645,19 +647,19 @@ test.describe('the messages of the start are in the language of the system', () 
       test.use({ locale });
       test('the app has not started', async ({ page }) => {
         await start(page, { broken: true });
-        await expect(page.getByRole('alert')).toContainText(FAILED[lang]);
-        await expect(page.locator('html')).toHaveAttribute('lang', lang);
+        await expect(page.getByRole('alert')).toContainText(FAILED[language]);
+        await expect(page.locator('html')).toHaveAttribute('lang', language);
 
-        if (lang !== 'en') {
+        if (language !== 'en') {
           expectNoLatin(await readShown(page));
         }
       });
       test('the page before has fallen (SSD-852)', async ({ page }) => {
         await start(page, { fell: true });
-        await expect(page.getByRole('dialog', { name: FELL[lang], exact: true })).toBeVisible();
-        await expect(page.locator('html')).toHaveAttribute('lang', lang);
+        await expect(page.getByRole('dialog', { name: FELL[language], exact: true })).toBeVisible();
+        await expect(page.locator('html')).toHaveAttribute('lang', language);
 
-        if (lang !== 'en') {
+        if (language !== 'en') {
           expectNoLatin(await readShown(page));
         }
       });

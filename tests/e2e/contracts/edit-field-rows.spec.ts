@@ -2,7 +2,7 @@
 // in the shown contract only, and a row's type, required and description show on screen and in the contracts file.
 // Results are read from the contracts file in storage (autosave) and from the DOM by roles and names.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import {
   AUTH_WORLD,
   enterContracts,
@@ -15,14 +15,14 @@ import {
 
 test.use({ locale: 'en-US' });
 
-type Rec = Record<string, unknown>;
-type CFile = { edges: Record<string, Rec[]> };
+type UnknownRecord = Record<string, unknown>;
+type ContractsFile = { edges: Record<string, UnknownRecord[]> };
 
 function field(id: string, name: string) {
   return { id, name, type: 'string' };
 }
 
-function worldOf(first: Rec[], second: Rec[]): World {
+function worldOf(first: UnknownRecord[], second: UnknownRecord[]): World {
   return {
     ...AUTH_WORLD,
     contracts: {
@@ -41,7 +41,7 @@ const FOUR = worldOf(
 );
 
 function editor(page: Page) {
-  return tid(page, 'contract-editor');
+  return byTestId(page, 'contract-editor');
 }
 
 function rowsOf(page: Page) {
@@ -56,40 +56,42 @@ function nameBox(row: Locator) {
 }
 
 async function openEditor(page: Page, world: World, count: number) {
-  const { cPath } = await openWorld(page, world);
+  const { contractsPath } = await openWorld(page, world);
 
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
-  await tid(page, 'contract-row').first().locator('[data-row-key]').click();
+  await byTestId(page, 'contract-row').first().locator('[data-row-key]').click();
   await page.getByRole('button', { name: 'Edit' }).click();
   await expect(editor(page)).toBeVisible();
   await expect(rowsOf(page)).toHaveCount(count);
 
-  return cPath;
+  return contractsPath;
 }
 
-async function readC(page: Page, cPath: string): Promise<Rec[][] | null> {
-  const text = await fileText(page, cPath);
+async function readContracts(page: Page, contractsPath: string): Promise<UnknownRecord[][] | null> {
+  const text = await fileText(page, contractsPath);
 
   if (text === null) {
     return null;
   }
 
-  return (JSON.parse(text) as CFile).edges['e_web_auth']!.map(
-    (edge) => (edge['body'] as Rec[]) ?? [],
+  return (JSON.parse(text) as ContractsFile).edges['e_web_auth']!.map(
+    (edge) => (edge['body'] as UnknownRecord[]) ?? [],
   );
 }
 
 test('R6 Next to a contract with identical fields, then edit name, type and delete: only the shown contract changes', async ({
   page,
 }) => {
-  const cPath = await openEditor(page, SAME, 2);
+  const contractsPath = await openEditor(page, SAME, 2);
   const disk = async () => {
-    const all = await readC(page, cPath);
+    const all = await readContracts(page, contractsPath);
 
     return all === null
       ? null
-      : all.map((body) => body.map((x) => `${String(x['name'])}/${String(x['type'])}`).join(','));
+      : all.map((body) =>
+          body.map((part) => `${String(part['name'])}/${String(part['type'])}`).join(','),
+        );
   };
 
   await page.getByRole('button', { name: 'Next contract' }).click();
@@ -116,7 +118,7 @@ test('R6 Next to a contract with identical fields, then edit name, type and dele
 test('R7 type, required and description of one row change on screen and in C, undo returns them', async ({
   page,
 }) => {
-  const cPath = await openEditor(page, FOUR, 4);
+  const contractsPath = await openEditor(page, FOUR, 4);
   const row = rowsOf(page).nth(2);
 
   await row.getByRole('combobox', { name: 'Type' }).click();
@@ -124,19 +126,19 @@ test('R7 type, required and description of one row change on screen and in C, un
   await expect(row.getByRole('combobox', { name: 'Type' })).toContainText('integer');
   await row.getByRole('switch', { name: 'Req.' }).click();
   await expect(row.getByRole('switch', { name: 'Req.' })).toBeChecked();
-  const desc = row.getByRole('textbox', { name: 'Description', exact: true });
+  const description = row.getByRole('textbox', { name: 'Description', exact: true });
 
-  await desc.fill('about c');
+  await description.fill('about c');
   const fieldOf = async () => {
-    const all = await readC(page, cPath);
+    const all = await readContracts(page, contractsPath);
 
     if (all === null) {
       return 'no file';
     }
 
-    const x = all[0]![2]!;
+    const part = all[0]![2]!;
 
-    return `${String(x['type'])}|${String(x['required'] ?? false)}|${String(x['description'] ?? '')}`;
+    return `${String(part['type'])}|${String(part['required'] ?? false)}|${String(part['description'] ?? '')}`;
   };
 
   await expect.poll(fieldOf).toBe('integer|true|about c');
@@ -151,11 +153,11 @@ test('R7 type, required and description of one row change on screen and in C, un
   await page.locator('body').click({ position: { x: 5, y: 5 } });
 
   for (let i = 0; i < 3; i += 1) {
-    await tid(page, 'btn-undo').click();
+    await byTestId(page, 'btn-undo').click();
   }
 
   await expect.poll(fieldOf).toBe('string|false|');
   await expect(row.getByRole('combobox', { name: 'Type' })).toContainText('string');
   await expect(row.getByRole('switch', { name: 'Req.' })).not.toBeChecked();
-  await expect(desc).toHaveValue('');
+  await expect(description).toHaveValue('');
 });

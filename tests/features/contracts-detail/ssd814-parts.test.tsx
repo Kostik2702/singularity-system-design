@@ -61,7 +61,7 @@ vi.mock('@/canvas', async (importOriginal) => {
 });
 
 type Raw = Record<string, unknown>;
-type Lang = 'en' | 'ru' | 'uk';
+type Language = 'en' | 'ru' | 'uk';
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
@@ -72,7 +72,7 @@ afterEach(() => {
 });
 
 const HTTP: Raw = { id: 'c1', form: 'http', method: 'POST', path: '/login' };
-const WS: Raw = { id: 'c1', form: 'websocket' };
+const WEBSOCKET_CONTRACT: Raw = { id: 'c1', form: 'websocket' };
 const GRPC: Raw = { id: 'c1', form: 'grpc', service: 'Auth', method: 'Login' };
 
 // ---- деталь
@@ -86,7 +86,7 @@ async function openDetail(type: string, contract: Raw, from: string, to: string)
     { e1: [contract as unknown as Contract] },
   );
 
-  mount(store, { kind: 'edge', edgeId: 'e1' }, { lang: 'ru' });
+  mount(store, { kind: 'edge', edgeId: 'e1' }, { language: 'ru' });
   await user.click(rowButton(await screen.findByTestId('contract-row')));
 
   return { user, store, detail: await screen.findByTestId('contract-detail') };
@@ -104,7 +104,7 @@ function cardsOf(detail: HTMLElement, key: string): HTMLElement[] {
 /** Непустые тексты первой строки карточки, по порядку чтения. */
 function headOf(card: HTMLElement): string[] {
   return [...card.firstElementChild!.children]
-    .map((el) => el.textContent ?? '')
+    .map((element) => element.textContent ?? '')
     .filter((text) => text !== '');
 }
 
@@ -113,9 +113,14 @@ function headOf(card: HTMLElement): string[] {
 function spec(
   type: string,
   contract: Raw,
-  { from = 'Web App', to = 'Auth Service', lang = 'ru' as Lang, target = 'service' } = {},
+  {
+    from = 'Web App',
+    to = 'Auth Service',
+    lang: language = 'ru' as Language,
+    target = 'service',
+  } = {},
 ): string {
-  initI18n(lang);
+  initI18n(language);
   const nodes: SchemaNode[] = [createNode('n1', 'client', from), createNode('n2', target, to)];
   const edges: SchemaEdge[] = [createEdge({ id: 'e1', type, from: 'n1', to: 'n2' })];
   const schema = blankSchema({
@@ -216,7 +221,7 @@ describe('SSD-814 S-3: граница ошибок одна в списке, д�
       { e1: [contract as unknown as Contract] },
     );
 
-    mount(store, { kind: 'edge', edgeId: 'e1' }, { lang: 'ru' });
+    mount(store, { kind: 'edge', edgeId: 'e1' }, { language: 'ru' });
     const row = rowButton(await screen.findByTestId('contract-row'));
     const name = row.getAttribute('aria-label')!.split(', ');
 
@@ -287,7 +292,7 @@ it.each<[string, Raw[] | undefined, number, number]>([
   expect([count(text, '**Ответы**'), count(text, '**Ошибки**')]).toEqual([ok, errors]);
 });
 
-const WORDS: Record<Lang, { from: string; to: string; requests: string; responses: string }> = {
+const WORDS: Record<Language, { from: string; to: string; requests: string; responses: string }> = {
   ru: {
     from: 'инициатор',
     to: 'поставщик',
@@ -320,15 +325,15 @@ describe('SSD-814 S-6: экспорт говорит, кто шлёт поток
     ['client-streaming', true, false],
     ['bidi-streaming', true, true],
   ];
-  const langs: Lang[] = ['ru', 'en', 'uk'];
+  const languages: Language[] = ['ru', 'en', 'uk'];
 
-  it.each(langs.flatMap((lang) => calls.map((call) => [lang, ...call] as const)))(
+  it.each(languages.flatMap((language) => calls.map((call) => [language, ...call] as const)))(
     '%s, %s',
-    async (lang, call, requests, responses) => {
-      initI18n(lang);
+    async (language, call, requests, responses) => {
+      initI18n(language);
       await ensureContractsNamespace();
-      const world = WORDS[lang];
-      const lines = partiesOf(spec('grpc', { ...GRPC, call }, { ...SIDES, lang })).filter(
+      const world = WORDS[language];
+      const lines = partiesOf(spec('grpc', { ...GRPC, call }, { ...SIDES, lang: language })).filter(
         (line) => line.includes(world.from) || line.includes(world.to),
       );
 
@@ -370,7 +375,7 @@ describe('SSD-814 S-7: сторона потока не зависит от ос
 
   it('у WebSocket и очереди слов о потоке нет', () => {
     const socket = {
-      ...WS,
+      ...WEBSOCKET_CONTRACT,
       message: { name: 'sub', direction: 'forward' },
       replies: [{ id: 'r', name: 'ev', direction: 'backward' }],
     };
@@ -394,7 +399,7 @@ it('SSD-814 S-8: стороны у каждого сообщения, сразу
   const { detail } = await openDetail(
     'websocket',
     {
-      ...WS,
+      ...WEBSOCKET_CONTRACT,
       message: { name: 'subscribe', direction: 'forward' },
       replies: [
         { id: 'r1', name: 'subscribed', direction: 'backward' },
@@ -425,7 +430,7 @@ describe('SSD-814 S-9: направление берётся у самого с�
     ['forward', 'forward', UP, UP],
   ])('начальное %s, ответ %s', async (first, reply, firstSides, replySides) => {
     const contract = {
-      ...WS,
+      ...WEBSOCKET_CONTRACT,
       message: { name: 'hello', direction: first },
       replies: [{ id: 'r1', name: 'ack', direction: reply }],
     };
@@ -446,7 +451,7 @@ it('SSD-814 S-10: сообщение без имени со сторонами, 
   const { detail } = await openDetail(
     'websocket',
     {
-      ...WS,
+      ...WEBSOCKET_CONTRACT,
       message: { name: '', direction: 'forward' },
       replies: [{ id: 'r1', name: 'Ack', direction: 'backward', example: '{"a":1}' }],
     },
@@ -497,7 +502,10 @@ describe('SSD-814 S-13: узел без имени', () => {
     ['пустое', ''],
     ['из пробелов', '  '],
   ])('имя %s', async (_name, name) => {
-    const contract = { ...WS, message: { name: 'subscribe', direction: 'forward' } };
+    const contract = {
+      ...WEBSOCKET_CONTRACT,
+      message: { name: 'subscribe', direction: 'forward' },
+    };
     const text = spec('websocket', contract, { from: name, to: 'Chat Server' });
 
     expect(text).toContain('\n`subscribe` — n1 → Chat Server\n');
@@ -510,7 +518,10 @@ describe('SSD-814 S-13: узел без имени', () => {
   });
 
   it('узел переименован при открытой детали: стороны новые', async () => {
-    const contract = { ...WS, message: { name: 'subscribe', direction: 'forward' } };
+    const contract = {
+      ...WEBSOCKET_CONTRACT,
+      message: { name: 'subscribe', direction: 'forward' },
+    };
     const { store, detail } = await openDetail('websocket', contract, '', 'Chat Server');
 
     act(() =>
@@ -591,9 +602,9 @@ it('SSD-814 S-2: деталь и экспорт не меняют контрак
   await user.click(await screen.findByTestId('export-run'));
   await screen.findByTestId('export-success');
   const written = await storage.list(`${project.dir}/export`);
-  const md = written.find((entry) => entry.name.endsWith('.md'))!;
+  const markdownFile = written.find((entry) => entry.name.endsWith('.md'))!;
 
-  expect(captions(await storage.readText(`${project.dir}/export/${md.name}`))).toEqual([
+  expect(captions(await storage.readText(`${project.dir}/export/${markdownFile.name}`))).toEqual([
     '**Ответы**',
     '**Ответ 200**',
     '**Ответ 200**',

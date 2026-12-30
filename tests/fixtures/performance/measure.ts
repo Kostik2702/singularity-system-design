@@ -58,7 +58,7 @@ export function simSlowdown(): number {
  */
 export function speedProbe(): number {
   const t0 = performance.now();
-  let acc = 0;
+  let accumulated = 0;
 
   for (let round = 0; round < 5; round++) {
     const items: { id: number; name: string; x: number; y: number; tags: string[] }[] = [];
@@ -77,46 +77,46 @@ export function speedProbe(): number {
     const copy = JSON.parse(JSON.stringify(items.slice(0, 4000))) as typeof items;
 
     for (const it of copy) {
-      acc += it.tags.join('|').length + it.name.length;
+      accumulated += it.tags.join('|').length + it.name.length;
     }
 
     const box = document.createElement('div');
 
     box.style.cssText = 'position:fixed;left:-5000px;top:0;width:900px;contain:layout;';
     document.body.appendChild(box);
-    const els: HTMLElement[] = [];
+    const elements: HTMLElement[] = [];
 
     for (let i = 0; i < 400; i++) {
-      const el = document.createElement('div');
+      const element = document.createElement('div');
 
-      el.style.cssText = `position:absolute;left:${(i % 20) * 40}px;top:${Math.floor(i / 20) * 24}px;padding:2px;border:1px solid #888;`;
-      el.textContent = `Service ${i} ${acc % 7}`;
-      box.appendChild(el);
-      els.push(el);
+      element.style.cssText = `position:absolute;left:${(i % 20) * 40}px;top:${Math.floor(i / 20) * 24}px;padding:2px;border:1px solid #888;`;
+      element.textContent = `Service ${i} ${accumulated % 7}`;
+      box.appendChild(element);
+      elements.push(element);
     }
 
     for (let index = 0; index < 120; index++) {
-      const el = els[(index * 37) % els.length]!;
+      const element = elements[(index * 37) % elements.length]!;
 
-      el.style.width = `${30 + (index % 9)}px`;
-      acc += el.getBoundingClientRect().width;
+      element.style.width = `${30 + (index % 9)}px`;
+      accumulated += element.getBoundingClientRect().width;
     }
 
     box.remove();
   }
 
-  return performance.now() - t0 + (acc < 0 ? 1 : 0);
+  return performance.now() - t0 + (accumulated < 0 ? 1 : 0);
 }
 
 /**
- * Части эталона `speedProbe` по отдельности, только для справочной печати (SSD-966): `js` — объекты, сортировка и
+ * Части эталона `speedProbe` по отдельности, только для справочной печати (SSD-966): `script` — объекты, сортировка и
  * JSON, `dom` — 400 блоков и 120 чтений раскладки; раундов и объёма столько же. Выполняется в странице, функция
  * самодостаточна (поэтому повторяет код эталона, а сам эталон не меняется).
  */
-export function speedProbeParts(): { js: number; dom: number } {
-  let js = 0;
+export function speedProbeParts(): { script: number; dom: number } {
+  let script = 0;
   let dom = 0;
-  let acc = 0;
+  let accumulated = 0;
 
   for (let round = 0; round < 5; round++) {
     const t0 = performance.now();
@@ -136,7 +136,7 @@ export function speedProbeParts(): { js: number; dom: number } {
     const copy = JSON.parse(JSON.stringify(items.slice(0, 4000))) as typeof items;
 
     for (const it of copy) {
-      acc += it.tags.join('|').length + it.name.length;
+      accumulated += it.tags.join('|').length + it.name.length;
     }
 
     const t1 = performance.now();
@@ -144,30 +144,30 @@ export function speedProbeParts(): { js: number; dom: number } {
 
     box.style.cssText = 'position:fixed;left:-5000px;top:0;width:900px;contain:layout;';
     document.body.appendChild(box);
-    const els: HTMLElement[] = [];
+    const elements: HTMLElement[] = [];
 
     for (let i = 0; i < 400; i++) {
-      const el = document.createElement('div');
+      const element = document.createElement('div');
 
-      el.style.cssText = `position:absolute;left:${(i % 20) * 40}px;top:${Math.floor(i / 20) * 24}px;padding:2px;border:1px solid #888;`;
-      el.textContent = `Service ${i} ${acc % 7}`;
-      box.appendChild(el);
-      els.push(el);
+      element.style.cssText = `position:absolute;left:${(i % 20) * 40}px;top:${Math.floor(i / 20) * 24}px;padding:2px;border:1px solid #888;`;
+      element.textContent = `Service ${i} ${accumulated % 7}`;
+      box.appendChild(element);
+      elements.push(element);
     }
 
     for (let index = 0; index < 120; index++) {
-      const el = els[(index * 37) % els.length]!;
+      const element = elements[(index * 37) % elements.length]!;
 
-      el.style.width = `${30 + (index % 9)}px`;
-      acc += el.getBoundingClientRect().width;
+      element.style.width = `${30 + (index % 9)}px`;
+      accumulated += element.getBoundingClientRect().width;
     }
 
     box.remove();
-    js += t1 - t0;
+    script += t1 - t0;
     dom += performance.now() - t1;
   }
 
-  return { js: js + (acc < 0 ? 1 : 0), dom };
+  return { script: script + (accumulated < 0 ? 1 : 0), dom };
 }
 
 /**
@@ -225,16 +225,16 @@ export function settle(page: Page): Promise<void> {
 /** Длинные задачи главного потока (дольше 50 мс) копятся в странице, пока идёт замер. */
 export async function startLongTasks(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const testWindow = window as unknown as { __long: number[]; __obs?: PerformanceObserver };
+    const testWindow = window as unknown as { __long: number[]; __observer?: PerformanceObserver };
 
     testWindow.__long = [];
-    testWindow.__obs?.disconnect();
-    testWindow.__obs = new PerformanceObserver((list) => {
+    testWindow.__observer?.disconnect();
+    testWindow.__observer = new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
         testWindow.__long.push(entry.duration);
       }
     });
-    testWindow.__obs.observe({ type: 'longtask', buffered: false });
+    testWindow.__observer.observe({ type: 'longtask', buffered: false });
   });
 }
 
@@ -247,8 +247,8 @@ export async function stopLongTasks(
   pending: 'drop' | 'keep' = 'drop',
 ): Promise<number[]> {
   return page.evaluate((keep) => {
-    const testWindow = window as unknown as { __long: number[]; __obs?: PerformanceObserver };
-    const late = testWindow.__obs?.takeRecords() ?? [];
+    const testWindow = window as unknown as { __long: number[]; __observer?: PerformanceObserver };
+    const late = testWindow.__observer?.takeRecords() ?? [];
 
     if (keep) {
       for (const entry of late) {
@@ -256,7 +256,7 @@ export async function stopLongTasks(
       }
     }
 
-    testWindow.__obs?.disconnect();
+    testWindow.__observer?.disconnect();
 
     return testWindow.__long;
   }, pending === 'keep');

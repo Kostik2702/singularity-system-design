@@ -36,7 +36,7 @@ const SCHEMAS: Record<ContractFormKey, zod.ZodMiniType> = {
 };
 
 type Step = string | { id: string };
-interface Obj {
+interface UnknownObject {
   path: Step[];
   shape: Record<string, zod.ZodMiniType>;
 }
@@ -47,7 +47,11 @@ function isOptional(schema: zod.ZodMiniType): boolean {
 }
 
 /** Every object of a form schema with the path to it (an item of a list is a `{ id }` step). */
-function objectsOf(schema: zod.ZodMiniType, path: Step[] = [], out: Obj[] = []): Obj[] {
+function objectsOf(
+  schema: zod.ZodMiniType,
+  path: Step[] = [],
+  out: UnknownObject[] = [],
+): UnknownObject[] {
   let current = schema;
 
   while (current instanceof zod.ZodMiniOptional) {
@@ -134,7 +138,7 @@ describe('the required keys equal the Zod schemas of the forms', () => {
   it('the parts: every kind is reached by some form and its set is the schema set', () => {
     const reached = new Map<ContractPartKind, string[]>();
     const note = (kind: ContractPartKind, keys: string[]) => reached.set(kind, keys.sort());
-    const required = (zodObject: Obj) =>
+    const required = (zodObject: UnknownObject) =>
       Object.entries(zodObject.shape)
         .filter(([key, value]) => key !== 'id' && !isOptional(value))
         .map(([key]) => key);
@@ -308,12 +312,12 @@ describe('clearing a required key through setContractValue keeps the contract re
       type: 'string',
     });
     expect(Object.keys(clear(http, ['title']))).not.toContain('title');
-    const ws = {
+    const webSocket = {
       ...sample('websocket'),
       message: { name: 'ping', direction: 'forward', example: 'x' },
     };
 
-    expect(at(clear(ws, ['message', 'example']), ['message'])).toEqual({
+    expect(at(clear(webSocket, ['message', 'example']), ['message'])).toEqual({
       name: 'ping',
       direction: 'forward',
     });

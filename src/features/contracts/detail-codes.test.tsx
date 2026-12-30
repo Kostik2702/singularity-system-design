@@ -9,7 +9,7 @@ function shown(form: string, errors: readonly Record<string, unknown>[]): unknow
 
   return detailSections(contract as unknown as Contract)
     .flatMap((section) => section.items)
-    .flatMap((i) => (i.kind === 'codes' ? i.rows.map((row) => row.code) : []));
+    .flatMap((item) => (item.kind === 'codes' ? item.rows.map((row) => row.code) : []));
 }
 
 describe('error keys of the form in the detail (SSD-803)', () => {
@@ -40,7 +40,7 @@ function outcomes(contract: Record<string, unknown>, key: string): string[] {
   return sectionsOf(contract)
     .filter((section) => section.key === key)
     .flatMap((section) => section.items)
-    .flatMap((i) => (i.kind === 'outcome' ? [`${i.code} ${i.description}`] : []));
+    .flatMap((item) => (item.kind === 'outcome' ? [`${item.code} ${item.description}`] : []));
 }
 
 describe('HTTP responses in the detail (SSD-814)', () => {

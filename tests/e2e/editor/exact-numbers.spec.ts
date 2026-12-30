@@ -9,7 +9,7 @@ import {
   openSeeded,
   runExport,
   seedProjects,
-  tid,
+  byTestId,
   writtenFiles,
   type SeedProject,
 } from '@tests/e2e/export/support';
@@ -136,18 +136,18 @@ async function expectPageClean(page: Page): Promise<void> {
 
 async function save(page: Page) {
   await page.keyboard.press('ControlOrMeta+s');
-  await expect(tid(page, 'save-status')).toHaveAttribute('data-state', 'saved');
+  await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', 'saved');
 }
 
 async function rename(page: Page, from: string, to: string) {
   await selectNode(page, nodeByName(page, from));
-  await tid(page, 'inspector-name').fill(to);
-  await tid(page, 'inspector-name').press('Enter');
+  await byTestId(page, 'inspector-name').fill(to);
+  await byTestId(page, 'inspector-name').press('Enter');
   await expect(nodeByName(page, to)).toHaveCount(1);
 }
 
 function otherProps(page: Page) {
-  return tid(page, 'inspector-other')
+  return byTestId(page, 'inspector-other')
     .locator('dl > div')
     .evaluateAll((rows) =>
       rows.map((row) => [
@@ -181,7 +181,7 @@ test('S-7: «Другие свойства», the file and the spec have the cha
   await seedProjects(page, project(text.replace('"count": 1,', '"count": 1.0,')));
   await openSeeded(page, 'Магазин', 'Склад');
   await selectNode(page, nodeByName(page, 'Заказы'));
-  await expect(tid(page, 'inspector-other')).toBeVisible();
+  await expect(byTestId(page, 'inspector-other')).toBeVisible();
   const shown = [
     ['count', '1'],
     ['ratio', RATIO],
@@ -191,12 +191,12 @@ test('S-7: «Другие свойства», the file and the spec have the cha
   ];
 
   expect((await otherProps(page)).sort()).toEqual(shown.sort());
-  await expect(tid(page, 'inspector-field-tech')).toHaveValue('');
+  await expect(byTestId(page, 'inspector-field-tech')).toHaveValue('');
   await expectPageClean(page);
 
   // the panel of the edge
-  await tid(page, 'inspector-edge-row').click();
-  await expect(tid(page, 'inspector-other')).toContainText('limit');
+  await byTestId(page, 'inspector-edge-row').click();
+  await expect(byTestId(page, 'inspector-other')).toContainText('limit');
   expect(await otherProps(page)).toEqual([['limit', '-1e400']]);
   await expectPageClean(page);
 
@@ -206,14 +206,14 @@ test('S-7: «Другие свойства», the file and the spec have the cha
 
   expect(await runExport(page, 'Текущая схема', 'markdown')).toHaveLength(1);
   const [spec] = await writtenFiles(page, '.md');
-  const md = asText(spec!);
+  const markdown = asText(spec!);
 
-  expect(md).toContain('Заявки');
-  expect(md).toContain(`count: 1. ratio: ${RATIO}. text: ${BIG}. ticket: ${BIG}.`);
-  expect(md).toContain('limit: -1e400.');
+  expect(markdown).toContain('Заявки');
+  expect(markdown).toContain(`count: 1. ratio: ${RATIO}. text: ${BIG}. ticket: ${BIG}.`);
+  expect(markdown).toContain('limit: -1e400.');
 
   for (const wrong of [...MARK_LOOKS, 'Infinity']) {
-    expect(md).not.toContain(wrong);
+    expect(markdown).not.toContain(wrong);
   }
 
   expect(await runExport(page, 'Текущая схема', 'svg')).toHaveLength(1);
@@ -243,13 +243,13 @@ test('a value typed into «Технология», undone and redone, leaves the
   await seedProjects(page, project(sheetText(props)));
   await openSeeded(page, 'Магазин', 'Склад');
   await selectNode(page, nodeByName(page, 'Заказы'));
-  const tech = tid(page, 'inspector-field-tech');
+  const tech = byTestId(page, 'inspector-field-tech');
 
   await tech.fill('Go');
   await tech.press('Tab');
-  await tid(page, 'btn-undo').click();
+  await byTestId(page, 'btn-undo').click();
   await expect(tech).toHaveValue('');
-  await tid(page, 'btn-redo').click();
+  await byTestId(page, 'btn-redo').click();
   await expect(tech).toHaveValue('Go');
   await save(page);
   const written = props.replace('"text"', '"tech": "Go",\n        "text"');
@@ -265,7 +265,7 @@ test('S-13: a file with the key of the mark is told damaged and stays byte for b
 
   await seedProjects(page, project(text));
   await openSeeded(page, 'Магазин', 'Вторая');
-  await tid(page, 'schema-item').filter({ hasText: 'Склад' }).click();
+  await byTestId(page, 'schema-item').filter({ hasText: 'Склад' }).click();
   const alert = page.getByRole('alert').filter({ hasText: 'Склад' });
 
   await expect(alert).toHaveCount(1);
@@ -305,7 +305,7 @@ test('S-15: the key has come into project.json: the schema is written, the bar t
 
   await rename(page, 'Заказы', 'Заявки');
   await page.keyboard.press('ControlOrMeta+s');
-  await expect(tid(page, 'save-status')).toHaveAttribute('data-state', 'error');
+  await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', 'error');
   const bar = page.getByRole('alert').filter({ hasText: 'project.json' });
 
   await expect(bar).toHaveCount(1);

@@ -9,9 +9,9 @@ import {
   gate,
   mainText,
   contractsText,
-  expectLang,
+  expectLanguage,
   settle,
-  type Lang,
+  type Language,
 } from '@tests/e2e/i18n/support';
 import {
   openSeeded,
@@ -19,7 +19,7 @@ import {
   schemaText,
   seedProjects,
   stampText,
-  tid,
+  byTestId,
   type Format,
   type SeedSchema,
 } from './support';
@@ -30,7 +30,7 @@ type Scope = 'currentDiagram' | 'wholeProject';
 type Tree = { [key: string]: string | Tree };
 
 /** Ключ -> строка обоих файлов языка: основного и контрактов. */
-function strings(lang: Lang): Map<string, string> {
+function strings(language: Language): Map<string, string> {
   const out = new Map<string, string>();
   const walk = (node: string | Tree, key: string): void => {
     if (typeof node === 'string') {
@@ -42,20 +42,20 @@ function strings(lang: Lang): Map<string, string> {
     }
   };
 
-  for (const file of [lang, `contracts/${lang}`]) {
+  for (const file of [language, `contracts/${language}`]) {
     const url = new URL(`../../../src/i18n/locales/${file}.json`, import.meta.url);
 
-    walk(JSON.parse(readFileSync(url, 'utf8')) as Tree, file.replace(`/${lang}`, ':'));
+    walk(JSON.parse(readFileSync(url, 'utf8')) as Tree, file.replace(`/${language}`, ':'));
   }
 
   return out;
 }
 
 /** Куски строк языка вокруг подстановок, в которых есть кириллица: названия в проекте теста английские. */
-function pieces(lang: 'ru' | 'uk'): string[] {
+function pieces(language: 'ru' | 'uk'): string[] {
   return [
     ...new Set(
-      [...strings(lang).values()]
+      [...strings(language).values()]
         .flatMap((text) => text.split(/\{\{[^}]*\}\}/))
         .filter((piece) => /\p{Script=Cyrillic}/u.test(piece)),
     ),
@@ -94,10 +94,10 @@ const CONTRACTS = [
 ].map((key) => `export.${key}`);
 
 /** Подписи языка, которых в файле нет; `contracts` - есть ли у схемы раздел контрактов. */
-function missing(text: string, lang: Lang, contracts: boolean): string[] {
+function missing(text: string, language: Language, contracts: boolean): string[] {
   return [
-    ...MARKDOWN.map((key) => mainText(lang, key)),
-    ...(contracts ? CONTRACTS.map((key) => contractsText(lang, key)) : []),
+    ...MARKDOWN.map((key) => mainText(language, key)),
+    ...(contracts ? CONTRACTS.map((key) => contractsText(language, key)) : []),
   ].filter((label) => !text.includes(label));
 }
 
@@ -180,15 +180,15 @@ function put(page: Page, path: string, text: string): Promise<void> {
 }
 
 /** Меняет язык интерфейса так, как это делают «Настройки». */
-async function speak(page: Page, lang: Lang): Promise<void> {
+async function speak(page: Page, language: Language): Promise<void> {
   await page.evaluate(async (next) => {
     const i18n = (await import(/* @vite-ignore */ '/src/i18n/index.ts' as string)) as {
-      setLanguage(lang: string): Promise<unknown>;
+      setLanguage(language: string): Promise<unknown>;
     };
 
     await i18n.setLanguage(next);
-  }, lang);
-  await expectLang(page, lang);
+  }, language);
+  await expectLanguage(page, language);
 }
 
 type Held = Window & { __held?: { asked: number; release: () => void } };
@@ -229,22 +229,27 @@ function asText(file: Buffer): string {
   return file.toString('utf8');
 }
 
-/** Открывает окно на языке `lang`, выбирает область и формат. */
-async function prepare(page: Page, scope: Scope, format: Format, lang: Lang): Promise<void> {
-  await tid(page, 'btn-export').click();
-  await expect(tid(page, 'export-folder')).not.toBeEmpty();
-  const label = mainText(lang, `export.scope.${scope}`);
+/** Открывает окно на языке `language`, выбирает область и формат. */
+async function prepare(
+  page: Page,
+  scope: Scope,
+  format: Format,
+  language: Language,
+): Promise<void> {
+  await byTestId(page, 'btn-export').click();
+  await expect(byTestId(page, 'export-folder')).not.toBeEmpty();
+  const label = mainText(language, `export.scope.${scope}`);
 
-  await tid(page, 'export-scope').getByText(label, { exact: true }).click();
-  await tid(page, `export-format-${format}`).click();
+  await byTestId(page, 'export-scope').getByText(label, { exact: true }).click();
+  await byTestId(page, `export-format-${format}`).click();
 }
 
 function press(page: Page): Promise<void> {
-  return tid(page, 'export-run').click();
+  return byTestId(page, 'export-run').click();
 }
 
 function outcome(page: Page): Promise<void> {
-  return expect(tid(page, 'export-result').or(tid(page, 'export-error'))).toBeVisible({
+  return expect(byTestId(page, 'export-result').or(byTestId(page, 'export-error'))).toBeVisible({
     timeout: 30_000,
   });
 }
@@ -265,9 +270,9 @@ function stored(page: Page, suffix: string): Promise<[string, string][]> {
 /** Ждёт конца удачной выгрузки, закрывает окно и возвращает записанные файлы: имя -> содержимое. */
 async function exported(page: Page, format: Format) {
   await outcome(page);
-  await expect(tid(page, 'export-error')).toHaveCount(0);
-  await tid(page, 'export-cancel').click();
-  await expect(tid(page, 'export-dialog')).toHaveCount(0);
+  await expect(byTestId(page, 'export-error')).toHaveCount(0);
+  await byTestId(page, 'export-cancel').click();
+  await expect(byTestId(page, 'export-dialog')).toHaveCount(0);
   const files = await stored(page, format === 'markdown' ? '.md' : `.${format}`);
 
   return new Map(
@@ -342,10 +347,10 @@ test('X21 (S-2): язык сменился посреди выгрузки пр�
 });
 
 /** Меняет язык в миг, когда в странице появился лист выгрузки с номером из `plan`. */
-function speakAtSheets(page: Page, plan: Record<number, Lang>): Promise<void> {
+function speakAtSheets(page: Page, plan: Record<number, Language>): Promise<void> {
   return page.evaluate(async (at) => {
     const i18n = (await import(/* @vite-ignore */ '/src/i18n/index.ts' as string)) as {
-      setLanguage(lang: string): Promise<unknown>;
+      setLanguage(language: string): Promise<unknown>;
     };
     let count = 0;
     let last: Element | null = null;
@@ -378,8 +383,8 @@ for (const [id, format, plan, last] of [
     await open(page);
 
     // файлы языков уже в странице: смена случается в тот же миг, что и появление листа
-    for (const lang of ['ru', 'uk', 'en'] as const) {
-      await speak(page, lang);
+    for (const language of ['ru', 'uk', 'en'] as const) {
+      await speak(page, language);
     }
 
     await prepare(page, 'wholeProject', format, 'en');
@@ -392,7 +397,7 @@ for (const [id, format, plan, last] of [
     await press(page);
     const after = await exported(page, format);
 
-    await expectLang(page, last);
+    await expectLanguage(page, last);
 
     if (format === 'svg') {
       for (const [name, file] of after) {
@@ -407,7 +412,7 @@ for (const [id, format, plan, last] of [
     expect(changed.map(([name]) => name)).toEqual([]);
     expect(after.size).toBe(3);
     // лист на экране и его штамп - на языке интерфейса
-    const stamp = await stampText(tid(page, 'title-block'));
+    const stamp = await stampText(byTestId(page, 'title-block'));
 
     expect(stamp).toContain(mainText(last, 'editor.titleBlock.project'));
     // контроль: выгрузка, начатая на новом языке, другая
@@ -452,7 +457,9 @@ test('X24 (S-4): украинский файл контрактов не при�
   await prepare(page, 'currentDiagram', 'markdown', 'uk');
   await press(page);
   await outcome(page);
-  await expect(tid(page, 'export-error')).toContainText(mainText('uk', 'export.result.loadFailed'));
+  await expect(byTestId(page, 'export-error')).toContainText(
+    mainText('uk', 'export.result.loadFailed'),
+  );
   expect(uk.reads()).toBeGreaterThan(0);
 });
 
@@ -473,7 +480,7 @@ test('X25 (S-5): контракты не прочитались после см�
     .replace('{{schema}}', 'Sheet 2')
     .replace('{{path}}', contractsPath(2));
 
-  await expect(tid(page, 'export-error')).toHaveText(
+  await expect(byTestId(page, 'export-error')).toHaveText(
     `${mainText('uk', 'export.result.failure')} ${blocked}`,
   );
   expect(await stored(page, '.md')).toEqual([]);

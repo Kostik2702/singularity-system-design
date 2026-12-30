@@ -2,12 +2,12 @@
 // SSD-198, S-10: старый файл с узлами и изломом за границей листа открывается как есть, и автосохранение
 // его не переписывает.
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import {
   expectNode,
   expectUntouched,
   fileOf,
-  nodeEl,
+  nodeElement,
   openSheet,
   panTo,
   sheetText,
@@ -44,14 +44,14 @@ test('S-10 места прежние, «Сохранено», файл байт 
     void dialog.accept();
   });
   await openSheet(page, old);
-  await expect(tid(page, 'autosave-switch')).toHaveAttribute('aria-checked', 'true');
+  await expect(byTestId(page, 'autosave-switch')).toHaveAttribute('aria-checked', 'true');
   await longerThanAutosave(page);
   await expectNode(page, 'A', { x: 20000, y: 0 });
   await expectNode(page, 'B', { x: -9001, y: 12345 });
   await expectUntouched(page);
   expect(await fileOf(page)).toBe(sheetText(old));
-  await tid(page, 'btn-back').click();
-  await expect(tid(page, 'project-row')).toHaveCount(1);
+  await byTestId(page, 'btn-back').click();
+  await expect(byTestId(page, 'project-row')).toHaveCount(1);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
   expect(dialogs).toEqual([]);
@@ -63,7 +63,7 @@ test('S-10 контроль: сдвиг узла автосохранение п
 }) => {
   await openSheet(page, old);
   await panTo(page, { x: 0, y: 0 }, { x: 300, y: 300 });
-  await nodeEl(page, 'C').click();
+  await nodeElement(page, 'C').click();
   await page.keyboard.press('ArrowDown');
   await expect.poll(() => fileOf(page), { timeout: 4000 }).not.toBe(sheetText(old));
   const saved = JSON.parse(await fileOf(page)) as {

@@ -19,15 +19,15 @@ test.use({ locale: 'en-US' });
 type Name = 'Undo' | 'Redo';
 
 // оба вида могут быть в DOM: берётся видимая кнопка
-function btn(page: Page, name: Name): Locator {
+function button(page: Page, name: Name): Locator {
   return page.locator(`[data-testid=btn-${name.toLowerCase()}]:visible`);
 }
 
 const NEXT: Record<Name, string> = { Undo: 'btn-redo', Redo: 'btn-save' };
 
 /** Уходы фокуса с кнопки, в том числе те, после которых фокус вернули. */
-function watchBlur(el: Locator) {
-  return el.evaluate((target) => {
+function watchBlur(element: Locator) {
+  return element.evaluate((target) => {
     target.setAttribute('data-blurs', '0');
     target.addEventListener('blur', () =>
       target.setAttribute('data-blurs', String(Number(target.getAttribute('data-blurs')) + 1)),
@@ -35,18 +35,18 @@ function watchBlur(el: Locator) {
   });
 }
 
-async function expectSpent(el: Locator): Promise<void> {
+async function expectSpent(element: Locator): Promise<void> {
   // браузер забирает фокус у `disabled` при отрисовке, а не сразу: смотреть надо после неё
-  await el.evaluate(
+  await element.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   );
-  await expect(el).toBeFocused();
-  await expect(el).toHaveAttribute('aria-disabled', 'true');
-  await expect(el).not.toHaveAttribute('disabled', /.*/);
+  await expect(element).toBeFocused();
+  await expect(element).toHaveAttribute('aria-disabled', 'true');
+  await expect(element).not.toHaveAttribute('disabled', /.*/);
 }
 
-async function clickAt(page: Page, el: Locator): Promise<void> {
-  const box = (await el.boundingBox())!;
+async function clickAt(page: Page, element: Locator): Promise<void> {
+  const box = (await element.boundingBox())!;
 
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }
@@ -107,23 +107,23 @@ test.describe('S-1: последний шаг не уводит фокус с к
   for (const [label, view, name, way] of ROWS) {
     test(`${label}, ${name}, ${way}`, async ({ page }) => {
       await view.make(page, 2);
-      const el = btn(page, name);
+      const element = button(page, name);
       const steps = name === 'Undo' ? [1, 0] : [1, 2];
 
       if (name === 'Redo') {
-        await clickAt(page, btn(page, 'Undo'));
+        await clickAt(page, button(page, 'Undo'));
         await expect.poll(() => view.made(page)).toBe(1);
-        await clickAt(page, btn(page, 'Undo'));
+        await clickAt(page, button(page, 'Undo'));
         await expect.poll(() => view.made(page)).toBe(0);
       }
 
-      await expect(el).toBeEnabled();
-      await el.focus();
-      await watchBlur(el);
+      await expect(element).toBeEnabled();
+      await element.focus();
+      await watchBlur(element);
 
       for (const made of steps) {
         if (way === 'щелчок') {
-          await clickAt(page, el);
+          await clickAt(page, element);
         } else {
           await page.keyboard.press(way);
         }
@@ -131,14 +131,14 @@ test.describe('S-1: последний шаг не уводит фокус с к
         await expect.poll(() => view.made(page)).toBe(made);
       }
 
-      await expectSpent(el);
-      await expect(el).toHaveAttribute('data-blurs', '0');
+      await expectSpent(element);
+      await expect(element).toHaveAttribute('data-blurs', '0');
       const next = page.locator(`[data-testid=${NEXT[name]}]:visible`);
 
       await page.keyboard.press('Tab');
       await expect(next).toBeFocused();
       await page.keyboard.press('Shift+Tab');
-      await expect(el).toBeFocused();
+      await expect(element).toBeFocused();
     });
   }
 
@@ -150,25 +150,25 @@ test.describe('S-1: последний шаг не уводит фокус с к
       ['Undo', UNDO, [1, 0]],
       ['Redo', REDO, [1, 2]],
     ] as const) {
-      const el = btn(page, name);
+      const element = button(page, name);
 
-      await el.focus();
-      await watchBlur(el);
+      await element.focus();
+      await watchBlur(element);
 
       for (const count of made) {
         await page.keyboard.press(combo);
         await expect.poll(() => SCHEMA.made(page)).toBe(count);
       }
 
-      await expectSpent(el);
-      await expect(el).toHaveAttribute('data-blurs', '0');
+      await expectSpent(element);
+      await expect(element).toHaveAttribute('data-blurs', '0');
     }
   });
 });
 
 test('S-3: удержанный Enter проходит все шаги и останавливается', async ({ page }) => {
   await SCHEMA.make(page, 3);
-  const undo = btn(page, 'Undo');
+  const undo = button(page, 'Undo');
 
   await undo.focus();
   await watchBlur(undo);
@@ -192,7 +192,7 @@ test('S-3: удержанный Enter проходит все шаги и ост
   await expectSpent(undo);
   await expect(undo).toHaveAttribute('data-blurs', '0');
   // «Повторить» хранит ровно три шага
-  const redo = btn(page, 'Redo');
+  const redo = button(page, 'Redo');
 
   for (const made of [1, 2, 3]) {
     await expect(redo).toBeEnabled();
@@ -204,8 +204,8 @@ test('S-3: удержанный Enter проходит все шаги и ост
 });
 
 /** Стили кнопки и значка, когда переходы закончены. */
-function look(el: Locator) {
-  return el.evaluate(async (target) => {
+function look(element: Locator) {
+  return element.evaluate(async (target) => {
     await Promise.all(
       target.getAnimations({ subtree: true }).map((animation) => animation.finished),
     );
@@ -225,16 +225,16 @@ function look(el: Locator) {
   });
 }
 
-function outline(el: Locator) {
-  return el.evaluate((target) => {
+function outline(element: Locator) {
+  return element.evaluate((target) => {
     const style = getComputedStyle(target);
 
     return style.outlineStyle === 'none' ? 0 : parseFloat(style.outlineWidth);
   });
 }
 
-async function tipOf(page: Page, el: Locator): Promise<string | null> {
-  await el.hover({ force: true });
+async function tipOf(page: Page, element: Locator): Promise<string | null> {
+  await element.hover({ force: true });
   await expect(page.getByRole('tooltip')).toHaveCount(1);
 
   return page.getByRole('tooltip').textContent();
@@ -250,7 +250,7 @@ test.describe('S-6: недоступная кнопка выглядит как 
     test(`тема ${theme}: покой, мышь, фокус, подсказка, axe`, async ({ page }) => {
       await openWorld(page, AUTH_WORLD);
       await setTheme(page, theme);
-      const undo = btn(page, 'Undo');
+      const undo = button(page, 'Undo');
 
       await expect(undo).toHaveAttribute('aria-disabled', 'true');
       await away(page);

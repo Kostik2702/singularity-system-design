@@ -86,10 +86,10 @@ const EXPECTED: Record<'light' | 'dark', Record<TagTone, Record<string, number>>
   },
 };
 
-function mixOver(fg: string, bg: string, alpha: number): string {
+function mixOver(foregroundHex: string, backgroundHex: string, alpha: number): string {
   const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  const foreground = rgb(fg);
-  const background = rgb(bg);
+  const foreground = rgb(foregroundHex);
+  const background = rgb(backgroundHex);
 
   return `#${foreground
     .map((channel, i) =>
@@ -116,17 +116,17 @@ describe('Tag: контраст текста тона на поверхност�
           ]
             .map((match) => match[1])
             .find((name) => name !== 'mono');
-          const fg = tokens[`--color-${textClass}`];
-          const bg =
+          const foregroundHex = tokens[`--color-${textClass}`];
+          const backgroundHex =
             surface === 'selected'
               ? mixOver(tokens['--color-accent'] as string, tokens['--color-panel'] as string, 0.15)
               : tokens[`--color-${surface}`];
 
-          if (!fg || !bg) {
+          if (!foregroundHex || !backgroundHex) {
             throw new Error(`нет токена для ${tone} или ${surface}`);
           }
 
-          const ratio = contrastRatio(fg, bg);
+          const ratio = contrastRatio(foregroundHex, backgroundHex);
 
           expect(ratio).toBeGreaterThanOrEqual(4.5);
           expect(ratio).toBeCloseTo(expected, 2);

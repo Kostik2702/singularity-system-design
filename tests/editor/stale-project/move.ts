@@ -14,14 +14,14 @@ import {
   part,
   toJsonText,
 } from '@tests/storage/stale-project/support';
-import { XC, until } from './stage';
+import { CONTRACTS_PATH_X, until } from './stage';
 import type { Stage } from './stage';
 
 export const FORWARD = { from: 'n_1', side: { from: 'A' } };
 /** What a reversal makes of the pair: the arrow turns, and the responsible end changes its side with it. */
 export const REVERSED = { from: 'n_2', side: { to: 'A' } };
 export const MANIFEST = 'project.json';
-export const OF_Z = ['schemas/z.json', 'schemas/z.contracts.json'] as const;
+export const OF_SCHEMA_Z = ['schemas/z.json', 'schemas/z.contracts.json'] as const;
 
 export type Place = 'gone' | 'twin';
 export const NEW_FILE: Record<Place, string> = { gone: SCHEMA_X.file, twin: 'schemas/x-2.json' };
@@ -29,13 +29,13 @@ export const NEW_FILE: Record<Place, string> = { gone: SCHEMA_X.file, twin: 'sch
 /** Another program takes the files of X out, all or those named, and its entry. */
 export async function takeOut(
   stage: Stage,
-  files: readonly string[] = [SCHEMA_X.file, XC],
+  files: readonly string[] = [SCHEMA_X.file, CONTRACTS_PATH_X],
 ): Promise<void> {
   await stage.dropEntry();
 
   for (const file of files) {
-    if (await stage.w.has(file)) {
-      await stage.w.remove(file);
+    if (await stage.world.has(file)) {
+      await stage.world.remove(file);
     }
   }
 }
@@ -45,19 +45,19 @@ export async function lose(stage: Stage, place: Place): Promise<void> {
   if (place === 'gone') {
     await takeOut(stage);
   } else {
-    await namesake(stage.w);
+    await namesake(stage.world);
   }
 }
 
 export async function pairAt(stage: Stage, file: string) {
   const contracts = contractsFileOf(file);
 
-  if (!(await stage.w.has(file)) || !(await stage.w.has(contracts))) {
+  if (!(await stage.world.has(file)) || !(await stage.world.has(contracts))) {
     return null;
   }
 
-  const schema = JSON.parse(await stage.w.get(file)) as { edges: { from: { node: string } }[] };
-  const doc = JSON.parse(await stage.w.get(contracts)) as {
+  const schema = JSON.parse(await stage.world.get(file)) as { edges: { from: { node: string } }[] };
+  const doc = JSON.parse(await stage.world.get(contracts)) as {
     edges: { e_1?: { responsibility: object }[] };
   };
 
@@ -86,7 +86,7 @@ export function allWrites(stage: Stage, from = 0) {
 
 /** The files that are not of X are as they were. */
 export async function others(stage: Stage, place: Place) {
-  return part(await stage.w.snap(), place === 'twin' ? [...OF_Y, ...OF_Z] : OF_Z);
+  return part(await stage.world.snap(), place === 'twin' ? [...OF_Y, ...OF_SCHEMA_Z] : OF_SCHEMA_Z);
 }
 
 export function docOf(stage: Stage) {
@@ -97,10 +97,10 @@ export function docOf(stage: Stage) {
 
 /** The project opened anew by another session: X opens, its contracts are read. */
 export async function reopened(stage: Stage) {
-  const { st, project } = await stage.w.open();
+  const { storage, project } = await stage.world.open();
   const { loadContracts, loadSchema } = await import('@/storage/projects');
-  const schema = await loadSchema(st, project, SCHEMA_X.id);
-  const contracts = await loadContracts({ adapter: st, project }, SCHEMA_X.id);
+  const schema = await loadSchema(storage, project, SCHEMA_X.id);
+  const contracts = await loadContracts({ adapter: storage, project }, SCHEMA_X.id);
 
   return { project, schema, contracts };
 }
@@ -173,7 +173,7 @@ export function park(
     go = resolve;
   });
 
-  stage.st.before(op, file, nth, async () => {
+  stage.storage.before(op, file, nth, async () => {
     reach();
     await gate;
   });
@@ -201,9 +201,9 @@ interface Contents {
 }
 /** The JSON of a file of the project; that it is there is asked first. */
 export async function jsonAt(stage: Stage, file: string): Promise<Contents> {
-  expect(await stage.w.has(file), `${file} is there`).toBe(true);
+  expect(await stage.world.has(file), `${file} is there`).toBe(true);
 
-  return JSON.parse(await stage.w.get(file)) as Contents;
+  return JSON.parse(await stage.world.get(file)) as Contents;
 }
 
 export function mine(title: string, extra: object = {}) {
@@ -223,11 +223,11 @@ export function mine(title: string, extra: object = {}) {
 }
 
 /** Notes in `bare` every write of project.json that brings X there while the file it names is not on the disk. */
-export function watched(st: StorageAdapter, world: World, bare: string[]): StorageAdapter {
+export function watched(storage: StorageAdapter, world: World, bare: string[]): StorageAdapter {
   const has = (list: { id: string; file: string }[]) =>
     list.find((entry) => entry.id === SCHEMA_X.id);
 
-  return new Proxy(st, {
+  return new Proxy(storage, {
     get(target, key) {
       const value = Reflect.get(target, key) as unknown;
 

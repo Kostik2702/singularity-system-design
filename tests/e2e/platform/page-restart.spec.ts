@@ -10,7 +10,7 @@ import type { AddressInfo } from 'node:net';
 import { extname, join, normalize } from 'node:path';
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { schemaText, type World } from '@tests/e2e/contracts/support/world';
-import { dropNode, nodeByName, nodes, openEmptySheet, tid } from '@tests/e2e/editor/support';
+import { dropNode, nodeByName, nodes, openEmptySheet, byTestId } from '@tests/e2e/editor/support';
 import { addSelectedNode, alerts, expectState, setAutosave } from '@tests/e2e/save/support';
 import {
   APP_URL,
@@ -30,7 +30,9 @@ const KEPT = 'page-restart.disk';
 type Files = Record<string, string>;
 type Restarted = Window & {
   __FAKE_TAURI__: { destroyed: number; files(): Files; put(path: string, text: string): void };
-  __TAURI_INTERNALS__: { invoke(cmd: string, args?: unknown, init?: unknown): Promise<unknown> };
+  __TAURI_INTERNALS__: {
+    invoke(command: string, args?: unknown, init?: unknown): Promise<unknown>;
+  };
   /** The listeners of the close request that this page has now. */
   __CLOSE_LISTENERS__: Set<unknown>;
 };
@@ -64,15 +66,15 @@ async function fakeWithDisk(page: Page, settings: Record<string, unknown> = {}):
       const { invoke } = testWindow.__TAURI_INTERNALS__;
 
       testWindow.__CLOSE_LISTENERS__ = listening;
-      testWindow.__TAURI_INTERNALS__.invoke = async (cmd, args, init) => {
-        const answer = await invoke(cmd, args, init);
+      testWindow.__TAURI_INTERNALS__.invoke = async (command, args, init) => {
+        const answer = await invoke(command, args, init);
         const { event, eventId } = (args ?? {}) as { event?: string; eventId?: unknown };
 
-        if (cmd === 'plugin:event|listen' && event === 'tauri://close-requested') {
+        if (command === 'plugin:event|listen' && event === 'tauri://close-requested') {
           listening.add(answer);
         }
 
-        if (cmd === 'plugin:event|unlisten') {
+        if (command === 'plugin:event|unlisten') {
           listening.delete(eventId);
         }
 
@@ -94,7 +96,7 @@ function keepDisk(page: Page, files: Files) {
 async function restart(page: Page, files?: Files): Promise<void> {
   await keepDisk(page, files ?? (await diskFiles(page)));
   await page.reload();
-  await expect(tid(page, 'project-row').first()).toBeVisible();
+  await expect(byTestId(page, 'project-row').first()).toBeVisible();
 }
 
 function destroyed(page: Page) {
@@ -106,7 +108,7 @@ function closeListeners(page: Page) {
 }
 
 function question(page: Page) {
-  return tid(page, 'close-guard-dialog');
+  return byTestId(page, 'close-guard-dialog');
 }
 
 const KEY = 'ssd.open-project.v1';
@@ -159,10 +161,10 @@ async function expectMessageAndBack(page: Page, language: Language): Promise<voi
 
 /** The list of projects, the message of the fall answered; the window has not been closed by itself. */
 async function expectFreshList(page: Page, language: Language = 'en'): Promise<void> {
-  await expect(tid(page, 'project-row').filter({ hasText: 'Chat' })).toHaveCount(1);
-  await expect(tid(page, 'title-block')).toHaveCount(0);
+  await expect(byTestId(page, 'project-row').filter({ hasText: 'Chat' })).toHaveCount(1);
+  await expect(byTestId(page, 'title-block')).toHaveCount(0);
   await expectMessageAndBack(page, language);
-  await expect(tid(page, 'title-block')).toHaveCount(0);
+  await expect(byTestId(page, 'title-block')).toHaveCount(0);
   await expect(alerts(page)).toHaveCount(0);
   expect(await closeListeners(page), 'one listener of the close request').toBe(1);
   expect(await destroyed(page), 'the window is not closed without a request').toBe(0);
@@ -182,8 +184,8 @@ async function openApp(page: Page, settings?: Record<string, unknown>): Promise<
 }
 
 async function reopen(page: Page): Promise<void> {
-  await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
-  await expect(tid(page, 'title-block')).toBeVisible();
+  await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
+  await expect(byTestId(page, 'title-block')).toBeVisible();
 }
 
 test.describe('S-10 the list of projects in the theme and the language of the settings', () => {
@@ -229,8 +231,8 @@ test('S-11 what was not saved is gone, and new edits are asked about as usual', 
   await reopen(page);
   await expect(nodes(page)).toHaveCount(1);
   await expect(nodeByName(page, 'Kept')).toHaveCount(1);
-  await expect(tid(page, 'autosave-switch')).toHaveAttribute('aria-checked', 'false');
-  await expect(tid(page, 'btn-undo')).toBeDisabled();
+  await expect(byTestId(page, 'autosave-switch')).toHaveAttribute('aria-checked', 'false');
+  await expect(byTestId(page, 'btn-undo')).toBeDisabled();
   await expectState(page, 'saved');
 
   await addSelectedNode(page, 'New', 500, 300);
@@ -240,7 +242,7 @@ test('S-11 what was not saved is gone, and new edits are asked about as usual', 
   await expect(page.getByRole('dialog')).toContainText('Close the window?');
   expect(await destroyed(page)).toBe(0);
 
-  await tid(page, 'close-guard-cancel').click();
+  await byTestId(page, 'close-guard-cancel').click();
   await expect(question(page)).toHaveCount(0);
   await expect(nodeByName(page, 'New')).toHaveCount(1);
   await expectState(page, 'dirty');
@@ -255,7 +257,7 @@ test.describe('S-12 a page that falls in the middle of closing leaves no trace',
       autosave: false,
       until: async (page) => {
         await requestClose(page);
-        await expect(tid(page, 'close-guard-save')).toBeEnabled();
+        await expect(byTestId(page, 'close-guard-save')).toBeEnabled();
       },
     },
     {
@@ -264,8 +266,8 @@ test.describe('S-12 a page that falls in the middle of closing leaves no trace',
       until: async (page) => {
         await holdWrites(page);
         await requestClose(page);
-        await tid(page, 'close-guard-save').click();
-        await expect(tid(page, 'close-guard-save')).toBeDisabled();
+        await byTestId(page, 'close-guard-save').click();
+        await expect(byTestId(page, 'close-guard-save')).toBeDisabled();
       },
     },
     {
@@ -273,7 +275,7 @@ test.describe('S-12 a page that falls in the middle of closing leaves no trace',
       autosave: true,
       until: async (page) => {
         await requestClose(page);
-        await expect(tid(page, 'close-guard-wait')).toBeVisible({ timeout: 10_000 });
+        await expect(byTestId(page, 'close-guard-wait')).toBeVisible({ timeout: 10_000 });
       },
     },
   ];
@@ -529,14 +531,14 @@ const HANG = 'test.hang-project-read';
 const FAIL_START = 'test.fail-start';
 
 function row(page: Page, name: string) {
-  return tid(page, 'project-row').filter({ hasText: name });
+  return byTestId(page, 'project-row').filter({ hasText: name });
 }
 
-function invoke(page: Page, cmd: string, args: unknown) {
+function invoke(page: Page, commandName: string, args: unknown) {
   return page.evaluate(
     ([command, payload]) =>
       (window as unknown as Restarted).__TAURI_INTERNALS__.invoke(command as string, payload),
-    [cmd, args] as const,
+    [commandName, args] as const,
   );
 }
 
@@ -565,8 +567,8 @@ function errorsOf(page: Page) {
 
 /** A second project next to the first one; the page ends on its editor. */
 async function addProject(page: Page, name: string): Promise<void> {
-  await tid(page, 'btn-back').click();
-  await expect(tid(page, 'project-row').first()).toBeVisible();
+  await byTestId(page, 'btn-back').click();
+  await expect(byTestId(page, 'project-row').first()).toBeVisible();
   await keepDisk(page, await diskFiles(page));
   await openEmptySheet(page, name, APP_URL);
 }
@@ -578,7 +580,7 @@ test('SSD-852 S-2 "Open project" returns to the same project, without what was n
   await addSelectedNode(page, 'Kassa');
   await expectState(page, 'saved');
   await addProject(page, 'Newer');
-  await tid(page, 'btn-back').click();
+  await byTestId(page, 'btn-back').click();
   await reopen(page);
   await setAutosave(page, false);
   await expect
@@ -590,8 +592,8 @@ test('SSD-852 S-2 "Open project" returns to the same project, without what was n
   await restart(page);
   await answer(page, TEXTS.en.open);
 
-  await expect(tid(page, 'title-block')).toBeVisible();
-  await expect(tid(page, 'btn-back')).toContainText('Chat');
+  await expect(byTestId(page, 'title-block')).toBeVisible();
+  await expect(byTestId(page, 'btn-back')).toContainText('Chat');
   await expect(nodeByName(page, 'Kassa')).toHaveCount(1);
   await expect(nodes(page)).toHaveCount(1);
   await expect(dialog(page)).toHaveCount(0);
@@ -623,7 +625,7 @@ test.describe('SSD-852 S-3 the message is shown once, however it is answered', (
 
       await expect(dialog(page)).toHaveCount(0);
       await expect(row(page, 'Chat')).toBeVisible();
-      await expect(tid(page, 'title-block')).toHaveCount(0);
+      await expect(byTestId(page, 'title-block')).toHaveCount(0);
       await restart(page);
       await expect(dialog(page)).toHaveCount(0);
       await expect(row(page, 'Chat')).toBeVisible();
@@ -638,13 +640,13 @@ async function faults(page: Page): Promise<void> {
       const testWindow = window as unknown as Restarted;
       const { invoke } = testWindow.__TAURI_INTERNALS__;
 
-      testWindow.__TAURI_INTERNALS__.invoke = (cmd, args, init) => {
+      testWindow.__TAURI_INTERNALS__.invoke = (command, args, init) => {
         const path = (args as { path?: unknown } | undefined)?.path;
 
         if (typeof path === 'string') {
           if (
             (window as unknown as { __HOLD_PROJECT__?: boolean }).__HOLD_PROJECT__ &&
-            cmd === 'plugin:fs|read_text_file' &&
+            command === 'plugin:fs|read_text_file' &&
             path.endsWith('/chat/project.json')
           ) {
             (window as unknown as { __HUNG__: boolean }).__HUNG__ = true;
@@ -654,7 +656,7 @@ async function faults(page: Page): Promise<void> {
 
           if (
             sessionStorage.getItem(hang!) !== null &&
-            cmd === 'plugin:fs|read_text_file' &&
+            command === 'plugin:fs|read_text_file' &&
             path.includes('/chat/') &&
             !path.endsWith('/project.json')
           ) {
@@ -668,7 +670,7 @@ async function faults(page: Page): Promise<void> {
           }
         }
 
-        return invoke(cmd, args, init);
+        return invoke(command, args, init);
       };
     },
     [HANG, FAIL_START] as const,
@@ -699,13 +701,13 @@ test('SSD-852 S-4 a project that brings the page down does not lock the app', as
   await faults(page);
   await openEmptySheet(page, 'Chat', APP_URL);
   await addProject(page, 'Other');
-  await tid(page, 'btn-back').click();
+  await byTestId(page, 'btn-back').click();
   await expect(row(page, 'Chat')).toBeVisible();
 
   await flag(page, HANG, true);
   await row(page, 'Chat').click();
   await hung(page);
-  await expect(tid(page, 'title-block'), 'still being read').toHaveCount(0);
+  await expect(byTestId(page, 'title-block'), 'still being read').toHaveCount(0);
   await restart(page);
   await expect(dialog(page)).toHaveCount(1);
 
@@ -713,11 +715,11 @@ test('SSD-852 S-4 a project that brings the page down does not lock the app', as
   await hung(page);
   await restart(page);
   await expect(dialog(page)).toHaveCount(1);
-  await expect(tid(page, 'title-block')).toHaveCount(0);
-  await expect(tid(page, 'btn-back'), 'the project does not open by itself').toHaveCount(0);
+  await expect(byTestId(page, 'title-block')).toHaveCount(0);
+  await expect(byTestId(page, 'btn-back'), 'the project does not open by itself').toHaveCount(0);
   await answer(page, TEXTS.en.back);
   await row(page, 'Other').click();
-  await expect(tid(page, 'title-block')).toBeVisible();
+  await expect(byTestId(page, 'title-block')).toBeVisible();
 });
 
 test.describe('SSD-852 S-5 an unfinished leaving is not a leaving', () => {
@@ -727,16 +729,16 @@ test.describe('SSD-852 S-5 an unfinished leaving is not a leaving', () => {
       name: 'after "Save" the write still runs',
       act: async (page) => {
         await holdWrites(page);
-        await tid(page, 'leave-save').click();
-        await expect(tid(page, 'title-block')).toBeVisible();
+        await byTestId(page, 'leave-save').click();
+        await expect(byTestId(page, 'title-block')).toBeVisible();
       },
     },
     {
       name: '"Cancel", the user stayed',
       act: async (page) => {
-        await tid(page, 'leave-cancel').click();
+        await byTestId(page, 'leave-cancel').click();
         await expect(dialog(page)).toHaveCount(0);
-        await expect(tid(page, 'title-block')).toBeVisible();
+        await expect(byTestId(page, 'title-block')).toBeVisible();
       },
     },
   ];
@@ -746,8 +748,8 @@ test.describe('SSD-852 S-5 an unfinished leaving is not a leaving', () => {
       await openApp(page, { autosave: false });
       await dropNode(page, 'service', 200, 200);
       await expectState(page, 'dirty');
-      await tid(page, 'btn-back').click();
-      await expect(tid(page, 'leave-save')).toBeVisible();
+      await byTestId(page, 'btn-back').click();
+      await expect(byTestId(page, 'leave-save')).toBeVisible();
       await act(page);
       await restart(page);
       await expectMessageAndBack(page, 'en');
@@ -771,7 +773,7 @@ test.describe('SSD-852 S-6 no message when there was nothing to lose or no crash
     await serveBuilt(page, built);
     await fakeWithDisk(page);
     await page.goto(APP_URL);
-    await expect(tid(page, 'create-project')).toBeVisible();
+    await expect(byTestId(page, 'create-project')).toBeVisible();
     await expect(dialog(page)).toHaveCount(0);
     await controlFinds(page);
   });
@@ -779,7 +781,7 @@ test.describe('SSD-852 S-6 no message when there was nothing to lose or no crash
   test('the user returned to the list, then the page was loaded again', async ({ page }) => {
     await openApp(page);
     expect(await record(page)).not.toBeNull();
-    await tid(page, 'btn-back').click();
+    await byTestId(page, 'btn-back').click();
     await expect(row(page, 'Chat')).toBeVisible();
     await expect.poll(() => record(page)).toBeNull();
     await restart(page);
@@ -807,7 +809,7 @@ test.describe('SSD-852 S-6 no message when there was nothing to lose or no crash
       await openEmptySheet(page, 'Chat', url);
       expect(await record(page)).toBeNull();
       await page.reload();
-      await expect(tid(page, 'create-project')).toBeVisible();
+      await expect(byTestId(page, 'create-project')).toBeVisible();
       await expect(dialog(page)).toHaveCount(0);
       await controlFinds(page);
     });
@@ -830,7 +832,7 @@ test.describe('SSD-852 S-7 there is nowhere to return to', () => {
       const healthy = await diskFiles(page);
 
       // the ordinary opening of such a project: the row is on the screen, the disk has changed under it
-      await tid(page, 'btn-back').click();
+      await byTestId(page, 'btn-back').click();
       await expect(row(page, 'Chat')).toBeVisible();
       await spoil();
       await row(page, 'Chat').click();
@@ -851,11 +853,11 @@ test.describe('SSD-852 S-7 there is nowhere to return to', () => {
       await expect(dialog(page)).toHaveCount(0);
       expect(await diskFiles(page), 'nothing is created').toEqual(before);
 
-      await tid(page, 'btn-back').click();
-      await expect(tid(page, 'create-project')).toBeVisible();
+      await byTestId(page, 'btn-back').click();
+      await expect(byTestId(page, 'create-project')).toBeVisible();
       await keepDisk(page, await diskFiles(page));
       await page.reload();
-      await expect(tid(page, 'create-project')).toBeVisible();
+      await expect(byTestId(page, 'create-project')).toBeVisible();
       await expect(dialog(page)).toHaveCount(0);
     });
   }
@@ -893,7 +895,7 @@ test.describe('SSD-852 S-8 a refusing sessionStorage does not get in the way', (
       const errors = errorsOf(page);
 
       await openEmptySheet(page, 'Chat', APP_URL);
-      await tid(page, 'btn-back').click();
+      await byTestId(page, 'btn-back').click();
       await expect(row(page, 'Chat')).toBeVisible();
       await reopen(page);
       await restart(page);
@@ -951,7 +953,7 @@ test('SSD-852 S-4 the fall comes before the project file itself is read', async 
   await fakeWithDisk(page);
   await faults(page);
   await openEmptySheet(page, 'Chat', APP_URL);
-  await tid(page, 'btn-back').click();
+  await byTestId(page, 'btn-back').click();
   await expect(row(page, 'Chat')).toBeVisible();
 
   // only the next reading of this page: the list of the next one reads the same file
@@ -990,10 +992,10 @@ async function gates(page: Page): Promise<void> {
       testWindow.__WRITES__ = { refuse: false, waiting: [] };
       const { invoke } = testWindow.__TAURI_INTERNALS__;
 
-      testWindow.__TAURI_INTERNALS__.invoke = async (cmd, args, init) => {
+      testWindow.__TAURI_INTERNALS__.invoke = async (command, args, init) => {
         const path = (args as { path?: unknown } | undefined)?.path;
 
-        if (cmd === 'plugin:fs|read_dir' && typeof path === 'string' && path.startsWith(root)) {
+        if (command === 'plugin:fs|read_dir' && typeof path === 'string' && path.startsWith(root)) {
           if (testWindow.__LIST__.hold) {
             await new Promise<void>((go) => testWindow.__LIST__.waiting.push(go));
           }
@@ -1003,13 +1005,13 @@ async function gates(page: Page): Promise<void> {
           }
         }
 
-        if (cmd === 'write_file_atomic' && testWindow.__WRITES__.refuse) {
+        if (command === 'write_file_atomic' && testWindow.__WRITES__.refuse) {
           await new Promise<void>((go) => testWindow.__WRITES__.waiting.push(go));
 
           throw new Error('Permission denied (os error 13)');
         }
 
-        return invoke(cmd, args, init);
+        return invoke(command, args, init);
       };
 
       const own = Element.prototype.setAttribute;
@@ -1055,12 +1057,12 @@ function focusOf(page: Page) {
       await new Promise((next) => setTimeout(next, 0));
     }
 
-    const el = document.activeElement;
+    const element = document.activeElement;
 
     return {
-      inWindow: el?.closest('[role=dialog]') !== null,
-      id: el?.getAttribute('data-testid') ?? el?.tagName.toLowerCase(),
-      text: el?.textContent ?? '',
+      inWindow: element?.closest('[role=dialog]') !== null,
+      id: element?.getAttribute('data-testid') ?? element?.tagName.toLowerCase(),
+      text: element?.textContent ?? '',
     };
   });
 }
@@ -1071,8 +1073,8 @@ function inWindow(text: string) {
 
 async function expectFirstRow(page: Page, name: string): Promise<void> {
   expect(await focusOf(page)).toMatchObject({ inWindow: false, id: 'project-row' });
-  await expect(tid(page, 'project-row').first()).toBeFocused();
-  await expect(tid(page, 'project-row').first()).toContainText(name);
+  await expect(byTestId(page, 'project-row').first()).toBeFocused();
+  await expect(byTestId(page, 'project-row').first()).toContainText(name);
 }
 
 /** Tab and Shift+Tab go round the buttons of the window, `from` has the focus at the start and at the end. */
@@ -1098,7 +1100,7 @@ async function fallInOlder(page: Page, keys: string[] = []): Promise<void> {
   await gates(page);
   await openEmptySheet(page, 'Chat', APP_URL);
   await addProject(page, 'Newer');
-  await tid(page, 'btn-back').click();
+  await byTestId(page, 'btn-back').click();
   await reopen(page);
 
   for (const key of keys) {
@@ -1114,12 +1116,12 @@ test('SSD-852 AC-8 Enter on the message opens the project that was open, not the
   page,
 }) => {
   await fallInOlder(page);
-  await expect(tid(page, 'project-row')).toHaveCount(2);
-  await expect(tid(page, 'project-row').first()).toContainText('Newer');
+  await expect(byTestId(page, 'project-row')).toHaveCount(2);
+  await expect(byTestId(page, 'project-row').first()).toContainText('Newer');
   expect(await focusOf(page)).toEqual(inWindow(TEXTS.en.open));
   await page.keyboard.press('Enter');
-  await expect(tid(page, 'btn-back')).toContainText('Chat');
-  await expect(tid(page, 'title-block')).toBeVisible();
+  await expect(byTestId(page, 'btn-back')).toContainText('Chat');
+  await expect(byTestId(page, 'title-block')).toBeVisible();
 });
 
 test.describe('SSD-852 AC-8 the message keeps the focus, then the first row has it', () => {
@@ -1130,7 +1132,7 @@ test.describe('SSD-852 AC-8 the message keeps the focus, then the first row has 
     {
       name: 'a click outside, on a project',
       act: async (page) => {
-        const box = (await tid(page, 'project-row').last().boundingBox())!;
+        const box = (await byTestId(page, 'project-row').last().boundingBox())!;
 
         await page.mouse.click(box.x + 20, box.y + box.height / 2);
       },
@@ -1141,17 +1143,17 @@ test.describe('SSD-852 AC-8 the message keeps the focus, then the first row has 
     test(`the list comes under the window: ${name}`, async ({ page }) => {
       await fallInOlder(page, [HOLD_LIST]);
       await listWaits(page);
-      await expect(tid(page, 'project-row')).toHaveCount(0);
+      await expect(byTestId(page, 'project-row')).toHaveCount(0);
       expect(await focusOf(page)).toEqual(inWindow(TEXTS.en.open));
       await releaseList(page);
-      await expect(tid(page, 'project-row')).toHaveCount(2);
+      await expect(byTestId(page, 'project-row')).toHaveCount(2);
       expect(await focusOf(page)).toEqual(inWindow(TEXTS.en.open));
       await expectTabStays(page, [TEXTS.en.back, TEXTS.en.open], TEXTS.en.open);
 
       await act(page);
       await expect(dialog(page)).toHaveCount(0);
       await expectFirstRow(page, 'Newer');
-      await expect(tid(page, 'btn-back'), 'no project is opened').toHaveCount(0);
+      await expect(byTestId(page, 'btn-back'), 'no project is opened').toHaveCount(0);
     });
   }
 
@@ -1161,9 +1163,9 @@ test.describe('SSD-852 AC-8 the message keeps the focus, then the first row has 
     await expectTabStays(page, [TEXTS.en.back, TEXTS.en.open], TEXTS.en.open);
     await page.keyboard.press('Escape');
     await expect(dialog(page)).toHaveCount(0);
-    await expect(tid(page, 'project-row')).toHaveCount(0);
+    await expect(byTestId(page, 'project-row')).toHaveCount(0);
     await releaseList(page);
-    await expect(tid(page, 'project-row')).toHaveCount(2);
+    await expect(byTestId(page, 'project-row')).toHaveCount(2);
     await expectFirstRow(page, 'Newer');
   });
 
@@ -1173,7 +1175,7 @@ test.describe('SSD-852 AC-8 the message keeps the focus, then the first row has 
 
     await keepDisk(page, Object.fromEntries(files.filter(([path]) => !path.startsWith(ROOT_DIR))));
     await page.reload();
-    await expect(tid(page, 'projects-empty')).toBeVisible();
+    await expect(byTestId(page, 'projects-empty')).toBeVisible();
     await expect(dialog(page)).toHaveCount(1);
     expect(await focusOf(page)).toEqual(inWindow(TEXTS.en.open));
     await expectTabStays(page, [TEXTS.en.back, TEXTS.en.open], TEXTS.en.open);
@@ -1186,7 +1188,7 @@ test.describe('SSD-852 AC-8 the message keeps the focus, then the first row has 
     await fallInOlder(page, [FAIL_LIST]);
     // not by role: the page under the window is hidden from the accessibility tree
     await expect(page.locator('main [role=alert]').filter({ hasText: ROOT_DIR })).toHaveCount(1);
-    await expect(tid(page, 'project-row')).toHaveCount(0);
+    await expect(byTestId(page, 'project-row')).toHaveCount(0);
     expect(await focusOf(page)).toEqual(inWindow(TEXTS.en.open));
     await expectTabStays(page, [TEXTS.en.back, TEXTS.en.open], TEXTS.en.open);
     await answer(page, TEXTS.en.back);
@@ -1206,7 +1208,7 @@ test.describe('SSD-852 AC-8 the window "Changes were not saved" above the list',
     await gates(page);
     await openEmptySheet(page, 'Chat', APP_URL);
     await addProject(page, 'Newer');
-    await tid(page, 'btn-back').click();
+    await byTestId(page, 'btn-back').click();
     await reopen(page);
     await expectState(page, 'saved');
     await page.evaluate(() => {
@@ -1226,7 +1228,7 @@ test.describe('SSD-852 AC-8 the window "Changes were not saved" above the list',
     }
 
     await alerts(page).getByRole('button', { name: 'Back to projects' }).click();
-    await expect(tid(page, 'create-project')).toBeVisible();
+    await expect(byTestId(page, 'create-project')).toBeVisible();
     await expect(dialog(page)).toHaveCount(0);
   }
 
@@ -1254,19 +1256,19 @@ test.describe('SSD-852 AC-8 the window "Changes were not saved" above the list',
       await refuseWrites(page);
       expect(await focusOf(page)).toEqual(inWindow(DONE));
       await releaseList(page);
-      await expect(tid(page, 'project-row')).toHaveCount(2);
+      await expect(byTestId(page, 'project-row')).toHaveCount(2);
       expect(await focusOf(page)).toEqual(inWindow(DONE));
       await expectTabStays(page, [DONE], DONE);
       await act(page);
       await expect(dialog(page)).toHaveCount(0);
       await expectFirstRow(page, 'Newer');
-      await expect(tid(page, 'btn-back'), 'no project is opened').toHaveCount(0);
+      await expect(byTestId(page, 'btn-back'), 'no project is opened').toHaveCount(0);
     });
   }
 
   test('the window comes above the list that is there', async ({ page }) => {
     await leaveBroken(page, 'ready');
-    await expect(tid(page, 'project-row')).toHaveCount(2);
+    await expect(byTestId(page, 'project-row')).toHaveCount(2);
     await expectFirstRow(page, 'Newer');
     await refuseWrites(page);
     expect(await focusOf(page)).toEqual(inWindow(DONE));
@@ -1280,24 +1282,24 @@ test.describe('SSD-852 AC-8 the window "Changes were not saved" above the list',
 test('SSD-852 AC-8 no window: the focus of the list is what it was', async ({ page }) => {
   await openApp(page);
   await addProject(page, 'Newer');
-  await tid(page, 'btn-back').click();
-  await expect(tid(page, 'project-row')).toHaveCount(2);
+  await byTestId(page, 'btn-back').click();
+  await expect(byTestId(page, 'project-row')).toHaveCount(2);
   await expectFirstRow(page, 'Newer');
   // the ordinary start
   await restart(page);
   await expect(dialog(page)).toHaveCount(0);
   await expectFirstRow(page, 'Newer');
   // the window of a new project: closed, it gives the focus back; the project made is on top of the list
-  await tid(page, 'create-project').click();
+  await byTestId(page, 'create-project').click();
   await expect(dialog(page).locator('input')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(dialog(page)).toHaveCount(0);
   expect(await focusOf(page)).toMatchObject({ inWindow: false, id: 'create-project' });
-  await tid(page, 'create-project').press('Enter');
+  await byTestId(page, 'create-project').press('Enter');
   await dialog(page).locator('input').fill('Third');
   await page.keyboard.press('Enter');
-  await expect(tid(page, 'editor-no-sheet')).toBeVisible();
-  await tid(page, 'btn-back').click();
-  await expect(tid(page, 'project-row')).toHaveCount(3);
+  await expect(byTestId(page, 'editor-no-sheet')).toBeVisible();
+  await byTestId(page, 'btn-back').click();
+  await expect(byTestId(page, 'project-row')).toHaveCount(3);
   await expectFirstRow(page, 'Third');
 });

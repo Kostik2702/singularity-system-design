@@ -20,7 +20,7 @@ import {
 
 afterEach(cleanup);
 
-const sel: ContractSelection = { kind: 'edge', edgeId: 'e1' };
+const edgeSelection: ContractSelection = { kind: 'edge', edgeId: 'e1' };
 
 function docOf(store: EditorStore): ContractsFile {
   return (store.getState().contracts as { doc: ContractsFile }).doc;
@@ -92,7 +92,7 @@ describe('создание контракта: шесть форм (критер
         },
       );
 
-      mount(store, sel);
+      mount(store, edgeSelection);
       await user.click(await screen.findByRole('button', { name: 'Add contract' }));
       expect(list(store)).toHaveLength(1);
       expect(list(store)[0]).toMatchObject({ form, id: expect.stringMatching(/^c_/) });
@@ -111,7 +111,7 @@ describe('создание контракта: шесть форм (критер
       },
     );
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await user.click(await screen.findByRole('button', { name: 'Add contract' }));
     expect(list(store)[0]).toMatchObject({ method: 'GET', path: '' });
     expect(screen.getByText(/Contract not filled in: path/)).toBeTruthy();
@@ -132,7 +132,7 @@ describe('ввод в поле (критерий 2)', () => {
     const user = userEvent.setup();
     const store = webStore();
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user);
     await user.type(screen.getByLabelText('Path'), 'abc');
     expect(list(store)[0]!['path']).toBe('abc');
@@ -146,7 +146,7 @@ describe('ввод в поле (критерий 2)', () => {
     const user = userEvent.setup();
     const store = webStore();
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user);
     fireEvent.change(screen.getByLabelText('Request body example'), {
       target: { value: '  a\n\n b  ' },
@@ -163,7 +163,7 @@ describe('ввод в поле (критерий 2)', () => {
       { e1: [http('c1', { contentType: 'text/plain', title: 'T' })] },
     );
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user);
     await user.clear(screen.getByLabelText('Content type'));
     expect(Object.hasOwn(list(store)[0]!, 'contentType')).toBe(false);
@@ -175,7 +175,7 @@ describe('ввод в поле (критерий 2)', () => {
     const user = userEvent.setup();
     const store = webStore();
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user);
     const input = screen.getByLabelText('Content type');
 
@@ -193,7 +193,7 @@ describe('ввод в поле (критерий 2)', () => {
     const user = userEvent.setup();
     const store = webStore();
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user);
     await user.click(screen.getByRole('button', { name: 'Add field: Path parameters' }));
     await user.click(screen.getByRole('button', { name: 'Add field: Path parameters' }));
@@ -212,7 +212,7 @@ describe('ввод в поле (критерий 2)', () => {
     const user = userEvent.setup();
     const store = webStore();
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user);
     await user.click(screen.getByRole('button', { name: 'Add response' }));
     const code = screen.getByLabelText('Code');
@@ -238,7 +238,7 @@ describe('удаление (критерий 3)', () => {
     const user = userEvent.setup();
     const store = two();
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     const rows = await screen.findAllByTestId('contract-row');
 
     await user.click(within(rows[0]!).getByRole('button', { name: 'Delete contract' }));
@@ -253,7 +253,7 @@ describe('удаление (критерий 3)', () => {
     const user = userEvent.setup();
     const store = two();
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     const rows = await screen.findAllByTestId('contract-row');
 
     await focusRow(rows[0]!);
@@ -268,7 +268,7 @@ describe('удаление (критерий 3)', () => {
     const user = userEvent.setup();
     const store = two();
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user, 0, false);
     await user.click(screen.getByRole('button', { name: 'Delete contract' }));
     await waitFor(() => expect(screen.getByTestId('contracts-view').dataset['level']).toBe('list'));
@@ -300,8 +300,8 @@ describe('удаление (критерий 3)', () => {
 describe('дублирование (критерий 4)', () => {
   const SUFFIX = { en: '(copy)', ru: '(копия)', uk: '(копія)' } as const;
 
-  for (const lang of ['en', 'ru', 'uk'] as const) {
-    it(`${lang}: копия после исходного с суффиксом «${SUFFIX[lang]}»`, async () => {
+  for (const language of ['en', 'ru', 'uk'] as const) {
+    it(`${language}: копия после исходного с суффиксом «${SUFFIX[language]}»`, async () => {
       const user = userEvent.setup();
       const store = newStore(
         [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
@@ -309,13 +309,13 @@ describe('дублирование (критерий 4)', () => {
         { e1: [http('c1', { title: 'One' }), http('c2', { title: 'Two' })] },
       );
 
-      mount(store, sel, { lang });
+      mount(store, edgeSelection, { language });
       const rows = await screen.findAllByTestId('contract-row');
 
       await user.click(within(rows[0]!).getAllByRole('button')[3]!);
       expect(list(store).map((contract) => contract['title'])).toEqual([
         'One',
-        `One ${SUFFIX[lang]}`,
+        `One ${SUFFIX[language]}`,
         'Two',
       ]);
       expect(list(store)[1]!['id']).not.toBe('c1');
@@ -326,7 +326,7 @@ describe('дублирование (критерий 4)', () => {
     const user = userEvent.setup();
     const store = queueStore([message('m1', 'OrderCreated', { title: 'T' })], []);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     const row = await screen.findByTestId('contract-row');
 
     await user.click(within(row).getByRole('button', { name: 'Duplicate' }));
@@ -345,7 +345,7 @@ describe('сообщения очереди (критерий 5, Н-2 B, S-12)',
     const user = userEvent.setup();
     const store = queueStore([message('m1', 'OrderCreated', same)], []);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user);
     await user.type(nameField(), 'X');
     expect(list(store)[0]!['name']).toBe('OrderCreated');
@@ -370,7 +370,7 @@ describe('сообщения очереди (критерий 5, Н-2 B, S-12)',
       [message('m2', 'OrderCreated', same)],
     );
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user);
     expect(screen.getAllByText('Changes on all 2 connections')).toHaveLength(2);
     expect(screen.getByText(/This message is used on 2 connections/)).toBeTruthy();
@@ -394,7 +394,7 @@ describe('сообщения очереди (критерий 5, Н-2 B, S-12)',
       [message('m2', 'OrderCreated', same)],
     );
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user);
     await user.type(nameField(), 'X');
     await user.tab();
@@ -413,7 +413,7 @@ describe('сообщения очереди (критерий 5, Н-2 B, S-12)',
       [message('m2', 'OrderCreated', same)],
     );
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user);
     await user.type(nameField(), 'X');
     await user.keyboard('{Enter}');
@@ -427,7 +427,7 @@ describe('сообщения очереди (критерий 5, Н-2 B, S-12)',
     const user = userEvent.setup();
     const store = queueStore([message('m1', 'OrderCreated', same)], []);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user);
     await user.type(nameField(), 'Z');
     await user.click(screen.getByRole('button', { name: 'Back to list' }));
@@ -494,7 +494,7 @@ describe('сообщения очереди (критерий 5, Н-2 B, S-12)',
       [message('m2', 'OrderCreated', same)],
     );
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user);
     await user.click(screen.getByRole('radio', { name: 'reads' }));
     expect(list(store, 'e1')[0]!['direction']).toBe('backward');
@@ -551,7 +551,7 @@ describe('порядок и фильтр (FR-128, FR-129)', () => {
     const user = userEvent.setup();
     const store = three();
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     const rows = await screen.findAllByTestId('contract-row');
 
     await user.click(within(rows[0]!).getByRole('button', { name: 'Move down' }));
@@ -564,7 +564,7 @@ describe('порядок и фильтр (FR-128, FR-129)', () => {
     const user = userEvent.setup();
     const store = three();
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await user.type(await screen.findByLabelText('Filter'), 'bet');
     expect(screen.getAllByTestId('contract-row')).toHaveLength(1);
     expect(store.getState().canUndo).toBe(false);
@@ -597,7 +597,7 @@ describe('другие формы: правка частей', () => {
       },
     );
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user);
     await user.click(screen.getByRole('button', { name: 'Add error' }));
     expect((list(store)[0]!['errors'] as { status: string }[])[0]!.status).toBe('UNKNOWN');
@@ -616,7 +616,7 @@ describe('другие формы: правка частей', () => {
       { e1: [{ id: 'x1', form: 'soap', title: 'Old' } as unknown as Contract] },
     );
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user, 0, false);
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
   });
@@ -627,7 +627,7 @@ describe('FR-61: повтор сообщения на связи', () => {
     const user = userEvent.setup();
     const store = queueStore([message('m1', 'A'), message('m2', 'A')], []);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user);
     expect(screen.getByText('Message repeats')).toBeTruthy();
   });
@@ -651,7 +651,7 @@ describe('SSD-475 D1, FR-126: «Дублировать» открывает де
     const user = userEvent.setup();
     const store = two();
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     const rows = await screen.findAllByTestId('contract-row');
 
     await user.click(within(rows[0]!).getByRole('button', { name: 'Duplicate' }));
@@ -667,7 +667,7 @@ describe('SSD-475 D1, FR-126: «Дублировать» открывает де
     const user = userEvent.setup();
     const store = two();
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user, 0, false);
     expect(detail().dataset['editing']).toBe('false');
     await user.click(await screen.findByRole('button', { name: 'Duplicate' }));
@@ -680,7 +680,7 @@ describe('SSD-475 D1, FR-126: «Дублировать» открывает де
     const user = userEvent.setup();
     const store = two();
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user);
     await user.click(screen.getByRole('button', { name: 'Duplicate' }));
     expect(detail().textContent).toContain('One (copy)');
@@ -695,7 +695,7 @@ describe('SSD-475 D1, FR-126: «Дублировать» открывает де
       { e1: [{ id: 'x1', form: 'soap', title: 'Old' } as unknown as Contract] },
     );
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     const row = await screen.findByTestId('contract-row');
 
     await user.click(within(row).getByRole('button', { name: 'Duplicate' }));
@@ -708,7 +708,7 @@ describe('SSD-475 D1, FR-126: «Дублировать» открывает де
     const user = userEvent.setup();
     const store = queueStore([message('m1', 'OrderCreated', { title: 'T' })], []);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     const row = await screen.findByTestId('contract-row');
 
     await user.click(within(row).getByRole('button', { name: 'Duplicate' }));
@@ -738,7 +738,7 @@ describe('SSD-649: у контракта без id в файле (null, не-о�
     it(`${JSON.stringify(bad)} в списке и в детали: обеих кнопок нет, у соседа есть`, async () => {
       const user = userEvent.setup();
 
-      mount(unknownStore([bad, http('c1', { title: 'One' })]), sel);
+      mount(unknownStore([bad, http('c1', { title: 'One' })]), edgeSelection);
       const rows = await screen.findAllByTestId('contract-row');
 
       expect(within(rows[0]!).queryByTestId('row-actions')).toBeNull();
@@ -758,7 +758,7 @@ describe('SSD-649: у контракта без id в файле (null, не-о�
   it('обычный контракт: в детали обе кнопки есть (контроль)', async () => {
     const user = userEvent.setup();
 
-    mount(unknownStore([http('c1', { title: 'One' })]), sel);
+    mount(unknownStore([http('c1', { title: 'One' })]), edgeSelection);
     await openDetail(user, 0, false);
     expect(screen.getByRole('button', { name: 'Duplicate' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Delete contract' })).toBeTruthy();
@@ -768,7 +768,7 @@ describe('SSD-649: у контракта без id в файле (null, не-о�
     const user = userEvent.setup();
     const store = unknownStore([{ id: 'x1', form: 'soap', title: 'Old' }]);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     const row = await screen.findByTestId('contract-row');
 
     expect(within(row).getByRole('button', { name: 'Delete contract' })).toBeTruthy();
@@ -788,7 +788,7 @@ describe('SSD-654: у контракта без id в файле нет и «В�
 
   for (const bad of noId) {
     it(`${JSON.stringify(bad)}: кнопок «Вверх»/«Вниз» нет, у соседа с id есть`, async () => {
-      mount(mixed(bad), sel);
+      mount(mixed(bad), edgeSelection);
       const rows = await screen.findAllByTestId('contract-row');
 
       for (const name of ['Move up', 'Move down']) {
@@ -801,7 +801,7 @@ describe('SSD-654: у контракта без id в файле нет и «В�
       const user = userEvent.setup();
       const store = mixed(bad);
 
-      mount(store, sel);
+      mount(store, edgeSelection);
       const rows = await screen.findAllByTestId('contract-row');
       const before = JSON.stringify(docOf(store));
 
@@ -823,7 +823,7 @@ describe('SSD-654: у контракта без id в файле нет и «В�
       { e1: [http('c1', { title: 'One' }), http('c2', { title: 'Two' })] },
     );
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     const rows = await screen.findAllByTestId('contract-row');
 
     await user.click(within(rows[0]!).getByRole('button', { name: 'Move down' }));
@@ -847,7 +847,7 @@ describe('SSD-665: строка без id и контракт с id «#N» - р�
     );
 
   it('[null, {id:"#0"}]: data-row-key двух строк разные', async () => {
-    mount(hashStore([null, http('#0', { title: 'Hash' })]), sel);
+    mount(hashStore([null, http('#0', { title: 'Hash' })]), edgeSelection);
     await screen.findAllByTestId('contract-row');
     const keys = keysOnScreen();
 
@@ -856,7 +856,7 @@ describe('SSD-665: строка без id и контракт с id «#N» - р�
   });
 
   it('[{id:"#1"}, 0, {id:"#1x"}]: ключи на экране уникальны', async () => {
-    mount(hashStore([http('#1'), 0, http('#1x')]), sel);
+    mount(hashStore([http('#1'), 0, http('#1x')]), edgeSelection);
     await screen.findAllByTestId('contract-row');
     expect(new Set(keysOnScreen()).size).toBe(3);
   });
@@ -866,7 +866,7 @@ describe('SSD-665: строка без id и контракт с id «#N» - р�
       const user = userEvent.setup();
       const store = hashStore([null, http('#0', { title: 'Hash' }), http('c1', { title: 'One' })]);
 
-      mount(store, sel);
+      mount(store, edgeSelection);
       const rows = await screen.findAllByTestId('contract-row');
       const before = JSON.stringify(docOf(store));
 
@@ -888,7 +888,7 @@ describe('SSD-665: строка без id и контракт с id «#N» - р�
     const user = userEvent.setup();
     const store = hashStore([null, http('#0', { title: 'Hash' }), http('c1', { title: 'One' })]);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     const rows = await screen.findAllByTestId('contract-row');
     const before = JSON.stringify(docOf(store));
 
@@ -904,7 +904,7 @@ describe('SSD-665: строка без id и контракт с id «#N» - р�
     const user = userEvent.setup();
     const store = hashStore([null, http('#0', { title: 'Hash' }), http('c1', { title: 'One' })]);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     const rows = await screen.findAllByTestId('contract-row');
 
     await focusRow(rows[1]!);
@@ -918,7 +918,7 @@ describe('SSD-665: строка без id и контракт с id «#N» - р�
     const user = userEvent.setup();
     const store = hashStore([http('#0', { title: 'Zero' }), http('#1', { title: 'One' })]);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     const rows = await screen.findAllByTestId('contract-row');
 
     await user.click(within(rows[0]!).getByRole('button', { name: 'Move down' }));
@@ -932,7 +932,7 @@ describe('SSD-665: строка без id и контракт с id «#N» - р�
   it('деталь строки «#0» после строки null открывает именно её', async () => {
     const user = userEvent.setup();
 
-    mount(hashStore([null, http('#0', { title: 'Hash' })]), sel);
+    mount(hashStore([null, http('#0', { title: 'Hash' })]), edgeSelection);
     const rows = await screen.findAllByTestId('contract-row');
 
     await user.click(rowButton(rows[1]!));
@@ -953,7 +953,7 @@ describe('SSD-668: два контракта связи с одним id - ра�
     );
 
   it('data-row-key двух строк разные, первая «e1/x»', async () => {
-    mount(dupStore(), sel);
+    mount(dupStore(), edgeSelection);
     await screen.findAllByTestId('contract-row');
     const keys = keysOnScreen();
 
@@ -965,7 +965,7 @@ describe('SSD-668: два контракта связи с одним id - ра�
   it('деталь второй строки показывает второй контракт, первой - первый', async () => {
     const user = userEvent.setup();
 
-    mount(dupStore(), sel);
+    mount(dupStore(), edgeSelection);
     const rows = await screen.findAllByTestId('contract-row');
 
     await user.click(rowButton(rows[1]!));
@@ -984,7 +984,7 @@ describe('SSD-668: два контракта связи с одним id - ра�
   it('стрелки Вниз/Вверх проходят по обеим строкам по одной', async () => {
     const user = userEvent.setup();
 
-    mount(dupStore(), sel);
+    mount(dupStore(), edgeSelection);
     const rows = await screen.findAllByTestId('contract-row');
 
     await focusRow(rows[0]!);
@@ -997,7 +997,7 @@ describe('SSD-668: два контракта связи с одним id - ра�
   it('возврат из детали второй строки ставит фокус на неё', async () => {
     const user = userEvent.setup();
 
-    mount(dupStore(), sel);
+    mount(dupStore(), edgeSelection);
     const rows = await screen.findAllByTestId('contract-row');
 
     await user.click(rowButton(rows[1]!));
@@ -1033,7 +1033,7 @@ describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при �
   it('группа 1: рамка сменила выделение, поле в фокусе - набранное уже в модели', async () => {
     const user = userEvent.setup();
     const store = single();
-    const view = mount(store, sel);
+    const view = mount(store, edgeSelection);
 
     await openDetail(user);
     await user.type(nameField(), 'X');
@@ -1045,7 +1045,7 @@ describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при �
   it('группа 1: вид размонтирован, в «Канале» набрано - значение в модели', async () => {
     const user = userEvent.setup();
     const store = single();
-    const view = mount(store, sel);
+    const view = mount(store, edgeSelection);
 
     await openDetail(user);
     await user.type(channelField(), '-v2');
@@ -1057,7 +1057,7 @@ describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при �
   it('группа 1: уход после фиксации не пишет второй раз (один шаг истории)', async () => {
     const user = userEvent.setup();
     const store = single();
-    const view = mount(store, sel);
+    const view = mount(store, edgeSelection);
 
     await openDetail(user);
     await user.type(nameField(), 'X');
@@ -1070,7 +1070,7 @@ describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при �
   it('группа > 1: смена выделения - «Вернуть», массового переименования нет', async () => {
     const user = userEvent.setup();
     const store = group();
-    const view = mount(store, sel);
+    const view = mount(store, edgeSelection);
 
     await openDetail(user);
     await user.type(nameField(), 'X');
@@ -1083,7 +1083,7 @@ describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при �
   it('группа > 1: размонтирование - «Вернуть»', async () => {
     const user = userEvent.setup();
     const store = group();
-    const view = mount(store, sel);
+    const view = mount(store, edgeSelection);
 
     await openDetail(user);
     await user.type(channelField(), 'X');
@@ -1096,7 +1096,7 @@ describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при �
     const user = userEvent.setup();
     const one = single();
 
-    mount(one, sel);
+    mount(one, edgeSelection);
     await openDetail(user);
     await user.type(nameField(), 'X');
     act(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
@@ -1104,7 +1104,7 @@ describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при �
     cleanup();
     const many = group();
 
-    mount(many, sel);
+    mount(many, edgeSelection);
     await openDetail(user);
     await user.type(nameField(), 'X');
     act(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
@@ -1116,7 +1116,7 @@ describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при �
     const user = userEvent.setup();
     const store = single();
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user);
     await user.type(nameField(), 'X');
     let seen: unknown = null;
@@ -1136,7 +1136,7 @@ describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при �
     const user = userEvent.setup();
     const store = group();
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user);
     await user.type(nameField(), 'X');
     ctrlS();
@@ -1152,7 +1152,7 @@ describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при �
     const user = userEvent.setup();
     const store = single();
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user);
     ctrlS();
     await user.type(nameField(), 'X');
@@ -1171,7 +1171,7 @@ describe('SSD-559: дефекты редактора из CT-T5', () => {
       { e1: [http('c1', { path: '/x' })] },
     );
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user);
     await user.click(screen.getByRole('button', { name: 'Add field: Request body' }));
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Field')));
@@ -1202,7 +1202,7 @@ describe('SSD-559: дефекты редактора из CT-T5', () => {
       { e1: [grpc(errors('NOT_FOUND', 'NOT_FOUND'))] },
     );
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user);
     expect(screen.getAllByText('Status repeats')).toHaveLength(2);
     cleanup();
@@ -1212,7 +1212,7 @@ describe('SSD-559: дефекты редактора из CT-T5', () => {
       { e1: [grpc(errors('NOT_FOUND', 'UNKNOWN'))] },
     );
 
-    mount(other, sel);
+    mount(other, edgeSelection);
     await openDetail(user);
     expect(screen.queryByText('Status repeats')).toBeNull();
   });
@@ -1225,7 +1225,7 @@ describe('SSD-559: дефекты редактора из CT-T5', () => {
       { e1: [message('m1', 'RefundRequested')] },
     );
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user);
     const group = screen.getByRole('group', { name: 'Direction' });
 
@@ -1238,7 +1238,7 @@ describe('SSD-559: дефекты редактора из CT-T5', () => {
     const user = userEvent.setup();
     const store = queueStore([message('m1', 'A')], []);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user);
     expect(screen.queryByRole('group', { name: 'Direction' })).toBeNull();
     expect(screen.getByRole('group', { name: /Role/ })).toBeTruthy();
@@ -1272,7 +1272,7 @@ describe('SSD-659: «Вверх»/«Вниз» переставляет стро
     const user = userEvent.setup();
     const store = store3([null, http('c1'), http('c2')]);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     const before = JSON.stringify(docOf(store));
 
     await press(user, 1, 'Move up');
@@ -1287,7 +1287,7 @@ describe('SSD-659: «Вверх»/«Вниз» переставляет стро
     const user = userEvent.setup();
     const store = store3([http('c1'), 0, http('c2')]);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await press(user, 0, 'Move down');
     expect(shape(store)).toEqual([0, 'c1', 'c2']);
   });
@@ -1296,7 +1296,7 @@ describe('SSD-659: «Вверх»/«Вниз» переставляет стро
     const user = userEvent.setup();
     const store = store3([http('c1'), 0, http('c2')]);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await press(user, 2, 'Move up');
     expect(shape(store)).toEqual(['c1', 'c2', 0]);
   });
@@ -1306,7 +1306,7 @@ describe('SSD-659: «Вверх»/«Вниз» переставляет стро
     const bare = { kind: 'http', method: 'GET', path: '/noid' };
     const store = store3([http('c1'), bare, http('c2')]);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await press(user, 0, 'Move down');
     expect(shape(store)).toEqual(['obj-no-id', 'c1', 'c2']);
     expect(list(store)[0]).toEqual(bare);
@@ -1316,7 +1316,7 @@ describe('SSD-659: «Вверх»/«Вниз» переставляет стро
     const user = userEvent.setup();
     const store = store3([null, http('c1'), http('c2')]);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await press(user, 1, 'Move down');
     expect(shape(store)).toEqual([null, 'c2', 'c1']);
   });
@@ -1325,7 +1325,7 @@ describe('SSD-659: «Вверх»/«Вниз» переставляет стро
     const user = userEvent.setup();
     const store = store3([http('c1'), http('c2')]);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await press(user, 0, 'Move down');
     expect(shape(store)).toEqual(['c2', 'c1']);
   });
@@ -1358,7 +1358,7 @@ describe('SSD-659 (тестер SSD-671): индекс соседа без id - 
     const user = userEvent.setup();
     const store = store3([http('c1'), null, null, http('c2')]);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await press(user, 3, 'Move up');
     expect(shape(store)).toEqual(['c1', null, 'c2', null]);
     await press(user, 2, 'Move up');
@@ -1370,7 +1370,7 @@ describe('SSD-659 (тестер SSD-671): индекс соседа без id - 
     const bare = { form: 'http', method: 'GET', path: '/noid' };
     const store = store3([http('c1'), 7, 's', bare, http('c2')]);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await press(user, 4, 'Move up');
     expect(shape(store)).toEqual(['c1', 7, 's', 'c2', 'obj-no-id']);
     await press(user, 3, 'Move up');
@@ -1386,7 +1386,7 @@ describe('SSD-659 (тестер SSD-671): индекс соседа без id - 
     const user = userEvent.setup();
     const store = store3([http('c1'), 0, http('c2')]);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     const before = JSON.stringify(docOf(store));
 
     await press(user, 2, 'Move up');
@@ -1404,7 +1404,7 @@ describe('SSD-659 (тестер SSD-671): индекс соседа без id - 
     const user = userEvent.setup();
     const store = store3([null, http('#2'), http('c1')]);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await press(user, 2, 'Move up');
     expect(shape(store)).toEqual([null, 'c1', '#2']);
   });
@@ -1413,7 +1413,7 @@ describe('SSD-659 (тестер SSD-671): индекс соседа без id - 
     const user = userEvent.setup();
     const store = store3([http('c1'), http('#0'), null]);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await press(user, 0, 'Move down');
     expect(shape(store)).toEqual(['#0', 'c1', null]);
   });
@@ -1422,7 +1422,7 @@ describe('SSD-659 (тестер SSD-671): индекс соседа без id - 
     const user = userEvent.setup();
     const store = store3([http('c1'), null, http('c2'), null, http('c3')]);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     const rows = await screen.findAllByTestId('contract-row');
 
     await user.click(within(rows[0]!).getByRole('button', { name: 'Delete contract' }));
@@ -1435,7 +1435,7 @@ describe('SSD-659 (тестер SSD-671): индекс соседа без id - 
     const user = userEvent.setup();
     const store = store3([http('c1'), null]);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await press(user, 0, 'Move down');
     expect(shape(store)).toEqual([null, 'c1']);
     const rows = await screen.findAllByTestId('contract-row');
@@ -1449,7 +1449,7 @@ describe('SSD-659 (тестер SSD-671): индекс соседа без id - 
   it('N1 у строк без id нет кнопок Up/Down (контроль - у строки с id есть), данные не меняются', async () => {
     const store = store3([null, 0, { form: 'http', path: '/x' }, http('c1')]);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     const rows = await screen.findAllByTestId('contract-row');
 
     for (const i of [0, 1, 2]) {
@@ -1473,22 +1473,22 @@ describe('SSD-659 (тестер SSD-671): индекс соседа без id - 
       [],
     );
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     const rows = await screen.findAllByTestId('contract-row');
-    const ix = rows.findIndex(
+    const index = rows.findIndex(
       (row) =>
         within(row).queryAllByRole('button', { name: 'Move down' }).length > 0 &&
         row.textContent?.includes('Old'),
     );
 
-    expect(ix).toBeGreaterThanOrEqual(0);
-    await user.click(within(rows[ix]!).getByRole('button', { name: 'Move down' }));
+    expect(index).toBeGreaterThanOrEqual(0);
+    await user.click(within(rows[index]!).getByRole('button', { name: 'Move down' }));
     expect(shape(store)).toEqual(['m1', null, 'x1']);
   });
 });
 
 describe('SSD-674: строка-повтор id не адресует первую запись с тем же id', () => {
-  const mk = (records: unknown[]) =>
+  const editorWith = (records: unknown[]) =>
     newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
       [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
@@ -1499,9 +1499,9 @@ describe('SSD-674: строка-повтор id не адресует перву
   for (const key of ['{Delete}', '{Backspace}']) {
     it(`${key} на строке-повторе: файл не меняется, первая запись на месте`, async () => {
       const user = userEvent.setup();
-      const store = mk([http('x', { title: 'First' }), http('x', { title: 'Second' })]);
+      const store = editorWith([http('x', { title: 'First' }), http('x', { title: 'Second' })]);
 
-      mount(store, sel);
+      mount(store, edgeSelection);
       const rows = await screen.findAllByTestId('contract-row');
       const before = JSON.stringify(docOf(store));
 
@@ -1515,9 +1515,9 @@ describe('SSD-674: строка-повтор id не адресует перву
 
   it('контроль: Delete на первой x удаляет её, Undo возвращает', async () => {
     const user = userEvent.setup();
-    const store = mk([http('x', { title: 'First' }), http('x', { title: 'Second' })]);
+    const store = editorWith([http('x', { title: 'First' }), http('x', { title: 'Second' })]);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     const rows = await screen.findAllByTestId('contract-row');
     const before = JSON.stringify(docOf(store));
 
@@ -1530,13 +1530,13 @@ describe('SSD-674: строка-повтор id не адресует перву
 
   it('«Вверх» y через соседа-повтор x: y встаёт на позицию повтора, Undo байт-в-байт', async () => {
     const user = userEvent.setup();
-    const store = mk([
+    const store = editorWith([
       http('x', { title: 'X1' }),
       http('x', { title: 'X2' }),
       http('y', { title: 'Y' }),
     ]);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     const rows = await screen.findAllByTestId('contract-row');
     const before = JSON.stringify(docOf(store));
 
@@ -1548,13 +1548,13 @@ describe('SSD-674: строка-повтор id не адресует перву
 
   it('«Вниз» y через соседа-повтор x: y встаёт на позицию повтора, Undo байт-в-байт', async () => {
     const user = userEvent.setup();
-    const store = mk([
+    const store = editorWith([
       http('x', { title: 'X1' }),
       http('y', { title: 'Y' }),
       http('x', { title: 'X2' }),
     ]);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     const rows = await screen.findAllByTestId('contract-row');
     const before = JSON.stringify(docOf(store));
 
@@ -1569,7 +1569,7 @@ describe('SSD-680: окно «Добавить сообщение» не пре�
   const open = async (store: EditorStore) => {
     const user = userEvent.setup();
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await user.click(await screen.findByRole('button', { name: 'Add message' }));
 
     return { user, dialog: await screen.findByRole('dialog') };
@@ -1612,13 +1612,13 @@ describe('SSD-800: фокус в списке под фильтром не ух�
   const rowOf = (title: string) =>
     screen
       .getAllByTestId('contract-row')
-      .find((el) => rowButton(el).getAttribute('aria-label')!.startsWith(`${title},`))!;
+      .find((element) => rowButton(element).getAttribute('aria-label')!.startsWith(`${title},`))!;
   const filterField = () => screen.getByLabelText<HTMLInputElement>('Filter');
 
   async function filtered(store: EditorStore, text: string) {
     const user = userEvent.setup();
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await focusRow((await screen.findAllByTestId('contract-row'))[0]!);
     await user.type(filterField(), text);
 
@@ -1686,7 +1686,7 @@ describe('SSD-800: фокус в списке под фильтром не ух�
       const user = userEvent.setup();
       const store = webStore(records);
 
-      mount(store, sel);
+      mount(store, edgeSelection);
       await focusRow((await screen.findAllByTestId('contract-row'))[0]!);
       await user.keyboard('{Delete}');
       expect(list(store)).toHaveLength(records.length - 1);
@@ -1760,7 +1760,7 @@ describe('SSD-800: фокус в списке под фильтром не ух�
         const user = userEvent.setup();
         const store = titled('A', 'B', 'C', 'D');
 
-        mount(store, sel);
+        mount(store, edgeSelection);
         await focusRow((await screen.findAllByTestId('contract-row'))[1]!);
         await user.keyboard(`{${key}>6/}`);
         expect(ids(store)).toEqual(['A', 'C', 'D']);
@@ -1774,7 +1774,7 @@ describe('SSD-800: фокус в списке под фильтром не ух�
       const user = userEvent.setup();
       const store = titled('A', 'B', 'C', 'D');
 
-      mount(store, sel);
+      mount(store, edgeSelection);
       await focusRow((await screen.findAllByTestId('contract-row'))[0]!);
       await user.keyboard('{ArrowDown>3/}');
       expect(document.activeElement).toBe(rowButton(rowOf('D')));
@@ -1849,7 +1849,7 @@ describe('SSD-813: присоединение и слияние сообщени
       [message('m2', 'OrderCreated', parts(...e2))],
     );
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user);
 
     return { user, store, before: docOf(store) };
@@ -1917,7 +1917,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
     const user = userEvent.setup();
     const store = three();
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     const rows = await screen.findAllByTestId('contract-row');
 
     await user.click(within(rows[0]!).getByRole('button', { name: 'Delete contract' }));
@@ -1934,7 +1934,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
     const user = userEvent.setup();
     const store = three();
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     const rows = await screen.findAllByTestId('contract-row');
 
     await user.click(within(rows[0]!).getByRole('button', { name: 'Delete contract' }));
@@ -1953,7 +1953,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
     const user = userEvent.setup();
     const store = three();
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user, 1, false);
     await user.click(press('Delete contract'));
     expect(focusedRow()?.getAttribute('data-contract-id')).toBe('c3');
@@ -1963,7 +1963,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
     const user = userEvent.setup();
     const store = three();
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await screen.findAllByTestId('contract-row');
     await user.type(screen.getByRole('searchbox'), 'log');
     await openDetail(user, 1, false);
@@ -1979,7 +1979,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
       { e1: [http('x', { title: 'One' }), http('x', { title: 'Two' })] },
     );
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user, 0, false);
     await user.click(press('Delete contract'));
     expect(screen.getByTestId('contracts-view').dataset['level']).toBe('list');
@@ -1996,7 +1996,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
   it('«Изменить» ставит фокус в «Путь», «Готово» на заголовок (FR-3)', async () => {
     const user = userEvent.setup();
 
-    mount(three(), sel);
+    mount(three(), edgeSelection);
     await openDetail(user, 0);
     expect(document.activeElement).toBe(screen.getByLabelText('Path'));
     await user.click(press('Done'));
@@ -2011,7 +2011,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
     render(
       <ContractsScreen
         store={store}
-        selection={sel}
+        selection={edgeSelection}
         renderFrame={frame}
         onExit={vi.fn()}
         onRetry={vi.fn()}
@@ -2053,7 +2053,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
     render(
       <ContractsScreen
         store={store}
-        selection={sel}
+        selection={edgeSelection}
         renderFrame={(parts) => (
           <>
             {frame(parts)}
@@ -2081,7 +2081,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
   it('после «Удалить» у поля фокус в имени следующего, без него на «Добавить» этого блока (FR-4)', async () => {
     const user = userEvent.setup();
 
-    mount(withBody(['x', 'y']), sel);
+    mount(withBody(['x', 'y']), edgeSelection);
     await openDetail(user);
     await user.click(screen.getByRole('button', { name: 'Delete field x' }));
     expect(fieldName()).toBe('y');
@@ -2093,7 +2093,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
     const user = userEvent.setup();
     const store = withBody(['x']);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user);
     await user.click(screen.getByRole('button', { name: 'Delete field x' }));
     expect(fireEvent.keyDown(document.activeElement!, { key: 'Enter', repeat: true })).toBe(false);
@@ -2103,7 +2103,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
     const user = userEvent.setup();
     const store = withBody(['x', 'y']);
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user);
     const up = () =>
       within(screen.getAllByRole('row')[1]!).getByRole('button', { name: 'Move up' });
@@ -2113,10 +2113,10 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
     );
     expect(document.activeElement).toBe(up());
     expect((up() as HTMLButtonElement).disabled).toBe(false);
-    const rev = store.getState().contractsRevision;
+    const revision = store.getState().contractsRevision;
 
     await user.click(up());
-    expect(store.getState().contractsRevision).toBe(rev);
+    expect(store.getState().contractsRevision).toBe(revision);
     expect(document.activeElement).toBe(up());
   });
 });
@@ -2135,7 +2135,7 @@ describe('SSD-859: вопрос «Переименовать?» и фокус п
       [message('m2', 'OrderCreated', { title: 'Created' })],
     );
 
-    mount(store, sel);
+    mount(store, edgeSelection);
     await openDetail(user);
     await user.type(nameField(), 'X');
 
@@ -2258,7 +2258,7 @@ describe('SSD-859: вопрос «Переименовать?» и фокус п
       const user = userEvent.setup();
       const store = queueStore([message('m1', 'OrderCreated')], []);
 
-      mount(store, sel);
+      mount(store, edgeSelection);
       await openDetail(user);
       await user.type(nameField(), 'X');
       enter();

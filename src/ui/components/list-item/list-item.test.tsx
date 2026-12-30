@@ -45,13 +45,13 @@ describe('ListItem', () => {
       </>,
     );
     await userEvent.tab();
-    const el = screen.getByRole('button', { name: 'On' });
+    const element = screen.getByRole('button', { name: 'On' });
 
-    expect(document.activeElement).toBe(el);
-    expect(el.matches(':focus-visible')).toBe(true);
+    expect(document.activeElement).toBe(element);
+    expect(element.matches(':focus-visible')).toBe(true);
 
     for (const token of focusRing.split(' ')) {
-      expect(el.classList.contains(token), token).toBe(true);
+      expect(element.classList.contains(token), token).toBe(true);
     }
   });
 
@@ -72,10 +72,10 @@ describe('ListItem', () => {
         Item
       </ListItem>,
     );
-    const el = screen.getByRole('button');
+    const element = screen.getByRole('button');
 
-    await userEvent.click(el);
-    el.focus();
+    await userEvent.click(element);
+    element.focus();
     await userEvent.keyboard('{Enter}');
     expect(onClick).not.toHaveBeenCalled();
   });
@@ -117,8 +117,8 @@ describe('ListItem', () => {
 });
 
 describe('ListItem: высокая контрастность', () => {
-  const forced = (el: Element) =>
-    [...el.classList].filter((className) => className.startsWith('forced-colors:'));
+  const forced = (element: Element) =>
+    [...element.classList].filter((className) => className.startsWith('forced-colors:'));
 
   it('выбранный залит Highlight, обычный без правил режима', () => {
     render(

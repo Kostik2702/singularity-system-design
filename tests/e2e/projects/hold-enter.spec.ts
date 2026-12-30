@@ -8,11 +8,11 @@
 // (частота автоповтора ОС) до конца срока, затем up. Тест сам проверяет, что до btn-back дошли
 // keydown с repeat=true и что часть из них пришла позже окна 400 мс — иначе удержание ничего не проверило.
 import { expect, test, type Page } from '@playwright/test';
-import { backToProjects, gotoProjects, row, rows, tid } from './support';
+import { backToProjects, gotoProjects, row, rows, byTestId } from './support';
 
 type Probe = {
   screens: string[];
-  keys: { repeat: boolean; target: string | null; t: number }[];
+  keys: { repeat: boolean; target: string | null; time: number }[];
   backFocusedAt: number | null;
 };
 
@@ -57,7 +57,7 @@ async function installProbe(page: Page): Promise<void> {
 
         const target = (event.target as HTMLElement | null)?.getAttribute?.('data-testid') ?? null;
 
-        probe.keys.push({ repeat: event.repeat, target, t: performance.now() });
+        probe.keys.push({ repeat: event.repeat, target, time: performance.now() });
       },
       true,
     );
@@ -92,7 +92,7 @@ async function holdEnter(page: Page, ms: number): Promise<void> {
 }
 
 async function openDialogWithName(page: Page, name: string): Promise<void> {
-  await tid(page, 'create-project').click();
+  await byTestId(page, 'create-project').click();
   await page.getByRole('dialog').locator('input').fill(name);
 }
 
@@ -106,7 +106,7 @@ test.describe('SSD-377: удержание Enter при создании про�
       await openDialogWithName(page, `Held-${ms}`);
       await holdEnter(page, ms);
       // Спокойный кадр после отпускания: экран не меняется, пока проба не стабильна.
-      await expect(tid(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
+      await expect(byTestId(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
       await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)));
       const probe = await readProbe(page);
       // Контроль: удержание действительно дало автоповтор по btn-back позже окна 400 мс.
@@ -115,14 +115,14 @@ test.describe('SSD-377: удержание Enter при создании про�
           key.repeat &&
           key.target === 'btn-back' &&
           probe.backFocusedAt !== null &&
-          key.t - probe.backFocusedAt > 450,
+          key.time - probe.backFocusedAt > 450,
       );
 
       expect(lateRepeats.length).toBeGreaterThan(0);
       // Оракул: список проектов после редактора не появлялся ни разу.
       expect(probe.screens).toEqual(['projects', 'editor']);
-      await expect(tid(page, 'create-project')).toHaveCount(0);
-      await expect(tid(page, 'btn-back')).toBeFocused();
+      await expect(byTestId(page, 'create-project')).toHaveCount(0);
+      await expect(byTestId(page, 'btn-back')).toBeFocused();
     });
   }
 
@@ -133,9 +133,9 @@ test.describe('SSD-377: удержание Enter при создании про�
     await gotoProjects(page);
     await openDialogWithName(page, 'Held-Then-Press');
     await holdEnter(page, 600);
-    await expect(tid(page, 'btn-back')).toBeFocused();
+    await expect(byTestId(page, 'btn-back')).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(tid(page, 'create-project')).toBeVisible();
+    await expect(byTestId(page, 'create-project')).toBeVisible();
     const probe = await readProbe(page);
 
     expect(probe.screens).toEqual(['projects', 'editor', 'projects']);
@@ -150,7 +150,7 @@ test.describe('SSD-377: удержание Enter при создании про�
     await gotoProjects(page);
     await openDialogWithName(page, 'Plain');
     await page.keyboard.press('Enter');
-    await expect(tid(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
+    await expect(byTestId(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
     await backToProjects(page);
     const probe = await readProbe(page);
 

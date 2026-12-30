@@ -134,7 +134,7 @@ describe('the app after a crashed page', () => {
     ['Esc', () => userEvent.keyboard('{Escape}')],
   ])(
     'keeps the focus when the list arrives under it; %s gives it to the list',
-    async (_n, close) => {
+    async (_, close) => {
       const { load, storage } = await start();
 
       window.sessionStorage.setItem(OPEN_PROJECT_KEY, `${ROOT}/Alpha`);

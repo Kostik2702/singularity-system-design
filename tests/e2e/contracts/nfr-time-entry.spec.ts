@@ -5,7 +5,7 @@
 // чтения C нет) в каждом замере. Вход в цепочку — тоже двумя сериями: удержанный документ и чтение файла.
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { box, editor, rows, saved } from '@tests/fixtures/contracts/two-files';
-import { edges, nodes, tid } from '@tests/e2e/editor/support';
+import { edges, nodes, byTestId } from '@tests/e2e/editor/support';
 import {
   busyMs,
   calibrateClean,
@@ -37,11 +37,11 @@ async function timeTo(
   await page.evaluate((expected) => {
     const testWindow = window as unknown as { __nfrDone?: Promise<number> };
     const ok = () =>
-      expected.all.every(([sel, count]) => {
-        const found = document.querySelectorAll(sel).length;
+      expected.all.every(([selection, count]) => {
+        const found = document.querySelectorAll(selection).length;
 
         return count === null ? found > 0 : found === count;
-      }) && (expected.none ?? []).every((sel) => document.querySelector(sel) === null);
+      }) && (expected.none ?? []).every((selection) => document.querySelector(selection) === null);
 
     testWindow.__nfrDone = new Promise<number>((resolve) => {
       const start = () => {
@@ -63,13 +63,13 @@ async function timeTo(
     });
   }, target);
   await startLongTasks(page);
-  const b0 = await busyMs(cdp);
+  const baseline = await busyMs(cdp);
 
   await trigger();
   const ms = await page.evaluate(
     () => (window as unknown as { __nfrDone: Promise<number> }).__nfrDone,
   );
-  const busy = (await busyMs(cdp)) - b0;
+  const busy = (await busyMs(cdp)) - baseline;
   const longs = await stopLongTasks(page, 'keep');
 
   return { ms: Math.round(ms), busy, longest: longs.length === 0 ? 0 : Math.max(...longs) };
@@ -98,7 +98,7 @@ const LIMIT = {
 async function selectEdge(page: Page, node: string, edge: string): Promise<void> {
   await page.locator(`[data-testid=canvas-node][data-node-id="${node}"]`).dispatchEvent('click');
   await page.locator(`[data-testid=inspector-edge-row][data-edge-id="${edge}"]`).click();
-  await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
+  await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
 }
 
 /** Две связи цепочки: первая — строкой панели узла-очереди, вторая — щелчком при зажатом Shift (multiSelectionKeyCode). */
@@ -114,8 +114,8 @@ async function selectChain(page: Page): Promise<void> {
 
 /** Вид контрактов показан полностью: нет плейсхолдера загрузки, строк выборки `count`. */
 async function viewReady(page: Page, count: number): Promise<void> {
-  await expect(tid(page, 'contracts-view')).toBeVisible();
-  await expect(tid(page, 'contracts-placeholder')).toHaveCount(0);
+  await expect(byTestId(page, 'contracts-view')).toBeVisible();
+  await expect(byTestId(page, 'contracts-placeholder')).toHaveCount(0);
   await expect(rows(page)).toHaveCount(count);
 }
 
@@ -125,7 +125,7 @@ async function backToSchema(page: Page): Promise<void> {
   await expect(edges(page)).toHaveCount(EDGES, { timeout: 30_000 });
 }
 
-function readsOfC(placed: Placed, log: { op: string; path: string }[]): number {
+function contractsReads(placed: Placed, log: { op: string; path: string }[]): number {
   return log.filter((entry) => entry.op === 'readText' && entry.path === placed.contractsPath)
     .length;
 }
@@ -133,7 +133,7 @@ function readsOfC(placed: Placed, log: { op: string; path: string }[]): number {
 /** Правка контракта, удерживающая документ (§5.3: «без чтения» предваряется правкой); после записи — к схеме. */
 async function holdDocument(page: Page): Promise<void> {
   await selectEdge(page, EDGE.node, EDGE.edge);
-  await tid(page, 'contracts-entry').click();
+  await byTestId(page, 'contracts-entry').click();
   await viewReady(page, EDGE.rows);
   await rows(page).first().locator('[data-row-key]').click();
   await page.getByRole('button', { name: 'Edit' }).click();
@@ -194,15 +194,15 @@ const CHAIN_VIEW: Target = {
 };
 
 function clickEntry(page: Page) {
-  return tid(page, 'contracts-entry').click();
+  return byTestId(page, 'contracts-entry').click();
 }
 
 /** Цепочка показана: ровно пять строк и никакого «пусто». */
 async function chainReady(page: Page): Promise<void> {
-  await expect(tid(page, 'contracts-sides')).toBeVisible();
-  await expect(tid(page, 'contracts-placeholder')).toHaveCount(0);
+  await expect(byTestId(page, 'contracts-sides')).toBeVisible();
+  await expect(byTestId(page, 'contracts-placeholder')).toHaveCount(0);
   await expect(rows(page), 'строк в цепочке').toHaveCount(CHAIN.rows);
-  await expect(tid(page, 'contracts-empty')).toHaveCount(0);
+  await expect(byTestId(page, 'contracts-empty')).toHaveCount(0);
 }
 
 /**
@@ -226,7 +226,7 @@ test('NFR-04 вход с чтением файла C (первый за сесс
       const timing = await timeTo(page, CDP, VIEW, () => clickEntry(page));
 
       await viewReady(page, EDGE.rows);
-      expect(readsOfC(PLACED, await takeLog(page)), 'вход читает файл C').toBeGreaterThan(0);
+      expect(contractsReads(PLACED, await takeLog(page)), 'вход читает файл C').toBeGreaterThan(0);
       // без правок возврат отпускает C: следующий вход снова с чтением
       await backToSchema(page);
 
@@ -260,7 +260,7 @@ test('NFR-04 вход без чтения файла (документ удер�
       const timing = await timeTo(page, CDP, VIEW, () => clickEntry(page));
 
       await viewReady(page, EDGE.rows);
-      expect(readsOfC(PLACED, await takeLog(page)), 'вход без чтения C').toBe(0);
+      expect(contractsReads(PLACED, await takeLog(page)), 'вход без чтения C').toBe(0);
       longest.push(Math.round(timing.longest));
       await backToSchema(page);
 
@@ -297,7 +297,7 @@ test('NFR-04 деталь контракта ≤ 100 мс на PERF500-C50', asy
           .click(),
       );
 
-      await expect(tid(page, 'contract-detail')).toBeVisible();
+      await expect(byTestId(page, 'contract-detail')).toBeVisible();
       await page.getByRole('button', { name: 'Back to list' }).click();
       await expect(rows(page)).toHaveCount(EDGE.rows);
 
@@ -329,7 +329,7 @@ test('NFR-04 деталь → список ≤ 100 мс на PERF500-C50', async
         .nth(index % EDGE.rows)
         .locator('[data-row-key]')
         .click();
-      await expect(tid(page, 'contract-detail')).toBeVisible();
+      await expect(byTestId(page, 'contract-detail')).toBeVisible();
       const timing = await timeTo(page, CDP, LIST, () =>
         page.getByRole('button', { name: 'Back to list' }).click(),
       );
@@ -366,7 +366,7 @@ test('NFR-04 вход в цепочку через очередь ≤ 200 мс �
       const timing = await timeTo(page, CDP, CHAIN_VIEW, () => clickEntry(page));
 
       await chainReady(page);
-      expect(readsOfC(PLACED, await takeLog(page)), 'вход в цепочку без чтения C').toBe(0);
+      expect(contractsReads(PLACED, await takeLog(page)), 'вход в цепочку без чтения C').toBe(0);
       await backToSchema(page);
 
       return timing.ms;
@@ -398,7 +398,10 @@ test('NFR-04 вход в цепочку через очередь с чтени�
       const timing = await timeTo(page, CDP, CHAIN_VIEW, () => clickEntry(page));
 
       await chainReady(page);
-      expect(readsOfC(PLACED, await takeLog(page)), 'вход в цепочку читает C').toBeGreaterThan(0);
+      expect(
+        contractsReads(PLACED, await takeLog(page)),
+        'вход в цепочку читает C',
+      ).toBeGreaterThan(0);
       // без правок возврат отпускает C: следующий вход снова с чтением
       await backToSchema(page);
 

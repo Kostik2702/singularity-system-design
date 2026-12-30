@@ -9,7 +9,7 @@ import {
   selectNode,
   setType,
   takeSnapshot,
-  tid,
+  byTestId,
 } from './support';
 
 // SSD-212: заметка не принимает связей. Смена типа на Note удаляет все связи узла одним шагом отмены;
@@ -19,7 +19,7 @@ import {
 test.use({ locale: 'en-US' });
 
 function rows(page: Page): Locator {
-  return tid(page, 'inspector-edge-row');
+  return byTestId(page, 'inspector-edge-row');
 }
 
 /** Лист: Alpha (client) → Sigma (service) → Gamma (database), и Alpha → Delta (cache), которая Sigma не касается. */
@@ -38,7 +38,7 @@ async function sheetWithEdges(page: Page) {
   await expect(edges(page)).toHaveCount(3);
   await blank(page);
 
-  return { a: first, s: sigma, c: third, d: fourth };
+  return { a: first, sigmaNode: sigma, c: third, d: fourth };
 }
 
 async function edgeIdsOf(page: Page): Promise<string[]> {
@@ -49,8 +49,8 @@ test.describe('SSD-212: заметка и связи', () => {
   test('N1: смена типа на Note убирает входящую и исходящую связи, чужая связь остаётся; один Ctrl/Cmd+Z возвращает тип и связи', async ({
     page,
   }) => {
-    const { s } = await sheetWithEdges(page);
-    const sigmaId = (await s.getAttribute('data-node-id'))!;
+    const { sigmaNode } = await sheetWithEdges(page);
+    const sigmaId = (await sigmaNode.getAttribute('data-node-id'))!;
     const sigma = page.locator(`[data-testid=canvas-node][data-node-id="${sigmaId}"]`);
 
     // контроль: до смены типа панель свойств показывает обе связи узла
@@ -64,7 +64,7 @@ test.describe('SSD-212: заметка и связи', () => {
     await selectNode(page, sigma);
     await setType(page, 'Note');
     // SSD-267: у узла со связями смена на Note сначала спрашивает; ответ «Change»
-    await tid(page, 'change-type-confirm-ok').click();
+    await byTestId(page, 'change-type-confirm-ok').click();
     await expect(sigma).toHaveAttribute('data-node-type', 'note');
     // на листе осталась только связь Alpha → Delta
     await expect(edges(page)).toHaveCount(1);
@@ -86,8 +86,8 @@ test.describe('SSD-212: заметка и связи', () => {
   test('N2: связи удалены, а не спрятаны: узел, ставший заметкой и вернувшийся в Service, остаётся без связей', async ({
     page,
   }) => {
-    const { s } = await sheetWithEdges(page);
-    const sigmaId = (await s.getAttribute('data-node-id'))!;
+    const { sigmaNode } = await sheetWithEdges(page);
+    const sigmaId = (await sigmaNode.getAttribute('data-node-id'))!;
     const sigma = page.locator(`[data-testid=canvas-node][data-node-id="${sigmaId}"]`);
     const kept = (await edgeIdsOf(page)).length;
 
@@ -96,7 +96,7 @@ test.describe('SSD-212: заметка и связи', () => {
     await selectNode(page, sigma);
     await setType(page, 'Note');
     // SSD-267: у узла со связями смена на Note сначала спрашивает; ответ «Change»
-    await tid(page, 'change-type-confirm-ok').click();
+    await byTestId(page, 'change-type-confirm-ok').click();
     await expect(sigma).toHaveAttribute('data-node-type', 'note');
     await setType(page, 'Service');
     await expect(sigma).toHaveAttribute('data-node-type', 'service');

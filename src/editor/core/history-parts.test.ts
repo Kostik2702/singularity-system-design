@@ -97,32 +97,41 @@ describe('history by parts: stamps', () => {
 
   it('rev: a step takes a new stamp of the parts it changes, an undo returns the earlier one', () => {
     const history = setup();
-    const [s0, c0] = [history.revision('schema'), history.revision('contracts')];
+    const [schemaRevisionBefore, contractsRevisionBefore] = [
+      history.revision('schema'),
+      history.revision('contracts'),
+    ];
 
     history.record({ patches: onlyContracts(1), merge: null, time: 0, scope: edges('e1') });
-    expect(history.revision('contracts')).not.toBe(c0);
-    expect(history.revision('schema')).toBe(s0);
+    expect(history.revision('contracts')).not.toBe(contractsRevisionBefore);
+    expect(history.revision('schema')).toBe(schemaRevisionBefore);
     const c1 = history.revision('contracts');
 
     history.record({ patches: both(2), merge: null, time: 0, scope: edges('e1') });
-    expect(history.revision('schema')).not.toBe(s0);
+    expect(history.revision('schema')).not.toBe(schemaRevisionBefore);
     expect(history.revision('contracts')).not.toBe(c1);
     history.undo();
-    expect([history.revision('schema'), history.revision('contracts')]).toEqual([s0, c1]);
+    expect([history.revision('schema'), history.revision('contracts')]).toEqual([
+      schemaRevisionBefore,
+      c1,
+    ]);
     history.redo();
     history.undo();
     history.undo();
-    expect([history.revision('schema'), history.revision('contracts')]).toEqual([s0, c0]);
+    expect([history.revision('schema'), history.revision('contracts')]).toEqual([
+      schemaRevisionBefore,
+      contractsRevisionBefore,
+    ]);
   });
 
   it('markSaved does not change rev: it is the stamp, not the saved flag', () => {
     const history = setup();
 
     history.record({ patches: onlyContracts(1), merge: null, time: 0, scope: edges('e1') });
-    const rev = history.revision('contracts');
+    const revision = history.revision('contracts');
 
     history.markSaved('contracts');
-    expect(history.revision('contracts')).toBe(rev);
+    expect(history.revision('contracts')).toBe(revision);
   });
 
   it('reset: all entries gone, both parts clean, every stamp new', () => {

@@ -99,7 +99,7 @@ describe('the identity of the spoken names in the sheet depends on t only', () =
     const afterMount = made().mock.calls.length;
 
     expect(afterMount).toBeGreaterThan(0);
-    const mountedT = made().mock.calls.at(-1)?.[0];
+    const mountedTranslate = made().mock.calls.at(-1)?.[0];
 
     await act(async () => store.getState().select({ nodes: ['n_ui'], edges: [] }));
     await act(async () =>
@@ -111,7 +111,7 @@ describe('the identity of the spoken names in the sheet depends on t only', () =
     try {
       await act(() => setLanguage('ru'));
       expect(made().mock.calls.length).toBeGreaterThan(afterMount);
-      expect(made().mock.calls.at(-1)?.[0]).not.toBe(mountedT);
+      expect(made().mock.calls.at(-1)?.[0]).not.toBe(mountedTranslate);
       expect(spokenNode()).toContain('Узел ');
     } finally {
       await act(() => setLanguage('en'));

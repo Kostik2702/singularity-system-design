@@ -93,10 +93,10 @@ describe('normalizeSvg', () => {
   });
 
   it('reads attributes by their boundaries: a name ending in ` style=` or ` class=` does not hide the real style and class', () => {
-    const run = (cls: string, custom: string): string =>
+    const run = (className: string, custom: string): string =>
       '<svg xmlns="http://www.w3.org/2000/svg"><foreignObject>' +
       `<div xmlns="http://www.w3.org/1999/xhtml" aria-label="Узел ширина style=" class="n" style="color: red; ${custom};">x</div>` +
-      `<div aria-label="Связь от a class=" class="pane ${cls}" style="${custom};">y<style>.${cls}::before{content: '';}</style></div>` +
+      `<div aria-label="Связь от a class=" class="pane ${className}" style="${custom};">y<style>.${className}::before{content: '';}</style></div>` +
       '</foreignObject></svg>';
     const first = normalizeSvg(run('uabcd7', '--b: 1; --a: 2'));
 
@@ -146,11 +146,11 @@ describe('normalizeSvg', () => {
     const run = (custom: string[]): string =>
       `<svg><div style="color: red; ${custom.join('; ')};"></div></svg>`;
     const urlDeclaration = '--bg: url(a;b)';
-    const varDeclaration = '--x: var(--y, a;b)';
-    const first = normalizeSvg(run([varDeclaration, urlDeclaration, '--a: 1']));
+    const variableDeclaration = '--x: var(--y, a;b)';
+    const first = normalizeSvg(run([variableDeclaration, urlDeclaration, '--a: 1']));
 
-    expect(first).toBe(normalizeSvg(run(['--a: 1', urlDeclaration, varDeclaration])));
-    expect(first).toContain(`--a: 1; ${urlDeclaration}; ${varDeclaration};`);
+    expect(first).toBe(normalizeSvg(run(['--a: 1', urlDeclaration, variableDeclaration])));
+    expect(first).toContain(`--a: 1; ${urlDeclaration}; ${variableDeclaration};`);
   });
 
   it('does not split a declaration on `;` inside an `&quot;` string', () => {

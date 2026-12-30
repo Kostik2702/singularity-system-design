@@ -273,7 +273,7 @@ describe('S-8: autosave off, X is changed, a creation with a node in hand', () =
 describe('S-9: the disk is called the same with and without a button', () => {
   const acts: [string, (world: World) => Promise<unknown>][] = [
     ['the name of Y', (world) => world.session.rename(A.id, 'Zed')],
-    ['the deletion of Beta', (world) => world.session.remove(world.b.id)],
+    ['the deletion of Beta', (world) => world.session.remove(world.entryB.id)],
     ['the creation of Zulu', (world) => world.session.create('Zulu')],
   ];
 
@@ -298,7 +298,7 @@ describe('S-9: the disk is called the same with and without a button', () => {
       // the ids and the names made from them differ from run to run
       const same = world
         .calls()
-        .map((call) => call.replace(/(sch_|tmp)[\w-]+/g, '$1*').replace(world.b.id, '*'));
+        .map((call) => call.replace(/(sch_|tmp)[\w-]+/g, '$1*').replace(world.entryB.id, '*'));
 
       world.session.dispose();
 
@@ -333,7 +333,7 @@ describe('beside the scenarios', () => {
 
     void world.session.rename(A.id, 'Zed');
     await calm();
-    void world.session.rename(world.b.id, 'Gamma');
+    void world.session.rename(world.entryB.id, 'Gamma');
     await mouse.up(() => world.addNode('one'));
     await calm();
     await mouse.down('node');

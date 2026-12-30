@@ -1,7 +1,7 @@
 // SSD-466 CT-T1 (architecture 7.7): the test handle of the web build — putFile, the operation log, failNextWrite(suffix).
 // The storage is observed through the sessionStorage snapshot (`?storage=session`), as in the projects specs.
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '@tests/e2e/projects/support';
+import { byTestId } from '@tests/e2e/projects/support';
 
 const KEY = 'ssd.web-storage.v1';
 const SETTINGS = JSON.stringify({
@@ -37,14 +37,14 @@ async function open(page: Page) {
     [KEY, SETTINGS] as const,
   );
   await page.goto('/?storage=session');
-  await expect(tid(page, 'create-project')).toBeVisible();
+  await expect(byTestId(page, 'create-project')).toBeVisible();
   await page.waitForFunction(
     () => (window as unknown as { __SSD_TEST__?: unknown }).__SSD_TEST__ !== undefined,
   );
 }
 
-function onHandle<Value>(page: Page, fn: (handle: Handle) => Value | Promise<Value>) {
-  return page.evaluate(`(${fn.toString()})(window.__SSD_TEST__)`) as Promise<Value>;
+function onHandle<Value>(page: Page, read: (handle: Handle) => Value | Promise<Value>) {
+  return page.evaluate(`(${read.toString()})(window.__SSD_TEST__)`) as Promise<Value>;
 }
 
 function stored(page: Page) {
@@ -58,11 +58,11 @@ function stored(page: Page) {
 }
 
 function underProjects(paths: string[]) {
-  return paths.filter((x) => x.startsWith('/projects/'));
+  return paths.filter((path) => path.startsWith('/projects/'));
 }
 
 async function createProject(page: Page, name: string) {
-  await tid(page, 'create-project').click();
+  await byTestId(page, 'create-project').click();
   const dialog = page.getByRole('dialog');
 
   await dialog.locator('input').fill(name);
@@ -94,13 +94,13 @@ test('H2: журнал пуст, пока не включён; после startL
   const dialog = await createProject(page, 'Log One');
 
   await page.keyboard.press('Enter'); // log was never started: nothing recorded
-  await expect(tid(page, 'editor-no-sheet')).toBeVisible();
+  await expect(byTestId(page, 'editor-no-sheet')).toBeVisible();
   expect(await onHandle(page, (handle) => handle.takeLog())).toEqual([]);
   await expect(dialog).toBeHidden();
 
   await onHandle(page, (handle) => handle.startLog());
-  await tid(page, 'btn-back').click();
-  await expect(tid(page, 'create-project')).toBeVisible();
+  await byTestId(page, 'btn-back').click();
+  await expect(byTestId(page, 'create-project')).toBeVisible();
   const first = await onHandle(page, (handle) => handle.takeLog());
 
   expect(first.length).toBeGreaterThan(0); // control: the log records what the app does after startLog
@@ -110,7 +110,7 @@ test('H2: журнал пуст, пока не включён; после startL
   expect(await onHandle(page, (handle) => handle.takeLog())).toEqual([]); // emptied
   await createProject(page, 'Log Two');
   await page.keyboard.press('Enter');
-  await expect(tid(page, 'editor-no-sheet')).toBeVisible();
+  await expect(byTestId(page, 'editor-no-sheet')).toBeVisible();
   const second = await onHandle(page, (handle) => handle.takeLog());
 
   expect(
@@ -135,7 +135,7 @@ test('H3: putFile не попадает в журнал и снимок, не г
   await onHandle(page, (handle) => handle.failNextWrite('/other-suffix'));
   await createProject(page, 'Chat App');
   await page.keyboard.press('Enter');
-  await expect(tid(page, 'editor-no-sheet')).toBeVisible();
+  await expect(byTestId(page, 'editor-no-sheet')).toBeVisible();
   const paths = underProjects(await stored(page));
 
   expect(paths).toContain('/projects/chat-app-2/project.json');
@@ -150,12 +150,12 @@ test('H4: failNextWrite(суффикс) роняет только запись �
   await onHandle(page, (handle) => handle.failNextWrite('/nothing-ends-with-this.json'));
   await createProject(page, 'Alpha');
   await page.keyboard.press('Enter');
-  await expect(tid(page, 'editor-no-sheet')).toBeVisible();
+  await expect(byTestId(page, 'editor-no-sheet')).toBeVisible();
   expect(underProjects(await stored(page))).toContain('/projects/alpha/project.json');
 
   // a matching suffix: the write fails, no orphan folder, one shot
-  await tid(page, 'btn-back').click();
-  await expect(tid(page, 'create-project')).toBeVisible();
+  await byTestId(page, 'btn-back').click();
+  await expect(byTestId(page, 'create-project')).toBeVisible();
   await onHandle(page, (handle) => handle.failNextWrite('/project.json'));
   const dialog = await createProject(page, 'Beta');
 
@@ -165,6 +165,6 @@ test('H4: failNextWrite(суффикс) роняет только запись �
     underProjects(await stored(page)).filter((path) => path.startsWith('/projects/beta')),
   ).toEqual([]);
   await page.keyboard.press('Enter'); // repeat with no pending failure
-  await expect(tid(page, 'editor-no-sheet')).toBeVisible();
+  await expect(byTestId(page, 'editor-no-sheet')).toBeVisible();
   expect(underProjects(await stored(page))).toContain('/projects/beta/project.json');
 });

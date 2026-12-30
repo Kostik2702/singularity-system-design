@@ -39,7 +39,7 @@ import {
   trash,
   waitParked,
 } from './held-support';
-import { expectState, nodeByName, saveButton, tid } from './support';
+import { expectState, nodeByName, saveButton, byTestId } from './support';
 
 test.use({ locale: 'en-US' });
 const NEW = 'Bills';
@@ -87,7 +87,7 @@ async function closed(page: Page) {
   return (
     (await page
       .locator('[inert]')
-      .filter({ has: tid(page, 'canvas') })
+      .filter({ has: byTestId(page, 'canvas') })
       .count()) > 0
   );
 }
@@ -126,7 +126,7 @@ function none(list: string[]) {
 }
 
 async function stamp(page: Page) {
-  return middle((await tid(page, 'title-block').boundingBox())!);
+  return middle((await byTestId(page, 'title-block').boundingBox())!);
 }
 
 /** Операция кончилась, узла нигде нет. Образец: тот же бросок теперь кладёт ровно один. */
@@ -175,7 +175,7 @@ async function read(page: Page) {
 
 async function leaving(page: Page) {
   await saving(page);
-  await tid(page, 'btn-back').click();
+  await byTestId(page, 'btn-back').click();
 }
 
 for (const row of [
@@ -250,14 +250,14 @@ for (const row of [
       return nowhere(page, row.list, row.open);
     }
 
-    await expect(tid(page, 'project-row')).toHaveCount(1);
+    await expect(byTestId(page, 'project-row')).toHaveCount(1);
     await expect(alerts(page)).toHaveCount(0);
     expect(await queues(page)).toEqual(none(row.list));
     expect(
       (await disk(page)).sheets[DIAGRAM_ONE]!.layout.nodes['n_a']!.x,
       'правка записана',
     ).not.toBe(120);
-    await tid(page, 'project-row').click();
+    await byTestId(page, 'project-row').click();
     await expect(nodes(page)).toHaveCount(2);
     await nowhere(page, row.list, DIAGRAM_ONE);
   });
@@ -281,7 +281,7 @@ async function toQueued(page: Page): Promise<void> {
 
 /** Нажатие на пустое место листа мимо поля, кнопку отпустили. */
 async function clickAside(page: Page): Promise<void> {
-  const box = (await tid(page, 'canvas').boundingBox())!;
+  const box = (await byTestId(page, 'canvas').boundingBox())!;
 
   await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.85);
 }
@@ -502,12 +502,12 @@ test('S-5: ушли к проектам, пока узел держат: «не�
   await carry(page, 'queue', at);
   await answers(page, at, 'none');
   await release(page);
-  await expect(tid(page, 'project-row')).toHaveCount(1);
+  await expect(byTestId(page, 'project-row')).toHaveCount(1);
   await nudge(page, at);
   await answers(page, at, 'none');
   await page.mouse.up();
   expect(await drops(page)).toBe(0);
-  await tid(page, 'project-row').click();
+  await byTestId(page, 'project-row').click();
   await expect(nodes(page)).toHaveCount(2);
   await nowhere(page, [DIAGRAM_ONE, DIAGRAM_TWO], DIAGRAM_ONE);
 });

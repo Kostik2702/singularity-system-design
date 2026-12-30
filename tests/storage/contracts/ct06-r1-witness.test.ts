@@ -26,7 +26,7 @@ function ok<Value>(result: { ok: true; value: Value } | { ok: false; error: unkn
   return result.value;
 }
 
-function cText(id: string) {
+function contractsText(id: string) {
   return `{\n  "formatVersion": 1,\n  "schemaId": ${JSON.stringify(id)},\n  "edges": {}\n}\n`;
 }
 
@@ -38,11 +38,11 @@ afterEach(async () => {
   }
 });
 
-for (const [entryStem, cStem] of [
+for (const [entryStem, contractsStem] of [
   ['straße', 'strasse'],
   ['ſx', 'sx'],
 ] as const) {
-  describe(`[disk APFS] witness: entry "${entryStem}.json", C on disk "${cStem}.contracts.json"`, () => {
+  describe(`[disk APFS] witness: entry "${entryStem}.json", C on disk "${contractsStem}.contracts.json"`, () => {
     it('the C reads as ours before open (absent where the disk tells the names apart) and must survive the cleanup', async () => {
       const backend = await createBackend('disk');
 
@@ -53,30 +53,30 @@ for (const [entryStem, cStem] of [
       );
 
       project = ok(await createSchema({ adapter, project }, 'S0', at(T0))).project;
-      const pj = adapter.join(project.dir, 'project.json');
-      const manifest = JSON.parse(await adapter.readText(pj));
+      const projectJson = adapter.join(project.dir, 'project.json');
+      const manifest = JSON.parse(await adapter.readText(projectJson));
       const text = await adapter.readText(adapter.join(project.dir, manifest.schemas[0].file));
 
       await adapter.remove(adapter.join(project.dir, manifest.schemas[0].file));
       manifest.schemas[0].file = `schemas/${entryStem}.json`;
       await adapter.writeText(adapter.join(project.dir, 'schemas', `${entryStem}.json`), text);
-      await adapter.writeText(pj, JSON.stringify(manifest, null, 2) + '\n');
+      await adapter.writeText(projectJson, JSON.stringify(manifest, null, 2) + '\n');
       project = ok(await openProject(adapter, project.dir));
       const id = project.manifest.schemas[0]!.id;
       const schemas = adapter.join(project.dir, 'schemas');
-      const names = [`${entryStem}.contracts.json`, `${cStem}.contracts.json`] as const;
+      const names = [`${entryStem}.contracts.json`, `${contractsStem}.contracts.json`] as const;
       const folds = await foldsNames(adapter, schemas, ...names);
 
       expect(folds).toBe(await mustFold(schemas, ...names));
       const kind = folds ? 'ours' : 'absent';
-      const contractsPath = path.join(project.dir, 'schemas', `${cStem}.contracts.json`);
+      const contractsPath = path.join(project.dir, 'schemas', `${contractsStem}.contracts.json`);
 
-      await fs.writeFile(contractsPath, cText(id));
+      await fs.writeFile(contractsPath, contractsText(id));
       expect(ok(await loadContracts({ adapter, project }, id)).kind).toBe(kind);
       const reopened = ok(await openProject(adapter, project.dir));
 
       expect(ok(await loadContracts({ adapter, project: reopened }, id)).kind).toBe(kind);
-      expect(await fs.readFile(contractsPath, 'utf8')).toBe(cText(id));
+      expect(await fs.readFile(contractsPath, 'utf8')).toBe(contractsText(id));
     });
   });
 }

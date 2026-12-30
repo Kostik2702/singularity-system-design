@@ -16,14 +16,14 @@ function http(extra: Record<string, unknown> = {}) {
   };
 }
 
-function res(status: number, extra = {}) {
+function response(status: number, extra = {}) {
   return { id: `r_${status}`, status, ...extra };
 }
 
 describe('describeContract: a row of the table of FR-12', () => {
   it('HTTP: method and path, codes ascending - the successful apart from errors', () => {
     const description = describeRaw(
-      http({ title: 'Выдача токена', responses: [res(401), res(200), res(400)] }),
+      http({ title: 'Выдача токена', responses: [response(401), response(200), response(400)] }),
     );
 
     expect(description.title).toBe('Выдача токена');
@@ -158,7 +158,8 @@ describe('describeContract: flags', () => {
     expect(describeRaw(http({ example: 'login=a&password=b' })).flags.hasBrokenExample).toBe(true);
     expect(describeRaw(http({ example: '{"a": 1,}' })).flags.hasBrokenExample).toBe(true);
     expect(
-      describeRaw(http({ responses: [res(200, { example: '[1, 2' })] })).flags.hasBrokenExample,
+      describeRaw(http({ responses: [response(200, { example: '[1, 2' })] })).flags
+        .hasBrokenExample,
     ).toBe(true);
     // JSON scalars are JSON; an empty or blank example is not an example
     expect(describeRaw(http({ example: '42' })).flags.hasBrokenExample).toBe(false);
@@ -269,7 +270,7 @@ describe('describeContract: warnings', () => {
   });
 
   it('does not change what it is given and gives the same answer twice', () => {
-    const read = readContract(http({ responses: [res(401), res(200)] }));
+    const read = readContract(http({ responses: [response(401), response(200)] }));
     const before = JSON.stringify(read);
 
     expect(describeContract(read, 'http')).toEqual(describeContract(read, 'http'));

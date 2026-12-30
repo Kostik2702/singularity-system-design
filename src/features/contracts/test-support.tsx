@@ -116,12 +116,12 @@ export function mount(
     onStartOver: () => Promise<{ copy: string | null } | null>;
     schemaNameOf: (id: string) => string | undefined;
     onSelectionChange: (selection: ContractSelection) => void;
-    lang: ValueOf<typeof LANGUAGE>;
+    language: ValueOf<typeof LANGUAGE>;
   }> = {},
 ) {
-  const { lang = LANGUAGE.en, ...rest } = overrides;
+  const { language = LANGUAGE.en, ...rest } = overrides;
 
-  initI18n(lang);
+  initI18n(language);
   Element.prototype.scrollIntoView = vi.fn();
   const props = {
     onExit: vi.fn(),

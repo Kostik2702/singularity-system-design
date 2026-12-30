@@ -57,7 +57,7 @@ describe.each(KINDS)('%s', (kind) => {
     ['X', SCHEMA_X, [SCHEMA_X, SCHEMA_Z], SCHEMA_Y],
   ])(
     'S-1 the sheet of %s is in the file: its entry stays in its place',
-    async (_l, inside, left, out) => {
+    async (_, inside, left, out) => {
       const world = await broken({ kind, inside });
 
       await putContracts(world, inside);
@@ -125,7 +125,7 @@ describe.each(KINDS)('%s', (kind) => {
         SCHEMA_Y,
       ],
     ],
-  ])('S-4 the owner is not seen, %s: corrupt, every file whole', async (_l, arrange, entries) => {
+  ])('S-4 the owner is not seen, %s: corrupt, every file whole', async (_, arrange, entries) => {
     const world = await broken({ kind, entries });
 
     await arrange(world);
@@ -207,7 +207,7 @@ describe('S-2 more entries and more shared files', () => {
       [SCHEMA_Y.id, SCHEMA_Z.id],
       [{ file: SHARED, kept: SCHEMA_Y.name, removed: many(19, SCHEMA_X).map((seed) => seed.name) }],
     ],
-  ])('%s', async (_l, entries, left, shared) => {
+  ])('%s', async (_, entries, left, shared) => {
     const world = await broken({ entries });
 
     if (entries.includes(schemaA)) {
@@ -281,13 +281,18 @@ describe('S-3 only the id is asked of the shared file', () => {
     const one = await world.open();
 
     expect(idsIn(one)).toEqual([SCHEMA_Z.id, SCHEMA_Y.id]);
-    const y = await one.load(SCHEMA_Y.id);
+    const schemaY = await one.load(SCHEMA_Y.id);
 
     if (refusal === undefined) {
-      expect(ok(y).id).toBe(SCHEMA_Y.id);
+      expect(ok(schemaY).id).toBe(SCHEMA_Y.id);
     } else {
-      expect(y).toMatchObject({ ok: false, error: { code: refusal, path: world.path(SHARED) } });
-      expect((y as { error: { formatErrors: unknown[] } }).error.formatErrors).not.toEqual([]);
+      expect(schemaY).toMatchObject({
+        ok: false,
+        error: { code: refusal, path: world.path(SHARED) },
+      });
+      expect((schemaY as { error: { formatErrors: unknown[] } }).error.formatErrors).not.toEqual(
+        [],
+      );
     }
 
     expect(ok(await one.load(SCHEMA_Z.id)).nodes[0]!.name).toBe(`Of ${SCHEMA_Z.id}`);
@@ -306,7 +311,7 @@ describe('S-5 the shared file cannot be read: io, never "damaged", and asked aga
       (tap, world) => openProject(tap, world.dir),
       { ok: false, error: { code: 'io', path: `/work/proj/${SHARED}` } },
     ],
-  ])('%s', async (_l, act, answer) => {
+  ])('%s', async (_, act, answer) => {
     const world = await broken();
     const before = await world.snap();
     const tap = new Tap(world.inner);
@@ -327,13 +332,13 @@ describe('S-5 the shared file cannot be read: io, never "damaged", and asked aga
     const one = await world.open();
     const before = await world.snap();
 
-    one.st.break('readBytes', SHARED);
+    one.storage.break('readBytes', SHARED);
     expect(await one.create('N')).toMatchObject({
       ok: false,
       error: { code: 'manifest_unreadable', reason: 'io', path: world.path('project.json') },
     });
     expect(await world.snap()).toEqual(before);
-    one.st.mend();
+    one.storage.mend();
     ok(await one.create('N'));
     expect((await world.entries()).map((entry) => entry.name)).toEqual([
       SCHEMA_Z.name,
@@ -400,7 +405,7 @@ describe('S-6 a shared file beside another damage is not repaired', () => {
       null,
       'corrupt',
     ],
-  ])('%s', async (_l, entries, arrange, code) => {
+  ])('%s', async (_, entries, arrange, code) => {
     const world = await broken({ entries: [SCHEMA_X, SCHEMA_Z, SCHEMA_Y] });
 
     await world.put('x.json', sheet(SCHEMA_Y));

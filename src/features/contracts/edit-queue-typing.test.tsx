@@ -161,7 +161,7 @@ describe('SSD-578: описание сообщения очереди слива
     await openDetail(user);
     const name = screen
       .getAllByLabelText('Field')
-      .find((el) => el.hasAttribute('data-field-name'))!;
+      .find((element) => element.hasAttribute('data-field-name'))!;
 
     await user.type(name, 'X');
     expect(list(store, 'e1')[0]!['payload']).toEqual([

@@ -110,8 +110,8 @@ class ModelDisk extends LateDisk {
 }
 
 async function run(seed: number): Promise<void> {
-  const rand = mulberry32(seed);
-  const pick = (total: number) => Math.floor(rand() * total);
+  const random = mulberry32(seed);
+  const pick = (total: number) => Math.floor(random() * total);
   const trace: string[] = [];
   const say = (what: string) => `seed ${seed}: ${what}\n${trace.join(' | ')}`;
   const disk = new ModelDisk();
@@ -142,7 +142,7 @@ async function run(seed: number): Promise<void> {
 
   const parked: Kept[] = [];
   // StrictMode calls `start` twice: two reads of X that nobody asked for
-  const strict = rand() < 0.25;
+  const strict = random() < 0.25;
   const starts = strict ? 2 : 1;
   const xRead = { left: starts, well: false, failed: false };
   let chaos = true;
@@ -170,11 +170,11 @@ async function run(seed: number): Promise<void> {
       return;
     }
 
-    if (rand() < 0.35) {
+    if (random() < 0.35) {
       return park(what);
     }
 
-    if (rand() < 0.1) {
+    if (random() < 0.1) {
       if (again) {
         xFailedForUser += 1;
       }
@@ -188,16 +188,16 @@ async function run(seed: number): Promise<void> {
       return;
     }
 
-    if (rand() < 0.3) {
+    if (random() < 0.3) {
       return park(`write ${path}`);
     }
 
-    if (rand() < 0.08) {
+    if (random() < 0.08) {
       throw refused();
     }
   };
 
-  const settings = { autosave: rand() < 0.5 };
+  const settings = { autosave: random() < 0.5 };
   let left = 0;
   /** "To the projects" is the latest choice, and nothing was begun after it (SSD-949, FR-10). */
   let leaving = false;
@@ -482,7 +482,7 @@ async function run(seed: number): Promise<void> {
   const act = async () => {
     const { session: current, isBusy: busy, isLoading: loading, leaveQuestion } = now();
 
-    if (leaveQuestion !== null && rand() < 0.6) {
+    if (leaveQuestion !== null && random() < 0.6) {
       const answer = (['save', 'discard', 'cancel'] as const)[pick(3)]!;
 
       trace.push(answer);
@@ -563,7 +563,7 @@ async function run(seed: number): Promise<void> {
         }
 
         // the press on another place takes the focus from the name field and begins the write in the same task
-        if (!down && rand() < 0.5) {
+        if (!down && random() < 0.5) {
           pointer('pointerdown');
           down = true;
         }
@@ -630,7 +630,7 @@ async function run(seed: number): Promise<void> {
 
         return;
       case 11:
-        if (rand() < 0.5) {
+        if (random() < 0.5) {
           trace.push('close the notice');
           session.report(null);
         } else {
@@ -670,7 +670,7 @@ async function run(seed: number): Promise<void> {
 
         return;
       default:
-        if (rand() < 0.4) {
+        if (random() < 0.4) {
           trace.push('leave');
           begin();
           waiting = null;
@@ -704,16 +704,16 @@ async function run(seed: number): Promise<void> {
 
   for (let step = 0; step < STEPS && left === 0; step += 1) {
     const at = parked.findIndex((kept) => kept.what === 'first read');
-    const underQuestion = now().leaveQuestion !== null && rand() < 0.5;
+    const underQuestion = now().leaveQuestion !== null && random() < 0.5;
 
     if (at >= 0 && (step >= xEndsAt || underQuestion)) {
-      letGo(at, rand() < 0.75);
+      letGo(at, random() < 0.75);
     }
 
     await act();
 
     // now and then nothing has a chance to run between two actions
-    if (rand() < 0.7) {
+    if (random() < 0.7) {
       await calm(1 + pick(5));
     }
 
@@ -721,8 +721,8 @@ async function run(seed: number): Promise<void> {
       .map((kept, i) => [kept.what, i] as const)
       .filter(([fourthId]) => fourthId !== 'first read');
 
-    if (others.length > 0 && rand() < 0.5) {
-      letGo(others[pick(others.length)]![1], rand() < 0.85);
+    if (others.length > 0 && random() < 0.5) {
+      letGo(others[pick(others.length)]![1], random() < 0.85);
     }
   }
 
@@ -735,7 +735,7 @@ async function run(seed: number): Promise<void> {
 
   for (let i = 0; i < 30; i += 1) {
     while (parked.length > 0) {
-      letGo(pick(parked.length), rand() < 0.85);
+      letGo(pick(parked.length), random() < 0.85);
     }
 
     if (now().leaveQuestion !== null) {

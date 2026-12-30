@@ -94,7 +94,7 @@ function settleAll() {
   return new Promise<void>((resolve) => setTimeout(resolve, 0));
 }
 
-function isC(path: string) {
+function isContractsPath(path: string) {
   return path.endsWith('.contracts.json');
 }
 
@@ -116,7 +116,10 @@ function e1Contracts(): Edges {
 }
 
 async function createWorld(
-  options: { c?: string | null | ((schemaId: string) => string | null); edges?: SchemaEdge[] } = {},
+  options: {
+    contracts?: string | null | ((schemaId: string) => string | null);
+    edges?: SchemaEdge[];
+  } = {},
 ) {
   const storage = new ScriptedStorage(new MemoryStorage());
   let project: Project = unwrap(
@@ -142,29 +145,32 @@ async function createWorld(
   });
 
   project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now }));
-  const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
-  const file = (edgesOfC: Edges): string =>
-    serializeContracts({ formatVersion: 1, schemaId, edges: edgesOfC } as ContractsFile);
+  const contractsPath = storage.join(
+    project.dir,
+    contractsFileOf(project.manifest.schemas[0]!.file),
+  );
+  const file = (contractsEdges: Edges): string =>
+    serializeContracts({ formatVersion: 1, schemaId, edges: contractsEdges } as ContractsFile);
 
   const givenText = () => {
-    if (typeof options.c === 'function') {
-      return options.c(schemaId);
+    if (typeof options.contracts === 'function') {
+      return options.contracts(schemaId);
     }
 
-    if (options.c === undefined) {
+    if (options.contracts === undefined) {
       return file(e1Contracts());
     }
 
-    return options.c;
+    return options.contracts;
   };
 
   const given = givenText();
 
   if (given !== null) {
-    await storage.writeText(cPath, given);
+    await storage.writeText(contractsPath, given);
   }
 
-  return { storage, project, schemaId, cPath, file };
+  return { storage, project, schemaId, contractsPath, file };
 }
 
 /** The real session of the project over the world: its store, its contracts part, its reads. */
@@ -184,8 +190,9 @@ async function openSession(world: Awaited<ReturnType<typeof createWorld>>) {
   return {
     open,
     reads: () =>
-      world.storage.log.slice(mark).filter((call) => call.op === 'readText' && isC(call.path))
-        .length,
+      world.storage.log
+        .slice(mark)
+        .filter((call) => call.op === 'readText' && isContractsPath(call.path)).length,
   };
 }
 
@@ -220,7 +227,7 @@ function ends(store: EditorStore, id: string) {
   return `${edgeOf(store, id).from.node}>${edgeOf(store, id).to.node}`;
 }
 
-function respOf(store: EditorStore) {
+function responseOf(store: EditorStore) {
   const phase = store.getState().contracts;
 
   if (phase.kind !== 'ready') {
@@ -243,14 +250,14 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
 
     expect(settled).toBeUndefined();
     expect(ends(store, 'e1')).toBe('b>a');
-    expect(respOf(store)).toEqual({ to: 'A' });
+    expect(responseOf(store)).toEqual({ to: 'A' });
     expect(edgeOf(store, 'e1').contractCount).toBe(1);
     expect(store.getState().selection).toEqual({ nodes: [], edges: ['e1'] });
     expect(store.getState().undoScope).toEqual({ kind: 'reversal', edges: ['e1'] });
     expect(report).not.toHaveBeenCalled();
     store.getState().undo();
     expect(ends(store, 'e1')).toBe('a>b');
-    expect(respOf(store)).toEqual({ from: 'A' });
+    expect(responseOf(store)).toEqual({ from: 'A' });
   });
 
   it('unloaded, index > 0: the file is read, then the step of both parts; the document is held', async () => {
@@ -265,7 +272,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     await act(() => pending!);
     expect(openedSession.reads()).toBe(1);
     expect(ends(store, 'e1')).toBe('b>a');
-    expect(respOf(store)).toEqual({ to: 'A' });
+    expect(responseOf(store)).toEqual({ to: 'A' });
     // a step of the contracts is in the history: the document is not released (FR-134)
     expect(store.getState().contracts.kind).toBe('ready');
     expect(report).not.toHaveBeenCalled();
@@ -289,7 +296,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     const world = await createWorld();
     const openedSession = await openSession(world);
     const { store } = openedSession.open();
-    const held = world.storage.hold('readText', isC);
+    const held = world.storage.hold('readText', isContractsPath);
     const { hook } = mountHook(openedSession.open());
     const first = hook.result.current.reverseEdge('e1');
 
@@ -312,36 +319,39 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     ['corrupt', '{ not json'],
     ['a shape the format does not know', '{"formatVersion":1,"schemaId":"x","edges":5}'],
   ])('blocked (%s), index > 0: refused with the path, nothing is touched', async (_, text) => {
-    const world = await createWorld({ c: text });
+    const world = await createWorld({ contracts: text });
     const openedSession = await openSession(world);
     const { store } = openedSession.open();
     const { report, hook } = mountHook(openedSession.open());
 
     await act(() => hook.result.current.reverseEdge('e1')!);
-    expect(report).toHaveBeenCalledExactlyOnceWith({ kind: 'reverseBlocked', path: world.cPath });
+    expect(report).toHaveBeenCalledExactlyOnceWith({
+      kind: 'reverseBlocked',
+      path: world.contractsPath,
+    });
     expect(
       noticeText(
         ((key: string, options?: { path?: string }) => `${key}|${options?.path}`) as never,
         report.mock.calls[0]![0]!,
       ),
-    ).toBe(`editor.screen.alerts.reverseBlocked|${world.cPath}`);
+    ).toBe(`editor.screen.alerts.reverseBlocked|${world.contractsPath}`);
     expect(ends(store, 'e1')).toBe('a>b');
     expect(store.getState().contracts.kind).toBe('blocked');
     expect(store.getState().canUndo).toBe(false);
   });
 
   it('blocked, index 0: refused as well (what the unreadable file holds is not known); the next click reads again and goes through once the file is mended', async () => {
-    const world = await createWorld({ c: '{ not json' });
+    const world = await createWorld({ contracts: '{ not json' });
     const openedSession = await openSession(world);
     const { store } = openedSession.open();
     const { report, hook } = mountHook(openedSession.open());
 
     await act(() => hook.result.current.reverseEdge('e2')!);
-    expect(report).toHaveBeenLastCalledWith({ kind: 'reverseBlocked', path: world.cPath });
+    expect(report).toHaveBeenLastCalledWith({ kind: 'reverseBlocked', path: world.contractsPath });
     expect(ends(store, 'e2')).toBe('a>b');
     expect(openedSession.reads()).toBe(1);
 
-    await world.storage.writeText(world.cPath, world.file(e1Contracts()));
+    await world.storage.writeText(world.contractsPath, world.file(e1Contracts()));
     report.mockClear();
     await act(() => hook.result.current.reverseEdge('e2')!);
     expect(openedSession.reads()).toBe(2);
@@ -350,7 +360,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
   });
 
   it('blocked, still blocked after the repeated read: refused again, the file is read every time', async () => {
-    const world = await createWorld({ c: '{ not json' });
+    const world = await createWorld({ contracts: '{ not json' });
     const openedSession = await openSession(world);
     const { report, hook } = mountHook(openedSession.open());
 
@@ -362,19 +372,22 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
   });
 
   it('no file while the index promises contracts: blocked "missing", refused with the path', async () => {
-    const world = await createWorld({ c: null });
+    const world = await createWorld({ contracts: null });
     const openedSession = await openSession(world);
     const { report, hook } = mountHook(openedSession.open());
 
     await act(() => hook.result.current.reverseEdge('e1')!);
-    expect(report).toHaveBeenCalledExactlyOnceWith({ kind: 'reverseBlocked', path: world.cPath });
+    expect(report).toHaveBeenCalledExactlyOnceWith({
+      kind: 'reverseBlocked',
+      path: world.contractsPath,
+    });
     expect(ends(openedSession.open().store, 'e1')).toBe('a>b');
   });
 
   it('no file, index 0: an empty document, a step of the schema alone', async () => {
     // no edge of the schema promises contracts, so the missing file is an empty document
     const world = await createWorld({
-      c: null,
+      contracts: null,
       edges: EDGES.map((edge) => ({ ...edge, contractCount: undefined })),
     });
     const openedSession = await openSession(world);
@@ -387,7 +400,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
 
   it('a file of a newer version: its own notice, no path, nothing is touched', async () => {
     const world = await createWorld({
-      c: (id) => JSON.stringify({ formatVersion: 99, schemaId: id, edges: {} }),
+      contracts: (id) => JSON.stringify({ formatVersion: 99, schemaId: id, edges: {} }),
     });
     const openedSession = await openSession(world);
     const { report, hook } = mountHook(openedSession.open());
@@ -400,7 +413,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
 
   it('a file of a newer version is known: the next click refuses at once, the loader is not called, the file is not read again', async () => {
     const world = await createWorld({
-      c: (id) => JSON.stringify({ formatVersion: 99, schemaId: id, edges: {} }),
+      contracts: (id) => JSON.stringify({ formatVersion: 99, schemaId: id, edges: {} }),
     });
     const openedSession = await openSession(world);
     const real = openedSession.open();
@@ -425,7 +438,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     const world = await createWorld();
     const openedSession = await openSession(world);
     const { store } = openedSession.open();
-    const held = world.storage.hold('readText', isC);
+    const held = world.storage.hold('readText', isContractsPath);
     const { hook } = mountHook(openedSession.open());
 
     expect(hook.result.current.isReversePending).toBe(false);
@@ -450,20 +463,23 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
 
   it('a file of another schema (foreign): refused with the path', async () => {
     const world = await createWorld({
-      c: () =>
+      contracts: () =>
         serializeContracts({ formatVersion: 1, schemaId: 'other', edges: {} } as ContractsFile),
     });
     const openedSession = await openSession(world);
     const { report, hook } = mountHook(openedSession.open());
 
     await act(() => hook.result.current.reverseEdge('e1')!);
-    expect(report).toHaveBeenCalledExactlyOnceWith({ kind: 'reverseBlocked', path: world.cPath });
+    expect(report).toHaveBeenCalledExactlyOnceWith({
+      kind: 'reverseBlocked',
+      path: world.contractsPath,
+    });
     expect(ends(openedSession.open().store, 'e1')).toBe('a>b');
   });
 
   it('a contract of an unknown form: refused whole, S and C as they were, no step in the history, the document is let go', async () => {
     const world = await createWorld({
-      c: (id) =>
+      contracts: (id) =>
         serializeContracts({
           formatVersion: 1,
           schemaId: id,
@@ -596,16 +612,16 @@ describe('SSD-751 tester: unmount while the contracts are read', () => {
 
 describe('noticeText of the refusals of the reversal', () => {
   it('names the file for a blocked read and says nothing of a path for the others', () => {
-    const t = ((key: string, options?: { path?: string }) =>
+    const translate = ((key: string, options?: { path?: string }) =>
       options?.path === undefined ? key : `${key}:${options.path}`) as never;
 
-    expect(noticeText(t, { kind: 'reverseBlocked', path: '/p/x.contracts.json' })).toBe(
+    expect(noticeText(translate, { kind: 'reverseBlocked', path: '/p/x.contracts.json' })).toBe(
       'editor.screen.alerts.reverseBlocked:/p/x.contracts.json',
     );
-    expect(noticeText(t, { kind: 'reverseNewerVersion' })).toBe(
+    expect(noticeText(translate, { kind: 'reverseNewerVersion' })).toBe(
       'editor.screen.alerts.reverseNewerVersion',
     );
-    expect(noticeText(t, { kind: 'reverseUnknownForm' })).toBe(
+    expect(noticeText(translate, { kind: 'reverseUnknownForm' })).toBe(
       'editor.screen.alerts.reverseUnknownForm',
     );
   });
@@ -633,7 +649,7 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
 
   it('unloaded, index > 0: busy while the file is read (no text, not clickable twice), then From and To are swapped, the count is the same, the selection stays', async () => {
     const world = await openScreen();
-    const held = world.storage.hold('readText', isC);
+    const held = world.storage.hold('readText', isContractsPath);
 
     pick('e1');
     expect(text('inspector-from')).toBe('A');
@@ -711,14 +727,14 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
   });
 
   it('blocked: the red bar names the file, the edge is as it was, and the button is available again', async () => {
-    const world = await openScreen({ c: '{ not json' });
+    const world = await openScreen({ contracts: '{ not json' });
 
     pick('e1');
     fireEvent.click(button());
     const bar = await screen.findByRole('alert');
 
     expect(bar.textContent).toContain(
-      `The edge was not reversed: the contracts file ${world.cPath} could not be read.`,
+      `The edge was not reversed: the contracts file ${world.contractsPath} could not be read.`,
     );
     expect(text('inspector-from')).toBe('A');
     expect(probe.store!.getState().canUndo).toBe(false);
@@ -727,7 +743,9 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
   });
 
   it('a file of a newer version: "Update the app"', async () => {
-    await openScreen({ c: (id) => JSON.stringify({ formatVersion: 99, schemaId: id, edges: {} }) });
+    await openScreen({
+      contracts: (id) => JSON.stringify({ formatVersion: 99, schemaId: id, edges: {} }),
+    });
     pick('e1');
     fireEvent.click(button());
     const bar = await screen.findByRole('alert');
@@ -738,7 +756,7 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
 
   it('a contract of an unknown form: its own bar, the edge as it was', async () => {
     await openScreen({
-      c: (id) =>
+      contracts: (id) =>
         serializeContracts({
           formatVersion: 1,
           schemaId: id,
@@ -780,7 +798,7 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
 
     it('the button of another selected edge is busy too and does nothing; free after the read, and reverses', async () => {
       const world = await openScreen();
-      const held = world.storage.hold('readText', isC);
+      const held = world.storage.hold('readText', isContractsPath);
 
       pick('e1');
       fireEvent.click(button());
@@ -813,7 +831,7 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
       await waitFor(() => expect(ends(probe.store!, 'e2')).toBe('b>a'));
       await idle();
       await waitFor(() => expect(probe.store!.getState().contracts.kind).toBe('unloaded'));
-      const held = world.storage.hold('readText', isC);
+      const held = world.storage.hold('readText', isContractsPath);
 
       pick('e1');
       fireEvent.click(button());
@@ -846,7 +864,7 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
       expect(ends(probe.store!, 'e2')).toBe('a>b');
       await waitFor(() => expect(probe.store!.getState().contracts.kind).toBe('unloaded'));
       const before = status();
-      const held = world.storage.hold('readText', isC);
+      const held = world.storage.hold('readText', isContractsPath);
 
       pick('e1');
       fireEvent.click(button());
@@ -865,7 +883,7 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
 
     it('a file of a newer version already known: refused at once, the file is not read again, S and C are as they were', async () => {
       const world = await openScreen({
-        c: (id) => JSON.stringify({ formatVersion: 99, schemaId: id, edges: {} }),
+        contracts: (id) => JSON.stringify({ formatVersion: 99, schemaId: id, edges: {} }),
       });
 
       pick('e1');
@@ -876,14 +894,15 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
       await waitFor(() => expect(probe.store!.getState().contracts.kind).toBe('blocked'));
       await idle();
       const reads = () =>
-        world.storage.log.filter((call) => call.op === 'readText' && isC(call.path)).length;
-      const text0 = await world.storage.readText(world.cPath);
+        world.storage.log.filter((call) => call.op === 'readText' && isContractsPath(call.path))
+          .length;
+      const text0 = await world.storage.readText(world.contractsPath);
       const before = reads();
 
       fireEvent.click(button());
       await screen.findByRole('alert');
       expect(reads()).toBe(before);
-      expect(await world.storage.readText(world.cPath)).toBe(text0);
+      expect(await world.storage.readText(world.contractsPath)).toBe(text0);
       expect(ends(probe.store!, 'e1')).toBe('a>b');
       expect(button().getAttribute('aria-busy')).toBeNull();
     });
@@ -924,19 +943,21 @@ describe('SSD-744 acc: the refusals of the reversal', () => {
     await setLanguage('ru');
 
     try {
-      const t = i18n.t.bind(i18n) as never;
+      const translate = i18n.t.bind(i18n) as never;
 
-      expect(noticeText(t, { kind: 'reverseBlocked', path: '/p/Альфа.contracts.json' })).toBe(
+      expect(
+        noticeText(translate, { kind: 'reverseBlocked', path: '/p/Альфа.contracts.json' }),
+      ).toBe(
         'Связь не развёрнута: файл контрактов /p/Альфа.contracts.json не прочитан. Причина и действия — в «Контракты» этой связи.',
       );
-      expect(noticeText(t, { kind: 'reverseNewerVersion' })).toBe(
+      expect(noticeText(translate, { kind: 'reverseNewerVersion' })).toBe(
         'Связь не развёрнута: контракты записаны более новой версией приложения. Обновите приложение.',
       );
-      expect(noticeText(t, { kind: 'reverseUnknownForm' })).toBe(
+      expect(noticeText(translate, { kind: 'reverseUnknownForm' })).toBe(
         'Связь не развёрнута: у неё есть контракты незнакомого вида из более новой версии приложения.',
       );
       expect(
-        noticeText(t, {
+        noticeText(translate, {
           kind: 'rejected',
           error: new ModelError('contracts_unavailable', 'x'),
         }),
@@ -950,7 +971,7 @@ describe('SSD-744 acc: the refusals of the reversal', () => {
     const world = await createWorld();
     const openedSession = await openSession(world);
     const { store } = openedSession.open();
-    const held = world.storage.hold('readText', isC);
+    const held = world.storage.hold('readText', isContractsPath);
     const { report, hook } = mountHook(openedSession.open());
     const first = hook.result.current.reverseEdge('e1')!;
 
@@ -1002,7 +1023,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
       real.contracts.withContracts = () => none;
     }
 
-    const held = world.storage.hold('readText', isC);
+    const held = world.storage.hold('readText', isContractsPath);
     const mark = world.storage.log.length;
     const hook = renderHook(
       () =>
@@ -1032,7 +1053,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
     const reads = () =>
       world.storage.log
         .slice(mark)
-        .filter((call) => call.op === 'readText' && call.path === world.cPath).length;
+        .filter((call) => call.op === 'readText' && call.path === world.contractsPath).length;
     const openId = () => session.getSnapshot().session?.schemaId;
     const notice = () => session.getSnapshot().notice;
 
@@ -1090,14 +1111,14 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
       );
 
       expect(schema.edges[0]!.from.node).toBe('b');
-      expect(await rig.storage.readText(rig.cPath)).toContain('"to": "A"');
+      expect(await rig.storage.readText(rig.contractsPath)).toContain('"to": "A"');
     },
   );
 
   it.each(Object.keys(ways) as (keyof typeof ways)[])(
     '%s: a refused reversal stops it and the reason stays; the next one goes',
     async (name) => {
-      const rig = await waiting({ c: '{' });
+      const rig = await waiting({ contracts: '{' });
 
       await rig.reverse();
       await act(async () => ways[name].go(rig));
@@ -1188,10 +1209,10 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
     'a way out postponed behind a rename: %s',
     async (order) => {
       const after = order === 'refused first, chosen after';
-      const rig = await waiting({ c: '{' });
+      const rig = await waiting({ contracts: '{' });
 
       await rig.reverse();
-      const write = rig.storage.hold('writeText', (path) => !isC(path));
+      const write = rig.storage.hold('writeText', (path) => !isContractsPath(path));
       let renamed: Promise<unknown> = Promise.resolve();
 
       await act(async () => {
@@ -1224,7 +1245,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
 
     await rig.reverse();
     await rig.release();
-    rig.storage.failOn('writeText', { match: (path) => !isC(path) });
+    rig.storage.failOn('writeText', { match: (path) => !isContractsPath(path) });
     await act(async () => {
       document.dispatchEvent(new Event('pointerdown'));
       const renamed = rig.session.rename(rig.schemaId, 'Renamed');
@@ -1269,7 +1290,10 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
       await rig.reverse();
       const alpha = rig.project.manifest.schemas.find((entry) => entry.id === rig.schemaId)!.file;
       const record = rig.storage.hold('writeText', (path) => path.endsWith('project.json'));
-      const next = rig.storage.hold('readText', (path) => !isC(path) && /beta/i.test(path));
+      const next = rig.storage.hold(
+        'readText',
+        (path) => !isContractsPath(path) && /beta/i.test(path),
+      );
       let removed: Promise<unknown> = Promise.resolve();
 
       await act(async () => {
@@ -1302,7 +1326,9 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
         .filter((call) => call.op === 'writeText')
         .map((call) => call.path);
 
-      expect(written.filter((path) => path === rig.cPath || path.endsWith(alpha))).toEqual([]);
+      expect(written.filter((path) => path === rig.contractsPath || path.endsWith(alpha))).toEqual(
+        [],
+      );
       expect(rig.openId()).toBe(rig.beta);
       expect(rig.notice()).toBeNull();
     },

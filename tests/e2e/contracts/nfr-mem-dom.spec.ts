@@ -7,7 +7,7 @@
 // 20 ответам, лента SSD-610 2026-12-19; EDGE200 под объём NFR-10 доводит SSD-613). Счёт элементов — весь документ
 // (`document.querySelectorAll('*')`), то есть экран целиком, а не только корень вида.
 import { expect, test, type Page } from '@playwright/test';
-import { nodes, tid } from '@tests/e2e/editor/support';
+import { nodes, byTestId } from '@tests/e2e/editor/support';
 import { buildFixture, HOT_EDGE, putPair, takeLog, type Placed } from './support/nfr';
 
 test.use({ locale: 'en-US' });
@@ -23,27 +23,27 @@ function widen(text: string) {
 }
 
 /** Заменяет пример `from` везде в контракте (тело, запрос, сообщение — где форма его держит). */
-function swapExample(x: unknown, from: string, to: string): unknown {
-  if (x === from) {
+function swapExample(input: unknown, from: string, to: string): unknown {
+  if (input === from) {
     return to;
   }
 
-  if (Array.isArray(x)) {
-    return x.map((value) => swapExample(value, from, to));
+  if (Array.isArray(input)) {
+    return input.map((value) => swapExample(value, from, to));
   }
 
-  if (x && typeof x === 'object') {
+  if (input && typeof input === 'object') {
     return Object.fromEntries(
-      Object.entries(x).map(([key, value]) => [key, swapExample(value, from, to)]),
+      Object.entries(input).map(([key, value]) => [key, swapExample(value, from, to)]),
     );
   }
 
-  return x;
+  return input;
 }
 
-function exampleOf(x: unknown): string | undefined {
-  if (x && typeof x === 'object') {
-    for (const [key, value] of Object.entries(x)) {
+function exampleOf(input: unknown): string | undefined {
+  if (input && typeof input === 'object') {
+    for (const [key, value] of Object.entries(input)) {
       if (key === 'example' && typeof value === 'string' && value.split('\n').length >= 1000) {
         return value;
       }
@@ -80,14 +80,14 @@ async function hot(page: Page, placed: Placed): Promise<void> {
   await page
     .locator(`[data-testid=inspector-edge-row][data-edge-id="${placed.pair.hot.edgeId}"]`)
     .click();
-  await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
+  await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
 }
 
 type Doc = { edges: Record<string, Record<string, unknown>[]> };
 type Sheet = { edges: { id: string; contractCount?: number }[] };
 
 /** S и C EDGE200, у которой HOT_EDGE — 50 контрактов (индекс тоже 50), а у большого контракта 20 ответов. */
-function list50(schema: string, contracts: string): { s: Sheet; c: Doc } {
+function list50(schema: string, contracts: string): { schema: Sheet; contracts: Doc } {
   const sheet = JSON.parse(schema) as Sheet;
 
   sheet.edges.find((edge) => edge.id === HOT_EDGE)!.contractCount = LIST;
@@ -106,23 +106,28 @@ function list50(schema: string, contracts: string): { s: Sheet; c: Doc } {
     description: `Outcome ${i} of the big contract`,
   }));
 
-  return { s: sheet, c: doc };
+  return { schema: sheet, contracts: doc };
 }
 
 /** Подкладывает `list50` поверх EDGE200 и открывает проект заново. */
 async function placeList50(page: Page): Promise<Placed> {
   const placed = await putPair(page, 'EDGE200');
-  const { s, c } = list50(placed.pair.schema, placed.pair.contracts!);
+  const { schema, contracts } = list50(placed.pair.schema, placed.pair.contracts!);
 
   await page.evaluate(
-    async ([sp, st, cp, ct]) => {
-      await window.__SSD_TEST__!.putFile(sp!, st!);
-      await window.__SSD_TEST__!.putFile(cp!, ct!);
+    async ([schemaPath, schemaText, contractsPath, contractsText]) => {
+      await window.__SSD_TEST__!.putFile(schemaPath!, schemaText!);
+      await window.__SSD_TEST__!.putFile(contractsPath!, contractsText!);
     },
-    [placed.schemaPath, JSON.stringify(s), placed.contractsPath, JSON.stringify(c)] as const,
+    [
+      placed.schemaPath,
+      JSON.stringify(schema),
+      placed.contractsPath,
+      JSON.stringify(contracts),
+    ] as const,
   );
-  await tid(page, 'btn-back').click();
-  await tid(page, 'project-row').filter({ hasText: 'Big' }).click();
+  await byTestId(page, 'btn-back').click();
+  await byTestId(page, 'project-row').filter({ hasText: 'Big' }).click();
   await expect(nodes(page)).toHaveCount(500, { timeout: 30_000 });
   await takeLog(page);
 
@@ -139,8 +144,8 @@ test('NFR-02 0 элементов листа в виде контрактов (P
 
   expect(before).toBeGreaterThan(1000);
   await hot(page, placed);
-  await tid(page, 'contracts-entry').click();
-  await expect(tid(page, 'contract-row')).toHaveCount(5, { timeout: 30_000 });
+  await byTestId(page, 'contracts-entry').click();
+  await expect(byTestId(page, 'contract-row')).toHaveCount(5, { timeout: 30_000 });
   const inView = await sheetCount(page);
 
   console.log(`NFR-02 sheet elements: schema=${before} contracts=${inView}`);
@@ -155,9 +160,9 @@ test('NFR-02 ≤ 2500 элементов DOM на списке из 50 конт�
   const placed = await placeList50(page);
 
   await hot(page, placed);
-  await expect(tid(page, 'contracts-entry')).toHaveAccessibleName(`Contracts (${LIST})`);
-  await tid(page, 'contracts-entry').click();
-  await expect(tid(page, 'contract-row')).toHaveCount(LIST, { timeout: 30_000 });
+  await expect(byTestId(page, 'contracts-entry')).toHaveAccessibleName(`Contracts (${LIST})`);
+  await byTestId(page, 'contracts-entry').click();
+  await expect(byTestId(page, 'contract-row')).toHaveCount(LIST, { timeout: 30_000 });
   const all = await domCount(page);
   const view = await page.evaluate(
     () => document.querySelectorAll('[data-testid=contracts-view] *').length,
@@ -178,10 +183,10 @@ test('NFR-02 ≤ 2500 элементов DOM на детали контракт�
   const placed = await placeList50(page);
 
   await hot(page, placed);
-  await tid(page, 'contracts-entry').click();
-  await expect(tid(page, 'contract-row')).toHaveCount(LIST, { timeout: 30_000 });
-  await tid(page, 'contract-row').first().locator('[data-row-key]').click();
-  const detail = tid(page, 'contract-detail');
+  await byTestId(page, 'contracts-entry').click();
+  await expect(byTestId(page, 'contract-row')).toHaveCount(LIST, { timeout: 30_000 });
+  await byTestId(page, 'contract-row').first().locator('[data-row-key]').click();
+  const detail = byTestId(page, 'contract-detail');
 
   await expect(detail).toBeVisible();
   // оракул объёма: деталь показывает 50 полей тела и 20 ответов большого контракта
@@ -202,14 +207,17 @@ test('NFR-02 ≤ 2500 элементов DOM на детали контракт�
 test('NFR-10 объёмы раздела 6 требований держат фикстуры замеров', () => {
   // requirements.md §6 NFR-10: 200 контрактов на связь, 3500 на схему, 50 полей в блоке, 20 ответов в контракте,
   // пример 1000 строк / 100 КБ
-  const perC = JSON.parse(buildFixture('PERF500-C').contracts!) as Doc;
-  const perSchema = Object.values(perC.edges).reduce((count, xs) => count + xs.length, 0);
+  const performanceContracts = JSON.parse(buildFixture('PERF500-C').contracts!) as Doc;
+  const perSchema = Object.values(performanceContracts.edges).reduce(
+    (count, xs) => count + xs.length,
+    0,
+  );
   const edge = buildFixture('EDGE200');
   const e200 = JSON.parse(edge.contracts!) as Doc;
   const big = e200.edges[HOT_EDGE]![0]! as { body: unknown[] };
-  const { c } = list50(edge.schema, edge.contracts!);
-  const responses = (c.edges[HOT_EDGE]![0]! as { responses: unknown[] }).responses.length;
-  const example = exampleOf(c.edges[HOT_EDGE]![0])!;
+  const { contracts } = list50(edge.schema, edge.contracts!);
+  const responses = (contracts.edges[HOT_EDGE]![0]! as { responses: unknown[] }).responses.length;
+  const example = exampleOf(contracts.edges[HOT_EDGE]![0])!;
 
   JSON.parse(example); // расширенный пример — по-прежнему JSON
   const lines = example.split('\n').length;

@@ -195,11 +195,11 @@ export async function readingX({
   });
 
   disk.log.length = 0;
-  const x = disk.late('/x.json');
+  const heldX = disk.late('/x.json');
 
   if (start && initial.manifest.schemas.length > 0) {
     session.start();
-    await arrive(x, 'the first read of X');
+    await arrive(heldX, 'the first read of X');
     expect(now()).toEqual({ open: null, loading: true, notice: null });
   }
 
@@ -213,8 +213,8 @@ export async function readingX({
     settings,
     onLeave,
     files,
-    x,
-    w: world,
+    heldX,
+    world,
     now,
     states,
     openings,
@@ -225,11 +225,11 @@ export async function readingX({
       session.getSnapshot().project.manifest.schemas.find((entry) => entry.id === id)!.file,
     /** The read of X ends well and everything that was free to run has run. */
     xEnds: async () => {
-      x.release();
+      heldX.release();
       await calm();
     },
     xFails: async () => {
-      x.fail();
+      heldX.fail();
       await calm();
     },
     choose: async (id: string) => {
@@ -237,7 +237,7 @@ export async function readingX({
       await calm();
     },
     /** The node N on the open sheet. */
-    addN: (name = 'N') =>
+    addServiceNode: (name = 'N') =>
       expect(
         store().dispatch({
           type: 'addNode',

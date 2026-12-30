@@ -417,12 +417,12 @@ describe('S-6: the disk is asked for the same, in the same order', () => {
     name.release();
     await calm();
 
-    return { w: world, calls: world.disk.log.map((call) => `${call.op} ${call.path}`) };
+    return { world, calls: world.disk.log.map((call) => `${call.op} ${call.path}`) };
   };
 
   it.each(['export', 'leave'] as const)('%s', async (press) => {
     const { calls } = await run('nothing');
-    const { w, calls: now } = await run(press);
+    const { world, calls: now } = await run(press);
     const plain = (all: string[], of: Four) =>
       all.map((entry) =>
         Object.entries(of.fileOf).reduce(
@@ -431,11 +431,11 @@ describe('S-6: the disk is asked for the same, in the same order', () => {
         ),
       );
 
-    expect(plain(now, w)).toEqual(plain(calls, w));
-    expect(w.disk.writesOf(w.fileOf[w.w]!)).toBe(1);
-    expect(w.onLeave).toHaveBeenCalledTimes(press === 'leave' ? 1 : 0);
-    expect(w.open()).toBe(w.x);
-    expect(w.now().isBusy).toBe(false);
+    expect(plain(now, world)).toEqual(plain(calls, world));
+    expect(world.disk.writesOf(world.fileOf[world.w]!)).toBe(1);
+    expect(world.onLeave).toHaveBeenCalledTimes(press === 'leave' ? 1 : 0);
+    expect(world.open()).toBe(world.x);
+    expect(world.now().isBusy).toBe(false);
   });
 });
 
@@ -609,7 +609,7 @@ async function readingY() {
   world.session.select(world.y);
   await arrive(read, 'the read of Y');
 
-  return { w: world, read };
+  return { world, read };
 }
 
 function readsOfY(world: Four) {
@@ -620,87 +620,87 @@ function readsOfY(world: Four) {
 
 describe('F-3: "To the projects" while the chosen schema is already being read', () => {
   it('then "Export": the sign stands until Y opens', async () => {
-    const { w, read } = await readingY();
+    const { world, read } = await readingY();
 
-    w.session.leave();
+    world.session.leave();
     somethingBegun();
-    expect(sign(w)).toBe(true);
+    expect(sign(world)).toBe(true);
     read.release();
     await calm();
-    expect(w.open(), 'Y is opened all the same').toBe(w.y);
-    expect(w.onLeave).not.toHaveBeenCalled();
-    expect(signs(w)).toEqual([true, false]);
+    expect(world.open(), 'Y is opened all the same').toBe(world.y);
+    expect(world.onLeave).not.toHaveBeenCalled();
+    expect(signs(world)).toEqual([true, false]);
   });
 
   it('the deletion of Y waits behind a name: the sign stands over Y', async () => {
-    const { w, read } = await readingY();
-    const name = naming(w, w.w);
+    const { world, read } = await readingY();
+    const name = naming(world, world.w);
 
-    void w.session.rename(w.w, 'W2');
-    void w.session.remove(w.y);
-    w.session.leave();
+    void world.session.rename(world.w, 'W2');
+    void world.session.remove(world.y);
+    world.session.leave();
     somethingBegun();
     read.release();
     await arrive(name, 'the name of W');
-    expect(w.open()).toBe(w.y);
-    expect(w.now()).toMatchObject({ isBusy: true, isSwitching: true });
+    expect(world.open()).toBe(world.y);
+    expect(world.now()).toMatchObject({ isBusy: true, isSwitching: true });
     name.release();
     await calm();
-    expect(w.open(), 'the neighbour').not.toBe(w.y);
-    expect(sign(w)).toBe(false);
+    expect(world.open(), 'the neighbour').not.toBe(world.y);
+    expect(sign(world)).toBe(false);
   });
 
   it('nothing else: Y opens, then the projects, once', async () => {
-    const { w, read } = await readingY();
+    const { world, read } = await readingY();
 
-    w.session.leave();
-    expect(sign(w), 'Y is still on its way').toBe(true);
-    expect(w.onLeave).not.toHaveBeenCalled();
+    world.session.leave();
+    expect(sign(world), 'Y is still on its way').toBe(true);
+    expect(world.onLeave).not.toHaveBeenCalled();
     read.release();
     await calm();
-    expect(w.seen.some((state) => state.session?.schemaId === w.y)).toBe(true);
-    expect(w.onLeave).toHaveBeenCalledTimes(1);
-    expect(sign(w)).toBe(false);
+    expect(world.seen.some((state) => state.session?.schemaId === world.y)).toBe(true);
+    expect(world.onLeave).toHaveBeenCalledTimes(1);
+    expect(sign(world)).toBe(false);
   });
 
   it('Y clicked again: the way to the projects is off, Y is read once', async () => {
-    const { w, read } = await readingY();
+    const { world, read } = await readingY();
 
-    w.session.leave();
-    w.session.select(w.y);
-    expect(sign(w)).toBe(true);
+    world.session.leave();
+    world.session.select(world.y);
+    expect(sign(world)).toBe(true);
     read.release();
     await calm();
-    expect(w.open()).toBe(w.y);
-    expect(w.onLeave).not.toHaveBeenCalled();
-    expect(readsOfY(w)).toBe(1);
-    expect(signs(w)).toEqual([true, false]);
+    expect(world.open()).toBe(world.y);
+    expect(world.onLeave).not.toHaveBeenCalled();
+    expect(readsOfY(world)).toBe(1);
+    expect(signs(world)).toEqual([true, false]);
   });
 });
 
 describe('the chosen schema is deleted before its turn (SSD-959)', () => {
   it('V chosen while Y is read, V deleted: passed over, the sign stands until Y, then off', async () => {
-    const { w, read } = await readingY();
+    const { world, read } = await readingY();
 
-    w.session.select(w.v);
-    const from = w.seen.length - 1;
-    const gate = list(w);
+    world.session.select(world.v);
+    const from = world.seen.length - 1;
+    const gate = list(world);
 
-    void w.session.remove(w.v);
+    void world.session.remove(world.v);
     somethingBegun();
     read.release();
     await arrive(gate, 'the deletion of V');
-    expect(w.open()).toBe(w.y);
+    expect(world.open()).toBe(world.y);
     gate.release();
     await calm();
-    expect(w.open()).toBe(w.y);
-    expect(w.now()).toMatchObject({
+    expect(world.open()).toBe(world.y);
+    expect(world.now()).toMatchObject({
       isBusy: false,
       isSwitching: false,
       isMissed: false,
       notice: null,
     });
-    const overX = w.seen.slice(from).filter((state) => state.session?.schemaId === w.x);
+    const overX = world.seen.slice(from).filter((state) => state.session?.schemaId === world.x);
 
     expect(new Set(overX.map((state) => state.isSwitching)), 'never off over X').toEqual(
       new Set([true]),
@@ -784,45 +784,45 @@ describe('"To the projects" while X is written by the answer "Save" (SSD-959)', 
     await arrive(gate, 'the write of X');
     world.session.leave();
 
-    return { w: world, gate };
+    return { world, gate };
   };
 
   it('saved: Y opens, then the projects, once', async () => {
-    const { w, gate } = await saving();
+    const { world, gate } = await saving();
 
-    expect(sign(w)).toBe(true);
+    expect(sign(world)).toBe(true);
     gate.release();
     await calm();
-    expect(w.seen.some((state) => state.session?.schemaId === w.y)).toBe(true);
-    expect(w.onLeave).toHaveBeenCalledTimes(1);
-    expect(sign(w)).toBe(false);
+    expect(world.seen.some((state) => state.session?.schemaId === world.y)).toBe(true);
+    expect(world.onLeave).toHaveBeenCalledTimes(1);
+    expect(sign(world)).toBe(false);
   });
   it('saved, "Export": the sign stands until Y opens', async () => {
-    const { w, gate } = await saving();
+    const { world, gate } = await saving();
 
     somethingBegun();
-    expect(sign(w)).toBe(true);
+    expect(sign(world)).toBe(true);
     gate.release();
     await calm();
-    expect(w.open()).toBe(w.y);
-    expect(w.onLeave).not.toHaveBeenCalled();
-    expect(signs(w)).toEqual([true, false]);
+    expect(world.open()).toBe(world.y);
+    expect(world.onLeave).not.toHaveBeenCalled();
+    expect(signs(world)).toEqual([true, false]);
   });
   it('the write fails: Y is off, the sign goes, the projects are not gone to', async () => {
-    const { w, gate } = await saving();
+    const { world, gate } = await saving();
 
-    w.disk.failOn('writeText', w.fileOf[w.x]!);
+    world.disk.failOn('writeText', world.fileOf[world.x]!);
     gate.fail();
     await calm();
 
-    if (w.now().leaveQuestion !== null) {
-      w.session.answerLeave('cancel');
+    if (world.now().leaveQuestion !== null) {
+      world.session.answerLeave('cancel');
     }
 
     await calm();
-    expect(w.open()).toBe(w.x);
-    expect(w.onLeave).not.toHaveBeenCalled();
-    expect(w.now()).toMatchObject({ isBusy: false, isSwitching: false, isMissed: true });
+    expect(world.open()).toBe(world.x);
+    expect(world.onLeave).not.toHaveBeenCalled();
+    expect(world.now()).toMatchObject({ isBusy: false, isSwitching: false, isMissed: true });
   });
   it('X written by itself fails, "Cancel": the sign goes', async () => {
     const world = await four();
@@ -839,32 +839,32 @@ describe('"To the projects" while X is written by the answer "Save" (SSD-959)', 
 
 describe('the window of the app is closed while Y is read (SSD-959)', () => {
   it('Y opens, nothing hangs', async () => {
-    const { w, read } = await readingY();
+    const { world, read } = await readingY();
     let flushed = false;
 
-    void w.session.unsavedWork.flush().then(() => {
+    void world.session.unsavedWork.flush().then(() => {
       flushed = true;
     });
     read.release();
     await calm();
     expect(flushed).toBe(true);
-    expect(w.open()).toBe(w.y);
-    expect(w.now()).toMatchObject({ isBusy: false, isSwitching: false, leaveQuestion: null });
+    expect(world.open()).toBe(world.y);
+    expect(world.now()).toMatchObject({ isBusy: false, isSwitching: false, leaveQuestion: null });
   });
 });
 
 describe('a third one chosen while Y is read, then "To the projects" (SSD-959)', () => {
   it('V is off, Y is still on its way, nothing is missed when it opens', async () => {
-    const { w, read } = await readingY();
+    const { world, read } = await readingY();
 
-    w.session.select(w.v);
-    w.session.leave();
+    world.session.select(world.v);
+    world.session.leave();
     somethingBegun();
-    expect(sign(w)).toBe(true);
+    expect(sign(world)).toBe(true);
     read.release();
     await calm();
-    expect(w.open()).toBe(w.y);
-    expect(w.now()).toMatchObject({ isBusy: false, isSwitching: false, isMissed: false });
-    expect(w.onLeave).not.toHaveBeenCalled();
+    expect(world.open()).toBe(world.y);
+    expect(world.now()).toMatchObject({ isBusy: false, isSwitching: false, isMissed: false });
+    expect(world.onLeave).not.toHaveBeenCalled();
   });
 });

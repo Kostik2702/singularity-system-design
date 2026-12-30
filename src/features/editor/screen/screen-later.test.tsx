@@ -75,7 +75,7 @@ async function open(onRender: () => void = () => {}) {
 function paletteItem(type: string) {
   return screen
     .getAllByTestId('palette-item')
-    .find((el) => el.getAttribute('data-node-type') === type) as HTMLElement;
+    .find((element) => element.getAttribute('data-node-type') === type) as HTMLElement;
 }
 
 function nodes() {
@@ -83,7 +83,7 @@ function nodes() {
 }
 
 function activeRow() {
-  return screen.getAllByTestId('schema-item').find((el) => el.dataset.active === 'true')
+  return screen.getAllByTestId('schema-item').find((element) => element.dataset.active === 'true')
     ?.textContent;
 }
 
@@ -98,7 +98,9 @@ function scrollTo(element: HTMLElement, top: number) {
 }
 
 async function renameActive({ user }: Awaited<ReturnType<typeof open>>, name: string) {
-  const row = screen.getAllByTestId('schema-item').find((el) => el.dataset.active === 'true')!;
+  const row = screen
+    .getAllByTestId('schema-item')
+    .find((element) => element.dataset.active === 'true')!;
 
   await user.click(within(row).getByRole('button', { name: 'Rename' }));
   await user.clear(screen.getByRole('textbox'));
@@ -441,7 +443,7 @@ describe('what the sheet promises to a type of the palette (SSD-947)', () => {
       drag('drop', screen.getByTestId('canvas'));
       await act(async () => write?.release());
       // the operation has done its work
-      const rows = () => screen.getAllByTestId('schema-item').map((el) => el.textContent);
+      const rows = () => screen.getAllByTestId('schema-item').map((element) => element.textContent);
 
       if (what === 'creates a schema') {
         await waitFor(() => expect(activeRow()).toContain('Diagram 2'));

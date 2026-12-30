@@ -32,16 +32,16 @@ function setup(
     onRename: () => Promise<boolean> | boolean;
   }> = {},
 ) {
-  const fns = {
+  const handlers = {
     onSelect: vi.fn(),
     onCreate: vi.fn(overrides.onCreate ?? (() => true)),
     onRename: vi.fn(overrides.onRename ?? (() => true)),
     onDelete: vi.fn(),
   };
 
-  render(<SchemaList schemas={overrides.schemas ?? SCHEMAS} activeId={activeId} {...fns} />);
+  render(<SchemaList schemas={overrides.schemas ?? SCHEMAS} activeId={activeId} {...handlers} />);
 
-  return fns;
+  return handlers;
 }
 
 /** A write the test finishes by hand. */
@@ -763,24 +763,24 @@ describe.each(composing)('SchemaList: составной ввод (IME), при�
 
   /** Opens the editor of the first row or of a new schema and types into it. */
   async function open(button: string, value: string) {
-    const fns = setup();
+    const handlers = setup();
 
     await userEvent.click(screen.getAllByRole('button', { name: button })[0]!);
     const input = screen.getByRole<HTMLInputElement>('textbox');
 
     fireEvent.change(input, { target: { value } });
 
-    return { fns, input };
+    return { handlers, input };
   }
 
   it.each(editors)(
     '%s: Enter ввода и его автоповтор не сохраняют, новое нажатие сохраняет один раз',
     async (_name, button, command, args) => {
-      const { fns, input } = await open(button, '日本');
+      const { handlers, input } = await open(button, '日本');
 
       // not prevented: the key belongs to the input method
       expect(fireEvent.keyDown(input, { key: 'Enter', ...ime })).toBe(true);
-      expect(fns[command]).not.toHaveBeenCalled();
+      expect(handlers[command]).not.toHaveBeenCalled();
       expect(input.value).toBe('日本');
       expect(document.activeElement).toBe(input);
 
@@ -788,12 +788,12 @@ describe.each(composing)('SchemaList: составной ввод (IME), при�
         expect(fireEvent.keyDown(input, { key: 'Enter', keyCode: 13, repeat: true })).toBe(false);
       }
 
-      expect(fns[command]).not.toHaveBeenCalled();
+      expect(handlers[command]).not.toHaveBeenCalled();
       expect(document.activeElement).toBe(input);
 
       fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
       await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
-      expect(fns[command].mock.calls).toEqual([args]);
+      expect(handlers[command].mock.calls).toEqual([args]);
     },
   );
 
@@ -809,7 +809,7 @@ describe.each(composing)('SchemaList: составной ввод (IME), при�
   it.each(editors)(
     '%s: Esc ввода и его автоповтор не закрывают поле, новое нажатие закрывает',
     async (_name, button, command) => {
-      const { fns, input } = await open(button, '日本');
+      const { handlers, input } = await open(button, '日本');
 
       expect(fireEvent.keyDown(input, { key: 'Escape', ...ime })).toBe(true);
       expect(screen.queryByRole('textbox')).toBe(input);
@@ -821,7 +821,7 @@ describe.each(composing)('SchemaList: составной ввод (IME), при�
 
       fireEvent.keyDown(input, { key: 'Escape', keyCode: 27 });
       expect(screen.queryByRole('textbox')).toBeNull();
-      expect(fns[command]).not.toHaveBeenCalled();
+      expect(handlers[command]).not.toHaveBeenCalled();
     },
   );
 });
@@ -947,7 +947,7 @@ describe('SchemaList: a schema that left the project (SSD-835, FR-10)', () => {
     ProjectSchemaEntry,
     ProjectSchemaEntry,
   ];
-  const names = () => screen.getAllByTestId('schema-item').map((el) => el.textContent);
+  const names = () => screen.getAllByTestId('schema-item').map((element) => element.textContent);
   const focusedRow = () => document.activeElement?.closest('[data-schema-id]')?.textContent;
 
   it.each([
@@ -1037,8 +1037,8 @@ describe('SchemaList: экран снят (SSD-835)', () => {
 });
 
 describe('SchemaList: высокая контрастность', () => {
-  const forced = (el: Element) =>
-    [...el.classList].filter((className) => className.startsWith('forced-colors:'));
+  const forced = (element: Element) =>
+    [...element.classList].filter((className) => className.startsWith('forced-colors:'));
 
   it('значок и кнопки открытой строки - HighlightText, у остальных строк правил режима нет', () => {
     setup('sch_a');
@@ -1060,8 +1060,8 @@ describe('SchemaList: высокая контрастность', () => {
       );
     }
 
-    for (const el of other.querySelectorAll('button, svg')) {
-      expect(forced(el)).toEqual([]);
+    for (const element of other.querySelectorAll('button, svg')) {
+      expect(forced(element)).toEqual([]);
     }
   });
 });

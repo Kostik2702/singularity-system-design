@@ -102,8 +102,8 @@ describe('exportSchemaMarkdown', () => {
   });
 
   it('gives the hand-written text on every call and for another key order, and leaves the input untouched', () => {
-    const reversedKeys = <Value extends object>(obj: Value): Value =>
-      Object.fromEntries(Object.entries(obj).reverse()) as Value;
+    const reversedKeys = <Value extends object>(value: Value): Value =>
+      Object.fromEntries(Object.entries(value).reverse()) as Value;
     const shuffled: SchemaFile = {
       ...reversedKeys(CHAT),
       nodes: CHAT.nodes.map((node) =>

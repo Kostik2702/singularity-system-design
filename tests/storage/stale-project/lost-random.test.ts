@@ -78,14 +78,14 @@ interface Step {
   /** Between two operations. */
   between?: Outside;
   /** Inside the operation: before which call, what. */
-  mid: { n: number; act: Outside }[];
+  mid: { callNumber: number; act: Outside }[];
   failures: number[];
 }
 
-function draw(rand: () => number): Step {
-  const pick = <Item>(all: readonly Item[]): Item => all[Math.floor(rand() * all.length)]!;
+function draw(random: () => number): Step {
+  const pick = <Item>(all: readonly Item[]): Item => all[Math.floor(random() * all.length)]!;
   const mid: Step['mid'] = [];
-  const many = rand();
+  const many = random();
 
   const countOf = () => {
     if (many < 0.35) {
@@ -102,14 +102,14 @@ function draw(rand: () => number): Step {
   const count = countOf();
 
   for (let i = 0; i < count; i += 1) {
-    mid.push({ n: 1 + Math.floor(rand() * 11), act: pick(OUTSIDE) });
+    mid.push({ callNumber: 1 + Math.floor(random() * 11), act: pick(OUTSIDE) });
   }
 
   return {
     kind: pick(KINDS),
-    between: rand() < 0.3 ? pick(OUTSIDE) : undefined,
+    between: random() < 0.3 ? pick(OUTSIDE) : undefined,
     mid,
-    failures: rand() < 0.2 ? [1 + Math.floor(rand() * 11)] : [],
+    failures: random() < 0.2 ? [1 + Math.floor(random() * 11)] : [],
   };
 }
 
@@ -211,11 +211,11 @@ interface Said {
 }
 type Counts = Record<string, number>;
 
-function isC(path: string) {
+function isContractsPath(path: string) {
   return path.endsWith('.contracts.json');
 }
 
-function isBak(path: string) {
+function isBackup(path: string) {
   return path.endsWith('.bak.json');
 }
 
@@ -252,8 +252,8 @@ function judge(
   const wrote = mine.filter((event) => event.op.startsWith('write') && !event.failed);
   const start = events[0]?.at ?? 0;
   const ofContracts = kind === 'contracts' || kind === 'start over';
-  const contracts = wrote.filter((event) => isC(event.path) && !isBak(event.path));
-  const tries = mine.filter((event) => event.op === 'writeText' && isC(event.path));
+  const contracts = wrote.filter((event) => isContractsPath(event.path) && !isBackup(event.path));
+  const tries = mine.filter((event) => event.op === 'writeText' && isContractsPath(event.path));
   const stamps = wrote.filter((event) => event.path === manifest);
   const touchedAfter = (path: string, at: number) =>
     theirs.some((event) => event.path === path && event.at > at);
@@ -282,22 +282,23 @@ function judge(
       continue;
     }
 
-    if (isBak(event.path)) {
+    if (isBackup(event.path)) {
       return `the copy ${event.path} was changed`;
     }
 
     const { id, schemaId } = keysIn(event.before);
-    const owner = isC(event.path) ? schemaId : id;
-    const seen = last(reads(event.path, start - 1, event.at).filter((x) => !x.failed));
-    const changed = last(theirs.filter((x) => x.path === event.path && x.at < event.at))?.at ?? 0;
+    const owner = isContractsPath(event.path) ? schemaId : id;
+    const seen = last(reads(event.path, start - 1, event.at).filter((read) => !read.failed));
+    const changed =
+      last(theirs.filter((read) => read.path === event.path && read.at < event.at))?.at ?? 0;
     // it was put there after the last look: Р-23, nothing sees it
     const raced = seen !== undefined && changed > seen.at;
 
-    if (isC(event.path) && event.op === 'writeText') {
+    if (isContractsPath(event.path) && event.op === 'writeText') {
       const nth = tries.findIndex((attempt) => attempt.at === event.at);
       const from = nth === 0 ? start - 1 : tries[nth - 1]!.at;
       const must = nth > 0 || doubted;
-      const looked = reads(event.path, from, event.at).some((x) => !x.failed);
+      const looked = reads(event.path, from, event.at).some((read) => !read.failed);
 
       if (must && !looked) {
         return `write ${nth + 1} of ${event.path} without a look at it`;
@@ -337,11 +338,11 @@ function judge(
     }
 
     // the schema file that does not say whose it is is written over under its entry (FR-11 of SSD-789)
-    if (!isC(event.path) && owner === undefined) {
+    if (!isContractsPath(event.path) && owner === undefined) {
       continue;
     }
 
-    const copied = [...files].some(([file, text]) => isBak(file) && text === event.before);
+    const copied = [...files].some(([file, text]) => isBackup(file) && text === event.before);
 
     if (!copied) {
       return `${event.path} of ${owner} is lost`;
@@ -359,7 +360,7 @@ function judge(
 
     const from = nth === 0 ? start - 1 : tries[nth - 1]!.at;
 
-    if (!reads(event.path, from, event.at).some((x) => !x.failed)) {
+    if (!reads(event.path, from, event.at).some((read) => !read.failed)) {
       return `write ${nth + 1} of ${event.path} without a look at it`;
     }
   }
@@ -380,7 +381,7 @@ function judge(
   );
   const filled =
     sheet !== undefined && (last(reads(sheet.path, pass!.at, sheet.at))?.before ?? null) === null;
-  const copies = wrote.filter((event) => isBak(event.path)).map((event) => event.after);
+  const copies = wrote.filter((event) => isBackup(event.path)).map((event) => event.after);
 
   if (new Set(copies).size !== copies.length) {
     // K-13, G-44
@@ -571,7 +572,7 @@ function judge(
   ) {
     const first = mine.find((event) => event.path === manifest)!;
     const gone = !entriesIn(first.before).some((listedEntry) => listedEntry.id === SCHEMA_X.id);
-    const file = mine.find((event) => event.op === 'readBytes' && !isC(event.path));
+    const file = mine.find((event) => event.op === 'readBytes' && !isContractsPath(event.path));
     const owner = keysIn(file?.before ?? null).id;
     const lost =
       (gone && owner !== SCHEMA_X.id) ||
@@ -602,23 +603,25 @@ async function run(steps: readonly Step[], counts: Counts): Promise<string | nul
   await inner.mkdir('/work');
   const world = await makeWorld(inner, '/work', [SCHEMA_X, SCHEMA_Z, SCHEMA_D]);
   const { project } = await world.open();
-  const st = new Meddler(inner, world.dir);
-  const one = new Window(new Tap(st), project);
+  const meddler = new Meddler(inner, world.dir);
+  const one = new Window(new Tap(meddler), project);
   const own = new Set<string>();
   let base: ContractsBase = one.ours(SCHEMA_X.id);
   let doubted = false;
 
   for (const [i, step] of steps.entries()) {
-    st.arm([], []);
+    meddler.arm([], []);
 
     if (step.between !== undefined) {
       await outside(world, step.between, one);
     }
 
-    const from = st.events.length;
+    const from = meddler.events.length;
 
-    st.arm(
-      step.mid.map(({ n, act }) => [n, () => outside(world, act, one)] as const) as never,
+    meddler.arm(
+      step.mid.map(
+        ({ callNumber, act }) => [callNumber, () => outside(world, act, one)] as const,
+      ) as never,
       step.failures,
     );
     let otherSaid: Said;
@@ -656,7 +659,7 @@ async function run(steps: readonly Step[], counts: Counts): Promise<string | nul
         break;
     }
 
-    const events = st.events.slice(from);
+    const events = meddler.events.slice(from);
 
     for (const event of events) {
       if (event.who === 'window' && event.op === 'writeText') {
@@ -671,7 +674,7 @@ async function run(steps: readonly Step[], counts: Counts): Promise<string | nul
       otherSaid,
       events,
       own,
-      await st.files(),
+      await meddler.files(),
       step.kind === 'contracts' && doubted,
       created,
       counts,
@@ -737,11 +740,11 @@ async function shorten(steps: Step[]): Promise<{ steps: Step[]; why: string }> {
 const RUNS = Number(process.env.ACC_RUNS ?? 4000);
 
 it(`${RUNS} random runs keep every rule`, async () => {
-  const rand = mulberry32(Number(process.env.ACC_SEED ?? 20261225));
+  const random = mulberry32(Number(process.env.ACC_SEED ?? 20261225));
   const counts: Counts = {};
 
   for (let index = 0; index < RUNS; index += 1) {
-    const steps = Array.from({ length: 7 }, () => draw(rand));
+    const steps = Array.from({ length: 7 }, () => draw(random));
 
     if ((await run(steps, counts)) !== null) {
       const { steps: short, why } = await shorten(steps);

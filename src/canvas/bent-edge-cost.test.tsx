@@ -55,18 +55,18 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const COLS = 25;
+const COLUMNS = 25;
 const NODES = 500;
 const STEP_X = 216;
 const STEP_Y = 172;
-const NODE_W = 184;
-const NODE_H = 64;
+const NODE_WIDTH = 184;
+const NODE_HEIGHT = 64;
 const SWING = 24;
 
 function corner(i: number) {
   return {
-    x: 72 + (i % COLS) * STEP_X,
-    y: 96 + Math.floor(i / COLS) * STEP_Y,
+    x: 72 + (i % COLUMNS) * STEP_X,
+    y: 96 + Math.floor(i / COLUMNS) * STEP_Y,
   };
 }
 
@@ -84,13 +84,13 @@ function bigBentSchema(): SchemaFile {
   const pairs: [number, number][] = [];
 
   for (let i = 0; i < NODES; i++) {
-    if (i % COLS !== COLS - 1) {
+    if (i % COLUMNS !== COLUMNS - 1) {
       pairs.push([i, i + 1]);
     }
   }
 
-  for (let i = 0; i + COLS < NODES && pairs.length < 700; i++) {
-    pairs.push([i, i + COLS]);
+  for (let i = 0; i + COLUMNS < NODES && pairs.length < 700; i++) {
+    pairs.push([i, i + COLUMNS]);
   }
 
   for (let i = 0; i < NODES; i++) {
@@ -122,12 +122,12 @@ function bigBentSchema(): SchemaFile {
         waypoints.push(
           horizontal
             ? {
-                x: Math.round(from.x + NODE_W + (to.x - from.x - NODE_W) * ratio),
-                y: from.y + NODE_H / 2 + swing,
+                x: Math.round(from.x + NODE_WIDTH + (to.x - from.x - NODE_WIDTH) * ratio),
+                y: from.y + NODE_HEIGHT / 2 + swing,
               }
             : {
-                x: from.x + NODE_W / 2 + swing,
-                y: Math.round(from.y + NODE_H + (to.y - from.y - NODE_H) * ratio),
+                x: from.x + NODE_WIDTH / 2 + swing,
+                y: Math.round(from.y + NODE_HEIGHT + (to.y - from.y - NODE_HEIGHT) * ratio),
               },
         );
       }
@@ -221,17 +221,21 @@ function oldRoute(source: PathAnchor, target: PathAnchor, bends: readonly Point[
   );
 
   return distinct.filter((point, i) => {
-    const prev = distinct[i - 1];
+    const previous = distinct[i - 1];
     const next = distinct[i + 1];
 
-    if (prev === undefined || next === undefined) {
+    if (previous === undefined || next === undefined) {
       return true;
     }
 
     const straightX =
-      prev.x === point.x && point.x === next.x && (point.y - prev.y) * (next.y - point.y) > 0;
+      previous.x === point.x &&
+      point.x === next.x &&
+      (point.y - previous.y) * (next.y - point.y) > 0;
     const straightY =
-      prev.y === point.y && point.y === next.y && (point.x - prev.x) * (next.x - point.x) > 0;
+      previous.y === point.y &&
+      point.y === next.y &&
+      (point.x - previous.x) * (next.x - point.x) > 0;
 
     return !straightX && !straightY;
   });
@@ -301,16 +305,16 @@ describe('A bend dragged on a big sheet', () => {
     // choosing the edge does not move its line, so it is not looked for again
     expect(calls()).toBe(350);
     const routed = lineOf('e_000');
-    const el = handleAt(0);
+    const element = handleAt(0);
 
-    fireEvent.pointerDown(el, { pointerId: 1, button: 0, buttons: 1, ...client(start) });
+    fireEvent.pointerDown(element, { pointerId: 1, button: 0, buttons: 1, ...client(start) });
     // a click that does not move is not a drag: the line stays as it is
     expect(calls()).toBe(350);
     expect(lineOf('e_000')).toBe(routed);
     const before = calls();
 
     for (let step = 1; step <= 8; step++) {
-      fireEvent.pointerMove(el, {
+      fireEvent.pointerMove(element, {
         pointerId: 1,
         buttons: 1,
         ...client({ x: start.x + 12 * step, y: start.y - 12 * step }),
@@ -321,7 +325,7 @@ describe('A bend dragged on a big sheet', () => {
     expect(calls() - before).toBe(0);
     expect(store.getState().schema.layout.edges['e_000']?.waypoints[0]).not.toEqual(start);
 
-    fireEvent.pointerUp(el, { pointerId: 1 });
+    fireEvent.pointerUp(element, { pointerId: 1 });
     expect(calls() - before).toBe(1);
     expect(lineOf('e_000')).toBe(freshLines(store, ['e_000'])[0]);
   }, 60_000);
@@ -339,13 +343,13 @@ describe('A bend dragged on a big sheet', () => {
         routed: lineOf('e_000'),
         neighbour: lineOf('e_002'),
         start: { ...schema.layout.edges['e_000']!.waypoints[0]! },
-        el: handleAt(0),
+        element: handleAt(0),
       };
     }
 
-    function moveSome(el: SVGGElement, from: Point) {
+    function moveSome(element: SVGGElement, from: Point) {
       for (let step = 1; step <= 3; step++) {
-        fireEvent.pointerMove(el, {
+        fireEvent.pointerMove(element, {
           pointerId: 1,
           buttons: 1,
           ...client({ x: from.x + 12 * step, y: from.y - 12 * step }),
@@ -354,45 +358,45 @@ describe('A bend dragged on a big sheet', () => {
     }
 
     it('a click without a move leaves the line, the number of searches and `d` as they were', () => {
-      const { routed, el, start } = selected();
+      const { routed, element, start } = selected();
       const before = calls();
 
-      fireEvent.pointerDown(el, { pointerId: 1, button: 0, buttons: 1, ...client(start) });
+      fireEvent.pointerDown(element, { pointerId: 1, button: 0, buttons: 1, ...client(start) });
       expect(lineOf('e_000')).toBe(routed);
-      fireEvent.pointerUp(el, { pointerId: 1 });
+      fireEvent.pointerUp(element, { pointerId: 1 });
       expect(lineOf('e_000')).toBe(routed);
       expect(calls() - before).toBe(0);
     }, 60_000);
 
     it('the pointerup of another pointer does not end it, and a bent neighbour is not drawn plain', () => {
-      const { store, neighbour, el, start } = selected();
+      const { store, neighbour, element, start } = selected();
 
-      fireEvent.pointerDown(el, { pointerId: 1, button: 0, buttons: 1, ...client(start) });
-      moveSome(el, start);
-      fireEvent.pointerUp(el, { pointerId: 2 });
+      fireEvent.pointerDown(element, { pointerId: 1, button: 0, buttons: 1, ...client(start) });
+      moveSome(element, start);
+      fireEvent.pointerUp(element, { pointerId: 2 });
       expect(cornersOf(lineOf('e_000'))).toEqual(plainCorners(store.getState().schema, 'e_000'));
       expect(lineOf('e_002')).toBe(neighbour);
     }, 60_000);
 
     for (const end of ['pointerCancel', 'lostPointerCapture', 'buttons0', 'deselect'] as const) {
       it(`ends on ${end}: the line is looked for once and is the one a fresh sheet draws`, () => {
-        const { store, el, start } = selected();
+        const { store, element, start } = selected();
 
-        fireEvent.pointerDown(el, { pointerId: 1, button: 0, buttons: 1, ...client(start) });
-        moveSome(el, start);
+        fireEvent.pointerDown(element, { pointerId: 1, button: 0, buttons: 1, ...client(start) });
+        moveSome(element, start);
         expect(cornersOf(lineOf('e_000'))).toEqual(plainCorners(store.getState().schema, 'e_000'));
         const before = calls();
 
         if (end === 'pointerCancel') {
-          fireEvent.pointerCancel(el, { pointerId: 1 });
+          fireEvent.pointerCancel(element, { pointerId: 1 });
         }
 
         if (end === 'lostPointerCapture') {
-          fireEvent.lostPointerCapture(el, { pointerId: 1 });
+          fireEvent.lostPointerCapture(element, { pointerId: 1 });
         }
 
         if (end === 'buttons0') {
-          fireEvent.pointerMove(el, { pointerId: 1, buttons: 0, ...client(start) });
+          fireEvent.pointerMove(element, { pointerId: 1, buttons: 0, ...client(start) });
         }
 
         if (end === 'deselect') {

@@ -43,7 +43,7 @@ import {
   watch,
   writesOf,
 } from './held-support';
-import { expectState, reloadAndReopen, schemaItem, tid } from './support';
+import { expectState, reloadAndReopen, schemaItem, byTestId } from './support';
 
 test.use({ locale: 'en-US' });
 test.setTimeout(60_000);
@@ -66,15 +66,15 @@ function alert(page: Page) {
 }
 
 function projects(page: Page) {
-  return tid(page, 'project-row');
+  return byTestId(page, 'project-row');
 }
 
 function back(page: Page) {
-  return tid(page, 'btn-back').click();
+  return byTestId(page, 'btn-back').click();
 }
 
 function pressExport(page: Page) {
-  return tid(page, 'btn-export').click();
+  return byTestId(page, 'btn-export').click();
 }
 
 function opened(page: Page, name: string) {
@@ -155,11 +155,11 @@ async function moved(page: Page, whose = DIAGRAM_ONE) {
 
 /** «Экспорт» на экране: выгружает «Текущую схему» и отдаёт все записанные файлы. */
 async function exported(page: Page): Promise<string> {
-  await expect(tid(page, 'export-folder')).not.toBeEmpty();
-  await tid(page, 'export-scope').getByText('Current diagram', { exact: true }).click();
-  await tid(page, 'export-format-markdown').click();
-  await tid(page, 'export-run').click();
-  await expect(tid(page, 'export-result')).toBeVisible({ timeout: 15_000 });
+  await expect(byTestId(page, 'export-folder')).not.toBeEmpty();
+  await byTestId(page, 'export-scope').getByText('Current diagram', { exact: true }).click();
+  await byTestId(page, 'export-format-markdown').click();
+  await byTestId(page, 'export-run').click();
+  await expect(byTestId(page, 'export-result')).toBeVisible({ timeout: 15_000 });
 
   return page.evaluate(() => {
     const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
@@ -308,7 +308,7 @@ test.describe('S-8: уход идёт последним', () => {
     await hold(page);
     await choose(page, DIAGRAM_TWO);
     await waitParked(page);
-    const at = await centre(page, tid(page, 'btn-back'));
+    const at = await centre(page, byTestId(page, 'btn-back'));
 
     await page.mouse.move(at.x, at.y);
     await page.mouse.down();
@@ -352,7 +352,7 @@ test.describe('S-8: уход идёт последним', () => {
   test('«К проектам» двойным щелчком при медленной записи X', async ({ page }) => {
     await start(page, { total: 4 });
     await writingX(page);
-    await tid(page, 'btn-back').dblclick();
+    await byTestId(page, 'btn-back').dblclick();
     await waitParked(page);
     await release(page);
     await expect(projects(page)).toHaveCount(1);
@@ -402,7 +402,7 @@ test('S-9: Y, X не записалась, «Не сохранять», пока
   const mend = await refuseXAlways(page);
 
   await releaseTo(page, `write\\w+ .*/${(await fileOf(page, FLOW_THREE)).replace('.', '\\.')}`);
-  await expect(tid(page, 'leave-discard')).toBeVisible();
+  await expect(byTestId(page, 'leave-discard')).toBeVisible();
   await answer(page, 'discard');
   await expect(dialogs(page)).toHaveCount(0);
   await pause(page, 1500);
@@ -421,7 +421,7 @@ test.describe('S-10: начатое после «К проектам» отме�
     await free(page);
     await pause(page, 5000);
     await expect(projects(page)).toHaveCount(0);
-    await expect(tid(page, 'btn-back')).toHaveCount(1);
+    await expect(byTestId(page, 'btn-back')).toHaveCount(1);
   };
 
   const leaving = async (page: Page) => {
@@ -447,7 +447,7 @@ test.describe('S-10: начатое после «К проектам» отме�
       expect(await moved(page)).toBe(!refused);
 
       if (refused) {
-        await expect(tid(page, 'save-status')).toHaveAttribute('data-state', /error|dirty/);
+        await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', /error|dirty/);
       }
     });
   }
@@ -478,20 +478,20 @@ test.describe('S-10: начатое после «К проектам» отме�
   test('запись X, вид «Контракты», «Экспорт»', async ({ page }) => {
     await start(page, { total: 4, contract: true });
     await clickEdge(page, 'e_1');
-    await tid(page, 'contracts-entry').click();
-    await expect(tid(page, 'contracts-view')).toBeVisible();
+    await byTestId(page, 'contracts-entry').click();
+    await expect(byTestId(page, 'contracts-view')).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(tid(page, 'create-schema')).toHaveCount(1);
+    await expect(byTestId(page, 'create-schema')).toHaveCount(1);
     await hold(page, '^write');
     await shiftAlpha(page);
     await clickEdge(page, 'e_1');
-    await tid(page, 'contracts-entry').click();
-    await expect(tid(page, 'contracts-view')).toBeVisible();
+    await byTestId(page, 'contracts-entry').click();
+    await expect(byTestId(page, 'contracts-view')).toBeVisible();
     await back(page);
     await waitParked(page);
     await pressExport(page);
     await stay(page);
-    await expect(tid(page, 'contracts-view')).toBeVisible();
+    await expect(byTestId(page, 'contracts-view')).toBeVisible();
     await expect(exportWindow(page)).toHaveCount(1);
     await expect(dialogs(page)).toHaveCount(1);
     expect(await moved(page)).toBe(true);
@@ -693,8 +693,8 @@ test.describe('S-18: окно «Экспорт» и вход в «Контрак
     page.evaluate(() => (window as unknown as { __MOST__: number }).__MOST__);
   const noneOnTheSheet = async (page: Page) => {
     await page.keyboard.press('Escape');
-    await expect(tid(page, 'create-schema')).toHaveCount(1);
-    await expect(tid(page, 'contracts-view')).toHaveCount(0);
+    await expect(byTestId(page, 'create-schema')).toHaveCount(1);
+    await expect(byTestId(page, 'contracts-view')).toHaveCount(0);
     await pause(page, 1000);
     await expect(dialogs(page)).toHaveCount(0);
   };
@@ -705,12 +705,12 @@ test.describe('S-18: окно «Экспорт» и вход в «Контрак
       const come = await gate(page, VIEW);
 
       await clickEdge(page, 'e_1');
-      await tid(page, 'contracts-entry').click();
+      await byTestId(page, 'contracts-entry').click();
       await pressExport(page);
       await expect(exportWindow(page)).toBeVisible();
       await most(page);
       await come();
-      await expect(tid(page, 'contracts-view')).toBeVisible();
+      await expect(byTestId(page, 'contracts-view')).toBeVisible();
       await pause(page, 700);
       await expect(dialogs(page)).toHaveCount(1);
       await expect(exportWindow(page)).toBeVisible();
@@ -724,7 +724,7 @@ test.describe('S-18: окно «Экспорт» и вход в «Контрак
 
       await page.keyboard.press('Escape');
       await expect(dialogs(page)).toHaveCount(0);
-      await expect(tid(page, 'contracts-view')).toBeVisible();
+      await expect(byTestId(page, 'contracts-view')).toBeVisible();
 
       if (then.endsWith('Контрактах»')) {
         await pressExport(page);
@@ -744,21 +744,21 @@ test.describe('S-18: окно «Экспорт» и вход в «Контрак
       const code = await gate(page, WINDOW);
 
       await clickEdge(page, 'e_1');
-      await tid(page, 'contracts-entry').click();
+      await byTestId(page, 'contracts-entry').click();
       await pressExport(page);
       await pause(page, 300);
       await most(page);
 
       if (first === 'вид') {
         await view();
-        await expect(tid(page, 'contracts-view')).toBeVisible();
+        await expect(byTestId(page, 'contracts-view')).toBeVisible();
         await pause(page, 400);
         await code();
       } else {
         await code();
         await expect(exportWindow(page)).toBeVisible();
         await view();
-        await expect(tid(page, 'contracts-view')).toBeVisible();
+        await expect(byTestId(page, 'contracts-view')).toBeVisible();
       }
 
       await expect(exportWindow(page)).toBeVisible();

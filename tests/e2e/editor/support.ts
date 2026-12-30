@@ -37,20 +37,20 @@ export type EdgeType = keyof typeof EDGE_LABEL;
 
 export type Side = 'top' | 'right' | 'bottom' | 'left';
 
-export function tid(page: Page, id: string): Locator {
+export function byTestId(page: Page, id: string): Locator {
   return page.getByTestId(id);
 }
 
 export function canvasOf(page: Page): Locator {
-  return tid(page, 'canvas');
+  return byTestId(page, 'canvas');
 }
 
 export function nodes(page: Page): Locator {
-  return tid(page, 'canvas-node');
+  return byTestId(page, 'canvas-node');
 }
 
 export function edges(page: Page): Locator {
-  return tid(page, 'canvas-edge');
+  return byTestId(page, 'canvas-edge');
 }
 
 /** Подпись связи: она лежит в слое подписей над всеми линиями, а не внутри элемента связи (SSD-99). */
@@ -71,15 +71,15 @@ export async function openEmptySheet(
 ): Promise<void> {
   await page.setViewportSize(viewport);
   await page.goto(url);
-  await tid(page, 'create-project').click();
+  await byTestId(page, 'create-project').click();
   await page.getByRole('dialog').locator('input').fill(project);
   await page.keyboard.press('Enter');
   // A-12 (SSD-348): новый проект открывается сам — сразу его редактор без схем, без щелчка по строке.
-  await expect(tid(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
-  await tid(page, 'create-first-schema').click();
-  await expect(tid(page, 'title-block')).toBeVisible();
+  await expect(byTestId(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
+  await byTestId(page, 'create-first-schema').click();
+  await expect(byTestId(page, 'title-block')).toBeVisible();
   await expect(canvasOf(page)).toBeVisible();
-  await expect(tid(page, 'node-count')).toContainText('0');
+  await expect(byTestId(page, 'node-count')).toContainText('0');
 }
 
 export async function counts(page: Page): Promise<{ nodes: number; edges: number }> {
@@ -104,7 +104,7 @@ export async function dropNode(page: Page, type: NodeType, x: number, y: number)
  */
 export async function expectNodesApart(page: Page): Promise<void> {
   const sheet = (await canvasOf(page).boundingBox())!;
-  const stamp = await tid(page, 'title-block').boundingBox();
+  const stamp = await byTestId(page, 'title-block').boundingBox();
   const items: { name: string; x: number; y: number; width: number; height: number }[] = [];
 
   for (const node of await nodes(page).all()) {
@@ -188,12 +188,12 @@ export async function selectNode(page: Page, node: Locator): Promise<void> {
 }
 
 export async function setName(page: Page, name: string): Promise<void> {
-  await tid(page, 'inspector-name').fill(name);
+  await byTestId(page, 'inspector-name').fill(name);
 }
 
 /** Меняет тип выделенного узла или связи в выпадающем списке панели свойств. */
 export async function setType(page: Page, label: string): Promise<void> {
-  await tid(page, 'inspector-type').click();
+  await byTestId(page, 'inspector-type').click();
   await page.getByRole('option', { name: label, exact: true }).click();
 }
 
@@ -201,8 +201,8 @@ export async function setType(page: Page, label: string): Promise<void> {
 export async function selectEdgeVia(page: Page, node: Locator, neighbour: string): Promise<void> {
   await blank(page);
   await selectNode(page, node);
-  await tid(page, 'inspector-edge-row').filter({ hasText: neighbour }).first().click();
-  await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
+  await byTestId(page, 'inspector-edge-row').filter({ hasText: neighbour }).first().click();
+  await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
 }
 
 /** Размещает узел заданного типа в точке и сразу называет его. */
@@ -237,39 +237,41 @@ export type Snapshot = {
  */
 export async function takeSnapshot(page: Page): Promise<Snapshot> {
   return page.evaluate(() => {
-    const ns = [...document.querySelectorAll('[data-testid=canvas-node]')].map((el) => {
-      const rect = el.getBoundingClientRect();
+    const found = [...document.querySelectorAll('[data-testid=canvas-node]')].map((element) => {
+      const rect = element.getBoundingClientRect();
 
       return {
-        id: (el as HTMLElement).dataset.nodeId ?? '',
-        type: (el as HTMLElement).dataset.nodeType ?? '',
-        text: (el.textContent ?? '').trim(),
+        id: (element as HTMLElement).dataset.nodeId ?? '',
+        type: (element as HTMLElement).dataset.nodeType ?? '',
+        text: (element.textContent ?? '').trim(),
         x: Math.round(rect.x),
         y: Math.round(rect.y),
       };
     });
     // подпись связи лежит в слое подписей (SSD-99), её находят по id связи
     const labels = new Map(
-      [...document.querySelectorAll('[data-testid=canvas-edge-label]')].map((el) => [
-        (el as HTMLElement).dataset.edgeId ?? '',
-        (el.textContent ?? '').trim(),
+      [...document.querySelectorAll('[data-testid=canvas-edge-label]')].map((element) => [
+        (element as HTMLElement).dataset.edgeId ?? '',
+        (element.textContent ?? '').trim(),
       ]),
     );
-    const es = [...document.querySelectorAll('[data-testid=canvas-edge]')].map((el) => {
-      const id = (el as HTMLElement).dataset.edgeId ?? '';
+    const edgeElements = [...document.querySelectorAll('[data-testid=canvas-edge]')].map(
+      (element) => {
+        const id = (element as HTMLElement).dataset.edgeId ?? '';
 
-      return {
-        id,
-        type: (el as HTMLElement).dataset.edgeType ?? '',
-        text: labels.get(id) ?? '',
-        path: el.querySelector('.react-flow__edge-path')?.getAttribute('d') ?? '',
-      };
-    });
+        return {
+          id,
+          type: (element as HTMLElement).dataset.edgeType ?? '',
+          text: labels.get(id) ?? '',
+          path: element.querySelector('.react-flow__edge-path')?.getAttribute('d') ?? '',
+        };
+      },
+    );
 
-    ns.sort((left, right) => left.id.localeCompare(right.id));
-    es.sort((left, right) => left.id.localeCompare(right.id));
+    found.sort((left, right) => left.id.localeCompare(right.id));
+    edgeElements.sort((left, right) => left.id.localeCompare(right.id));
 
-    return { nodes: ns, edges: es };
+    return { nodes: found, edges: edgeElements };
   });
 }
 

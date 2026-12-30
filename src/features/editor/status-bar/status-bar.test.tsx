@@ -25,7 +25,7 @@ function setup(
     >
   > = {},
 ) {
-  const fns = {
+  const handlers = {
     onToggleAutosave: vi.fn(),
     onZoomIn: vi.fn(),
     onZoomOut: vi.fn(),
@@ -39,12 +39,12 @@ function setup(
     zoomPercent: 100,
     canZoomIn: true,
     canZoomOut: true,
-    ...fns,
+    ...handlers,
     ...over,
   };
   const view = render(<StatusBar {...props} />);
 
-  return { ...props, ...fns, ...view };
+  return { ...props, ...handlers, ...view };
 }
 
 function readText(id: string) {
@@ -59,11 +59,11 @@ describe('StatusBar: состояние сохранения', () => {
     ['error', 'Ошибка сохранения'],
   ] as const)('%s (автосохранение выключено) -> data-state и текст «%s»', (state, expected) => {
     setup({ saveState: state, isAutosaveOn: false });
-    const el = screen.getByTestId('save-status');
+    const element = screen.getByTestId('save-status');
 
-    expect(el.getAttribute('data-state')).toBe(state);
-    expect(el.textContent).toBe(expected);
-    expect(el.getAttribute('role')).toBe('status');
+    expect(element.getAttribute('data-state')).toBe(state);
+    expect(element.textContent).toBe(expected);
+    expect(element.getAttribute('role')).toBe('status');
   });
 
   it.each([
@@ -75,19 +75,19 @@ describe('StatusBar: состояние сохранения', () => {
     '%s (автосохранение включено): правка в ожидании записи — «Сохраняется», не «Не сохранено»',
     (state, expected) => {
       setup({ saveState: state, isAutosaveOn: true });
-      const el = screen.getByTestId('save-status');
+      const element = screen.getByTestId('save-status');
 
-      expect(el.getAttribute('data-state')).toBe(state);
-      expect(el.textContent).toBe(expected);
+      expect(element.getAttribute('data-state')).toBe(state);
+      expect(element.textContent).toBe(expected);
     },
   );
 
   it('«Не сохранено» заметно: значок и цвет акцента, а не серый текст строки', () => {
     setup({ saveState: 'dirty', isAutosaveOn: false });
-    const el = screen.getByTestId('save-status');
+    const element = screen.getByTestId('save-status');
 
-    expect(el.querySelector('svg')).not.toBeNull();
-    expect(el.classList.contains('text-accent')).toBe(true);
+    expect(element.querySelector('svg')).not.toBeNull();
+    expect(element.classList.contains('text-accent')).toBe(true);
     expect(screen.getByText('Автосохранение').classList.contains('text-accent')).toBe(false);
   });
 
@@ -108,11 +108,11 @@ describe('StatusBar: состояние сохранения', () => {
 
   it('смена автосохранения при ожидающей правке меняет текст в той же области', () => {
     const { rerender, ...view } = setup({ saveState: 'dirty', isAutosaveOn: true });
-    const el = screen.getByTestId('save-status');
+    const element = screen.getByTestId('save-status');
 
     rerender(<StatusBar {...view} saveState="dirty" isAutosaveOn={false} />);
-    expect(screen.getByTestId('save-status')).toBe(el);
-    expect(el.textContent).toBe('Не сохранено');
+    expect(screen.getByTestId('save-status')).toBe(element);
+    expect(element.textContent).toBe('Не сохранено');
   });
 
   it('галочка только у saved', () => {
@@ -145,11 +145,11 @@ describe('StatusBar: состояние сохранения', () => {
 
   it('смена состояния меняет текст в той же области role=status', () => {
     const { rerender, ...view } = setup({ saveState: 'dirty' });
-    const el = screen.getByTestId('save-status');
+    const element = screen.getByTestId('save-status');
 
     rerender(<StatusBar {...view} saveState="saving" />);
-    expect(screen.getByTestId('save-status')).toBe(el);
-    expect(el.textContent).toBe('Сохраняется');
+    expect(screen.getByTestId('save-status')).toBe(element);
+    expect(element.textContent).toBe('Сохраняется');
   });
 });
 
@@ -179,34 +179,34 @@ describe('StatusBar: счётчики', () => {
 describe('StatusBar: автосохранение и масштаб', () => {
   it('переключатель отражает autosave и вызывает onToggleAutosave', async () => {
     const view = setup({ isAutosaveOn: true });
-    const sw = screen.getByTestId('autosave-switch');
+    const autosaveSwitch = screen.getByTestId('autosave-switch');
 
-    expect(sw.getAttribute('role')).toBe('switch');
-    expect(sw.getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByRole('switch', { name: 'Автосохранение' })).toBe(sw);
-    await userEvent.click(sw);
+    expect(autosaveSwitch.getAttribute('role')).toBe('switch');
+    expect(autosaveSwitch.getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('switch', { name: 'Автосохранение' })).toBe(autosaveSwitch);
+    await userEvent.click(autosaveSwitch);
     expect(view.onToggleAutosave).toHaveBeenCalledTimes(1);
   });
 
   it('переключатель автосохранения малый: дорожка h-4 w-7.5, не 36x20', () => {
     setup();
-    const sw = screen.getByTestId('autosave-switch');
+    const autosaveSwitch = screen.getByTestId('autosave-switch');
 
     for (const className of ['h-4', 'w-7.5']) {
-      expect(sw.classList.contains(className), className).toBe(true);
+      expect(autosaveSwitch.classList.contains(className), className).toBe(true);
     }
 
     for (const className of ['h-5', 'w-9']) {
-      expect(sw.classList.contains(className), className).toBe(false);
+      expect(autosaveSwitch.classList.contains(className), className).toBe(false);
     }
   });
 
   it('выключенное автосохранение: aria-checked=false, щелчок тоже вызывает обработчик', async () => {
     const view = setup({ isAutosaveOn: false });
-    const sw = screen.getByTestId('autosave-switch');
+    const autosaveSwitch = screen.getByTestId('autosave-switch');
 
-    expect(sw.getAttribute('aria-checked')).toBe('false');
-    await userEvent.click(sw);
+    expect(autosaveSwitch.getAttribute('aria-checked')).toBe('false');
+    await userEvent.click(autosaveSwitch);
     expect(view.onToggleAutosave).toHaveBeenCalledTimes(1);
   });
 

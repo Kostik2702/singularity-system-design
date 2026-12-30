@@ -17,7 +17,7 @@ import {
   ACTS,
   KINDS,
   MANIFEST,
-  XC,
+  CONTRACTS_PATH_X,
   SCHEMA_Y,
   callsOf,
   cleanup,
@@ -46,16 +46,16 @@ describe.each(KINDS)('S-8 another project comes while the project is created: %s
     ['with Y and its contracts', theirTree()],
   ])('%s', async (_label, tree) => {
     const { inner, root } = await rootOf(kind);
-    const st = new Tap(inner);
+    const storage = new Tap(inner);
     const chat = inner.join(root, 'chat');
 
-    st.before('readText', `chat/${MANIFEST}`, 1, () => lay(inner, chat, tree));
-    expect(await createProject(st, { root, name: 'Chat' }, at)).toStrictEqual({
+    storage.before('readText', `chat/${MANIFEST}`, 1, () => lay(inner, chat, tree));
+    expect(await createProject(storage, { root, name: 'Chat' }, at)).toStrictEqual({
       ok: false,
       error: { code: 'project_mismatch', path: inner.join(chat, MANIFEST) },
     });
     expect(await treeOf(inner, chat)).toEqual(tree);
-    const again = ok(await createProject(st, { root, name: 'Chat' }, at));
+    const again = ok(await createProject(storage, { root, name: 'Chat' }, at));
 
     expect(again.dir).toBe(inner.join(root, 'chat-2'));
     expect(await treeOf(inner, chat)).toEqual(tree);
@@ -72,16 +72,16 @@ it.each<[string, string, string]>([
   'S-27 a project.json that came and is %s: the empty schemas stays',
   async (label, content, reason) => {
     const { inner, root } = await rootOf('memory');
-    const st = new Tap(inner);
+    const storage = new Tap(inner);
     const chat = inner.join(root, 'chat');
     const tree: Tree = { 'schemas/': '', [MANIFEST]: latin(content) };
 
     if (label.startsWith('closed')) {
-      st.break('readText', `chat/${MANIFEST}`);
+      storage.break('readText', `chat/${MANIFEST}`);
     }
 
-    st.before('readText', `chat/${MANIFEST}`, 1, () => lay(inner, chat, tree));
-    expect(await createProject(st, { root, name: 'Chat' }, at)).toMatchObject({
+    storage.before('readText', `chat/${MANIFEST}`, 1, () => lay(inner, chat, tree));
+    expect(await createProject(storage, { root, name: 'Chat' }, at)).toMatchObject({
       ok: false,
       error: { code: 'manifest_unreadable', reason },
     });
@@ -91,10 +91,10 @@ it.each<[string, string, string]>([
 
 it('control: a creation that fails by itself still takes its empty folder away', async () => {
   const { inner, root } = await rootOf('memory');
-  const st = new Tap(inner);
+  const storage = new Tap(inner);
 
-  st.break('writeText', MANIFEST);
-  expect(await createProject(st, { root, name: 'Chat' }, at)).toMatchObject({ ok: false });
+  storage.break('writeText', MANIFEST);
+  expect(await createProject(storage, { root, name: 'Chat' }, at)).toMatchObject({ ok: false });
   expect(await inner.list(root)).toEqual([]);
 });
 
@@ -112,7 +112,7 @@ it.each([
   ['not JSON', '<<<<'],
   ['of a newer format', toJsonText({ ...schemaOf(SCHEMA_Y.id, 'y'), formatVersion: 99 })],
   ['cannot be read', null],
-])('S-10 the schema file of the other project is %s: its project is told', async (_l, content) => {
+])('S-10 the schema file of the other project is %s: its project is told', async (_, content) => {
   const tree = theirTree();
 
   if (content !== null) {
@@ -124,7 +124,7 @@ it.each([
   await scene.swap();
 
   if (content === null) {
-    scene.one.st.break('readText', SCHEMA_X.file);
+    scene.one.storage.break('readText', SCHEMA_X.file);
   }
 
   expect(await scene.one.load(SCHEMA_X.id)).toStrictEqual(refusal(scene));
@@ -135,26 +135,26 @@ describe('S-11 an opening that failed answers as before in the own project or in
   const ofY = toJsonText(schemaOf(SCHEMA_Y.id, 'y'));
 
   it.each<[string, string, (scene: Scene) => Promise<void>]>([
-    ['the own project, no file of X', 'not_found', (scene) => scene.w.remove(SCHEMA_X.file)],
+    ['the own project, no file of X', 'not_found', (scene) => scene.world.remove(SCHEMA_X.file)],
     [
       'the own project, Z inside x.json',
       'corrupt',
-      (scene) => scene.w.put(SCHEMA_X.file, toJsonText(schemaOf(SCHEMA_Z.id, 'z'))),
+      (scene) => scene.world.put(SCHEMA_X.file, toJsonText(schemaOf(SCHEMA_Z.id, 'z'))),
     ],
     [
       'no file of X and no project.json',
       'not_found',
       async (scene) => {
-        await scene.w.remove(SCHEMA_X.file);
-        await scene.w.remove(MANIFEST);
+        await scene.world.remove(SCHEMA_X.file);
+        await scene.world.remove(MANIFEST);
       },
     ],
     [
       'Y inside x.json, project.json is not JSON',
       'corrupt',
       async (scene) => {
-        await scene.w.put(SCHEMA_X.file, ofY);
-        await scene.w.put(MANIFEST, '<<<<');
+        await scene.world.put(SCHEMA_X.file, ofY);
+        await scene.world.put(MANIFEST, '<<<<');
       },
     ],
   ])('%s: %s', async (_label, code, arrange) => {
@@ -163,7 +163,10 @@ describe('S-11 an opening that failed answers as before in the own project or in
     await arrange(scene);
     const result = await scene.one.load(SCHEMA_X.id);
 
-    expect(result).toMatchObject({ ok: false, error: { code, path: scene.w.path(SCHEMA_X.file) } });
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code, path: scene.world.path(SCHEMA_X.file) },
+    });
   });
 });
 
@@ -174,8 +177,8 @@ describe.each(KINDS)(
       'saves X': SCHEMA_X.file,
       'renames X': SCHEMA_X.file,
       'creates W': 'schemas/w.json',
-      'writes the contracts of X': XC,
-      'starts the contracts of X over': XC,
+      'writes the contracts of X': CONTRACTS_PATH_X,
+      'starts the contracts of X over': CONTRACTS_PATH_X,
     };
 
     it.each([
@@ -185,10 +188,10 @@ describe.each(KINDS)(
       const scene = await createScene(kind);
 
       if (first === 'found no file') {
-        await scene.w.remove(MANIFEST);
+        await scene.world.remove(MANIFEST);
       }
 
-      scene.one.st.before('readText', MANIFEST, 2, async () => {
+      scene.one.storage.before('readText', MANIFEST, 2, async () => {
         expect(callsOf(scene)).toContain(`writeText ${written[label]!}`);
         await scene.swap();
       });
@@ -202,13 +205,13 @@ describe.each(KINDS)(
 
       expect(answer).toMatchObject({
         ok: false,
-        error: { code: 'project_mismatch', path: scene.w.path(MANIFEST) },
+        error: { code: 'project_mismatch', path: scene.world.path(MANIFEST) },
       });
       expect(answer).not.toHaveProperty('error.schemaLost');
 
       if (ofContracts(label)) {
         const copy = label.startsWith('starts')
-          ? scene.w.path(`schemas/${copies[0]?.slice(8)}`)
+          ? scene.world.path(`schemas/${copies[0]?.slice(8)}`)
           : null;
 
         expect(answer).toMatchObject({ isWritten: false, aside: copy });
@@ -224,23 +227,23 @@ describe.each(KINDS)(
 
 describe('S-12 what the folder of the window lacked before the swap is not said of the other one', () => {
   it.each<[string, (scene: Scene) => Promise<void>]>([
-    ['the file of X was gone', (scene) => scene.w.remove(SCHEMA_X.file)],
+    ['the file of X was gone', (scene) => scene.world.remove(SCHEMA_X.file)],
     [
       'the entry and the file of X were gone',
       async (scene) => {
-        await scene.w.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
-        await scene.w.remove(SCHEMA_X.file);
+        await scene.world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
+        await scene.world.remove(SCHEMA_X.file);
       },
     ],
   ])('%s: the refusal does not call X lost', async (_label, arrange) => {
     const scene = await createScene();
 
     await arrange(scene);
-    scene.one.st.before('readText', MANIFEST, 2, scene.swap);
+    scene.one.storage.before('readText', MANIFEST, 2, scene.swap);
     // what was written lies in the folder of the window: that is a fact, and all that is said beside the reason
     expect(await ACTS['saves X']!(scene.one)).toStrictEqual({
       ok: false,
-      error: { code: 'project_mismatch', path: scene.w.path(MANIFEST), isSchemaWritten: true },
+      error: { code: 'project_mismatch', path: scene.world.path(MANIFEST), isSchemaWritten: true },
     });
     await scene.intact();
   });
@@ -251,7 +254,7 @@ describe('S-12 what the folder of the window lacked before the swap is not said 
     tree[SCHEMA_X.file] = latin(toJsonText(schemaOf(SCHEMA_X.id, 'x', 'theirs')));
     const scene = await createScene('memory', { tree });
 
-    scene.one.st.before('readText', MANIFEST, 2, scene.swap);
+    scene.one.storage.before('readText', MANIFEST, 2, scene.swap);
     expect(await ACTS['renames X']!(scene.one)).toStrictEqual(refusal(scene));
     expect(await scene.now()).toEqual(tree);
   });
@@ -263,11 +266,11 @@ describe.each(KINDS)('S-14 the tidying at the opening: %s', (kind) => {
     const content = toJsonText(contractsOf('sch_gone'));
     const scene = await createScene(kind, { tree: { ...theirTree(), [orphan]: latin(content) } });
 
-    await scene.w.put(orphan, content);
-    const st = new Tap(scene.inner);
+    await scene.world.put(orphan, content);
+    const storage = new Tap(scene.inner);
     let reached = false;
 
-    st.before('list', '/schemas', 1, async () => {
+    storage.before('list', '/schemas', 1, async () => {
       if (what === 'swapped') {
         await scene.swap();
       }
@@ -276,7 +279,7 @@ describe.each(KINDS)('S-14 the tidying at the opening: %s', (kind) => {
     });
     const before = await scene.now();
 
-    await openProject(st, scene.dir);
+    await openProject(storage, scene.dir);
     expect(reached).toBe(true);
 
     // SSD-804: the contracts of a schema that is in no project stay in either folder, and nobody asks for them
@@ -286,7 +289,7 @@ describe.each(KINDS)('S-14 the tidying at the opening: %s', (kind) => {
       expect(await scene.now()).toEqual(before);
     }
 
-    expect(st.log.filter((call) => call.path.includes('.contracts.'))).toEqual([]);
+    expect(storage.log.filter((call) => call.path.includes('.contracts.'))).toEqual([]);
   });
 });
 
@@ -295,11 +298,11 @@ describe.each(KINDS)('S-14 the tidying at the opening: %s', (kind) => {
 describe('S-24 the calls to the disk in the own project', () => {
   it('opens the project', async () => {
     const scene = await createScene();
-    const st = new Tap(scene.inner);
+    const storage = new Tap(scene.inner);
 
-    ok(await openProject(st, scene.dir));
+    ok(await openProject(storage, scene.dir));
     expect(
-      st.log.map((call) => `${call.op} ${call.path.slice(scene.dir.length + 1) || '.'}`),
+      storage.log.map((call) => `${call.op} ${call.path.slice(scene.dir.length + 1) || '.'}`),
     ).toEqual(['readText project.json', 'list .', 'list schemas']);
   });
   it('opens X', async () => {
@@ -311,7 +314,7 @@ describe('S-24 the calls to the disk in the own project', () => {
   it('opens X whose file is gone: one reading of project.json more at the most', async () => {
     const scene = await createScene();
 
-    await scene.w.remove(SCHEMA_X.file);
+    await scene.world.remove(SCHEMA_X.file);
     expect(await scene.one.load(SCHEMA_X.id)).toMatchObject({
       ok: false,
       error: { code: 'not_found' },

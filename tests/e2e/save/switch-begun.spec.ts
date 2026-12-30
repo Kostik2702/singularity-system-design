@@ -46,7 +46,7 @@ import {
   watch,
   writesOf,
 } from './held-support';
-import { expectState, reloadAndReopen, schemaItem, tid } from './support';
+import { expectState, reloadAndReopen, schemaItem, byTestId } from './support';
 
 test.use({ locale: 'en-US' });
 const FLOW_THREE = 'Flow 3';
@@ -87,18 +87,24 @@ async function spoil(page: Page, name: string) {
 
 /** Поле на странице то же самое, что при вызове. */
 async function markField(page: Page) {
-  await field(page).evaluate((el) => {
-    (window as never as { __F__: Element }).__F__ = el;
+  await field(page).evaluate((element) => {
+    (window as never as { __F__: Element }).__F__ = element;
   });
 
-  return () => field(page).evaluate((el) => el === (window as never as { __F__: Element }).__F__);
+  return () =>
+    field(page).evaluate((element) => element === (window as never as { __F__: Element }).__F__);
 }
 
 function caret(page: Page) {
-  return field(page).evaluate((el) => {
-    const input = el as HTMLInputElement;
+  return field(page).evaluate((element) => {
+    const input = element as HTMLInputElement;
 
-    return [input.value, input.selectionStart, input.selectionEnd, document.activeElement === el];
+    return [
+      input.value,
+      input.selectionStart,
+      input.selectionEnd,
+      document.activeElement === element,
+    ];
   });
 }
 
@@ -185,7 +191,7 @@ test.describe('S-1: поле с буквами переживает смену �
 
       // строка самой X занята полем, отметки открытой в списке нет: её называет штамп листа
       if (what === DIAGRAM_ONE) {
-        await expect(tid(page, 'title-block')).toContainText(DIAGRAM_ONE);
+        await expect(byTestId(page, 'title-block')).toContainText(DIAGRAM_ONE);
       } else {
         expect(await openOrNone(page), 'смена ещё идёт').toBe(was);
       }
@@ -266,7 +272,7 @@ test('S-2: составной ввод не обрывается сменой с
   await pencil(page, FLOW_THREE);
   await expect(field(page)).toBeFocused();
   await page.evaluate(() => {
-    const seen: string[] = ((window as never as { __EV__: string[] }).__EV__ = []);
+    const seen: string[] = ((window as never as { __events__: string[] }).__events__ = []);
 
     for (const type of ['compositionstart', 'compositionend', 'blur']) {
       document.addEventListener(type, () => seen.push(type), true);
@@ -280,10 +286,9 @@ test('S-2: составной ввод не обрывается сменой с
   await pause(page, 300);
   await cdp.send('Input.insertText', { text: '漢' });
   await expect(field(page)).toHaveValue('漢');
-  expect(await page.evaluate(() => (window as never as { __EV__: string[] }).__EV__)).toEqual([
-    'compositionstart',
-    'compositionend',
-  ]);
+  expect(
+    await page.evaluate(() => (window as never as { __events__: string[] }).__events__),
+  ).toEqual(['compositionstart', 'compositionend']);
   expect(await onDisk(page)).toEqual(ALL);
   await page.keyboard.press('Enter');
   await expect.poll(() => onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, '漢', FLOW_FOUR]);
@@ -419,11 +424,11 @@ test.describe('S-4: смена не удалась, начатое цело', ()
 
 /** «Экспорт» на экране: выгружает «Текущую схему» и отдаёт все записанные файлы. */
 async function exported(page: Page): Promise<string> {
-  await expect(tid(page, 'export-folder')).not.toBeEmpty();
-  await tid(page, 'export-scope').getByText('Current diagram', { exact: true }).click();
-  await tid(page, 'export-format-markdown').click();
-  await tid(page, 'export-run').click();
-  await expect(tid(page, 'export-result')).toBeVisible({ timeout: 15_000 });
+  await expect(byTestId(page, 'export-folder')).not.toBeEmpty();
+  await byTestId(page, 'export-scope').getByText('Current diagram', { exact: true }).click();
+  await byTestId(page, 'export-format-markdown').click();
+  await byTestId(page, 'export-run').click();
+  await expect(byTestId(page, 'export-result')).toBeVisible({ timeout: 15_000 });
 
   return page.evaluate(() => {
     const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
@@ -455,7 +460,7 @@ async function twoSheets(page: Page) {
 }
 
 function pressExport(page: Page) {
-  return tid(page, 'btn-export').click();
+  return byTestId(page, 'btn-export').click();
 }
 
 test.describe('S-5: «Экспорт», нажатый во время смены', () => {
@@ -590,7 +595,7 @@ test.describe('G-27: кнопку шапки нажали до открытия 
   /** Y выбрана, её файл прочитан, пока кнопка `button` нажата `ms`. */
   async function over(page: Page, button: string, ms: number) {
     await byMouse(page);
-    const box = (await tid(page, button).boundingBox())!;
+    const box = (await byTestId(page, button).boundingBox())!;
 
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
@@ -635,7 +640,7 @@ test.describe('G-27: кнопку шапки нажали до открытия 
       await expectState(page, 'saved');
       await shiftAlpha(page);
       await expectState(page, 'saved');
-      await tid(page, 'btn-undo').click();
+      await byTestId(page, 'btn-undo').click();
       await expectState(page, 'saved');
       await pause(page, 300);
       const before = (await disk(page)).texts;
@@ -646,7 +651,7 @@ test.describe('G-27: кнопку шапки нажали до открытия 
 
       if (button === 'btn-back') {
         // уход, выбранный во время смены, выполняется после неё (SSD-949, G-6)
-        await expect(tid(page, 'project-row')).toHaveCount(1);
+        await expect(byTestId(page, 'project-row')).toHaveCount(1);
 
         return;
       }
@@ -669,9 +674,9 @@ test('«Сохранить» и клавиши истории во время с
   await shiftAlpha(page);
   await choose(page, DIAGRAM_TWO);
   await waitParked(page);
-  await tid(page, 'btn-undo').click({ force: true });
+  await byTestId(page, 'btn-undo').click({ force: true });
   await page.keyboard.press('ControlOrMeta+z');
-  await tid(page, 'btn-save').click();
+  await byTestId(page, 'btn-save').click();
   await release(page);
   await opened(page, DIAGRAM_TWO);
   await pause(page, 500);
@@ -817,11 +822,15 @@ test.describe('S-13: после выбора схемы фокус на её с�
   const press: Record<string, Begin> = {
     мышью: (page) => choose(page, FAR),
     Enter: async (page) => {
-      await row(page, FAR).evaluate((el) => (el as HTMLElement).focus({ preventScroll: true }));
+      await row(page, FAR).evaluate((element) =>
+        (element as HTMLElement).focus({ preventScroll: true }),
+      );
       await page.keyboard.press('Enter');
     },
     'удержанным Enter': async (page) => {
-      await row(page, FAR).evaluate((el) => (el as HTMLElement).focus({ preventScroll: true }));
+      await row(page, FAR).evaluate((element) =>
+        (element as HTMLElement).focus({ preventScroll: true }),
+      );
       await page.keyboard.down('Enter');
 
       for (let i = 0; i < 12; i += 1) {
@@ -849,22 +858,23 @@ test.describe('S-13: после выбора схемы фокус на её с�
       page,
     }) => {
       await start(page, { total: 28 });
-      await row(page, FAR).evaluate((el, half) => {
+      await row(page, FAR).evaluate((element, half) => {
         const box = document.querySelector('aside')!;
-        const gap = () => el.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom;
+        const gap = () =>
+          element.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom;
 
-        box.scrollTop += half ? gap() - el.getBoundingClientRect().height / 2 : gap() + 60;
+        box.scrollTop += half ? gap() - element.getBoundingClientRect().height / 2 : gap() + 60;
       }, shown === 'half');
-      const top = await column(page).evaluate((el) => el.scrollTop);
+      const top = await column(page).evaluate((element) => element.scrollTop);
 
       expect(top).toBeGreaterThan(0);
 
       if (shown === 'half') {
         const cut = await row(page, FAR).evaluate(
-          (el) =>
-            (el.getBoundingClientRect().bottom -
+          (element) =>
+            (element.getBoundingClientRect().bottom -
               document.querySelector('aside')!.getBoundingClientRect().bottom) /
-            el.getBoundingClientRect().height,
+            element.getBoundingClientRect().height,
         );
 
         expect(cut).toBeGreaterThan(0.3);
@@ -897,15 +907,15 @@ test.describe('S-13: после выбора схемы фокус на её с�
 
       await page.keyboard.press(then);
       await pause(page, 700);
-      expect(await column(page).evaluate((el) => el.scrollTop)).toBe(top);
+      expect(await column(page).evaluate((element) => element.scrollTop)).toBe(top);
 
       if (then === 'Tab') {
         expect(
           await page.evaluate(() => {
-            const el = document.activeElement!;
-            const name = el.closest<HTMLElement>('[data-schema-id]')!.innerText.trim();
+            const element = document.activeElement!;
+            const name = element.closest<HTMLElement>('[data-schema-id]')!.innerText.trim();
 
-            return `${el.getAttribute('aria-label')} ${name}`;
+            return `${element.getAttribute('aria-label')} ${name}`;
           }),
         ).toBe(`${focus} ${FAR}`);
       } else {
@@ -927,7 +937,7 @@ test.describe('S-14: фокус прочих действий, палитра к
 
     await page.keyboard.up('Enter');
     await pause(page, 300);
-    await expect(tid(page, 'schema-list')).toBeVisible();
+    await expect(byTestId(page, 'schema-list')).toBeVisible();
   }
 
   for (const ms of [0, 300]) {
@@ -953,7 +963,7 @@ test.describe('S-14: фокус прочих действий, палитра к
       await expect.poll(() => onDisk(page)).toEqual([]);
       await expect.poll(() => focusAt(page), { timeout: 8000 }).toBe('create-schema');
       await expect(page.locator('main [inert]')).toHaveCount(0, { timeout: 8000 });
-      await expect(tid(page, 'palette-item')).toHaveCount(0);
+      await expect(byTestId(page, 'palette-item')).toHaveCount(0);
     });
 
     test(`${ms} мс: вход в проект, тип в открытую Y, «+» и тип мышью`, async ({ page }) => {

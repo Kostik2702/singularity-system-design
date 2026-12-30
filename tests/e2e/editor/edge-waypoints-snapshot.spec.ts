@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { edges, openEmptySheet, replaceEmptySheet, tid } from './support';
+import { edges, openEmptySheet, replaceEmptySheet, byTestId } from './support';
 
 // Снимок листа со связью с изломами: линия ломаной со скруглёнными углами и ручки изломов у выделенной
 // связи. Сравнение пикселей с эталоном только на macOS (эталоны сняты на darwin, как у галереи дизайн-системы).
@@ -34,9 +34,9 @@ async function openBent(page: Page): Promise<void> {
   await openEmptySheet(page, 'Chat', '/?storage=session');
   await replaceEmptySheet(page, JSON.stringify(SHEET));
   await page.reload();
-  await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
+  await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
   await expect(edges(page)).toHaveCount(1);
-  await expect(tid(page, 'canvas-node')).toHaveCount(2);
+  await expect(byTestId(page, 'canvas-node')).toHaveCount(2);
 }
 
 // Штамп с датой изменения закрыт маской: дата меняется каждый день
@@ -44,7 +44,7 @@ function options(page: Page) {
   return {
     animations: 'disabled' as const,
     caret: 'hide' as const,
-    mask: [tid(page, 'title-block')],
+    mask: [byTestId(page, 'title-block')],
   };
 }
 
@@ -55,8 +55,11 @@ test.describe('Снимок листа: связь с изломами', () => {
     test.skip(process.platform !== 'darwin', PIXEL_SKIP_REASON);
     await openBent(page);
     await page.mouse.move(2, 2);
-    await expect(tid(page, 'canvas-waypoint')).toHaveCount(0);
-    await expect(tid(page, 'canvas')).toHaveScreenshot('edge-waypoints-plain.png', options(page));
+    await expect(byTestId(page, 'canvas-waypoint')).toHaveCount(0);
+    await expect(byTestId(page, 'canvas')).toHaveScreenshot(
+      'edge-waypoints-plain.png',
+      options(page),
+    );
   });
 
   test('связь выделена: ручки трёх изломов на месте и совпадают с эталоном', async ({ page }) => {
@@ -67,8 +70,8 @@ test.describe('Снимок листа: связь с изломами', () => {
       .first()
       .locator('.react-flow__edge-path')
       .first()
-      .evaluate((el) => {
-        const path = el as unknown as SVGPathElement;
+      .evaluate((element) => {
+        const path = element as unknown as SVGPathElement;
         const matrix = path.getScreenCTM()!;
         const point = path.getPointAtLength(path.getTotalLength() * 0.5);
 
@@ -80,9 +83,9 @@ test.describe('Снимок листа: связь с изломами', () => {
 
     await page.mouse.click(at.x, at.y);
     await expect(edges(page).first()).toHaveAttribute('data-selected', 'true');
-    await expect(tid(page, 'canvas-waypoint')).toHaveCount(3);
+    await expect(byTestId(page, 'canvas-waypoint')).toHaveCount(3);
     await page.mouse.move(2, 2);
-    await expect(tid(page, 'canvas')).toHaveScreenshot(
+    await expect(byTestId(page, 'canvas')).toHaveScreenshot(
       'edge-waypoints-selected.png',
       options(page),
     );
@@ -93,7 +96,7 @@ test.describe('Снимок листа: связь с изломами', () => {
     await openBent(page);
     await page.mouse.move(2, 2);
     // эталон выделенной связи с ручками не совпадает с листом без выделения
-    await expect(tid(page, 'canvas')).not.toHaveScreenshot(
+    await expect(byTestId(page, 'canvas')).not.toHaveScreenshot(
       'edge-waypoints-selected.png',
       options(page),
     );

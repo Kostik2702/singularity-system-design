@@ -45,8 +45,8 @@ export function settle() {
 }
 
 /** Bounded wait for a condition (no fixed sleep). */
-export function until(fn: () => void | Promise<void>, timeout = 5000) {
-  return vi.waitFor(fn, { timeout, interval: 5 });
+export function until(check: () => void | Promise<void>, timeout = 5000) {
+  return vi.waitFor(check, { timeout, interval: 5 });
 }
 
 /** The Node adapter with switches: a failing write or read, a hook after a good write, a log of writes. */
@@ -147,7 +147,12 @@ export interface WorldOptions {
   /** The contracts document; null — no C file at all. */
   doc?: ((contractsFile: ContractsFile) => ContractsFile) | null;
   /** Runs on the files before the session starts (external damage of C, say). */
-  before?: (paths: { sAbs: string; cAbs: string; mAbs: string; a: Switched }) => Promise<void>;
+  before?: (paths: {
+    schemaAbsolutePath: string;
+    contractsAbsolutePath: string;
+    manifestAbsolutePath: string;
+    adapter: Switched;
+  }) => Promise<void>;
 }
 
 export async function createWorld(options: WorldOptions = {}) {
@@ -192,12 +197,20 @@ export async function createWorld(options: WorldOptions = {}) {
   }
 
   const entry = project.manifest.schemas.find((listedEntry) => listedEntry.id === id)!;
-  const sAbs = path.join(project.dir, entry.file);
-  const cAbs = path.join(project.dir, entry.file.replace(/\.json$/, '') + '.contracts.json');
-  const mAbs = path.join(project.dir, 'project.json');
+  const schemaAbsolutePath = path.join(project.dir, entry.file);
+  const contractsAbsolutePath = path.join(
+    project.dir,
+    entry.file.replace(/\.json$/, '') + '.contracts.json',
+  );
+  const manifestAbsolutePath = path.join(project.dir, 'project.json');
 
   if (options.before) {
-    await options.before({ sAbs, cAbs, mAbs, a: adapter });
+    await options.before({
+      schemaAbsolutePath,
+      contractsAbsolutePath,
+      manifestAbsolutePath,
+      adapter,
+    });
   }
 
   const onLeave = vi.fn();
@@ -228,12 +241,12 @@ export async function createWorld(options: WorldOptions = {}) {
   adapter.writes.length = 0;
 
   return {
-    a: adapter,
+    adapter,
     session,
     open,
-    sAbs,
-    cAbs,
-    mAbs,
+    schemaAbsolutePath,
+    contractsAbsolutePath,
+    manifestAbsolutePath,
     onLeave,
     id,
     otherId,
@@ -246,8 +259,10 @@ export async function createWorld(options: WorldOptions = {}) {
 export type World = Awaited<ReturnType<typeof createWorld>>;
 
 export async function direction(world: World) {
-  const schema = JSON.parse(await fs.readFile(world.sAbs, 'utf8')) as SchemaFile;
-  const contractsFile = JSON.parse(await fs.readFile(world.cAbs, 'utf8')) as ContractsFile;
+  const schema = JSON.parse(await fs.readFile(world.schemaAbsolutePath, 'utf8')) as SchemaFile;
+  const contractsFile = JSON.parse(
+    await fs.readFile(world.contractsAbsolutePath, 'utf8'),
+  ) as ContractsFile;
   const from = schema.edges.find((edge) => edge.id === 'in')!.from.node;
   const dir = (contractsFile.edges.in![0] as { direction: string }).direction;
 
@@ -256,8 +271,8 @@ export async function direction(world: World) {
 
 export async function bytes(world: World) {
   return {
-    s: await fs.readFile(world.sAbs, 'utf8'),
-    c: await fs.readFile(world.cAbs, 'utf8'),
+    schemaText: await fs.readFile(world.schemaAbsolutePath, 'utf8'),
+    contracts: await fs.readFile(world.contractsAbsolutePath, 'utf8'),
   };
 }
 
@@ -285,14 +300,14 @@ export function failStampOnce(world: World) {
   let armed = false;
   let done = false;
 
-  world.a.afterWrite = (filePath) => {
-    if (filePath === world.cAbs && !done) {
+  world.adapter.afterWrite = (filePath) => {
+    if (filePath === world.contractsAbsolutePath && !done) {
       armed = true;
     }
   };
 
-  world.a.failWrite = (filePath) => {
-    if (filePath === world.mAbs && armed && !done) {
+  world.adapter.failWrite = (filePath) => {
+    if (filePath === world.manifestAbsolutePath && armed && !done) {
       done = true;
 
       return true;
@@ -302,7 +317,7 @@ export function failStampOnce(world: World) {
   };
 }
 
-export function rel(world: World, list: string[]) {
+export function relativePaths(world: World, list: string[]) {
   return list.map((filePath) =>
     filePath
       .replace(world.dir + '/', '')
@@ -317,12 +332,12 @@ export async function snap(world: World) {
     isDirty: world.open().store.getState().isDirty,
     status: world.open().persistence.status,
     lastError: world.open().persistence.lastError?.message ?? null,
-    writes: rel(world, world.a.writes),
+    writes: relativePaths(world, world.adapter.writes),
     disk: await direction(world),
   };
 }
 
-export function leaveQ(world: World) {
+export function leaveQuestionOf(world: World) {
   return world.session.getSnapshot().leaveQuestion;
 }
 
@@ -348,22 +363,22 @@ export function diskOf(world: World) {
   const written: string[] = [];
   let current: Point | null = null;
   const pointOf = (filePath: string): Point | null => {
-    if (filePath === world.cAbs) {
+    if (filePath === world.contractsAbsolutePath) {
       return 'C';
     }
 
-    if (filePath === world.sAbs) {
+    if (filePath === world.schemaAbsolutePath) {
       return 'S';
     }
 
-    if (filePath === world.mAbs && last !== null) {
+    if (filePath === world.manifestAbsolutePath && last !== null) {
       return `${last}-stamp`;
     }
 
     return null;
   };
 
-  world.a.beforeWrite = async (filePath) => {
+  world.adapter.beforeWrite = async (filePath) => {
     const point = pointOf(filePath);
     const at = holds.findIndex((hold) => hold.point === point);
 
@@ -377,8 +392,8 @@ export function diskOf(world: World) {
     current = point;
   };
 
-  world.a.failWrite = () => current !== null && failing.has(current);
-  world.a.afterWrite = (filePath) => {
+  world.adapter.failWrite = () => current !== null && failing.has(current);
+  world.adapter.afterWrite = (filePath) => {
     const point = pointOf(filePath);
 
     if (point === 'C' || point === 'S') {
@@ -416,10 +431,10 @@ export function realTick(ms = 1) {
 }
 
 /** `until` that leaves a fake clock alone (`vi.waitFor` would move it). */
-export async function untilReal(fn: () => void | Promise<void>, tries = 2000): Promise<void> {
+export async function untilReal(check: () => void | Promise<void>, tries = 2000): Promise<void> {
   for (let i = 1; ; i += 1) {
     try {
-      await fn();
+      await check();
 
       return;
     } catch (error) {
@@ -473,11 +488,11 @@ export function timesDone(world: World, way: Way): number {
 
 /** Counts the questions about leaving that were opened (a changed question is not a new one). */
 export function countQuestions(world: World) {
-  let open = leaveQ(world) !== null;
+  let open = leaveQuestionOf(world) !== null;
   const seen = { asked: 0 };
 
   world.session.subscribe(() => {
-    const now = leaveQ(world) !== null;
+    const now = leaveQuestionOf(world) !== null;
 
     if (now && !open) {
       seen.asked += 1;

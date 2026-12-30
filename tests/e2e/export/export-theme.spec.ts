@@ -8,7 +8,7 @@ import {
   runExport,
   schemaText,
   seedProjects,
-  tid,
+  byTestId,
   writtenFiles,
   type SeedProject,
 } from './support';
@@ -63,17 +63,17 @@ interface Analysis {
 /** Декодирует PNG в странице и считает числа, по которым проверяется тема. */
 async function analyse(page: Page, bytes: number[], canvas: Rgb): Promise<Analysis> {
   return page.evaluate(
-    async ([data, cv]) => {
+    async ([data, cssVariables]) => {
       const bmp = await createImageBitmap(new Blob([Uint8Array.from(data)], { type: 'image/png' }));
       const element = document.createElement('canvas');
 
       element.width = bmp.width;
       element.height = bmp.height;
-      const ctx = element.getContext('2d')!;
+      const context = element.getContext('2d')!;
 
-      ctx.drawImage(bmp, 0, 0);
+      context.drawImage(bmp, 0, 0);
       const { width, height } = bmp;
-      const px = ctx.getImageData(0, 0, width, height).data;
+      const px = context.getImageData(0, 0, width, height).data;
       const near = (i: number, ref: number[], tolerance: number) =>
         Math.abs(px[i]! - ref[0]!) <= tolerance &&
         Math.abs(px[i + 1]! - ref[1]!) <= tolerance &&
@@ -96,7 +96,7 @@ async function analyse(page: Page, bytes: number[], canvas: Rgb): Promise<Analys
           for (let x = x0; x < x1; x += 1) {
             const i = (y * width + x) * 4;
 
-            if (!near(i, cv!, 12)) {
+            if (!near(i, cssVariables!, 12)) {
               count += 1;
             }
           }
@@ -112,9 +112,9 @@ async function analyse(page: Page, bytes: number[], canvas: Rgb): Promise<Analys
         for (let x = 0; x < 100; x += 1) {
           const i = (y * width + x) * 4;
           const distance =
-            Math.abs(px[i]! - cv![0]!) +
-            Math.abs(px[i + 1]! - cv![1]!) +
-            Math.abs(px[i + 2]! - cv![2]!);
+            Math.abs(px[i]! - cssVariables![0]!) +
+            Math.abs(px[i + 1]! - cssVariables![1]!) +
+            Math.abs(px[i + 2]! - cssVariables![2]!);
 
           if (distance > far) {
             far = distance;
@@ -151,11 +151,13 @@ async function analyse(page: Page, bytes: number[], canvas: Rgb): Promise<Analys
 }
 
 async function setTheme(page: Page, theme: Mode | 'system'): Promise<void> {
-  await tid(page, 'btn-settings').click();
-  await expect(tid(page, 'settings-dialog')).toBeVisible();
-  await tid(page, 'settings-theme').getByRole('radio', { name: RADIO[theme], exact: true }).click();
-  await tid(page, 'settings-done').click();
-  await expect(tid(page, 'settings-dialog')).toHaveCount(0);
+  await byTestId(page, 'btn-settings').click();
+  await expect(byTestId(page, 'settings-dialog')).toBeVisible();
+  await byTestId(page, 'settings-theme')
+    .getByRole('radio', { name: RADIO[theme], exact: true })
+    .click();
+  await byTestId(page, 'settings-done').click();
+  await expect(byTestId(page, 'settings-dialog')).toHaveCount(0);
 }
 
 async function exportPng(page: Page): Promise<number[]> {
@@ -167,7 +169,7 @@ async function exportPng(page: Page): Promise<number[]> {
   return files[0]!.bytes;
 }
 
-function attr(page: Page) {
+function attribute(page: Page) {
   return page.evaluate(() => document.documentElement.getAttribute('data-theme'));
 }
 
@@ -201,7 +203,7 @@ test.describe('PNG-экспорт повторяет тему приложени
     test(`${mode}: угол картинки — цвет листа темы, сетка и штамп на месте`, async ({ page }) => {
       await openSeeded(page, 'Theme', 'Лист');
       await setTheme(page, mode);
-      expect(await attr(page), 'тема применена к документу').toBe(mode);
+      expect(await attribute(page), 'тема применена к документу').toBe(mode);
       const other: Mode = mode === 'light' ? 'dark' : 'light';
       const png = await analyse(page, await exportPng(page), CANVAS[mode]);
 
@@ -271,7 +273,7 @@ test.describe('PNG-экспорт повторяет тему приложени
       await page.emulateMedia({ colorScheme: scheme });
       await openSeeded(page, 'Theme', 'Лист');
       await setTheme(page, 'system');
-      expect(await attr(page), 'система разрешилась в тему').toBe(scheme);
+      expect(await attribute(page), 'система разрешилась в тему').toBe(scheme);
       const png = await analyse(page, await exportPng(page), CANVAS[scheme]);
 
       expectRgb(png.corner, CANVAS[scheme], 'левый верхний пиксель');

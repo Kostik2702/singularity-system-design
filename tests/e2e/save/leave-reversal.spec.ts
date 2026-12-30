@@ -15,7 +15,7 @@ import {
   setAutosave,
   setDelay,
   setName,
-  tid,
+  byTestId,
 } from './support';
 
 test.use({ locale: 'en-US' });
@@ -23,11 +23,11 @@ test.use({ locale: 'en-US' });
 const ALPHA = 'Diagram 1';
 
 function reverse(page: Page) {
-  return tid(page, 'inspector-reverse');
+  return byTestId(page, 'inspector-reverse');
 }
 
 function inspector(page: Page) {
-  return tid(page, 'inspector');
+  return byTestId(page, 'inspector');
 }
 
 function field(page: Page) {
@@ -50,14 +50,14 @@ async function docOf(page: Page, path: string) {
 }
 
 async function middle(page: Page, testId: string) {
-  const box = (await tid(page, testId).first().boundingBox())!;
+  const box = (await byTestId(page, testId).first().boundingBox())!;
 
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
 /** Alpha с правкой узла (шаг для отмены) записана, Beta и Gamma есть, на листе Alpha выделена связь с контрактами. */
 async function start(page: Page): Promise<string> {
-  const { cPath } = await openWorld(page, AUTH_WORLD);
+  const { contractsPath } = await openWorld(page, AUTH_WORLD);
 
   await setAutosave(page, true);
   await createSchema(page, 'Beta');
@@ -70,7 +70,7 @@ async function start(page: Page): Promise<string> {
   await selectEdge(page, 'Web App', 'Auth Service');
   await expect(getEdge(page)).toHaveAttribute('aria-label', FORWARD);
 
-  return cPath.replace(/\.contracts\.json$/, '.json');
+  return contractsPath.replace(/\.contracts\.json$/, '.json');
 }
 
 test('R1: S-16, пока уход ждёт чтения, клавиши и мышь ничего не меняют, из двух уходов действует последний (SSD-949)', async ({
@@ -79,13 +79,13 @@ test('R1: S-16, пока уход ждёт чтения, клавиши и мы�
   const errors: string[] = [];
 
   page.on('pageerror', (error) => errors.push(error.message));
-  const sPath = await start(page);
+  const schemaPath = await start(page);
 
-  await expect.poll(async () => JSON.stringify(await docOf(page, sPath))).toContain('"Pay"');
+  await expect.poll(async () => JSON.stringify(await docOf(page, schemaPath))).toContain('"Pay"');
   await expectState(page, 'saved');
-  const before = await docOf(page, sPath);
+  const before = await docOf(page, schemaPath);
   const places = () =>
-    tid(page, 'canvas-node').evaluateAll((all) =>
+    byTestId(page, 'canvas-node').evaluateAll((all) =>
       all.map(
         (element) => `${element.textContent} ${JSON.stringify(element.getBoundingClientRect())}`,
       ),
@@ -99,8 +99,8 @@ test('R1: S-16, пока уход ждёт чтения, клавиши и мы�
   const buttons = await inspector(page)
     .locator('button, input, textarea, [role=combobox]')
     .evaluateAll((all) =>
-      all.map((el) => {
-        const rect = el.getBoundingClientRect();
+      all.map((element) => {
+        const rect = element.getBoundingClientRect();
 
         return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
       }),
@@ -135,7 +135,7 @@ test('R1: S-16, пока уход ждёт чтения, клавиши и мы�
   await expect(getEdge(page)).toHaveAttribute('aria-label', FORWARD);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(alerts(page)).toHaveCount(0);
-  expect(await docOf(page, sPath)).toEqual(before);
+  expect(await docOf(page, schemaPath)).toEqual(before);
   // всё это снято, пока чтение ещё шло
   await expect(reverse(page)).toHaveAttribute('aria-busy', 'true');
   await expect(schemaItem(page, ALPHA)).toHaveAttribute('data-active', 'true');
@@ -145,7 +145,7 @@ test('R1: S-16, пока уход ждёт чтения, клавиши и мы�
     timeout: 20_000,
   });
   await expect(alerts(page)).toHaveCount(0);
-  const after = await docOf(page, sPath);
+  const after = await docOf(page, schemaPath);
   const turned = before.edges.map((edge) =>
     edge.id === 'e_web_auth' ? { ...edge, from: edge.to, to: edge.from } : edge,
   );
@@ -167,17 +167,19 @@ for (const { id, how, delay } of [
   { id: 'R3', how: 'кнопка мыши нажата дольше, чем идёт создание', delay: 0 },
 ]) {
   test(`${id}: название набрано, нажатие с поля на «⇄ Развернуть»: ${how}`, async ({ page }) => {
-    const sPath = await start(page);
-    const before = await docOf(page, sPath);
+    const schemaPath = await start(page);
+    const before = await docOf(page, schemaPath);
 
     // каждое нажатие, дошедшее до кнопки, и каждое начало ожидания разворота
-    await reverse(page).evaluate((el) => {
+    await reverse(page).evaluate((element) => {
       const seen = ((window as unknown as { __seen: string[] }).__seen = []) as string[];
 
-      el.addEventListener('click', () => seen.push('click'), true);
-      new MutationObserver(() => seen.push('busy')).observe(el, { attributeFilter: ['aria-busy'] });
+      element.addEventListener('click', () => seen.push('click'), true);
+      new MutationObserver(() => seen.push('busy')).observe(element, {
+        attributeFilter: ['aria-busy'],
+      });
     });
-    await tid(page, 'create-schema').click();
+    await byTestId(page, 'create-schema').click();
     await expect(field(page)).toBeFocused();
     await field(page).fill('Delta');
     const spot = await middle(page, 'inspector-reverse');
@@ -191,7 +193,9 @@ for (const { id, how, delay } of [
     await page.mouse.move(spot.x + 1, spot.y);
     // то же нажатие увело фокус из поля и начало создание, но панель открыта: начатое действует в прежней схеме
     // (SSD-878, FR-6; раньше щелчок пропадал, и открывалась новая)
-    expect(await reverse(page).evaluate((el) => el.closest('[inert]') !== null)).toBe(false);
+    expect(await reverse(page).evaluate((element) => element.closest('[inert]') !== null)).toBe(
+      false,
+    );
 
     if (delay === 0) {
       await expect(schemaItem(page, 'Delta')).toHaveCount(1);
@@ -212,7 +216,9 @@ for (const { id, how, delay } of [
     );
 
     await expect
-      .poll(async () => ({ ...(await docOf(page, sPath)), updatedAt: null }), { timeout: 20_000 })
+      .poll(async () => ({ ...(await docOf(page, schemaPath)), updatedAt: null }), {
+        timeout: 20_000,
+      })
       .toEqual({ ...before, updatedAt: null, edges: turned });
     const seen = await page.evaluate(() => (window as unknown as { __seen: string[] }).__seen);
 

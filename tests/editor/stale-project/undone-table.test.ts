@@ -5,7 +5,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isLostBarShown } from '@/features/editor/screen/project-session';
 import { contractsFileOf } from '@/storage/projects';
-import { ACTIONS, LIES, SCHEMA_X, XC, copied, lay, redo, three, told, undo } from './undone';
+import {
+  ACTIONS,
+  LIES,
+  SCHEMA_X,
+  CONTRACTS_PATH_X,
+  copied,
+  lay,
+  redo,
+  three,
+  told,
+  undo,
+} from './undone';
 import type { Stage } from './undone';
 
 afterEach(() => vi.useRealTimers());
@@ -36,7 +47,9 @@ async function play({ lie, edit, autosave, loss }: Row) {
   const stage: Stage = await three({ autosave });
   const notices = told(stage);
   const title = edit === 'kept' || edit === 'undone and redone' ? 't1' : 'loaded';
-  const content = LIES[lie]!((await stage.w.get(XC)).replace('"loaded"', `"${title}"`));
+  const content = LIES[lie]!(
+    (await stage.world.get(CONTRACTS_PATH_X)).replace('"loaded"', `"${title}"`),
+  );
 
   await stage.dropEntry();
   await lay(stage, loss === 'once' ? content : null);
@@ -63,7 +76,7 @@ async function play({ lie, edit, autosave, loss }: Row) {
   }
 
   if (loss === 'twice, no sheet') {
-    await stage.w.remove(SCHEMA_X.file);
+    await stage.world.remove(SCHEMA_X.file);
     await ACTIONS['renames Z']!(stage);
   }
 
@@ -71,7 +84,7 @@ async function play({ lie, edit, autosave, loss }: Row) {
     stage.move(40);
   }
 
-  const from = stage.st.log.length;
+  const from = stage.storage.log.length;
 
   if (isLostBarShown(stage.session.getSnapshot(), autosave)) {
     stage.session.saveLost();
@@ -80,8 +93,10 @@ async function play({ lie, edit, autosave, loss }: Row) {
   }
 
   await vi.advanceTimersByTimeAsync(3000);
-  const there = (await stage.w.has(XC)) ? await stage.w.get(XC) : null;
-  const file = await stage.w.fileOf(SCHEMA_X.id);
+  const there = (await stage.world.has(CONTRACTS_PATH_X))
+    ? await stage.world.get(CONTRACTS_PATH_X)
+    : null;
+  const file = await stage.world.fileOf(SCHEMA_X.id);
   const own = contractsFileOf(file ?? SCHEMA_X.file);
   const result = {
     before,
@@ -96,7 +111,7 @@ async function play({ lie, edit, autosave, loss }: Row) {
     writes: stage.calls(from).filter((call) => call === `writeText ${own}`).length,
   };
   // nothing goes round: once it is saved, no call more
-  const calm = stage.st.log.length;
+  const calm = stage.storage.log.length;
 
   await vi.advanceTimersByTimeAsync(3000);
 

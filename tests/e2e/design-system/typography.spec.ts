@@ -25,8 +25,11 @@ for (const theme of THEMES) {
     await expect(samples).toHaveCount(EXPECTED.length);
     expect(await itemsOf(page, 'Typography').count()).toBe(EXPECTED.length);
 
-    const actual = await samples.evaluateAll((els) =>
-      els.map((el) => [el.getAttribute('data-text-token'), getComputedStyle(el).fontSize]),
+    const actual = await samples.evaluateAll((elements) =>
+      elements.map((element) => [
+        element.getAttribute('data-text-token'),
+        getComputedStyle(element).fontSize,
+      ]),
     );
 
     expect(actual).toEqual(EXPECTED.map(([token, px]) => [token, `${px}px`]));

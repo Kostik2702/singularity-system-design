@@ -12,8 +12,8 @@ import {
   putOnDisk,
   serveBuilt,
 } from '@tests/e2e/platform/support';
-import { expectState, schemaItem, tid } from '@tests/e2e/save/support';
-import { LANGS, say, type Lang } from '@tests/editor/session-contracts/ssd968-texts';
+import { expectState, schemaItem, byTestId } from '@tests/e2e/save/support';
+import { LANGUAGES, say, type Language } from '@tests/editor/session-contracts/ssd968-texts';
 import { enterContracts, selectEdge } from './support/world';
 
 const DIR = '/home/user/Documents/singularity-system-design/a-rather-long-folder-name-of-the-shop';
@@ -48,7 +48,7 @@ const TEXTS = {
     drop: 'Почати заново',
     failed: 'Не вдалося зберегти контракти схеми.',
   },
-} satisfies Record<Lang, object>;
+} satisfies Record<Language, object>;
 
 type Files = Record<string, string>;
 type Row = [id: string, name: string, file: string];
@@ -121,7 +121,7 @@ async function copy(page: Page) {
 
 async function open(
   page: Page,
-  lang: Lang,
+  language: Language,
   theme: 'light' | 'dark',
   orders = ORDERS,
   extra: Files = {},
@@ -142,7 +142,7 @@ async function open(
       [at('billing.json')]: sheet('sch_b', 'Billing'),
       [SETTINGS_FILE]: JSON.stringify({
         formatVersion: 1,
-        language: lang,
+        language,
         theme,
         autosave: true,
       }),
@@ -152,20 +152,20 @@ async function open(
   await page.emulateMedia({ colorScheme: theme });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(APP_URL);
-  await tid(page, 'project-row').filter({ hasText: 'Shop' }).click();
+  await byTestId(page, 'project-row').filter({ hasText: 'Shop' }).click();
   await schemaItem(page, 'Billing').click();
-  await expect(tid(page, 'canvas-node').filter({ hasText: 'Web sch_b' })).toBeVisible();
+  await expect(byTestId(page, 'canvas-node').filter({ hasText: 'Web sch_b' })).toBeVisible();
   await selectEdge(page, 'Web sch_b', 'Ledger');
   await enterContracts(page);
 }
 
 function view(page: Page) {
-  return tid(page, 'contracts-view');
+  return byTestId(page, 'contracts-view');
 }
 
-async function addContract(page: Page, lang: Lang): Promise<void> {
-  await view(page).getByRole('button', { name: TEXTS[lang].add, exact: true }).first().click();
-  await page.getByRole('textbox', { name: TEXTS[lang].path, exact: true }).fill('/new');
+async function addContract(page: Page, language: Language): Promise<void> {
+  await view(page).getByRole('button', { name: TEXTS[language].add, exact: true }).first().click();
+  await page.getByRole('textbox', { name: TEXTS[language].path, exact: true }).fill('/new');
 }
 
 async function shot(page: Page, name: string) {
@@ -175,27 +175,27 @@ async function shot(page: Page, name: string) {
 }
 
 function panelText(page: Page) {
-  return tid(page, 'contracts-block-text');
+  return byTestId(page, 'contracts-block-text');
 }
 
 /** «Начать заново» of the panel and of its question. */
-async function startOver(page: Page, lang: Lang, name: string): Promise<void> {
-  await view(page).getByRole('button', { name: TEXTS[lang].drop }).click();
+async function startOver(page: Page, language: Language, name: string): Promise<void> {
+  await view(page).getByRole('button', { name: TEXTS[language].drop }).click();
   const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'));
 
   await shot(page, `${name}-question`);
-  await dialog.getByRole('button', { name: TEXTS[lang].drop }).click();
+  await dialog.getByRole('button', { name: TEXTS[language].drop }).click();
 }
 
-for (const lang of LANGS) {
+for (const language of LANGUAGES) {
   for (const theme of ['light', 'dark'] as const) {
-    test(`S-1 the strip after a write names the owner: ${lang} ${theme}`, async ({ page }) => {
-      await open(page, lang, theme, LONG);
+    test(`S-1 the strip after a write names the owner: ${language} ${theme}`, async ({ page }) => {
+      await open(page, language, theme, LONG);
       await putOnDisk(page, PLACE, contracts('sch_o'));
-      await addContract(page, lang);
+      await addContract(page, language);
       await expectState(page, 'saved', 15_000);
       const path = await copy(page);
-      const text = say('editor.screen.alerts.contractsAsideOwner', lang, {
+      const text = say('editor.screen.alerts.contractsAsideOwner', language, {
         owner: LONG,
         path,
         file: 'orders.contracts.json',
@@ -204,66 +204,68 @@ for (const lang of LANGS) {
 
       await expect(strip).toHaveCount(1);
       expect(await strip.textContent()).toContain(text);
-      await shot(page, `bar-owner-${lang}-${theme}`);
+      await shot(page, `bar-owner-${language}-${theme}`);
     });
 
-    test(`S-4, S-5 the panel of a foreign file and "Start over": ${lang} ${theme}`, async ({
+    test(`S-4, S-5 the panel of a foreign file and "Start over": ${language} ${theme}`, async ({
       page,
     }) => {
-      await open(page, lang, theme, LONG, { [PLACE]: contracts('sch_o') });
+      await open(page, language, theme, LONG, { [PLACE]: contracts('sch_o') });
       await expect(panelText(page)).toBeVisible();
       expect(await panelText(page).locator('p').first().textContent()).toBe(
-        say('contracts:blocked.foreign.text', lang, { path: PLACE, owner: LONG.trim() }),
+        say('contracts:blocked.foreign.text', language, { path: PLACE, owner: LONG.trim() }),
       );
-      await shot(page, `panel-owner-${lang}-${theme}`);
-      await startOver(page, lang, `panel-owner-${lang}-${theme}`);
+      await shot(page, `panel-owner-${language}-${theme}`);
+      await startOver(page, language, `panel-owner-${language}-${theme}`);
       await expect(panelText(page)).toHaveCount(0);
       const path = await copy(page);
       const strip = page.getByRole('status').filter({ hasText: path });
 
       await expect(strip).toHaveCount(1);
       expect(await strip.textContent()).toContain(
-        say('editor.screen.alerts.contractsStartedOverOwner', lang, {
+        say('editor.screen.alerts.contractsStartedOverOwner', language, {
           owner: LONG,
           path,
           file: 'orders.contracts.json',
         }),
       );
-      await shot(page, `bar-started-${lang}-${theme}`);
+      await shot(page, `bar-started-${language}-${theme}`);
     });
 
-    test(`S-5 the owner has no name, S-2 a file of nobody: ${lang} ${theme}`, async ({ page }) => {
-      await open(page, lang, theme, '  ', { [PLACE]: contracts('sch_o') });
+    test(`S-5 the owner has no name, S-2 a file of nobody: ${language} ${theme}`, async ({
+      page,
+    }) => {
+      await open(page, language, theme, '  ', { [PLACE]: contracts('sch_o') });
       await expect(panelText(page)).toBeVisible();
       expect(await panelText(page).locator('p').first().textContent()).toBe(
-        say('contracts:blocked.foreign.textNoOwner', lang, { path: PLACE }),
+        say('contracts:blocked.foreign.textNoOwner', language, { path: PLACE }),
       );
       await expect(page.locator('body')).not.toContainText('sch_o');
-      await shot(page, `panel-noowner-${lang}-${theme}`);
+      await shot(page, `panel-noowner-${language}-${theme}`);
     });
 
-    test(`S-2 the strip about a file of nobody: ${lang} ${theme}`, async ({ page }) => {
-      await open(page, lang, theme);
+    test(`S-2 the strip about a file of nobody: ${language} ${theme}`, async ({ page }) => {
+      await open(page, language, theme);
       await putOnDisk(page, PLACE, 'not json');
-      await addContract(page, lang);
+      await addContract(page, language);
       await expectState(page, 'saved', 15_000);
       const path = await copy(page);
       const strip = page.getByRole('status').filter({ hasText: path });
 
       await expect(strip).toHaveCount(1);
       expect(await strip.textContent()).toContain(
-        say('editor.screen.alerts.contractsAsideOther', lang, { path }),
+        say('editor.screen.alerts.contractsAsideOther', language, { path }),
       );
-      await shot(page, `bar-other-${lang}-${theme}`);
+      await shot(page, `bar-other-${language}-${theme}`);
     });
 
     for (const [variant, file] of [
       ['errors.contractsPathConflict', 'schemas/billing.contracts.json'],
       ['errors.contractsPathConflictContracts', 'schemas/billing'],
     ] as const) {
-      test(`S-6 ${variant}: ${lang} ${theme}`, async ({ page }) => {
-        await open(page, lang, theme);
-        await addContract(page, lang);
+      test(`S-6 ${variant}: ${language} ${theme}`, async ({ page }) => {
+        await open(page, language, theme);
+        await addContract(page, language);
         await expectState(page, 'saved', 15_000);
         const before = (await files(page))[PLACE];
         const moved: Row[] = [['sch_o', ORDERS, file], rows(ORDERS)[1]!];
@@ -272,16 +274,18 @@ for (const lang of LANGS) {
         const there = (await files(page))[PLACE];
 
         await putOnDisk(page, MANIFEST, manifest(moved));
-        await page.getByRole('textbox', { name: TEXTS[lang].path, exact: true }).fill('/changed');
-        const wanted = say(variant, lang, {
+        await page
+          .getByRole('textbox', { name: TEXTS[language].path, exact: true })
+          .fill('/changed');
+        const wanted = say(variant, language, {
           path: PLACE,
           owner: ORDERS,
           file: file.replace('schemas/', ''),
         });
-        const alert = page.getByRole('alert').filter({ hasText: TEXTS[lang].failed });
+        const alert = page.getByRole('alert').filter({ hasText: TEXTS[language].failed });
 
         await expect(alert).toContainText(wanted, { timeout: 15_000 });
-        await shot(page, `${variant.split('.')[1]}-${lang}-${theme}`);
+        await shot(page, `${variant.split('.')[1]}-${language}-${theme}`);
         const now = await files(page);
 
         expect(now[PLACE]).toBe(there);
@@ -290,8 +294,8 @@ for (const lang of LANGS) {
       });
     }
 
-    test(`S-6 errors.contractsPathConflictNoOwner: ${lang} ${theme}`, async ({ page }) => {
-      await open(page, lang, theme, ORDERS, { [PLACE]: '{oops' });
+    test(`S-6 errors.contractsPathConflictNoOwner: ${language} ${theme}`, async ({ page }) => {
+      await open(page, language, theme, ORDERS, { [PLACE]: '{oops' });
       await expect(panelText(page)).toBeVisible();
       await putOnDisk(page, at('b2.json'), sheet('sch_b', 'Billing'));
       await putOnDisk(
@@ -299,13 +303,13 @@ for (const lang of LANGS) {
         MANIFEST,
         manifest([rows(ORDERS)[0]!, ['sch_b', 'Billing', 'schemas/b2.json']]),
       );
-      await startOver(page, lang, `noowner-${lang}-${theme}`);
-      const wanted = say('errors.contractsPathConflictNoOwner', lang, {
+      await startOver(page, language, `noowner-${language}-${theme}`);
+      const wanted = say('errors.contractsPathConflictNoOwner', language, {
         path: at('b2.contracts.json'),
       });
 
       await expect(view(page)).toContainText(wanted, { timeout: 15_000 });
-      await shot(page, `contractsPathConflictNoOwner-${lang}-${theme}`);
+      await shot(page, `contractsPathConflictNoOwner-${language}-${theme}`);
       const now = await files(page);
 
       expect(now[PLACE]).toBe('{oops');

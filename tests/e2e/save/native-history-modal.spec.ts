@@ -12,7 +12,7 @@ import {
   reloadAndReopen,
   saveButton,
   startPersistent,
-  tid,
+  byTestId,
 } from './support';
 
 test.use({ locale: 'en-US' });
@@ -26,33 +26,33 @@ const CTRL_Y = 'Control+y';
 const NAME = 'Under';
 
 function inspectorName(page: Page) {
-  return tid(page, 'inspector-name');
+  return byTestId(page, 'inspector-name');
 }
 
-type Win = {
+type TestWindow = {
   name: string;
   open: (page: Page) => Promise<void>;
   close: (page: Page) => Promise<void>;
 };
-const WINDOWS: Win[] = [
+const WINDOWS: TestWindow[] = [
   { name: 'окно настроек', open: (page) => openSettings(page), close: closeSettings },
   {
     name: 'вопрос об уходе',
     open: async (page) => {
       await page.getByRole('banner').getByRole('button', { name: 'Back to projects' }).click();
-      await expect(tid(page, 'leave-dialog')).toBeVisible();
+      await expect(byTestId(page, 'leave-dialog')).toBeVisible();
     },
     close: async (page) => {
-      await tid(page, 'leave-cancel').click();
-      await expect(tid(page, 'leave-dialog')).toBeHidden();
+      await byTestId(page, 'leave-cancel').click();
+      await expect(byTestId(page, 'leave-dialog')).toBeHidden();
     },
   },
   {
     name: 'окно экспорта',
     open: openExportDialog,
     close: async (page) => {
-      await tid(page, 'export-cancel').click();
-      await expect(tid(page, 'export-dialog')).toBeHidden();
+      await byTestId(page, 'export-cancel').click();
+      await expect(byTestId(page, 'export-dialog')).toBeHidden();
     },
   },
 ];
@@ -80,14 +80,14 @@ async function withNativeRedo(page: Page): Promise<string> {
   return before;
 }
 
-for (const win of WINDOWS) {
-  test.describe(`Нативная история под окном — ${win.name}`, () => {
+for (const testWindow of WINDOWS) {
+  test.describe(`Нативная история под окном — ${testWindow.name}`, () => {
     test(`${UNDO} не откатывает имя узла за окном`, async ({ page }) => {
       await withNativeUndo(page);
-      await win.open(page);
+      await testWindow.open(page);
       await page.keyboard.press(UNDO);
       await expect(inspectorName(page)).toHaveValue(NAME);
-      await win.close(page);
+      await testWindow.close(page);
       await expect(inspectorName(page)).toHaveValue(NAME);
       await expect(nodeByName(page, NAME)).toHaveCount(1);
       // контроль: после окна клавиша доходит до листа, отмена листа снимает имя
@@ -100,10 +100,10 @@ for (const win of WINDOWS) {
       test(`${key} не повторяет отменённое имя за окном`, async ({ page }) => {
         const before = await withNativeRedo(page);
 
-        await win.open(page);
+        await testWindow.open(page);
         await page.keyboard.press(key);
         await expect(inspectorName(page)).toHaveValue(before);
-        await win.close(page);
+        await testWindow.close(page);
         await expect(inspectorName(page)).toHaveValue(before);
         await expect(nodeByName(page, before)).toHaveCount(1);
         await expect(nodeByName(page, NAME)).toHaveCount(0);

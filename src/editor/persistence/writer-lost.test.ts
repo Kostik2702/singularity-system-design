@@ -68,7 +68,7 @@ describe('contracts refused because the schema is gone (FR-2)', () => {
   it.each([
     ['a contracts edit', editContracts],
     ['a reversal', reverse],
-  ])('%s: the schema, then the contracts, and the first refusal is no error', async (_n, edit) => {
+  ])('%s: the schema, then the contracts, and the first refusal is no error', async (_, edit) => {
     const stage = setup([{ ok: { hasSchemaReturned: true } }], [LOST]);
 
     edit(stage.store);
@@ -130,7 +130,7 @@ describe('the signs of a refused schema (the table of K-2), after a reversal', (
       { isSchemaWritten: true, hasSchemaMoved: true },
       { half: true, contracts: false, schema: true },
     ],
-  ])('%s', async (_n, fail, expected) => {
+  ])('%s', async (_, fail, expected) => {
     const stage = setup([{ fail }]);
 
     reverse(stage.store);
@@ -475,7 +475,7 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
   it.each([
     ['a contracts edit', editContracts],
     ['a reversal', reverse],
-  ])('%s undone while the contracts are written: X goes back whole', async (_n, edit) => {
+  ])('%s undone while the contracts are written: X goes back whole', async (_, edit) => {
     const steps: Step[] = [];
     const stage = told([RETURNED], steps);
 
@@ -504,7 +504,7 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
   it.each([
     ['while the sheet is written', true],
     ['after the refusal (G-11)', false],
-  ])('refused return, undone %s: the error stands, the repeat adds only', async (_n, during) => {
+  ])('refused return, undone %s: the error stands, the repeat adds only', async (_, during) => {
     const steps: Step[] = [];
     const stage = told(steps, [LOST]);
 
@@ -558,7 +558,7 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
     ['standing', false, 'contracts'],
   ])(
     'the sheet of the cycle is written, the edit of the contracts %s (S-12)',
-    async (_n, off, then) => {
+    async (_, off, then) => {
       const steps: Step[] = [];
       const stage = told([{}, RETURNED], steps);
 

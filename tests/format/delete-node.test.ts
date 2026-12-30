@@ -7,7 +7,14 @@ import type { ModelOpErrorCode } from '@/common/types/model/operation-error';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { ModelError, addEdge, addNode, moveNodes, removeEdges, removeNodes } from '@/model/ops';
 import { parseSchemaFile, serializeSchema } from '@/storage/serialization';
-import { ajvText, mustParseSchema, readFixture, selfLoopEdgeIds, sub, type Doc } from './support';
+import {
+  ajvText,
+  mustParseSchema,
+  readFixture,
+  selfLoopEdgeIds,
+  subtreeOf,
+  type Doc,
+} from './support';
 
 function fullText() {
   return readFixture('good', 'chat-full.schema.json');
@@ -18,7 +25,7 @@ function full() {
 }
 
 function ids(items: readonly { id: string }[]) {
-  return items.map((i) => i.id);
+  return items.map((item) => item.id);
 }
 
 /** Нет ни одной ссылки в никуда: концы связей, ключи раскладки. */
@@ -35,9 +42,9 @@ function expectConsistent(schema: SchemaFile): void {
   expect(Object.keys(schema.layout.edges).sort()).toEqual([...edgeIds].sort());
 }
 
-function codeOf(fn: () => unknown): ModelOpErrorCode {
+function codeOf(act: () => unknown): ModelOpErrorCode {
   try {
-    fn();
+    act();
   } catch (error) {
     expect(error).toBeInstanceOf(ModelError);
 
@@ -136,8 +143,8 @@ describe('П6: узел с несколькими связями (chat-full)', (
       expect(edge).toEqual(before.edges.find((schemaEdge) => schemaEdge.id === edge.id));
     }
 
-    for (const [id, pos] of Object.entries(after.layout.nodes)) {
-      expect(pos).toEqual(before.layout.nodes[id]);
+    for (const [id, position] of Object.entries(after.layout.nodes)) {
+      expect(position).toEqual(before.layout.nodes[id]);
     }
 
     for (const [id, value] of Object.entries(after.layout.edges)) {
@@ -287,7 +294,7 @@ describe('П6: раскладка не переживает свой элеме�
 
   it('позиция несуществующего узла: не пишется обратно, и об этом есть предупреждение', () => {
     const text = orphaned((editedDraft) => {
-      sub(editedDraft, 'layout.nodes').n_ghost = { x: 1, y: 2 };
+      subtreeOf(editedDraft, 'layout.nodes').n_ghost = { x: 1, y: 2 };
     });
     const result = parseSchemaFile(text);
 
@@ -301,7 +308,7 @@ describe('П6: раскладка не переживает свой элеме�
 
   it('путь несуществующей связи: не пишется обратно, и об этом есть предупреждение', () => {
     const text = orphaned((editedDraft) => {
-      sub(editedDraft, 'layout.edges').e_ghost = { waypoints: [] };
+      subtreeOf(editedDraft, 'layout.edges').e_ghost = { waypoints: [] };
     });
     const result = parseSchemaFile(text);
 

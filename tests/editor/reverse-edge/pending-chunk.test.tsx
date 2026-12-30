@@ -150,7 +150,7 @@ function sheetUp() {
   return document.querySelector('.react-flow') !== null;
 }
 
-function nameOfA() {
+function nameOfSchemaA() {
   return probe.store!.getState().schema.nodes.find((node) => node.id === 'a')!.name;
 }
 
@@ -197,9 +197,9 @@ it('SessionView: the chunk of the contracts fails while the user enters the view
   expect(sheetUp()).toBe(true);
   expect(screen.queryByTestId('contracts-pending')).toBeNull();
   pressUndo();
-  expect(nameOfA()).toBe('Z'); // before the redo: an undo that got through would be hidden by it
+  expect(nameOfSchemaA()).toBe('Z'); // before the redo: an undo that got through would be hidden by it
   pressRedo();
-  expect(nameOfA()).toBe('Z');
+  expect(nameOfSchemaA()).toBe('Z');
   await act(async () => go());
   await waitFor(() => {
     expect(text()).toMatch(/Изменение не применено/);

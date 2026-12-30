@@ -151,11 +151,15 @@ describe('Dialog: возврат фокуса на триггер Select', () =>
     const add = vi.spyOn(document, 'addEventListener');
     const remove = vi.spyOn(document, 'removeEventListener');
     const { unmount } = render(<Dialog open={false} title="Confirm" />);
-    const added = add.mock.calls.filter(([type]) => type === 'focusin').map(([, fn]) => fn);
+    const added = add.mock.calls
+      .filter(([type]) => type === 'focusin')
+      .map(([, listener]) => listener);
 
     expect(added).toHaveLength(1);
     unmount();
-    const removed = remove.mock.calls.filter(([type]) => type === 'focusin').map(([, fn]) => fn);
+    const removed = remove.mock.calls
+      .filter(([type]) => type === 'focusin')
+      .map(([, listener]) => listener);
 
     expect(removed).toEqual(added);
     add.mockRestore();

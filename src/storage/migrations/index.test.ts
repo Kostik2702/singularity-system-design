@@ -129,7 +129,7 @@ describe('migrateToCurrent step isolation', () => {
     const raw = { formatVersion: 0, nested: { list: [1], deep: { a: 1 } }, unknown: 'kept' };
     const table: MigrationTable = {
       0: (file) => {
-        const nested = file.nested as { list: number[]; deep: { a: number } };
+        const nested = file.nested as { list: number[]; deep: Record<'a', number> };
 
         nested.list.push(2);
         nested.deep.a = 2;

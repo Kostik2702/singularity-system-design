@@ -10,7 +10,7 @@ import {
   runExport,
   schemaText,
   seedProjects,
-  tid,
+  byTestId,
   writtenFiles,
 } from '@tests/e2e/export/support';
 
@@ -49,12 +49,12 @@ async function renameOutside(page: Page): Promise<void> {
 
 /** The name in the header (and its hint), in the heading for a screen reader and in the stamp. */
 async function shows(page: Page, name: string): Promise<void> {
-  const label = tid(page, 'btn-back').locator('[title]');
+  const label = byTestId(page, 'btn-back').locator('[title]');
 
   await expect(label).toHaveText(name);
   await expect(label).toHaveAttribute('title', name);
   await expect(page.getByRole('heading', { level: 1 })).toContainText(name);
-  await expect(tid(page, 'title-block-project')).toHaveText(new RegExp(`${name}$`));
+  await expect(byTestId(page, 'title-block-project')).toHaveText(new RegExp(`${name}$`));
 }
 
 async function boxOf(page: Page, name: string) {
@@ -98,7 +98,7 @@ async function open(page: Page): Promise<string[]> {
   await openSeeded(page, 'Chat', 'Обзор');
   await nodeByName(page, 'Alpha').click();
   await expect(nodeByName(page, 'Alpha')).toHaveAttribute('data-selected', 'true');
-  await tid(page, 'canvas').evaluate((el) => el.setAttribute('data-first', 'yes'));
+  await byTestId(page, 'canvas').evaluate((element) => element.setAttribute('data-first', 'yes'));
   await shows(page, 'Chat');
   await renameOutside(page);
   await shows(page, 'Chat');
@@ -110,7 +110,7 @@ async function open(page: Page): Promise<string[]> {
 async function moveAndSave(page: Page): Promise<void> {
   await drag(page, 'Alpha');
   await expect(async () => expect((await onDisk(page)).updatedAt).not.toMatch(/^2030/)).toPass();
-  await expect(tid(page, 'save-status')).toHaveAttribute('data-state', 'saved');
+  await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', 'saved');
 }
 
 test('S-3 the new name is seen in the header, the stamp and the export after the first save', async ({
@@ -123,7 +123,7 @@ test('S-3 the new name is seen in the header, the stamp and the export after the
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(nodeByName(page, 'Alpha')).toHaveAttribute('data-selected', 'true');
-  await expect(tid(page, 'canvas')).toHaveAttribute('data-first', 'yes');
+  await expect(byTestId(page, 'canvas')).toHaveAttribute('data-first', 'yes');
   expect(await onDisk(page)).toMatchObject({ name: 'Chat 2', team: 'new' });
 
   const names = await runExport(page, 'Весь проект', 'markdown');
@@ -134,8 +134,8 @@ test('S-3 the new name is seen in the header, the stamp and the export after the
   expect(index.split('\n')[0]).toBe('# Chat 2');
 
   await page.reload();
-  await expect(tid(page, 'project-row')).toHaveCount(1);
-  await expect(tid(page, 'project-row').locator('[title="Chat 2"]')).toHaveText('Chat 2');
+  await expect(byTestId(page, 'project-row')).toHaveCount(1);
+  await expect(byTestId(page, 'project-row').locator('[title="Chat 2"]')).toHaveText('Chat 2');
   expect(errors).toEqual([]);
 });
 
@@ -149,10 +149,10 @@ test('the history, the contracts view, the picture and the list of projects afte
   await shows(page, 'Chat 2');
 
   // one step was made and one step is taken back: the change of the name is not a step
-  await tid(page, 'btn-undo').click();
+  await byTestId(page, 'btn-undo').click();
   await expect.poll(async () => Math.abs((await boxOf(page, 'Alpha')).y - start.y)).toBeLessThan(2);
-  await expect(tid(page, 'btn-undo')).toHaveAttribute('aria-disabled', 'true');
-  await expect(tid(page, 'save-status')).toHaveAttribute('data-state', 'saved');
+  await expect(byTestId(page, 'btn-undo')).toHaveAttribute('aria-disabled', 'true');
+  await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', 'saved');
   await shows(page, 'Chat 2');
   expect(await onDisk(page)).toMatchObject({ name: 'Chat 2', team: 'new' });
 
@@ -165,12 +165,12 @@ test('the history, the contracts view, the picture and the list of projects afte
   expect((await parseXml(page, asText(written[0]!))).stamp).toContain('Chat 2');
 
   await selectEdgeVia(page, nodeByName(page, 'Alpha'), 'Beta');
-  await tid(page, 'contracts-entry').click();
-  await expect(tid(page, 'title-block')).toHaveCount(0);
-  await expect(tid(page, 'btn-back').locator('[title]')).toHaveText('Chat 2');
+  await byTestId(page, 'contracts-entry').click();
+  await expect(byTestId(page, 'title-block')).toHaveCount(0);
+  await expect(byTestId(page, 'btn-back').locator('[title]')).toHaveText('Chat 2');
 
-  await tid(page, 'btn-back').click();
-  await expect(tid(page, 'project-row')).toHaveCount(1);
-  await expect(tid(page, 'project-row').locator('[title="Chat 2"]')).toHaveText('Chat 2');
+  await byTestId(page, 'btn-back').click();
+  await expect(byTestId(page, 'project-row')).toHaveCount(1);
+  await expect(byTestId(page, 'project-row').locator('[title="Chat 2"]')).toHaveText('Chat 2');
   expect(errors).toEqual([]);
 });

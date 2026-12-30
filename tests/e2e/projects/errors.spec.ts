@@ -3,7 +3,7 @@
 // Ожидания написаны по спецификации docs/ux-review/2026-12-12-ux-epic.md, раздел UX-10 (критерии 3–6) и
 // Приложение A (тексты ключей errors.*, projects.*), а не по коду. Язык интерфейса — русский (тексты спеки).
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { axeScan, expectTheme, rows, tid, type Theme } from './support';
+import { axeScan, expectTheme, rows, byTestId, type Theme } from './support';
 
 const SNAPSHOT_KEY = 'ssd.web-storage.v1';
 const URL = '/?storage=session';
@@ -97,7 +97,7 @@ async function open(page: Page, entries: Seed, theme: Theme = 'dark'): Promise<v
   await seedStorage(page, { '/settings.json': settings(theme), ...entries });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(URL);
-  await expect(tid(page, 'create-project')).toBeVisible();
+  await expect(byTestId(page, 'create-project')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Проекты', exact: true })).toBeVisible();
 }
 
@@ -105,10 +105,10 @@ test.describe('UX-10 критерий 3: сбой записи — фраза, �
   test('E1+E2: создание и переименование схемы при сбое записи', async ({ page }) => {
     await open(page, { '/projects/w1/project.json': manifest('Рабочий') });
     await rows(page).filter({ hasText: 'Рабочий' }).click();
-    await expect(tid(page, 'create-first-schema')).toBeVisible();
+    await expect(byTestId(page, 'create-first-schema')).toBeVisible();
 
     await failNextWrite(page);
-    await tid(page, 'create-first-schema').click();
+    await byTestId(page, 'create-first-schema').click();
     const alert = page.getByRole('alert').filter({ hasText: 'Не удалось создать схему.' });
 
     await expect(alert).toBeVisible();
@@ -121,9 +121,9 @@ test.describe('UX-10 критерий 3: сбой записи — фраза, �
     expect(created).not.toMatch(/Не удалось.*Не удалось/);
 
     // повтор без сбоя создаёт схему; затем переименование со сбоем
-    await tid(page, 'create-first-schema').click();
-    await expect(tid(page, 'title-block')).toBeVisible();
-    const item = tid(page, 'schema-item').first();
+    await byTestId(page, 'create-first-schema').click();
+    await expect(byTestId(page, 'title-block')).toBeVisible();
+    const item = byTestId(page, 'schema-item').first();
 
     await item.hover();
     await item.getByRole('button', { name: 'Переименовать' }).click();
@@ -148,7 +148,7 @@ test.describe('UX-10 критерий 3: сбой записи — фраза, �
     page,
   }) => {
     await open(page, {});
-    await tid(page, 'create-project').click();
+    await byTestId(page, 'create-project').click();
     const dialog = page.getByRole('dialog');
 
     await dialog.locator('input').fill('Обречённый');
@@ -184,25 +184,25 @@ test.describe('UX-10 критерий 4: папка проектов недос�
 
     await expect(change).toBeVisible();
     // «рядом / в одном блоке»: у алерта и кнопки общий ближайший блок footer
-    const sameBlock = await alert.evaluate((el) => {
-      const btn = [...document.querySelectorAll('button')].find(
+    const sameBlock = await alert.evaluate((element) => {
+      const changeButton = [...document.querySelectorAll('button')].find(
         (button) => button.textContent?.trim() === 'Изменить папку',
       );
-      const block = el.closest('footer');
+      const block = element.closest('footer');
 
-      return block !== null && btn !== undefined && block.contains(btn);
+      return block !== null && changeButton !== undefined && block.contains(changeButton);
     });
 
     expect(sameBlock).toBe(true);
     // «Создать проект» остаётся активной
-    await expect(tid(page, 'create-project')).toBeEnabled();
+    await expect(byTestId(page, 'create-project')).toBeEnabled();
   });
 
   test('E4b: создание проекта при недоступной папке — ошибка называет папку, а не файл', async ({
     page,
   }) => {
     await open(page, { '/projects': 'это файл, а не папка' });
-    await tid(page, 'create-project').click();
+    await byTestId(page, 'create-project').click();
     const dialog = page.getByRole('dialog');
 
     await dialog.locator('input').fill('Новый');
@@ -231,40 +231,44 @@ function brokenRow(page: Page, dir: string) {
 
 /** Контраст двух цветов rgb(a) по WCAG 2.x; фон — первый непрозрачный предок. Вторая реализация к axe. */
 async function contrastOf(locator: Locator): Promise<number> {
-  return locator.evaluate((el) => {
+  return locator.evaluate((element) => {
     const parse = (color: string) => {
       const match = color.match(/[\d.]+/g)!.map(Number);
 
       return { r: match[0]!, g: match[1]!, b: match[2]!, a: match[3] ?? 1 };
     };
 
-    let bgEl: Element | null = el;
-    let bg = parse('rgba(0,0,0,0)');
+    let backgroundElement: Element | null = element;
+    let background = parse('rgba(0,0,0,0)');
 
-    while (bgEl) {
-      bg = parse(getComputedStyle(bgEl).backgroundColor);
+    while (backgroundElement) {
+      background = parse(getComputedStyle(backgroundElement).backgroundColor);
 
-      if (bg.a === 1) {
+      if (background.a === 1) {
         break;
       }
 
-      bgEl = bgEl.parentElement;
+      backgroundElement = backgroundElement.parentElement;
     }
 
-    const fg = parse(getComputedStyle(el).color);
-    const mix = (front: number, back: number) => front * fg.a + back * (1 - fg.a);
+    const foreground = parse(getComputedStyle(element).color);
+    const mix = (front: number, back: number) => front * foreground.a + back * (1 - foreground.a);
     const lum = (red: number, green: number, blue: number) => {
-      const ch = (value: number) => {
+      const linearize = (value: number) => {
         const ratio = value / 255;
 
         return ratio <= 0.03928 ? ratio / 12.92 : ((ratio + 0.055) / 1.055) ** 2.4;
       };
 
-      return 0.2126 * ch(red) + 0.7152 * ch(green) + 0.0722 * ch(blue);
+      return 0.2126 * linearize(red) + 0.7152 * linearize(green) + 0.0722 * linearize(blue);
     };
 
-    const L1 = lum(mix(fg.r, bg.r), mix(fg.g, bg.g), mix(fg.b, bg.b));
-    const L2 = lum(bg.r, bg.g, bg.b);
+    const L1 = lum(
+      mix(foreground.r, background.r),
+      mix(foreground.g, background.g),
+      mix(foreground.b, background.b),
+    );
+    const L2 = lum(background.r, background.g, background.b);
 
     return (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
   });
@@ -312,11 +316,11 @@ test.describe('UX-10 критерии 5–6: строки сломанных п�
       for (const dir of ['a-corrupt', 'b-newer', 'c-io']) {
         const row = brokenRow(page, dir);
         // непрозрачность самой строки и всех предков до body
-        const opacities = await row.evaluate((el) => {
+        const opacities = await row.evaluate((element) => {
           const out: string[] = [];
 
           for (
-            let index: Element | null = el;
+            let index: Element | null = element;
             index && index !== document.body;
             index = index.parentElement
           ) {
@@ -339,10 +343,14 @@ test.describe('UX-10 критерии 5–6: строки сломанных п�
       }
 
       const { results } = await axeScan(page);
-      const cc = results.violations.filter((violation) => violation.id === 'color-contrast');
+      const colorContrast = results.violations.filter(
+        (violation) => violation.id === 'color-contrast',
+      );
 
       expect(
-        cc.flatMap((violation) => violation.nodes.map((node) => JSON.stringify(node.target))),
+        colorContrast.flatMap((violation) =>
+          violation.nodes.map((node) => JSON.stringify(node.target)),
+        ),
       ).toEqual([]);
       // axe не меряет контраст текста внутри disabled-кнопки (замер SSD-371: 0 узлов project-error в color-contrast
       // на обеих темах), поэтому оракул контраста причины — ручной расчёт выше, axe — только «нет нарушений».
@@ -359,15 +367,15 @@ test.describe('UX-10 критерии 5–6: строки сломанных п�
 
     await expect(row.getByTestId('project-error')).toBeVisible();
     await expect(row).toHaveAttribute('title', `/projects/${dir}/project.json`);
-    const measured = await row.evaluate((el) => {
-      const reason = el.querySelector('[data-testid=project-error]') as HTMLElement;
-      const path = el.querySelector('[data-testid=project-error-path]') as HTMLElement;
-      const list = el.parentElement as HTMLElement;
+    const measured = await row.evaluate((element) => {
+      const reason = element.querySelector('[data-testid=project-error]') as HTMLElement;
+      const path = element.querySelector('[data-testid=project-error-path]') as HTMLElement;
+      const list = element.parentElement as HTMLElement;
 
       return {
         reasonClipped: reason.scrollWidth > reason.clientWidth,
         pathWidth: path.getBoundingClientRect().right,
-        rowRight: el.getBoundingClientRect().right,
+        rowRight: element.getBoundingClientRect().right,
         listRight: list.getBoundingClientRect().right,
         docOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       };

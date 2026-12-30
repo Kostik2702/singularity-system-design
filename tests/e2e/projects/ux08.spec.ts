@@ -11,7 +11,7 @@ import {
   place,
   rows,
   row,
-  tid,
+  byTestId,
 } from './support';
 
 const SNAPSHOT_KEY = 'ssd.web-storage.v1';
@@ -78,7 +78,7 @@ async function order(page: Page, names: string[]): Promise<(string | undefined)[
 const C3 = ['Аналитика', 'Авторизация', 'Биллинг', 'CRM'];
 
 async function openCreateDialog(page: Page) {
-  await tid(page, 'create-project').click();
+  await byTestId(page, 'create-project').click();
   const dialog = page.getByRole('dialog');
 
   await expect(dialog).toBeVisible();
@@ -104,7 +104,7 @@ test.describe('UX-08: порядок «недавние сверху»', () => {
     await row(page, 'Аналитика').click();
     await openSheet(page);
     await place(page, 'service', 300, 200, 'Edit-1');
-    await expect(tid(page, 'save-status')).toHaveAttribute('data-state', 'saved');
+    await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', 'saved');
     await backToProjects(page);
     await expect.poll(async () => (await order(page, C3))[0]).toBe('Аналитика');
     expect(await order(page, C3)).toEqual(['Аналитика', 'CRM', 'Биллинг', 'Авторизация']);
@@ -165,7 +165,7 @@ test.describe('UX-08: повтор имени', () => {
     await expect(warning).toBeVisible();
     await expect(create).toBeEnabled();
     await create.click();
-    await expect(tid(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
+    await expect(byTestId(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
     await backToProjects(page);
     await expect(row(page, 'Интернет-магазин')).toHaveCount(2);
   });
@@ -187,12 +187,12 @@ test.describe('UX-08: открытие после создания (A-12)', () =
         await dialog.getByRole('button', { name: 'Create' }).click();
       }
 
-      await expect(tid(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
+      await expect(byTestId(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
       await expect(page.getByRole('heading', { name: 'Projects' })).toHaveCount(0);
-      await expect(tid(page, 'project-row')).toHaveCount(0);
+      await expect(byTestId(page, 'project-row')).toHaveCount(0);
       await expect(page.getByRole('dialog')).toHaveCount(0);
       // это редактор именно нового проекта: после первой схемы имя проекта в верхней панели
-      await tid(page, 'create-first-schema').click();
+      await byTestId(page, 'create-first-schema').click();
       await expect(page.getByRole('button', { name: /Fresh\s+Back to projects/ })).toBeVisible();
     });
   }
@@ -212,7 +212,7 @@ test.describe('UX-08: открытие после создания (A-12)', () =
     await page.keyboard.press('Enter');
     await expect(dialog.getByRole('alert')).toBeVisible();
     await expect(dialog).toBeVisible();
-    await expect(tid(page, 'editor-no-sheet')).toHaveCount(0);
+    await expect(byTestId(page, 'editor-no-sheet')).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(rows(page)).toHaveCount(0);
   });
@@ -224,7 +224,7 @@ test.describe('UX-08: открытие после создания (A-12)', () =
     await dialog.locator('input').fill('Twice');
     await page.keyboard.press('Enter');
     await page.keyboard.press('Enter');
-    await expect(tid(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
+    await expect(byTestId(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
     await backToProjects(page);
     await expect(rows(page).first()).toBeVisible();
     await expect(row(page, 'Twice')).toHaveCount(1);
@@ -255,7 +255,7 @@ test.describe('UX-08: пустое имя, пустое состояние, па
     page,
   }) => {
     await gotoProjects(page);
-    const empty = tid(page, 'projects-empty');
+    const empty = byTestId(page, 'projects-empty');
 
     await expect(empty).toContainText('Your projects will appear here');
     await expect(empty).toContainText(
@@ -273,16 +273,16 @@ test.describe('UX-08: пустое имя, пустое состояние, па
     await expect(dialog.getByLabel('Project name')).toBeVisible();
     await dialog.getByLabel('Project name').fill('From empty');
     await page.keyboard.press('Enter');
-    await expect(tid(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
+    await expect(byTestId(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
     await backToProjects(page);
-    await expect(tid(page, 'projects-empty')).toHaveCount(0);
+    await expect(byTestId(page, 'projects-empty')).toHaveCount(0);
     await expect(row(page, 'From empty')).toHaveCount(1);
   });
 
   test('C8: строка про смену папки видна под путём папки', async ({ page }) => {
     await gotoProjects(page);
-    await expect(tid(page, 'projects-root')).toBeVisible();
-    await expect(tid(page, 'projects-folder-note')).toHaveText(
+    await expect(byTestId(page, 'projects-root')).toBeVisible();
+    await expect(byTestId(page, 'projects-folder-note')).toHaveText(
       'Changing the folder does not move projects: the old ones stay in the previous folder and will reappear if you select it again.',
     );
   });
@@ -304,15 +304,15 @@ test.describe('UX-08: загрузка и фокус', () => {
       .first()
       .click();
     await expect(page.getByText('Loading projects…')).toBeVisible();
-    await expect(tid(page, 'projects-root')).toHaveCount(0);
+    await expect(byTestId(page, 'projects-root')).toHaveCount(0);
     await expect(row(page, 'Slow')).toHaveCount(1, { timeout: 15_000 });
     await expect(page.getByText('Loading projects…')).toHaveCount(0);
-    const first = await tid(page, 'projects-root').boundingBox();
+    const first = await byTestId(page, 'projects-root').boundingBox();
 
     await page.evaluate(
       () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
     );
-    const second = await tid(page, 'projects-root').boundingBox();
+    const second = await byTestId(page, 'projects-root').boundingBox();
 
     expect(first).not.toBeNull();
     expect(Math.abs(first!.y - second!.y)).toBeLessThanOrEqual(4);
@@ -329,7 +329,7 @@ test.describe('UX-08: загрузка и фокус', () => {
     await row(page, 'Older').click();
     await openSheet(page);
     await place(page, 'service', 300, 200, 'Touch');
-    await expect(tid(page, 'save-status')).toHaveAttribute('data-state', 'saved');
+    await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', 'saved');
     await backToProjects(page);
     await expect(rows(page).first()).toContainText('Older');
     await expect(rows(page).first()).toBeFocused();
@@ -338,7 +338,7 @@ test.describe('UX-08: загрузка и фокус', () => {
 
   test('C10: пустой список — фокус на кнопке «New project», не на body', async ({ page }) => {
     await gotoProjects(page);
-    await expect(tid(page, 'projects-empty')).toBeVisible();
+    await expect(byTestId(page, 'projects-empty')).toBeVisible();
     await expect
       .poll(() => page.evaluate(() => document.activeElement?.textContent?.trim() ?? ''))
       .toBe('New project');

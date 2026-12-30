@@ -1,7 +1,7 @@
 // SSD-593: проверка SSD-580 (причина повреждения в панели блокировки по коду) и SSD-576 (стрелка «↔», FR-85).
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import { TOKEN, rows, tokenWorld } from '@tests/fixtures/contracts/two-files';
 import { enterContracts, openWorld, selectEdge, type World } from './support/world';
 
@@ -18,15 +18,15 @@ function counted(raw: string): World & { raw: string } {
 }
 
 async function panelText(page: Page, world: World & { raw: string }): Promise<string> {
-  const { cPath } = await openWorld(page, world);
+  const { contractsPath } = await openWorld(page, world);
 
   await page.evaluate(([path, text]) => window.__SSD_TEST__!.putFile(path!, text!), [
-    cPath,
+    contractsPath,
     world.raw,
   ] as const);
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
-  const locator = tid(page, 'contracts-block-text');
+  const locator = byTestId(page, 'contracts-block-text');
 
   await expect(locator).toBeVisible();
 
@@ -42,7 +42,7 @@ const JSON_CASES: [string, string, number][] = [
   ['обрыв в конце, строка 3', `{"formatVersion":1,\n"schemaId":"x",\n"edges":{`, 3],
   ['строка 6 (CRLF, мусор после значения)', `{\r\n"a":1,\r\n"b":2\r\n}\r\n\r\nx`, 6],
 ];
-const LANG = {
+const LANGUAGE = {
   en: [
     'en-US',
     (line: number) => `invalid JSON on line ${line}`,
@@ -60,8 +60,8 @@ const LANG = {
   ],
 } as const;
 
-for (const [lang, [locale, json, shape]] of Object.entries(LANG)) {
-  test.describe(`язык ${lang}`, () => {
+for (const [language, [locale, json, shape]] of Object.entries(LANGUAGE)) {
+  test.describe(`язык ${language}`, () => {
     test.use({ locale });
 
     for (const [name, raw, line] of JSON_CASES) {
@@ -86,7 +86,7 @@ for (const [lang, [locale, json, shape]] of Object.entries(LANG)) {
     test('форма с местом: edges — массив', async ({ page }) => {
       const text = await panelText(page, counted(`${HEAD},"edges":[]}`));
 
-      console.log(`SHAPE-AT ${lang}: ${text}`);
+      console.log(`SHAPE-AT ${language}: ${text}`);
       expect(text).toContain(shape);
       expect(text).not.toMatch(/must be|Invalid|invalid_/);
     });
@@ -97,13 +97,13 @@ test.describe('axe и сырой текст', () => {
   test.use({ locale: 'en-US' });
   test('axe панели: serious/critical 0', async ({ page }) => {
     await panelText(page, counted(JSON_CASES[0]![1]));
-    const res = await new AxeBuilder({ page }).analyze();
-    const bad = res.violations.filter(
+    const result = await new AxeBuilder({ page }).analyze();
+    const bad = result.violations.filter(
       (violation) => violation.impact === 'serious' || violation.impact === 'critical',
     );
 
     expect(bad.map((violation) => violation.id)).toEqual([]);
-    expect(res.passes.length).toBeGreaterThan(5);
+    expect(result.passes.length).toBeGreaterThan(5);
   });
 });
 
@@ -130,7 +130,7 @@ test.describe('FR-85 стрелка', () => {
       await rows(page).first().getByRole('button', { name: 'Delete contract' }).click();
       await expect(rows(page)).toHaveCount(0);
       await page.getByRole('button', { name: 'Back to schema' }).click();
-      await tid(page, 'btn-undo').click();
+      await byTestId(page, 'btn-undo').click();
       const live = page.locator('[aria-live], [role=status]');
 
       await expect(
@@ -139,7 +139,7 @@ test.describe('FR-85 стрелка', () => {
       const other = arrow === '↔' ? '→' : '↔';
 
       await expect(live.filter({ hasText: `Web App ${other} Auth Service` })).toHaveCount(0);
-      await tid(page, 'btn-redo').click();
+      await byTestId(page, 'btn-redo').click();
       await expect(
         live.filter({ hasText: `Redone: contracts edit Web App ${arrow} Auth Service` }),
       ).not.toHaveCount(0);

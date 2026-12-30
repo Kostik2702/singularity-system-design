@@ -13,7 +13,7 @@ import {
   selectEdge,
 } from '@tests/e2e/contracts/support/world';
 import { createSchema, FIRST_SCHEMA, schemaItem, setAutosave } from '@tests/e2e/save/support';
-import { blank, nodes, openEmptySheet, tid } from './support';
+import { blank, nodes, openEmptySheet, byTestId } from './support';
 
 test.use({ locale: 'en-US' });
 
@@ -78,14 +78,14 @@ async function hold(page: Page, key: Key, repeats: number): Promise<void> {
 
 /** Считает, сколько раз на странице появлялся `selector`: мигание видно, даже если конец случайно верен. */
 async function countShown(page: Page, selector: string): Promise<() => Promise<number>> {
-  await page.evaluate((sel) => {
+  await page.evaluate((selection) => {
     const seen = { shown: 0 };
 
     Object.assign(window, { __shown: seen });
-    let there = document.querySelector(sel);
+    let there = document.querySelector(selection);
 
     new MutationObserver(() => {
-      const now = document.querySelector(sel);
+      const now = document.querySelector(selection);
 
       if (now !== null && now !== there) {
         seen.shown++;
@@ -101,7 +101,7 @@ async function countShown(page: Page, selector: string): Promise<() => Promise<n
 
 async function openSettings(page: Page): Promise<void> {
   await button(page, 'Settings').click();
-  await expect(tid(page, 'settings-dialog')).toBeVisible();
+  await expect(byTestId(page, 'settings-dialog')).toBeVisible();
 }
 
 test.describe('S-1: вопрос об удалении открыт один раз', () => {
@@ -119,7 +119,7 @@ test.describe('S-1: вопрос об удалении открыт один р�
         await selectEdge(page, 'Web App', 'Auth Service');
         await enterContracts(page);
         await button(page, 'Back to schema').first().click();
-        await expect(tid(page, 'contracts-entry')).toBeFocused();
+        await expect(byTestId(page, 'contracts-entry')).toBeFocused();
         await schemaItem(page, 'X').click();
         await expect(schemaItem(page, 'X')).toHaveAttribute('data-active', 'true');
       }
@@ -131,11 +131,11 @@ test.describe('S-1: вопрос об удалении открыт один р�
       await expect(dialog(page)).toHaveCount(1);
       await expect(button(dialog(page), 'Cancel')).toBeFocused();
       expect(await shown()).toBe(1);
-      await expect(tid(page, 'schema-item')).toHaveCount(2);
+      await expect(byTestId(page, 'schema-item')).toHaveCount(2);
       await page.keyboard.press('Enter');
       await expect(dialog(page)).toHaveCount(0);
       await expect(trash(page, FIRST_SCHEMA)).toBeFocused();
-      await expect(tid(page, 'schema-item')).toHaveCount(2);
+      await expect(byTestId(page, 'schema-item')).toHaveCount(2);
     });
   }
 });
@@ -160,12 +160,12 @@ test.describe('S-2: ответ на вопрос один', () => {
       await expect(schemaItem(page, 'X')).toHaveAttribute('data-active', 'true');
 
       if (name === 'Cancel') {
-        await expect(tid(page, 'schema-item')).toHaveCount(3);
+        await expect(byTestId(page, 'schema-item')).toHaveCount(3);
         await expect(trash(page, FIRST_SCHEMA)).toBeFocused();
         await page.keyboard.press('Enter');
         await expect(dialog(page)).toHaveCount(1);
       } else {
-        await expect(tid(page, 'schema-item')).toHaveCount(2);
+        await expect(byTestId(page, 'schema-item')).toHaveCount(2);
         await expect(schemaItem(page, FIRST_SCHEMA)).toHaveCount(0);
         await expect(schemaItem(page, 'B').getByRole('button').first()).toBeFocused();
         await page.keyboard.press('Enter');
@@ -184,9 +184,9 @@ test.describe('S-3: удержание на том же элементе пре�
     await hold(page, 'Enter', 7);
     await expect(nodes(page)).toHaveCount(8);
     await expect(cache(page)).toBeFocused();
-    const places = await nodes(page).evaluateAll((els) =>
-      els.map((el) => {
-        const box = el.getBoundingClientRect();
+    const places = await nodes(page).evaluateAll((elements) =>
+      elements.map((element) => {
+        const box = element.getBoundingClientRect();
 
         return `${Math.round(box.x)} ${Math.round(box.y)}`;
       }),
@@ -216,9 +216,9 @@ test.describe('S-3: удержание на том же элементе пре�
   test('многострочное описание узла: шесть новых строк', async ({ page }) => {
     await openWorld(page, AUTH_WORLD);
     await nodes(page).filter({ hasText: 'Billing' }).click();
-    const text = tid(page, 'inspector').getByRole('textbox', { name: 'Description' });
+    const text = byTestId(page, 'inspector').getByRole('textbox', { name: 'Description' });
 
-    expect(await text.evaluate((el) => el.tagName)).toBe('TEXTAREA');
+    expect(await text.evaluate((element) => element.tagName)).toBe('TEXTAREA');
     await text.focus();
     await hold(page, 'Enter', 5);
     await expect(text).toHaveValue('\n'.repeat(6));
@@ -231,7 +231,7 @@ test.describe('S-4: список, открытый зажатой клавише
       test(`${nameOf(key)}, повторов ${repeats}`, async ({ page }) => {
         await openWorld(page, AUTH_WORLD);
         await openSettings(page);
-        const language = tid(page, 'settings-language');
+        const language = byTestId(page, 'settings-language');
 
         await language.click();
         await page.getByRole('option', { name: 'Русский' }).click();
@@ -253,9 +253,9 @@ test.describe('S-4: список, открытый зажатой клавише
 });
 
 test.describe('S-6: экран сменился под зажатым Enter', () => {
-  const entry = (page: Page) => tid(page, 'contracts-entry');
+  const entry = (page: Page) => byTestId(page, 'contracts-entry');
   const firstRow = (page: Page) => page.locator('[data-row-key="e_web_auth/c1"]');
-  const level = (page: Page) => tid(page, 'contracts-view');
+  const level = (page: Page) => byTestId(page, 'contracts-view');
 
   test('«Контракты»: открыт список, ни один контракт не открыт', async ({ page }) => {
     await openWorld(page, AUTH_WORLD);
@@ -289,21 +289,21 @@ test.describe('S-6: экран сменился под зажатым Enter', ()
 
   test('«К проектам»: открыт список проектов, проект не открыт', async ({ page }) => {
     await openWorld(page, AUTH_WORLD);
-    await tid(page, 'btn-back').focus();
+    await byTestId(page, 'btn-back').focus();
     // первые 400 мс после смены экрана кнопка не слушает клавишу, которой его открыли (SSD-377)
     await page.evaluate(() => new Promise((done) => setTimeout(done, 450)));
     await page.keyboard.down('Enter');
     // фокус сам встаёт на строку проекта: повторы идут ей
-    await expect(tid(page, 'project-row')).toBeFocused();
+    await expect(byTestId(page, 'project-row')).toBeFocused();
     await press(page, 'Enter', 5);
     await page.keyboard.up('Enter');
     await drawn(page);
-    await expect(tid(page, 'create-project')).toBeVisible();
-    await expect(tid(page, 'btn-back')).toHaveCount(0);
+    await expect(byTestId(page, 'create-project')).toBeVisible();
+    await expect(byTestId(page, 'btn-back')).toHaveCount(0);
     await expect(dialog(page)).toHaveCount(0);
-    await expect(tid(page, 'project-row')).toBeFocused();
+    await expect(byTestId(page, 'project-row')).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(tid(page, 'title-block')).toBeVisible();
+    await expect(byTestId(page, 'title-block')).toBeVisible();
   });
 });
 
@@ -322,7 +322,7 @@ test.describe('S-7: выключатель под зажатой клавише�
         await openWorld(page, AUTH_WORLD);
         await setAutosave(page, false);
 
-        return tid(page, 'autosave-switch');
+        return byTestId(page, 'autosave-switch');
       },
     },
     {
@@ -332,7 +332,7 @@ test.describe('S-7: выключатель под зажатой клавише�
         await setAutosave(page, false);
         await openSettings(page);
 
-        return tid(page, 'settings-autosave');
+        return byTestId(page, 'settings-autosave');
       },
     },
     {
@@ -340,7 +340,7 @@ test.describe('S-7: выключатель под зажатой клавише�
       open: async (page: Page) => {
         await page.goto('/?storage=session');
         await openSettings(page);
-        const autosave = tid(page, 'settings-autosave');
+        const autosave = byTestId(page, 'settings-autosave');
 
         if (await autosave.isChecked()) {
           await autosave.click();
@@ -421,7 +421,7 @@ test.describe('правило действует на каждом виде эк
 
     await button(page, 'Settings').focus();
     await page.keyboard.down('Enter');
-    await expect(tid(page, 'settings-language')).toBeFocused();
+    await expect(byTestId(page, 'settings-language')).toBeFocused();
     await press(page, 'Enter', 5);
     await page.keyboard.up('Enter');
     await drawn(page);
@@ -439,24 +439,24 @@ test.describe('правило действует на каждом виде эк
 
   test('в проекте нет схем', async ({ page }) => {
     await page.goto('/?storage=session');
-    await tid(page, 'create-project').click();
+    await byTestId(page, 'create-project').click();
     await dialog(page).locator('input').fill('Bare');
     await page.keyboard.press('Enter');
-    await expect(tid(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
+    await expect(byTestId(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
     await heldSettings(page);
   });
 
   test('проект не прочитан', async ({ page }) => {
-    const { cPath } = await openWorld(page, AUTH_WORLD);
+    const { contractsPath } = await openWorld(page, AUTH_WORLD);
 
-    await tid(page, 'btn-back').click();
-    await expect(tid(page, 'project-row')).toHaveCount(1);
+    await byTestId(page, 'btn-back').click();
+    await expect(byTestId(page, 'project-row')).toHaveCount(1);
     await page.evaluate(
       (path) => window.__SSD_TEST__!.putFile(path, '{bad'),
-      cPath.replace(/\/schemas\/.*$/, '/project.json'),
+      contractsPath.replace(/\/schemas\/.*$/, '/project.json'),
     );
-    await tid(page, 'project-row').click();
-    await expect(tid(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'failed');
+    await byTestId(page, 'project-row').click();
+    await expect(byTestId(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'failed');
     await heldSettings(page);
   });
 });

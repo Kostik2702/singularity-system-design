@@ -293,7 +293,7 @@ describe('SSD-803: the message of a queue', () => {
 });
 
 describe('SSD-803 S-13: `when` of the first message of WebSocket', () => {
-  const ws = (extra: Raw) =>
+  const webSocket = (extra: Raw) =>
     one({
       id: 'c',
       form: 'websocket',
@@ -302,9 +302,9 @@ describe('SSD-803 S-13: `when` of the first message of WebSocket', () => {
     });
 
   it.each([[5], [null], [{ a: 1 }], ['потом'], [[{ a: 1 }]], [true]])('when %j', (when) => {
-    const text = ws({ when });
+    const text = webSocket({ when });
 
-    expect(text).toBe(ws({}));
+    expect(text).toBe(webSocket({}));
     expect(text.split('**Когда приходит**\n\nсразу\n')).toHaveLength(2);
     expect(text.match(/Когда приходит/g)).toHaveLength(1);
   });

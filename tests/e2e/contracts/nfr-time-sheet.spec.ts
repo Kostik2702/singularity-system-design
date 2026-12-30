@@ -9,7 +9,7 @@
 // «Saved» (автосохранение меряет NFR-21).
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { box, editor, rows, saveStatus, saved } from '@tests/fixtures/contracts/two-files';
-import { edges, nodes, tid } from '@tests/e2e/editor/support';
+import { edges, nodes, byTestId } from '@tests/e2e/editor/support';
 import {
   SAMPLES,
   WARMUP,
@@ -46,7 +46,7 @@ const SPLIT: Plan = { blocks: 4, samples: SAMPLES };
 const LONG: Plan = { blocks: 6, samples: 8 };
 /** Проекты одной страницы: база PERF500 и PERF500-C. */
 const BASE = 'Alpha';
-const WITH_C = 'Gamma';
+const WITH_CONTRACTS = 'Gamma';
 
 /** Цель перехода: селекторы с числом элементов (null — хотя бы один) и селекторы, которых быть не должно. */
 type Target = { all: [string, number | null][]; none?: string[] };
@@ -65,11 +65,11 @@ async function timeTo(
   await page.evaluate((expected) => {
     const testWindow = window as unknown as { __nfrDone?: Promise<number> };
     const ok = () =>
-      expected.all.every(([sel, count]) => {
-        const found = document.querySelectorAll(sel).length;
+      expected.all.every(([selection, count]) => {
+        const found = document.querySelectorAll(selection).length;
 
         return count === null ? found > 0 : found === count;
-      }) && (expected.none ?? []).every((sel) => document.querySelector(sel) === null);
+      }) && (expected.none ?? []).every((selection) => document.querySelector(selection) === null);
 
     testWindow.__nfrDone = new Promise<number>((resolve) => {
       const start = () => {
@@ -91,13 +91,13 @@ async function timeTo(
     });
   }, target);
   await startLongTasks(page);
-  const b0 = await busyMs(cdp);
+  const baseline = await busyMs(cdp);
 
   await trigger();
   const ms = await page.evaluate(
     () => (window as unknown as { __nfrDone: Promise<number> }).__nfrDone,
   );
-  const busy = (await busyMs(cdp)) - b0;
+  const busy = (await busyMs(cdp)) - baseline;
   const longs = await stopLongTasks(page, 'keep');
 
   return { ms: Math.round(ms), busy, longest: longs.length === 0 ? 0 : Math.max(...longs) };
@@ -119,15 +119,15 @@ const PATHS: Record<string, { schema: string; contracts: string }> = {};
 /** Второй проект той же страницы: создаётся интерфейсом, его файл схемы заменяется фикстурой (как в `putPair`). */
 async function addProject(page: Page, name: string, fixture: FixtureName): Promise<void> {
   await saved(page);
-  await tid(page, 'btn-back').click();
-  await tid(page, 'create-project').click();
+  await byTestId(page, 'btn-back').click();
+  await byTestId(page, 'create-project').click();
   await page.getByRole('dialog').locator('input').fill(name);
   await page.keyboard.press('Enter');
-  await expect(tid(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
+  await expect(byTestId(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
   await takeLog(page);
-  await tid(page, 'create-first-schema').click();
-  await expect(tid(page, 'title-block')).toBeVisible();
-  const schemaId = await tid(page, 'schema-item').first().getAttribute('data-schema-id');
+  await byTestId(page, 'create-first-schema').click();
+  await expect(byTestId(page, 'title-block')).toBeVisible();
+  const schemaId = await byTestId(page, 'schema-item').first().getAttribute('data-schema-id');
   const written = (await takeLog(page)).filter(
     (entry) =>
       entry.op === 'writeText' &&
@@ -146,15 +146,15 @@ async function addProject(page: Page, name: string, fixture: FixtureName): Promi
     text,
   ] as const);
   await saved(page);
-  await tid(page, 'btn-back').click();
-  await expect(tid(page, 'project-row').filter({ hasText: name })).toBeVisible();
+  await byTestId(page, 'btn-back').click();
+  await expect(byTestId(page, 'project-row').filter({ hasText: name })).toBeVisible();
 }
 
 /** PERF500-C («Gamma») и PERF500 («Alpha») в одном хранилище, страница — на списке проектов, калибровка снята. */
 async function twoProjects(page: Page): Promise<void> {
-  const placed = await putPair(page, 'PERF500-C', { project: WITH_C });
+  const placed = await putPair(page, 'PERF500-C', { project: WITH_CONTRACTS });
 
-  PATHS[WITH_C] = { schema: placed.schemaPath, contracts: placed.contractsPath };
+  PATHS[WITH_CONTRACTS] = { schema: placed.schemaPath, contracts: placed.contractsPath };
   await addProject(page, BASE, 'PERF500');
   CDP = await openCdp(page);
   const clean = await calibrateClean(page, CDP, { label: 'NFR-SHEET' });
@@ -166,29 +166,29 @@ async function twoProjects(page: Page): Promise<void> {
 }
 
 async function openProject(page: Page, name: string): Promise<void> {
-  await tid(page, 'project-row').filter({ hasText: name }).click();
-  await expect(tid(page, 'title-block')).toBeVisible();
+  await byTestId(page, 'project-row').filter({ hasText: name }).click();
+  await expect(byTestId(page, 'title-block')).toBeVisible();
   await expect(nodes(page)).toHaveCount(NODES, { timeout: 30_000 });
   await expect(edges(page)).toHaveCount(EDGES, { timeout: 30_000 });
 }
 
 async function leave(page: Page): Promise<void> {
   await saved(page);
-  await tid(page, 'btn-back').click();
-  await expect(tid(page, 'project-row').filter({ hasText: BASE })).toBeVisible();
+  await byTestId(page, 'btn-back').click();
+  await expect(byTestId(page, 'project-row').filter({ hasText: BASE })).toBeVisible();
 }
 
 async function selectEdge(page: Page, node: string, edge: string): Promise<void> {
   await page.locator(`[data-testid=canvas-node][data-node-id="${node}"]`).dispatchEvent('click');
   await page.locator(`[data-testid=inspector-edge-row][data-edge-id="${edge}"]`).click();
-  await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
+  await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
 }
 
 async function enterContracts(page: Page): Promise<void> {
   await selectEdge(page, 'n_000', 'e_000');
-  await tid(page, 'contracts-entry').click();
-  await expect(tid(page, 'contracts-view')).toBeVisible();
-  await expect(tid(page, 'contracts-placeholder')).toHaveCount(0);
+  await byTestId(page, 'contracts-entry').click();
+  await expect(byTestId(page, 'contracts-view')).toBeVisible();
+  await expect(byTestId(page, 'contracts-placeholder')).toHaveCount(0);
   await expect(rows(page)).toHaveCount(5);
 }
 
@@ -218,21 +218,22 @@ async function visibleNodes(page: Page, count: number): Promise<number[]> {
   const found = await page.evaluate(() => {
     const sheet = document.querySelector('[data-testid=canvas]')!.getBoundingClientRect();
     const list = [...document.querySelectorAll('[data-testid=canvas-node]')];
-    const cx = sheet.x + sheet.width / 2;
-    const cy = sheet.y + sheet.height / 2;
+    const centerX = sheet.x + sheet.width / 2;
+    const centerY = sheet.y + sheet.height / 2;
 
     return list
-      .map((el, i) => ({ i, r: el.getBoundingClientRect() }))
+      .map((element, i) => ({ i, rect: element.getBoundingClientRect() }))
       .filter(
-        ({ r }) =>
-          r.x > sheet.x + 40 &&
-          r.right < sheet.right - 40 &&
-          r.y > sheet.y + 40 &&
-          r.bottom < sheet.bottom - 40,
+        ({ rect }) =>
+          rect.x > sheet.x + 40 &&
+          rect.right < sheet.right - 40 &&
+          rect.y > sheet.y + 40 &&
+          rect.bottom < sheet.bottom - 40,
       )
       .sort(
         (left, right) =>
-          Math.hypot(left.r.x - cx, left.r.y - cy) - Math.hypot(right.r.x - cx, right.r.y - cy),
+          Math.hypot(left.rect.x - centerX, left.rect.y - centerY) -
+          Math.hypot(right.rect.x - centerX, right.rect.y - centerY),
       )
       .map(({ i }) => i);
   });
@@ -251,9 +252,9 @@ async function centre(page: Page, index: number) {
 
 async function zoomOf(page: Page): Promise<number> {
   return page.evaluate(() => {
-    const el = document.querySelector('.react-flow__viewport') as HTMLElement;
+    const element = document.querySelector('.react-flow__viewport') as HTMLElement;
 
-    return new DOMMatrixReadOnly(getComputedStyle(el).transform).a;
+    return new DOMMatrixReadOnly(getComputedStyle(element).transform).a;
   });
 }
 
@@ -274,9 +275,9 @@ const PLANS: Record<Act | 'autosave', [Plan, Plan]> = {
 };
 
 /** Один замер NFR-01 (busy, мс) — копия действий PERF500; после него автосохранение доходит до конца. */
-async function actSample(page: Page, act: Act, idx: number, tag: string): Promise<number> {
-  const target = nodes(page).nth(idx);
-  const { x, y } = await centre(page, idx);
+async function actSample(page: Page, act: Act, index: number, tag: string): Promise<number> {
+  const target = nodes(page).nth(index);
+  const { x, y } = await centre(page, index);
 
   if (act === 'drag') {
     const zoom = await zoomOf(page);
@@ -286,14 +287,14 @@ async function actSample(page: Page, act: Act, idx: number, tag: string): Promis
     await page.mouse.down();
     await settle(page);
     await startLongTasks(page);
-    const b0 = await busyMs(CDP);
+    const baseline = await busyMs(CDP);
 
     for (let step = 1; step <= 30; step++) {
       await page.mouse.move(x - step * 4 * zoom, y - step * 2 * zoom);
       await settle(page);
     }
 
-    const busy = (await busyMs(CDP)) - b0;
+    const busy = (await busyMs(CDP)) - baseline;
 
     await stopLongTasks(page);
     await page.mouse.up();
@@ -310,15 +311,15 @@ async function actSample(page: Page, act: Act, idx: number, tag: string): Promis
 
   if (act === 'select') {
     await startLongTasks(page);
-    const b0 = await busyMs(CDP);
+    const baseline = await busyMs(CDP);
 
     await page.mouse.click(x, y);
     await expect(target).toHaveAttribute('data-selected', 'true');
     await settle(page);
-    await tid(page, 'inspector-edge-row').first().click();
-    await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
+    await byTestId(page, 'inspector-edge-row').first().click();
+    await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
     await settle(page);
-    const busy = (await busyMs(CDP)) - b0;
+    const busy = (await busyMs(CDP)) - baseline;
 
     await stopLongTasks(page);
 
@@ -327,21 +328,21 @@ async function actSample(page: Page, act: Act, idx: number, tag: string): Promis
 
   await page.mouse.click(x, y);
   await expect(target).toHaveAttribute('data-selected', 'true');
-  const field = tid(page, 'inspector-name');
+  const field = byTestId(page, 'inspector-name');
 
   await field.click();
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.press('Delete');
   await settle(page);
   await startLongTasks(page);
-  const b0 = await busyMs(CDP);
+  const baseline = await busyMs(CDP);
 
-  for (const ch of tag) {
-    await page.keyboard.type(ch);
+  for (const char of tag) {
+    await page.keyboard.type(char);
     await settle(page);
   }
 
-  const busy = (await busyMs(CDP)) - b0;
+  const busy = (await busyMs(CDP)) - baseline;
 
   await stopLongTasks(page);
   await expect(field).toHaveValue(tag);
@@ -420,7 +421,7 @@ async function alternated(
   const cand: number[] = [];
 
   for (let block = 0; block < 2 * plan.blocks; block++) {
-    const name = (block % 2 === 0) === (series === 1) ? BASE : WITH_C;
+    const name = (block % 2 === 0) === (series === 1) ? BASE : WITH_CONTRACTS;
 
     (name === BASE ? base : cand).push(...(await side(name, plan.samples, block)));
   }
@@ -453,7 +454,7 @@ for (const held of [false, true]) {
           alternated(seriesNumber, PLANS[act][seriesNumber - 1]!, async (name, count, block) => {
             await openProject(page, name);
 
-            if (held && name === WITH_C) {
+            if (held && name === WITH_CONTRACTS) {
               await holdDocument(page);
             }
 
@@ -488,14 +489,19 @@ test('NFR-18 открытие PERF500-C ≤ +15 % к открытию PERF500', 
 
       for (let run = 0; run < RUNS; run++) {
         // попарно, порядок в паре чередуется (в серии 2 — с другого конца): дрейф машины делится поровну
-        const order = (run % 2 === 0) === (seriesNumber === 1) ? [BASE, WITH_C] : [WITH_C, BASE];
+        const order =
+          (run % 2 === 0) === (seriesNumber === 1)
+            ? [BASE, WITH_CONTRACTS]
+            : [WITH_CONTRACTS, BASE];
 
         for (const name of order) {
           const timing = await timeTo(page, CDP, SHEET, () => openProject(page, name));
 
-          if (name === WITH_C) {
+          if (name === WITH_CONTRACTS) {
             expect(
-              (await takeLog(page)).filter((entry) => entry.path === PATHS[WITH_C]!.contracts),
+              (await takeLog(page)).filter(
+                (entry) => entry.path === PATHS[WITH_CONTRACTS]!.contracts,
+              ),
               'NFR-18: открытие не трогает файл C',
             ).toEqual([]);
           }
@@ -517,7 +523,7 @@ test('NFR-05 «К схеме» → лист готов ≤ 110 % открыти�
     const cand: number[] = [];
 
     for (let run = 0; run < RUNS; run++) {
-      base.push((await timeTo(page, CDP, SHEET, () => openProject(page, WITH_C))).ms);
+      base.push((await timeTo(page, CDP, SHEET, () => openProject(page, WITH_CONTRACTS))).ms);
       await enterContracts(page);
       cand.push((await timeTo(page, CDP, SHEET, () => backToSchema(page))).ms);
       await leave(page);
@@ -536,7 +542,7 @@ for (const held of [false, true]) {
     const side = async (name: string, count: number): Promise<number[]> => {
       await openProject(page, name);
 
-      if (held && name === WITH_C) {
+      if (held && name === WITH_CONTRACTS) {
         await holdDocument(page);
       }
 

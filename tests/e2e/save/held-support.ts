@@ -3,7 +3,7 @@
 // стоит, пока её не отпустят, поэтому «до конца создания» не зависит от скорости машины.
 import { expect, type Page } from '@playwright/test';
 import { nodes } from '@tests/e2e/editor/support';
-import { expectState, reloadToProjects, schemaItem, setDelay, tid } from './support';
+import { expectState, reloadToProjects, schemaItem, setDelay, byTestId } from './support';
 import { dialogs, field, openName, start } from './gesture-support';
 
 /** Задержка-метка: операция с ней не ждёт по часам, её ведёт `__HELD__`. */
@@ -195,11 +195,11 @@ export function alerts(page: Page) {
 }
 
 export function exportWindow(page: Page) {
-  return tid(page, 'export-dialog');
+  return byTestId(page, 'export-dialog');
 }
 
 export async function shownNames(page: Page) {
-  return (await tid(page, 'schema-item').allInnerTexts()).map((text) => text.trim());
+  return (await byTestId(page, 'schema-item').allInnerTexts()).map((text) => text.trim());
 }
 
 /** Список project.json; сами файлы схем не читаются: один из них может быть испорчен. */
@@ -246,7 +246,7 @@ export function trash(page: Page, row: string) {
 }
 
 export function pressPlus(page: Page) {
-  return tid(page, 'create-schema').click();
+  return byTestId(page, 'create-schema').click();
 }
 
 export function choose(page: Page, row: string) {
@@ -273,38 +273,40 @@ export function focusInDialog(page: Page) {
 /** Где фокус: строка списка, поле, окно, кнопка… */
 export function focusAt(page: Page) {
   return page.evaluate(() => {
-    const el = document.activeElement;
+    const element = document.activeElement;
 
-    if (el === null || el === document.body) {
+    if (element === null || element === document.body) {
       return 'body';
     }
 
-    if (el.closest('[role=dialog]')) {
+    if (element.closest('[role=dialog]')) {
       return 'window';
     }
 
-    if (el.matches('input, textarea')) {
+    if (element.matches('input, textarea')) {
       return 'field';
     }
 
-    const row = el.closest<HTMLElement>('[data-schema-id]');
+    const row = element.closest<HTMLElement>('[data-schema-id]');
 
     if (row) {
       return `row ${row.innerText.trim()}`;
     }
 
-    return el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? el.tagName;
+    return (
+      element.getAttribute('data-testid') ?? element.getAttribute('aria-label') ?? element.tagName
+    );
   });
 }
 
 /** A, X по порядку, открыта X (вторая); `total` 3 - за ней B. Хранилище с журналом, пока без задержки. */
 export const OTHER_DIAGRAM_ONE = 'Diagram 1';
-export const XX = 'Diagram 2';
+export const DIAGRAM_X = 'Diagram 2';
 export const FLOW_THREE = 'Flow 3';
 export async function openSecond(page: Page, total = 2): Promise<void> {
   await start(page, { total });
-  await choose(page, XX);
-  await expect.poll(() => openName(page)).toBe(XX);
+  await choose(page, DIAGRAM_X);
+  await expect.poll(() => openName(page)).toBe(DIAGRAM_X);
   await expect(nodes(page)).toHaveCount(0);
   await expectState(page, 'saved');
 }
@@ -319,8 +321,8 @@ export async function openWhileRead(page: Page, total = 2): Promise<void> {
   await tell(page, (held) => {
     held.delay = 0;
   });
-  await tid(page, 'project-row').first().click();
-  await expect(tid(page, 'schema-item')).toHaveCount(total);
+  await byTestId(page, 'project-row').first().click();
+  await expect(byTestId(page, 'schema-item')).toHaveCount(total);
   await waitParked(page);
   expect(await openOrNone(page)).toBe('');
 }
@@ -340,8 +342,8 @@ export async function openBroken(page: Page, total = 2): Promise<void> {
     sessionStorage.setItem(key, JSON.stringify(snap));
   }, file);
   await reloadToProjects(page);
-  await tid(page, 'project-row').first().click();
-  await expect(tid(page, 'schema-item')).toHaveCount(total);
+  await byTestId(page, 'project-row').first().click();
+  await expect(byTestId(page, 'schema-item')).toHaveCount(total);
   await expect(alerts(page)).toHaveCount(1);
   expect(await openOrNone(page)).toBe('');
 }
@@ -362,20 +364,20 @@ export async function watch(page: Page): Promise<() => Promise<Frame[]>> {
       const input = document.querySelector<HTMLInputElement>(
         '[data-testid=schema-name-editor] input',
       );
-      const win = document.querySelector('[role=dialog]');
+      const testWindow = document.querySelector('[role=dialog]');
 
       const windowName = () => {
-        if (win === null) {
+        if (testWindow === null) {
           return '';
         }
 
-        if (win.querySelector('[data-testid=export-dialog]')) {
+        if (testWindow.querySelector('[data-testid=export-dialog]')) {
           return 'export';
         }
 
         return (
-          win.getAttribute('data-testid') ??
-          win.querySelector('[data-testid]')?.getAttribute('data-testid') ??
+          testWindow.getAttribute('data-testid') ??
+          testWindow.querySelector('[data-testid]')?.getAttribute('data-testid') ??
           'window'
         );
       };

@@ -62,8 +62,8 @@ interface Closed {
 }
 
 async function run(seed: number): Promise<void> {
-  const rand = mulberry32(seed);
-  const pick = (total: number) => Math.floor(rand() * total);
+  const random = mulberry32(seed);
+  const pick = (total: number) => Math.floor(random() * total);
   const trace: string[] = [];
   const say = (what: string) => `seed ${seed}: ${what}\n${trace.join(' | ')}`;
   const disk = new TempDisk();
@@ -79,7 +79,7 @@ async function run(seed: number): Promise<void> {
       return;
     }
 
-    const dice = rand();
+    const dice = random();
     const writes = op === 'writeText' || op === 'writeBytes';
 
     if (dice < (writes ? 0.35 : 0.12)) {
@@ -87,7 +87,7 @@ async function run(seed: number): Promise<void> {
       await new Promise<void>((resolve) => parked.push(resolve));
     }
 
-    if (rand() < (writes ? 0.07 : 0.015)) {
+    if (random() < (writes ? 0.07 : 0.015)) {
       trace.push(`refuse ${op} ${path.slice(DIR.length)} ${stage}`);
 
       throw new StorageError('io', `refused: ${path}`, { path });
@@ -119,7 +119,7 @@ async function run(seed: number): Promise<void> {
     return promise;
   };
 
-  const settings = { autosave: rand() < 0.75 };
+  const settings = { autosave: random() < 0.75 };
   let live: ReturnType<typeof createProjectSession> | null = null;
   let last: Closed | null = null;
   let opened: Project | null = null;
@@ -249,7 +249,7 @@ async function run(seed: number): Promise<void> {
     opened = null;
     openNow();
 
-    if (rand() < 0.4) {
+    if (random() < 0.4) {
       met.twice += 1;
       openNow();
     }
@@ -257,7 +257,7 @@ async function run(seed: number): Promise<void> {
 
   const act = () => {
     if (live === null) {
-      if (opened !== null && rand() < 0.6) {
+      if (opened !== null && random() < 0.6) {
         mount(opened);
       } else if (!pending.has('open')) {
         openNow();
@@ -285,7 +285,7 @@ async function run(seed: number): Promise<void> {
 
     trace.push(`act ${what}${busy ? ' busy' : ''}`);
 
-    if (leaveQuestion !== null && rand() < 0.7) {
+    if (leaveQuestion !== null && random() < 0.7) {
       session.answerLeave((['save', 'discard', 'cancel'] as const)[pick(3)]!);
 
       return;
@@ -379,11 +379,11 @@ async function run(seed: number): Promise<void> {
     act();
 
     // now and then nothing has a chance to run between two actions
-    if (rand() < 0.7) {
+    if (random() < 0.7) {
       await calm(1 + pick(4));
     }
 
-    if (rand() < 0.45) {
+    if (random() < 0.45) {
       letGo();
     }
 
@@ -392,7 +392,7 @@ async function run(seed: number): Promise<void> {
 
   // nothing is parked or refused any more
   if (live !== null) {
-    if (rand() < 0.3) {
+    if (random() < 0.3) {
       await disk.inner.writeText(`${DIR}/.project.json.left.tmp`, 'left');
     }
 

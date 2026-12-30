@@ -32,7 +32,7 @@ function setup() {
   const clock = createClock();
   const store = createEditorStore(base(), { now: clock.now });
 
-  return { store, c: clock };
+  return { store, clock };
 }
 
 function rename(name: string): EditorCommand {
@@ -47,7 +47,7 @@ function nodeName(id: string, name: string): EditorCommand {
   };
 }
 
-function addN(id: string): EditorCommand {
+function addServiceNode(id: string): EditorCommand {
   return {
     type: 'addNode',
     args: { id, type: 'service', name: id.toUpperCase(), position: { x: 0, y: 0 } },
@@ -70,10 +70,10 @@ function redo(store: EditorStore) {
 
 describe('history chain', () => {
   it('undoes 20 distinct commands step by step to the original schema and redoes them to the end', () => {
-    const { store, c } = setup();
+    const { store, clock } = setup();
     const chain: EditorCommand[] = [
-      addN('d'),
-      addN('f'),
+      addServiceNode('d'),
+      addServiceNode('f'),
       { type: 'addEdge', args: { id: 'e4', type: 'http', from: 'd', to: 'f' } },
       { type: 'addEdge', args: { id: 'e5', type: 'http', from: 'a', to: 'd' } },
       nodeName('a', 'A2'),
@@ -94,19 +94,19 @@ describe('history chain', () => {
       rename('Renamed'),
       { type: 'removeEdges', ids: ['e3'] },
       { type: 'removeNodes', ids: ['b'] }, // takes e1 and e2 with it
-      addN('g'),
+      addServiceNode('g'),
       { type: 'addEdge', args: { id: 'e6', type: 'http', from: 'g', to: 'c' } },
       nodeName('f', 'F2'),
       { type: 'removeNodes', ids: ['d', 'f'] }, // takes e4 and e5 with it
     ];
 
     expect(chain).toHaveLength(20);
-    expect(new Set(chain.map((cmd) => cmd.type)).size).toBe(8);
+    expect(new Set(chain.map((command) => command.type)).size).toBe(8);
 
     const snapshots: SchemaFile[] = [structuredClone(store.getState().schema)];
 
     for (const command of chain) {
-      c.advance(5000); // far outside the merge window
+      clock.advance(5000); // far outside the merge window
       run(store, command);
       snapshots.push(structuredClone(store.getState().schema));
     }
@@ -149,16 +149,16 @@ describe('history chain', () => {
   });
 
   it('a new command after undo clears redo', () => {
-    const { store, c } = setup();
+    const { store, clock } = setup();
 
     run(store, rename('One'));
-    c.advance(5000);
-    run(store, addN('d'));
+    clock.advance(5000);
+    run(store, addServiceNode('d'));
     undo(store);
     expect(store.getState().canRedo).toBe(true);
 
-    c.advance(5000);
-    run(store, addN('e'));
+    clock.advance(5000);
+    run(store, addServiceNode('e'));
     expect(store.getState().canRedo).toBe(false);
     const after = store.getState().schema;
 
@@ -179,11 +179,11 @@ describe('history chain', () => {
   });
 
   it('keeps at most 200 entries: after 205 commands exactly 200 undo steps exist', () => {
-    const { store, c } = setup();
+    const { store, clock } = setup();
 
     for (let i = 1; i <= 205; i++) {
-      c.advance(5000);
-      run(store, addN(`n${i}`));
+      clock.advance(5000);
+      run(store, addServiceNode(`n${i}`));
     }
 
     let steps = 0;
@@ -234,10 +234,10 @@ describe('errors', () => {
   });
 
   it('a failing command does not touch existing history or redo', () => {
-    const { store, c } = setup();
+    const { store, clock } = setup();
 
     run(store, rename('One'));
-    c.advance(5000);
+    clock.advance(5000);
     run(store, rename('Two'));
     undo(store);
     const before = store.getState().schema;
@@ -281,12 +281,12 @@ describe('errors', () => {
 
 describe('merging', () => {
   it('merges edits of the same field of the same node within 1000 ms into one entry', () => {
-    const { store, c } = setup();
+    const { store, clock } = setup();
 
     run(store, nodeName('a', 'A1'));
-    c.advance(400);
+    clock.advance(400);
     run(store, nodeName('a', 'A12'));
-    c.advance(400);
+    clock.advance(400);
     run(store, nodeName('a', 'A123'));
     expect(store.getState().schema.nodes[0]?.name).toBe('A123');
 
@@ -298,14 +298,14 @@ describe('merging', () => {
   });
 
   it('merges schema renames and edge field edits', () => {
-    const { store, c } = setup();
+    const { store, clock } = setup();
 
     run(store, rename('R1'));
-    c.advance(100);
+    clock.advance(100);
     run(store, rename('R2'));
-    c.advance(100);
+    clock.advance(100);
     run(store, { type: 'updateEdge', id: 'e1', patch: { name: 'x' } });
-    c.advance(100);
+    clock.advance(100);
     run(store, { type: 'updateEdge', id: 'e1', patch: { name: 'xy' } });
     undo(store);
     expect(store.getState().schema.name).toBe('R2');
@@ -316,10 +316,10 @@ describe('merging', () => {
   });
 
   it('merges at exactly 1000 ms', () => {
-    const { store, c } = setup();
+    const { store, clock } = setup();
 
     run(store, rename('R1'));
-    c.advance(1000);
+    clock.advance(1000);
     run(store, rename('R2'));
     undo(store);
     expect(store.getState().schema.name).toBe('Overview');
@@ -327,10 +327,10 @@ describe('merging', () => {
   });
 
   it('does not merge at 1001 ms', () => {
-    const { store, c } = setup();
+    const { store, clock } = setup();
 
     run(store, rename('R1'));
-    c.advance(1001);
+    clock.advance(1001);
     run(store, rename('R2'));
     undo(store);
     expect(store.getState().schema.name).toBe('R1');
@@ -338,20 +338,20 @@ describe('merging', () => {
   });
 
   it('does not merge different fields of one node', () => {
-    const { store, c } = setup();
+    const { store, clock } = setup();
 
     run(store, nodeName('a', 'A1'));
-    c.advance(100);
+    clock.advance(100);
     run(store, { type: 'updateNode', id: 'a', patch: { description: 'd' } });
     undo(store);
     expect(store.getState().schema.nodes[0]).toEqual({ id: 'a', type: 'client', name: 'A1' });
   });
 
   it('does not merge a multi-field patch with a single-field one', () => {
-    const { store, c } = setup();
+    const { store, clock } = setup();
 
     run(store, { type: 'updateNode', id: 'a', patch: { name: 'A1', description: 'd' } });
-    c.advance(100);
+    clock.advance(100);
     run(store, { type: 'updateNode', id: 'a', patch: { name: 'A2', description: 'e' } });
     undo(store);
     expect(store.getState().schema.nodes[0]).toEqual({
@@ -363,37 +363,37 @@ describe('merging', () => {
   });
 
   it('does not merge the same field of different elements', () => {
-    const { store, c } = setup();
+    const { store, clock } = setup();
 
     run(store, nodeName('a', 'A1'));
-    c.advance(100);
+    clock.advance(100);
     run(store, nodeName('b', 'B1'));
     undo(store);
     expect(store.getState().schema.nodes.map((node) => node.name)).toEqual(['A1', 'B', 'C']);
   });
 
   it('does not merge a node and an edge with the same id and field name', () => {
-    const { store, c } = setup();
+    const { store, clock } = setup();
 
     run(store, nodeName('a', 'A1'));
-    c.advance(100);
+    clock.advance(100);
     run(store, { type: 'updateEdge', id: 'e1', patch: { name: 'n' } });
     undo(store);
     expect(store.getState().schema.nodes[0]?.name).toBe('A1');
   });
 
   it('does not merge different command types and never merges moveNodes', () => {
-    const { store, c } = setup();
+    const { store, clock } = setup();
 
     run(store, rename('R1'));
-    c.advance(100);
-    run(store, addN('d'));
+    clock.advance(100);
+    run(store, addServiceNode('d'));
     undo(store);
     expect(store.getState().schema.name).toBe('R1');
     undo(store);
 
     run(store, { type: 'moveNodes', moves: [{ id: 'a', x: 7, y: 7 }] });
-    c.advance(10);
+    clock.advance(10);
     run(store, { type: 'moveNodes', moves: [{ id: 'a', x: 8, y: 8 }] });
     undo(store);
     expect(store.getState().schema.layout.nodes.a).toEqual({ x: 7, y: 7 });
@@ -410,11 +410,11 @@ describe('merging', () => {
     const place = (store: EditorStore, id: string) => store.getState().schema.layout.nodes[id];
 
     it('puts presses in a row on the same node into one entry: one undo goes back to the start, one redo to the end', () => {
-      const { store, c } = setup();
+      const { store, clock } = setup();
 
       for (let i = 1; i <= 5; i++) {
         press(store, at('a', 1 + 12 * i));
-        c.advance(30);
+        clock.advance(30);
       }
 
       expect(place(store, 'a')).toEqual({ x: 61, y: 0 });
@@ -429,11 +429,11 @@ describe('merging', () => {
     });
 
     it('keeps a held key in one entry however long it is held, as long as no pause exceeds the window', () => {
-      const { store, c } = setup();
+      const { store, clock } = setup();
 
       for (let i = 1; i <= 100; i++) {
         press(store, at('a', 1 + 12 * i));
-        c.advance(MERGE_WINDOW_MS - 100);
+        clock.advance(MERGE_WINDOW_MS - 100);
       }
 
       undo(store);
@@ -442,14 +442,14 @@ describe('merging', () => {
     });
 
     it('does not use up the history: 300 presses leave the entries that were there', () => {
-      const { store, c } = setup();
+      const { store, clock } = setup();
 
       run(store, rename('R1'));
-      c.advance(5000);
+      clock.advance(5000);
 
       for (let i = 1; i <= 300; i++) {
         press(store, at('a', 1 + 12 * i));
-        c.advance(30);
+        clock.advance(30);
       }
 
       undo(store);
@@ -459,7 +459,7 @@ describe('merging', () => {
     });
 
     it('starts a new entry for another set of nodes, also for a subset and a superset', () => {
-      const { store, c } = setup();
+      const { store, clock } = setup();
       const both = (x: number): EditorCommand => ({
         type: 'moveNodes',
         moves: [
@@ -469,11 +469,11 @@ describe('merging', () => {
       });
 
       press(store, at('a', 10));
-      c.advance(10);
+      clock.advance(10);
       press(store, at('b', 20));
-      c.advance(10);
+      clock.advance(10);
       press(store, both(30));
-      c.advance(10);
+      clock.advance(10);
       press(store, at('a', 40));
       undo(store);
       expect(place(store, 'a')).toEqual({ x: 30, y: 0 });
@@ -489,7 +489,7 @@ describe('merging', () => {
     });
 
     it('merges a set of nodes given in another order', () => {
-      const { store, c } = setup();
+      const { store, clock } = setup();
       const pair = (first: string, second: string, x: number): EditorCommand => ({
         type: 'moveNodes',
         moves: [
@@ -499,7 +499,7 @@ describe('merging', () => {
       });
 
       press(store, pair('a', 'b', 10));
-      c.advance(10);
+      clock.advance(10);
       press(store, pair('b', 'a', 20));
       undo(store);
       expect(store.getState().canUndo).toBe(false);
@@ -508,12 +508,12 @@ describe('merging', () => {
     });
 
     it('starts a new entry after a pause longer than the window, and merges at exactly the window', () => {
-      const { store, c } = setup();
+      const { store, clock } = setup();
 
       press(store, at('a', 10));
-      c.advance(MERGE_WINDOW_MS);
+      clock.advance(MERGE_WINDOW_MS);
       press(store, at('a', 20));
-      c.advance(MERGE_WINDOW_MS + 1);
+      clock.advance(MERGE_WINDOW_MS + 1);
       press(store, at('a', 30));
       undo(store);
       expect(place(store, 'a')).toEqual({ x: 20, y: 0 });
@@ -523,12 +523,12 @@ describe('merging', () => {
     });
 
     it('does not merge across another command, within the window', () => {
-      const { store, c } = setup();
+      const { store, clock } = setup();
 
       press(store, at('a', 10));
-      c.advance(10);
+      clock.advance(10);
       run(store, rename('R1'));
-      c.advance(10);
+      clock.advance(10);
       press(store, at('a', 20));
       undo(store);
       expect(place(store, 'a')).toEqual({ x: 10, y: 0 });
@@ -540,18 +540,18 @@ describe('merging', () => {
     });
 
     it('does not merge with a mouse move before or after it, and mouse moves do not merge with each other', () => {
-      const { store, c } = setup();
+      const { store, clock } = setup();
 
       press(store, at('a', 10));
-      c.advance(10);
+      clock.advance(10);
       run(store, at('a', 20)); // the mouse: no mark
-      c.advance(10);
+      clock.advance(10);
       press(store, at('a', 30));
-      c.advance(10);
+      clock.advance(10);
       press(store, at('a', 40));
-      c.advance(10);
+      clock.advance(10);
       run(store, at('a', 50));
-      c.advance(10);
+      clock.advance(10);
       run(store, at('a', 60));
       const seen: (number | undefined)[] = [];
 
@@ -564,16 +564,16 @@ describe('merging', () => {
     });
 
     it('does not merge across undo or markSaved', () => {
-      const { store, c } = setup();
+      const { store, clock } = setup();
 
       press(store, at('a', 10));
-      c.advance(10);
+      clock.advance(10);
       undo(store);
       press(store, at('a', 20));
-      c.advance(10);
+      clock.advance(10);
       press(store, at('a', 30));
       store.getState().markSaved();
-      c.advance(10);
+      clock.advance(10);
       press(store, at('a', 40));
       undo(store);
       expect(place(store, 'a')).toEqual({ x: 30, y: 0 });
@@ -584,10 +584,10 @@ describe('merging', () => {
     });
 
     it('marks the document unsaved and clean again after the one undo', () => {
-      const { store, c } = setup();
+      const { store, clock } = setup();
 
       press(store, at('a', 10));
-      c.advance(10);
+      clock.advance(10);
       press(store, at('a', 20));
       expect(store.getState().isDirty).toBe(true);
       undo(store);
@@ -596,19 +596,19 @@ describe('merging', () => {
   });
 
   it('does not merge across undo or redo', () => {
-    const { store, c } = setup();
+    const { store, clock } = setup();
 
     run(store, rename('R1'));
-    c.advance(100);
-    run(store, addN('d'));
-    c.advance(100);
+    clock.advance(100);
+    run(store, addServiceNode('d'));
+    clock.advance(100);
     undo(store);
     run(store, rename('R2')); // after undo the rename R1 must stay a separate entry
     undo(store);
     expect(store.getState().schema.name).toBe('R1');
 
     redo(store);
-    c.advance(100);
+    clock.advance(100);
     undo(store);
     redo(store);
     run(store, rename('R3'));
@@ -617,11 +617,11 @@ describe('merging', () => {
   });
 
   it('does not merge across markSaved, so undo can return to the saved state', () => {
-    const { store, c } = setup();
+    const { store, clock } = setup();
 
     run(store, rename('R1'));
     store.getState().markSaved();
-    c.advance(100);
+    clock.advance(100);
     run(store, rename('R2'));
     expect(store.getState().isDirty).toBe(true);
     undo(store);
@@ -630,12 +630,12 @@ describe('merging', () => {
   });
 
   it('measures the window from the last merged edit', () => {
-    const { store, c } = setup();
+    const { store, clock } = setup();
 
     run(store, rename('R1'));
-    c.advance(800);
+    clock.advance(800);
     run(store, rename('R2'));
-    c.advance(800);
+    clock.advance(800);
     run(store, rename('R3'));
     undo(store);
     expect(store.getState().canUndo).toBe(false);
@@ -655,10 +655,10 @@ describe('edge waypoints', () => {
   function start() {
     const clock = createClock();
 
-    return { store: createEditorStore(buildSchema(), { now: clock.now }), c: clock };
+    return { store: createEditorStore(buildSchema(), { now: clock.now }), clock };
   }
 
-  const wp = (id: string, ...xs: number[]): EditorCommand => ({
+  const waypointsCommand = (id: string, ...xs: number[]): EditorCommand => ({
     type: 'setEdgeWaypoints',
     id,
     waypoints: xs.map((x) => ({ x, y: x + 1 })),
@@ -680,15 +680,15 @@ describe('edge waypoints', () => {
 
   describe('as a command', () => {
     it('adds, moves and removes a bend point, each as one history entry', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
-      run(store, wp('e1', 10));
-      c.advance(10);
-      run(store, wp('e1', 10, 20));
-      c.advance(10);
-      run(store, wp('e1', 15, 20));
-      c.advance(10);
-      run(store, wp('e1', 15));
+      run(store, waypointsCommand('e1', 10));
+      clock.advance(10);
+      run(store, waypointsCommand('e1', 10, 20));
+      clock.advance(10);
+      run(store, waypointsCommand('e1', 15, 20));
+      clock.advance(10);
+      run(store, waypointsCommand('e1', 15));
       expect(points(store, 'e1')).toEqual([{ x: 15, y: 16 }]);
       undo(store);
       expect(points(store, 'e1')).toEqual([
@@ -716,18 +716,18 @@ describe('edge waypoints', () => {
     it('removing the last bend point leaves waypoints: [] and undo brings the point back', () => {
       const { store } = start();
 
-      run(store, wp('e2'));
+      run(store, waypointsCommand('e2'));
       expect(points(store, 'e2')).toEqual([]);
       undo(store);
       expect(points(store, 'e2')).toEqual([{ x: 9, y: 9 }]);
     });
 
     it('two commands without a gesture in a row are two entries', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
-      run(store, wp('e1', 1));
-      c.advance(10);
-      run(store, wp('e1', 2));
+      run(store, waypointsCommand('e1', 1));
+      clock.advance(10);
+      run(store, waypointsCommand('e1', 2));
       expect(steps(store)).toBe(2);
     });
 
@@ -735,7 +735,7 @@ describe('edge waypoints', () => {
       const { store } = start();
       const before = store.getState().schema;
 
-      run(store, wp('e1'));
+      run(store, waypointsCommand('e1'));
       expect(store.getState().schema).toBe(before);
       expect(store.getState().canUndo).toBe(false);
       expect(store.getState().isDirty).toBe(false);
@@ -745,14 +745,14 @@ describe('edge waypoints', () => {
       const { store } = start();
       const before = store.getState().schema;
 
-      run(store, wp('e2')); // different: one point -> none
+      run(store, waypointsCommand('e2')); // different: one point -> none
       undo(store);
       store.getState().markSaved();
       const saved = store.getState().schema;
 
       run(store, { type: 'setEdgeWaypoints', id: 'e2', waypoints: [{ x: 9, y: 9 }] });
-      run(store, wp('e3')); // an entry with no points -> no points
-      run(store, wp('e1')); // no entry -> no points
+      run(store, waypointsCommand('e3')); // an entry with no points -> no points
+      run(store, waypointsCommand('e1')); // no entry -> no points
       expect(store.getState().schema).toBe(saved);
       expect(store.getState().schema).toEqual(before);
       expect(store.getState().isDirty).toBe(false);
@@ -761,7 +761,7 @@ describe('edge waypoints', () => {
     });
 
     it('different points, in count, order or one coordinate, make an entry', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
       const cases: EditorCommand[] = [
         { type: 'setEdgeWaypoints', id: 'e2', waypoints: [{ x: 9, y: 10 }] },
         { type: 'setEdgeWaypoints', id: 'e2', waypoints: [{ x: 10, y: 10 }] },
@@ -781,12 +781,12 @@ describe('edge waypoints', () => {
             { x: 10, y: 10 },
           ],
         },
-        wp('e3', 1),
+        waypointsCommand('e3', 1),
       ];
 
       for (const command of cases) {
         run(store, command);
-        c.advance(10);
+        clock.advance(10);
       }
 
       expect(store.getState().isDirty).toBe(true);
@@ -794,13 +794,13 @@ describe('edge waypoints', () => {
     });
 
     it('a repeat of the same points inside a gesture adds nothing and does not end the gesture', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
-      drag(store, 'g', wp('e1', 1));
-      c.advance(10);
-      drag(store, 'g', wp('e1', 1));
-      c.advance(10);
-      drag(store, 'g', wp('e1', 2));
+      drag(store, 'g', waypointsCommand('e1', 1));
+      clock.advance(10);
+      drag(store, 'g', waypointsCommand('e1', 1));
+      clock.advance(10);
+      drag(store, 'g', waypointsCommand('e1', 2));
       expect(steps(store)).toBe(1);
       expect('e1' in layoutEdges(store)).toBe(false);
     });
@@ -808,17 +808,17 @@ describe('edge waypoints', () => {
     it('an unknown edge with the same points is still an error', () => {
       const { store } = start();
 
-      expect(store.getState().dispatch(wp('ghost'))).toMatchObject({
+      expect(store.getState().dispatch(waypointsCommand('ghost'))).toMatchObject({
         ok: false,
         error: { code: 'not_found' },
       });
     });
 
     it('a gesture mark on the other commands changes nothing', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
       drag(store, 'g', rename('R1'));
-      c.advance(10);
+      clock.advance(10);
       drag(store, 'g', rename('R2'));
       expect(steps(store)).toBe(1); // merged as a rename, not because of the gesture
     });
@@ -826,11 +826,11 @@ describe('edge waypoints', () => {
 
   describe('one drag', () => {
     it('is one entry: undo goes back to no entry in the layout, redo to the last point', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
       for (let i = 1; i <= 20; i++) {
-        drag(store, 'g1', wp('e1', i, 2 * i));
-        c.advance(16);
+        drag(store, 'g1', waypointsCommand('e1', i, 2 * i));
+        clock.advance(16);
       }
 
       expect(points(store, 'e1')).toHaveLength(2);
@@ -849,16 +849,16 @@ describe('edge waypoints', () => {
     });
 
     it('goes back to waypoints: [] and to the old points, as they were before the drag', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
       for (let i = 1; i <= 5; i++) {
-        drag(store, 'g1', wp('e3', i));
-        c.advance(16);
+        drag(store, 'g1', waypointsCommand('e3', i));
+        clock.advance(16);
       }
 
       for (let i = 1; i <= 5; i++) {
-        drag(store, 'g2', wp('e2', 100 + i));
-        c.advance(16);
+        drag(store, 'g2', waypointsCommand('e2', 100 + i));
+        clock.advance(16);
       }
 
       expect(steps(store)).toBe(2);
@@ -868,13 +868,13 @@ describe('edge waypoints', () => {
     });
 
     it('can end with every point removed: undo restores the points, redo gives waypoints: []', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
-      drag(store, 'g', wp('e2', 1, 2));
-      c.advance(16);
-      drag(store, 'g', wp('e2', 1));
-      c.advance(16);
-      drag(store, 'g', wp('e2'));
+      drag(store, 'g', waypointsCommand('e2', 1, 2));
+      clock.advance(16);
+      drag(store, 'g', waypointsCommand('e2', 1));
+      clock.advance(16);
+      drag(store, 'g', waypointsCommand('e2'));
       expect(points(store, 'e2')).toEqual([]);
       undo(store);
       expect(points(store, 'e2')).toEqual([{ x: 9, y: 9 }]);
@@ -883,11 +883,11 @@ describe('edge waypoints', () => {
     });
 
     it('keeps a long drag in one entry as long as no pause exceeds the window', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
       for (let i = 1; i <= 100; i++) {
-        drag(store, 'g', wp('e1', i));
-        c.advance(MERGE_WINDOW_MS - 100);
+        drag(store, 'g', waypointsCommand('e1', i));
+        clock.advance(MERGE_WINDOW_MS - 100);
       }
 
       expect(steps(store)).toBe(1);
@@ -895,15 +895,15 @@ describe('edge waypoints', () => {
     });
 
     it('keeps one entry across a pause longer than the window inside the gesture', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
-      drag(store, 'g', wp('e1', 1));
-      c.advance(MERGE_WINDOW_MS);
-      drag(store, 'g', wp('e1', 2));
-      c.advance(MERGE_WINDOW_MS + 1);
-      drag(store, 'g', wp('e1', 3));
-      c.advance(60 * MERGE_WINDOW_MS);
-      drag(store, 'g', wp('e1', 4));
+      drag(store, 'g', waypointsCommand('e1', 1));
+      clock.advance(MERGE_WINDOW_MS);
+      drag(store, 'g', waypointsCommand('e1', 2));
+      clock.advance(MERGE_WINDOW_MS + 1);
+      drag(store, 'g', waypointsCommand('e1', 3));
+      clock.advance(60 * MERGE_WINDOW_MS);
+      drag(store, 'g', waypointsCommand('e1', 4));
       expect(points(store, 'e1')).toEqual([{ x: 4, y: 5 }]);
       undo(store);
       expect('e1' in layoutEdges(store)).toBe(false);
@@ -914,34 +914,34 @@ describe('edge waypoints', () => {
     });
 
     it('a new gesture after a long pause, or right after the old one, is a new entry', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
-      drag(store, 'g1', wp('e1', 1));
-      c.advance(10 * MERGE_WINDOW_MS);
-      drag(store, 'g2', wp('e1', 2));
-      c.advance(10 * MERGE_WINDOW_MS);
-      drag(store, 'g2', wp('e1', 3));
+      drag(store, 'g1', waypointsCommand('e1', 1));
+      clock.advance(10 * MERGE_WINDOW_MS);
+      drag(store, 'g2', waypointsCommand('e1', 2));
+      clock.advance(10 * MERGE_WINDOW_MS);
+      drag(store, 'g2', waypointsCommand('e1', 3));
       expect(steps(store)).toBe(2);
     });
 
     it('a long pause does not let a gesture merge across another command', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
-      drag(store, 'g', wp('e1', 1));
-      c.advance(10 * MERGE_WINDOW_MS);
+      drag(store, 'g', waypointsCommand('e1', 1));
+      clock.advance(10 * MERGE_WINDOW_MS);
       run(store, rename('R1'));
-      c.advance(10 * MERGE_WINDOW_MS);
-      drag(store, 'g', wp('e1', 2));
+      clock.advance(10 * MERGE_WINDOW_MS);
+      drag(store, 'g', waypointsCommand('e1', 2));
       expect(steps(store)).toBe(3);
     });
 
     it('does not change the window of the text edits and of the keyboard moves', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
       run(store, rename('R1'));
-      c.advance(MERGE_WINDOW_MS);
+      clock.advance(MERGE_WINDOW_MS);
       run(store, rename('R2'));
-      c.advance(MERGE_WINDOW_MS + 1);
+      clock.advance(MERGE_WINDOW_MS + 1);
       run(store, rename('R3'));
       expect(steps(store)).toBe(2);
       const key = { isFromKeyboard: true };
@@ -951,19 +951,19 @@ describe('edge waypoints', () => {
       });
 
       store.getState().dispatch(at(10), key);
-      c.advance(MERGE_WINDOW_MS);
+      clock.advance(MERGE_WINDOW_MS);
       store.getState().dispatch(at(20), key);
-      c.advance(MERGE_WINDOW_MS + 1);
+      clock.advance(MERGE_WINDOW_MS + 1);
       store.getState().dispatch(at(30), key);
       expect(steps(store)).toBe(2);
     });
 
     it('marks the document unsaved, and clean again after the one undo', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
-      drag(store, 'g', wp('e1', 1));
-      c.advance(10);
-      drag(store, 'g', wp('e1', 2));
+      drag(store, 'g', waypointsCommand('e1', 1));
+      clock.advance(10);
+      drag(store, 'g', waypointsCommand('e1', 2));
       expect(store.getState().isDirty).toBe(true);
       undo(store);
       expect(store.getState().isDirty).toBe(false);
@@ -972,15 +972,15 @@ describe('edge waypoints', () => {
 
   describe('separate drags', () => {
     it('two gestures in a row on the same edge are two entries, also within the window', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
-      drag(store, 'g1', wp('e1', 1));
-      c.advance(10);
-      drag(store, 'g1', wp('e1', 2));
-      c.advance(10);
-      drag(store, 'g2', wp('e1', 3));
-      c.advance(10);
-      drag(store, 'g2', wp('e1', 4));
+      drag(store, 'g1', waypointsCommand('e1', 1));
+      clock.advance(10);
+      drag(store, 'g1', waypointsCommand('e1', 2));
+      clock.advance(10);
+      drag(store, 'g2', waypointsCommand('e1', 3));
+      clock.advance(10);
+      drag(store, 'g2', waypointsCommand('e1', 4));
       undo(store);
       expect(points(store, 'e1')).toEqual([{ x: 2, y: 3 }]);
       undo(store);
@@ -989,27 +989,27 @@ describe('edge waypoints', () => {
     });
 
     it('one gesture id on two edges does not merge across the edges', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
-      drag(store, 'g', wp('e1', 1));
-      c.advance(10);
-      drag(store, 'g', wp('e3', 2));
-      c.advance(10);
-      drag(store, 'g', wp('e1', 3));
-      c.advance(10);
-      drag(store, 'g', wp('e1', 4));
+      drag(store, 'g', waypointsCommand('e1', 1));
+      clock.advance(10);
+      drag(store, 'g', waypointsCommand('e3', 2));
+      clock.advance(10);
+      drag(store, 'g', waypointsCommand('e1', 3));
+      clock.advance(10);
+      drag(store, 'g', waypointsCommand('e1', 4));
       expect(steps(store)).toBe(3);
       expect(store.getState().schema).toEqual(buildSchema());
     });
 
     it('a command without a gesture neither joins a drag nor takes the next event of it', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
-      drag(store, 'g', wp('e1', 1));
-      c.advance(10);
-      run(store, wp('e1', 2));
-      c.advance(10);
-      drag(store, 'g', wp('e1', 3));
+      drag(store, 'g', waypointsCommand('e1', 1));
+      clock.advance(10);
+      run(store, waypointsCommand('e1', 2));
+      clock.advance(10);
+      drag(store, 'g', waypointsCommand('e1', 3));
       expect(steps(store)).toBe(3);
     });
   });
@@ -1018,15 +1018,15 @@ describe('edge waypoints', () => {
     const nodeMove: EditorCommand = { type: 'moveNodes', moves: [{ id: 'a', x: 50, y: 50 }] };
 
     it('does not merge across a node move, within the window, and loses no entry', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
-      drag(store, 'g', wp('e1', 1));
-      c.advance(10);
+      drag(store, 'g', waypointsCommand('e1', 1));
+      clock.advance(10);
       run(store, nodeMove);
-      c.advance(10);
-      drag(store, 'g', wp('e1', 2));
-      c.advance(10);
-      drag(store, 'g', wp('e1', 3));
+      clock.advance(10);
+      drag(store, 'g', waypointsCommand('e1', 2));
+      clock.advance(10);
+      drag(store, 'g', waypointsCommand('e1', 3));
       undo(store);
       expect(points(store, 'e1')).toEqual([{ x: 1, y: 2 }]);
       expect(store.getState().schema.layout.nodes.a).toEqual({ x: 50, y: 50 });
@@ -1039,25 +1039,25 @@ describe('edge waypoints', () => {
     });
 
     it('does not merge across an edit of the edge label, and the label edit stays its own entry', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
-      drag(store, 'g', wp('e2', 1));
-      c.advance(10);
+      drag(store, 'g', waypointsCommand('e2', 1));
+      clock.advance(10);
       run(store, { type: 'updateEdge', id: 'e2', patch: { name: 'New' } });
-      c.advance(10);
-      drag(store, 'g', wp('e2', 2));
+      clock.advance(10);
+      drag(store, 'g', waypointsCommand('e2', 2));
       expect(steps(store)).toBe(3);
       expect(store.getState().schema).toEqual(buildSchema());
     });
 
     it('does not let a label edit merge into a drag, and keeps both edits in order', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
       run(store, { type: 'updateEdge', id: 'e2', patch: { name: 'New' } });
-      c.advance(10);
-      drag(store, 'g', wp('e2', 1));
-      c.advance(10);
-      drag(store, 'g', wp('e2', 2));
+      clock.advance(10);
+      drag(store, 'g', waypointsCommand('e2', 1));
+      clock.advance(10);
+      drag(store, 'g', waypointsCommand('e2', 2));
       undo(store);
       expect(store.getState().schema.edges[1]?.name).toBe('New');
       expect(points(store, 'e2')).toEqual([{ x: 9, y: 9 }]);
@@ -1066,12 +1066,12 @@ describe('edge waypoints', () => {
     });
 
     it('undo of a removed edge brings back its waypoints, also those set by a drag', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
-      drag(store, 'g', wp('e1', 1, 2));
-      c.advance(10);
-      drag(store, 'g', wp('e1', 3, 4));
-      c.advance(10);
+      drag(store, 'g', waypointsCommand('e1', 1, 2));
+      clock.advance(10);
+      drag(store, 'g', waypointsCommand('e1', 3, 4));
+      clock.advance(10);
       const withPoints = store.getState().schema;
 
       run(store, { type: 'removeEdges', ids: ['e1', 'e2'] });
@@ -1087,13 +1087,13 @@ describe('edge waypoints', () => {
     });
 
     it('a drag of an edge that was just removed is an error and changes nothing', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
-      drag(store, 'g', wp('e1', 1));
-      c.advance(10);
+      drag(store, 'g', waypointsCommand('e1', 1));
+      clock.advance(10);
       run(store, { type: 'removeEdges', ids: ['e1'] });
       const after = store.getState().schema;
-      const result = store.getState().dispatch(wp('e1', 2), { gesture: 'g' });
+      const result = store.getState().dispatch(waypointsCommand('e1', 2), { gesture: 'g' });
 
       expect(result).toMatchObject({ ok: false, error: { code: 'not_found' } });
       expect(store.getState().schema).toBe(after);
@@ -1101,20 +1101,20 @@ describe('edge waypoints', () => {
     });
 
     it('does not merge across undo or redo, even with the same gesture id', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
-      drag(store, 'g', wp('e1', 1));
-      c.advance(10);
+      drag(store, 'g', waypointsCommand('e1', 1));
+      clock.advance(10);
       undo(store);
-      drag(store, 'g', wp('e1', 2));
-      c.advance(10);
-      drag(store, 'g', wp('e1', 3));
+      drag(store, 'g', waypointsCommand('e1', 2));
+      clock.advance(10);
+      drag(store, 'g', waypointsCommand('e1', 3));
       undo(store);
       expect('e1' in layoutEdges(store)).toBe(false);
       expect(store.getState().canUndo).toBe(false);
       redo(store);
-      c.advance(10);
-      drag(store, 'g', wp('e1', 4));
+      clock.advance(10);
+      drag(store, 'g', waypointsCommand('e1', 4));
       undo(store);
       expect(points(store, 'e1')).toEqual([{ x: 3, y: 4 }]);
       undo(store);
@@ -1122,31 +1122,31 @@ describe('edge waypoints', () => {
     });
 
     it('does not merge across replaceSchema', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
-      drag(store, 'g', wp('e1', 1));
-      c.advance(10);
+      drag(store, 'g', waypointsCommand('e1', 1));
+      clock.advance(10);
       store.getState().replaceSchema(buildSchema());
       expect(store.getState().canUndo).toBe(false);
-      drag(store, 'g', wp('e1', 2));
+      drag(store, 'g', waypointsCommand('e1', 2));
       expect(steps(store)).toBe(1);
       expect('e1' in layoutEdges(store)).toBe(false);
     });
 
     it('keeps one entry across markSaved in the middle of a drag, and isDirty stays true to the facts', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
-      drag(store, 'g', wp('e1', 1));
-      c.advance(10);
-      drag(store, 'g', wp('e1', 2));
+      drag(store, 'g', waypointsCommand('e1', 1));
+      clock.advance(10);
+      drag(store, 'g', waypointsCommand('e1', 2));
       expect(store.getState().isDirty).toBe(true);
       store.getState().markSaved(); // an autosave in the middle of the drag
       expect(store.getState().isDirty).toBe(false);
-      c.advance(10);
-      drag(store, 'g', wp('e1', 3));
+      clock.advance(10);
+      drag(store, 'g', waypointsCommand('e1', 3));
       expect(store.getState().isDirty).toBe(true);
-      c.advance(10);
-      drag(store, 'g', wp('e1', 4));
+      clock.advance(10);
+      drag(store, 'g', waypointsCommand('e1', 4));
       expect(store.getState().isDirty).toBe(true);
 
       undo(store);
@@ -1169,13 +1169,13 @@ describe('edge waypoints', () => {
     });
 
     it('markSaved after the first event of a drag: undo and redo of the whole drag keep isDirty right at each step', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
-      drag(store, 'g', wp('e1', 1));
+      drag(store, 'g', waypointsCommand('e1', 1));
       store.getState().markSaved();
       expect(store.getState().isDirty).toBe(false);
-      c.advance(10);
-      drag(store, 'g', wp('e1', 2));
+      clock.advance(10);
+      drag(store, 'g', waypointsCommand('e1', 2));
       expect(store.getState().isDirty).toBe(true);
       undo(store);
       expect('e1' in layoutEdges(store)).toBe(false);
@@ -1192,14 +1192,14 @@ describe('edge waypoints', () => {
     });
 
     it('markSaved right after the last event of a drag keeps the document clean, and the next drag is a new entry', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
-      drag(store, 'g1', wp('e1', 1));
-      c.advance(10);
+      drag(store, 'g1', waypointsCommand('e1', 1));
+      clock.advance(10);
       store.getState().markSaved();
       expect(store.getState().isDirty).toBe(false);
-      c.advance(10);
-      drag(store, 'g2', wp('e1', 2));
+      clock.advance(10);
+      drag(store, 'g2', waypointsCommand('e1', 2));
       expect(store.getState().isDirty).toBe(true);
       undo(store);
       expect(points(store, 'e1')).toEqual([{ x: 1, y: 2 }]);
@@ -1209,10 +1209,10 @@ describe('edge waypoints', () => {
     });
 
     it('markSaved still ends the merging of everything that is not a drag gesture', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
       run(store, rename('R1'));
-      c.advance(10);
+      clock.advance(10);
       store.getState().markSaved();
       run(store, rename('R2'));
       expect(steps(store)).toBe(2);
@@ -1224,10 +1224,10 @@ describe('edge waypoints', () => {
       });
 
       store.getState().dispatch(at(10), key);
-      c.advance(10);
+      clock.advance(10);
       store.getState().markSaved();
       store.getState().dispatch(at(20), key);
-      c.advance(10);
+      clock.advance(10);
       store.getState().dispatch(at(30), key);
       expect(store.getState().isDirty).toBe(true);
       undo(store);
@@ -1236,26 +1236,26 @@ describe('edge waypoints', () => {
     });
 
     it('a click on a bend point (no gesture) ends the merging at markSaved as before', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
-      run(store, wp('e1', 1));
+      run(store, waypointsCommand('e1', 1));
       store.getState().markSaved();
-      c.advance(10);
-      drag(store, 'g', wp('e1', 2));
+      clock.advance(10);
+      drag(store, 'g', waypointsCommand('e1', 2));
       expect(steps(store)).toBe(2);
     });
 
     it('a gesture key never meets the key of another command, whatever the gesture id says', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
       // gesture ids that spell the field of the label edit and the like
       for (const [i, id] of ['name', 'description', 'type'].entries()) {
         run(store, { type: 'updateEdge', id: 'e2', patch: { name: `n-${id}` } });
-        c.advance(10);
-        drag(store, id, wp('e2', i + 1));
-        c.advance(10);
+        clock.advance(10);
+        drag(store, id, waypointsCommand('e2', i + 1));
+        clock.advance(10);
         run(store, { type: 'updateEdge', id: 'e2', patch: { name: `m-${id}` } });
-        c.advance(10);
+        clock.advance(10);
       }
 
       // label edits next to each other merge as before; every drag stays apart from them
@@ -1264,24 +1264,24 @@ describe('edge waypoints', () => {
     });
 
     it('cuts off the redo branch like any new command', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
       run(store, rename('R1'));
-      c.advance(5000);
+      clock.advance(5000);
       undo(store);
       expect(store.getState().canRedo).toBe(true);
-      drag(store, 'g', wp('e1', 1));
+      drag(store, 'g', waypointsCommand('e1', 1));
       expect(store.getState().canRedo).toBe(false);
     });
   });
 
   describe('errors in the middle of a drag', () => {
     it('leave the schema, the history and the open entry as they were, and the drag goes on in the same entry', () => {
-      const { store, c } = start();
+      const { store, clock } = start();
 
-      drag(store, 'g', wp('e1', 1));
-      c.advance(10);
-      drag(store, 'g', wp('e1', 2));
+      drag(store, 'g', waypointsCommand('e1', 1));
+      clock.advance(10);
+      drag(store, 'g', waypointsCommand('e1', 2));
       const before = store.getState().schema;
 
       const bad = store
@@ -1298,14 +1298,14 @@ describe('edge waypoints', () => {
         expect(bad.error.code).toBe('invalid_position');
       }
 
-      const ghost = store.getState().dispatch(wp('ghost', 1), { gesture: 'g' });
+      const ghost = store.getState().dispatch(waypointsCommand('ghost', 1), { gesture: 'g' });
 
       expect(ghost).toMatchObject({ ok: false, error: { code: 'not_found' } });
       expect(store.getState().schema).toBe(before);
       expect(store.getState().canRedo).toBe(false);
 
-      c.advance(10);
-      drag(store, 'g', wp('e1', 3));
+      clock.advance(10);
+      drag(store, 'g', waypointsCommand('e1', 3));
       expect(steps(store)).toBe(1);
       expect('e1' in layoutEdges(store)).toBe(false);
     });
@@ -1315,7 +1315,7 @@ describe('edge waypoints', () => {
 
       run(store, rename('R1'));
       undo(store);
-      const result = store.getState().dispatch(wp('ghost', 1), { gesture: 'g' });
+      const result = store.getState().dispatch(waypointsCommand('ghost', 1), { gesture: 'g' });
 
       expect(result.ok).toBe(false);
       expect(store.getState().canRedo).toBe(true);
@@ -1356,14 +1356,14 @@ describe('isDirty', () => {
   });
 
   it('undo to the saved state clears it, undo further and redo set and clear it again', () => {
-    const { store, c } = setup();
+    const { store, clock } = setup();
 
     run(store, rename('R1'));
-    c.advance(5000);
+    clock.advance(5000);
     run(store, rename('R2'));
     store.getState().markSaved();
-    c.advance(5000);
-    run(store, addN('d'));
+    clock.advance(5000);
+    run(store, addServiceNode('d'));
     expect(store.getState().isDirty).toBe(true);
     undo(store);
     expect(store.getState().isDirty).toBe(false);
@@ -1386,16 +1386,16 @@ describe('isDirty', () => {
   });
 
   it('stays dirty when a new command after undo cuts off the saved state', () => {
-    const { store, c } = setup();
+    const { store, clock } = setup();
 
     run(store, rename('R1'));
-    c.advance(5000);
-    run(store, addN('d'));
+    clock.advance(5000);
+    run(store, addServiceNode('d'));
     store.getState().markSaved();
     undo(store);
     expect(store.getState().isDirty).toBe(true);
-    c.advance(5000);
-    run(store, addN('e')); // the saved state (with d) is cut off
+    clock.advance(5000);
+    run(store, addServiceNode('e')); // the saved state (with d) is cut off
     expect(store.getState().isDirty).toBe(true);
     undo(store);
     expect(store.getState().isDirty).toBe(true);
@@ -1409,29 +1409,29 @@ describe('isDirty', () => {
   });
 
   it('a new command after undo that keeps the saved state reachable does not lose it', () => {
-    const { store, c } = setup();
+    const { store, clock } = setup();
 
     run(store, rename('R1'));
     store.getState().markSaved();
-    c.advance(5000);
-    run(store, addN('d'));
+    clock.advance(5000);
+    run(store, addServiceNode('d'));
     undo(store); // back to the saved state
     expect(store.getState().isDirty).toBe(false);
-    c.advance(5000);
-    run(store, addN('e')); // cuts off "d", not the saved state
+    clock.advance(5000);
+    run(store, addServiceNode('e')); // cuts off "d", not the saved state
     expect(store.getState().isDirty).toBe(true);
     undo(store);
     expect(store.getState().isDirty).toBe(false);
   });
 
   it('stays dirty when the saved state is evicted by the history limit', () => {
-    const { store, c } = setup();
+    const { store, clock } = setup();
 
     store.getState().markSaved(); // saved = the initial state
 
     for (let i = 1; i <= HISTORY_LIMIT; i++) {
-      c.advance(5000);
-      run(store, addN(`n${i}`));
+      clock.advance(5000);
+      run(store, addServiceNode(`n${i}`));
     }
 
     // 200 entries: the initial state is still reachable
@@ -1445,8 +1445,8 @@ describe('isDirty', () => {
       redo(store);
     }
 
-    c.advance(5000);
-    run(store, addN('extra')); // evicts the oldest entry, so the initial state is unreachable
+    clock.advance(5000);
+    run(store, addServiceNode('extra')); // evicts the oldest entry, so the initial state is unreachable
 
     for (let i = 0; i < HISTORY_LIMIT; i++) {
       undo(store);
@@ -1504,7 +1504,7 @@ describe('selection', () => {
   it('removes an added element from the selection after undoing its addition', () => {
     const { store } = setup();
 
-    run(store, addN('d'));
+    run(store, addServiceNode('d'));
     store.getState().select({ nodes: ['d'], edges: [] });
     expect(store.getState().selection.nodes).toEqual(['d']);
     undo(store);
@@ -1532,11 +1532,11 @@ describe('selection', () => {
 
 describe('replaceSchema', () => {
   it('replaces the schema and resets history, selection and the dirty flag', () => {
-    const { store, c } = setup();
+    const { store, clock } = setup();
 
     run(store, rename('R1'));
-    c.advance(5000);
-    run(store, addN('d'));
+    clock.advance(5000);
+    run(store, addServiceNode('d'));
     undo(store);
     store.getState().select({ nodes: ['a'], edges: [] });
     expect(store.getState().isDirty).toBe(true);
@@ -1569,11 +1569,11 @@ describe('replaceSchema', () => {
   });
 
   it('does not merge the first edit after a replace with an edit before it', () => {
-    const { store, c } = setup();
+    const { store, clock } = setup();
 
     run(store, rename('R1'));
     store.getState().replaceSchema({ ...base(), name: 'Other' });
-    c.advance(10);
+    clock.advance(10);
     run(store, rename('R2'));
     undo(store);
     expect(store.getState().schema.name).toBe('Other');
@@ -1820,7 +1820,7 @@ describe('removeNodes / removeEdges with nothing to remove', () => {
     ['removeEdges', { type: 'removeEdges', ids: [] }],
   ] as [string, EditorCommand][])(
     '%s([]) changes nothing and adds no history entry',
-    (_n, command) => {
+    (_, command) => {
       const { store } = setup();
       const before = store.getState().schema;
 
@@ -1889,7 +1889,7 @@ describe('ids that are Object.prototype keys (SSD-190)', () => {
 
   describe.each(['toString', 'valueOf'])('id "%s"', (id) => {
     it('node: add, move, change props, then undo and redo each step', () => {
-      const { store, c } = setup();
+      const { store, clock } = setup();
       const pollution = protoKeys();
       const layout = () => store.getState().schema.layout.nodes;
       const findNode = () => store.getState().schema.nodes.find((node) => node.id === id);
@@ -1898,9 +1898,9 @@ describe('ids that are Object.prototype keys (SSD-190)', () => {
         type: 'addNode',
         args: { id, type: 'service', name: 'N', position: { x: 1, y: 2 } },
       });
-      c.advance(MERGE_WINDOW_MS + 1);
+      clock.advance(MERGE_WINDOW_MS + 1);
       run(store, { type: 'moveNodes', moves: [{ id, x: 30, y: 40 }] });
-      c.advance(MERGE_WINDOW_MS + 1);
+      clock.advance(MERGE_WINDOW_MS + 1);
       run(store, { type: 'updateNode', id, patch: { props: { tech: 'Go', constructor: 'x' } } });
       expect(own(layout(), id)).toBe(true);
       expect(layout()[id]).toEqual({ x: 30, y: 40 });
@@ -1928,15 +1928,15 @@ describe('ids that are Object.prototype keys (SSD-190)', () => {
     });
 
     it('edge: add, change bend points, change props, then undo and redo each step', () => {
-      const { store, c } = setup();
+      const { store, clock } = setup();
       const pollution = protoKeys();
       const layout = () => store.getState().schema.layout.edges;
       const findEdge = () => store.getState().schema.edges.find((edge) => edge.id === id);
 
       run(store, { type: 'addEdge', args: { id, type: 'http', from: 'a', to: 'b' } });
-      c.advance(MERGE_WINDOW_MS + 1);
+      clock.advance(MERGE_WINDOW_MS + 1);
       run(store, { type: 'setEdgeWaypoints', id, waypoints: [{ x: 7, y: 8 }] });
-      c.advance(MERGE_WINDOW_MS + 1);
+      clock.advance(MERGE_WINDOW_MS + 1);
       run(store, {
         type: 'setEdgeWaypoints',
         id,
@@ -1945,7 +1945,7 @@ describe('ids that are Object.prototype keys (SSD-190)', () => {
           { x: 9, y: 10 },
         ],
       });
-      c.advance(MERGE_WINDOW_MS + 1);
+      clock.advance(MERGE_WINDOW_MS + 1);
       run(store, { type: 'updateEdge', id, patch: { props: { constructor: 1, prototype: 2 } } });
       expect(layout()[id]).toEqual({
         waypoints: [

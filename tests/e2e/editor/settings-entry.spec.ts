@@ -1,18 +1,18 @@
 // SSD-129 (по SSD-94): вход в окно настроек из шапки редактора; язык и тема меняются на открытом листе.
 import { expect, test, type Page } from '@playwright/test';
-import { dropNode, nodes, openEmptySheet, tid } from './support';
+import { dropNode, nodes, openEmptySheet, byTestId } from './support';
 
 test.use({ locale: 'en-US' });
 
 function settingsButton(page: Page) {
-  return tid(page, 'btn-settings');
+  return byTestId(page, 'btn-settings');
 }
 
 /** Лист с одним узлом: в истории есть что отменять, а метка на окне покажет перезагрузку страницы. */
 async function openSheetWithNode(page: Page): Promise<void> {
   await openEmptySheet(page, 'Settings');
   await dropNode(page, 'service', 300, 300);
-  await expect(tid(page, 'btn-undo')).toBeEnabled();
+  await expect(byTestId(page, 'btn-undo')).toBeEnabled();
   await page.evaluate(() => {
     (window as unknown as { __sheetMarker: number }).__sheetMarker = 129;
   });
@@ -25,7 +25,7 @@ function sameDocument(page: Page) {
 }
 
 async function chooseRussian(page: Page): Promise<void> {
-  await tid(page, 'settings-language').click();
+  await byTestId(page, 'settings-language').click();
   await page.getByRole('option', { name: 'Русский', exact: true }).click();
 }
 
@@ -38,7 +38,7 @@ test.describe('Редактор: вход в настройки', () => {
 
     await expect(button).toHaveCount(1);
     await expect(button).toBeVisible();
-    expect(await button.evaluate((el) => el.tagName)).toBe('BUTTON');
+    expect(await button.evaluate((element) => element.tagName)).toBe('BUTTON');
     await expect(
       page.locator('header').getByRole('button', { name: 'Settings', exact: true }),
     ).toHaveCount(1);
@@ -50,15 +50,15 @@ test.describe('Редактор: вход в настройки', () => {
     });
 
     expect(lastTestId, 'последняя кнопка шапки').toBe('btn-settings');
-    const exportBox = (await tid(page, 'btn-export').boundingBox())!;
+    const exportBox = (await byTestId(page, 'btn-export').boundingBox())!;
     const settingsBox = (await button.boundingBox())!;
 
     expect(settingsBox.x, 'правее «Экспорт»').toBeGreaterThanOrEqual(exportBox.x + exportBox.width);
 
     await button.click();
-    await expect(tid(page, 'settings-dialog')).toBeVisible();
-    await expect(tid(page, 'export-dialog')).toHaveCount(0);
-    await expect(tid(page, 'canvas')).toBeVisible();
+    await expect(byTestId(page, 'settings-dialog')).toBeVisible();
+    await expect(byTestId(page, 'export-dialog')).toHaveCount(0);
+    await expect(byTestId(page, 'canvas')).toBeVisible();
     await expect(nodes(page)).toHaveCount(1);
   });
 
@@ -67,24 +67,24 @@ test.describe('Редактор: вход в настройки', () => {
   }) => {
     await openSheetWithNode(page);
     await settingsButton(page).click();
-    await expect(tid(page, 'settings-dialog')).toBeVisible();
+    await expect(byTestId(page, 'settings-dialog')).toBeVisible();
     await chooseRussian(page);
 
-    await expect(tid(page, 'btn-save')).toHaveText('Сохранить');
-    await expect(tid(page, 'btn-export')).toHaveText('Экспорт');
+    await expect(byTestId(page, 'btn-save')).toHaveText('Сохранить');
+    await expect(byTestId(page, 'btn-export')).toHaveText('Экспорт');
     await expect(settingsButton(page)).toHaveAttribute('aria-label', 'Настройки');
-    await expect(tid(page, 'settings-dialog')).toBeVisible();
+    await expect(byTestId(page, 'settings-dialog')).toBeVisible();
     expect(await sameDocument(page), 'страница не перезагружалась').toBe(true);
     await expect(nodes(page)).toHaveCount(1);
 
-    await tid(page, 'settings-done').click();
-    await expect(tid(page, 'settings-dialog')).toHaveCount(0);
+    await byTestId(page, 'settings-done').click();
+    await expect(byTestId(page, 'settings-dialog')).toHaveCount(0);
     expect(await sameDocument(page)).toBe(true);
-    await expect(tid(page, 'btn-undo')).toBeEnabled();
-    await tid(page, 'btn-undo').click();
+    await expect(byTestId(page, 'btn-undo')).toBeEnabled();
+    await byTestId(page, 'btn-undo').click();
     await expect(nodes(page)).toHaveCount(0);
-    await expect(tid(page, 'btn-redo')).toBeEnabled();
-    await tid(page, 'btn-redo').click();
+    await expect(byTestId(page, 'btn-redo')).toBeEnabled();
+    await byTestId(page, 'btn-redo').click();
     await expect(nodes(page)).toHaveCount(1);
   });
 
@@ -95,14 +95,14 @@ test.describe('Редактор: вход в настройки', () => {
     const html = page.locator('html');
 
     await settingsButton(page).click();
-    await expect(tid(page, 'settings-dialog')).toBeVisible();
-    const themes = tid(page, 'settings-theme');
+    await expect(byTestId(page, 'settings-dialog')).toBeVisible();
+    const themes = byTestId(page, 'settings-theme');
 
     await themes.getByRole('radio', { name: 'Light', exact: true }).click();
     await expect(html).toHaveAttribute('data-theme', 'light');
     expect(await sameDocument(page), 'страница не перезагружалась').toBe(true);
     await expect(nodes(page)).toHaveCount(1);
-    await expect(tid(page, 'settings-dialog')).toBeVisible();
+    await expect(byTestId(page, 'settings-dialog')).toBeVisible();
 
     await themes.getByRole('radio', { name: 'Dark', exact: true }).click();
     await expect(html).toHaveAttribute('data-theme', 'dark');
@@ -116,16 +116,16 @@ test.describe('Редактор: вход в настройки', () => {
     const button = settingsButton(page);
 
     await button.click();
-    await expect(tid(page, 'settings-dialog')).toBeVisible();
-    await tid(page, 'settings-done').click();
-    await expect(tid(page, 'settings-dialog')).toHaveCount(0);
+    await expect(byTestId(page, 'settings-dialog')).toBeVisible();
+    await byTestId(page, 'settings-done').click();
+    await expect(byTestId(page, 'settings-dialog')).toHaveCount(0);
     await expect(button).toBeFocused();
 
     await page.keyboard.press('Enter');
-    await expect(tid(page, 'settings-dialog')).toBeVisible();
-    await expect(tid(page, 'export-dialog')).toHaveCount(0);
+    await expect(byTestId(page, 'settings-dialog')).toBeVisible();
+    await expect(byTestId(page, 'export-dialog')).toHaveCount(0);
     await page.keyboard.press('Escape');
-    await expect(tid(page, 'settings-dialog')).toHaveCount(0);
+    await expect(byTestId(page, 'settings-dialog')).toHaveCount(0);
     await expect(button).toBeFocused();
   });
 
@@ -141,8 +141,8 @@ test.describe('Редактор: вход в настройки', () => {
     await button.click();
     await chooseRussian(page);
     await expect(button).toHaveAttribute('aria-label', 'Настройки');
-    await tid(page, 'settings-done').click();
-    await expect(tid(page, 'settings-dialog')).toHaveCount(0);
+    await byTestId(page, 'settings-done').click();
+    await expect(byTestId(page, 'settings-dialog')).toHaveCount(0);
 
     await button.hover();
     await expect(page.getByRole('tooltip')).toHaveText('Настройки');

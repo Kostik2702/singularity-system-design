@@ -13,7 +13,7 @@ import {
   selectEdgeVia,
   selectNode,
   setName,
-  tid,
+  byTestId,
 } from './support';
 
 test.use({ locale: 'en-US' });
@@ -42,7 +42,7 @@ const SCHEMA = JSON.stringify({
 });
 
 function handles(page: Page): Locator {
-  return tid(page, 'canvas-waypoint');
+  return byTestId(page, 'canvas-waypoint');
 }
 
 function at(x: number, y = 72) {
@@ -75,8 +75,8 @@ async function open(page: Page): Promise<void> {
   await openEmptySheet(page, 'Chat', '/?storage=session');
   await replaceEmptySheet(page, SCHEMA);
   await page.reload();
-  await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
-  await expect(tid(page, 'canvas-node')).toHaveCount(2);
+  await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
+  await expect(byTestId(page, 'canvas-node')).toHaveCount(2);
   await setAutosave(page, false);
 }
 
@@ -134,7 +134,7 @@ test('SSD-195 S-1: удержанная стрелка отменяется од
   await undo(page);
   await expectBend(page, 0, 192);
   await expect(nodeByName(page, 'Renamed')).toHaveCount(1);
-  await expect(tid(page, 'btn-redo')).toBeEnabled();
+  await expect(byTestId(page, 'btn-redo')).toBeEnabled();
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0))),
   );
@@ -157,13 +157,13 @@ test('SSD-195 S-1: удержанная стрелка отменяется од
 
   await redo(page);
   await expectBend(page, 0, 312);
-  await expect(tid(page, 'btn-redo')).toBeDisabled();
+  await expect(byTestId(page, 'btn-redo')).toBeDisabled();
   await undo(page);
   await undo(page);
   await expectBend(page, 0, 192);
   await expect(nodeByName(page, 'Alpha')).toHaveCount(1);
   await expect(nodeByName(page, 'Renamed')).toHaveCount(0);
-  await expect(tid(page, 'btn-undo')).toBeDisabled();
+  await expect(byTestId(page, 'btn-undo')).toBeDisabled();
 });
 
 test('SSD-195 S-4: сохранение между двумя удержаниями и Tab на другую ручку начинают новый шаг', async ({
@@ -183,7 +183,7 @@ test('SSD-195 S-4: сохранение между двумя удержания
   await expectState(page, 'saved');
   await undo(page);
   await expectBend(page, 0, 192);
-  await expect(tid(page, 'btn-undo')).toBeDisabled();
+  await expect(byTestId(page, 'btn-undo')).toBeDisabled();
 
   // Tab туда и обратно: три серии на двух ручках это три шага
   await hold(page, 'ArrowRight', 1);
@@ -203,7 +203,7 @@ test('SSD-195 S-4: сохранение между двумя удержания
   await expectBend(page, 1, 216);
   await undo(page);
   await expectBend(page, 0, 192);
-  await expect(tid(page, 'btn-undo')).toBeDisabled();
+  await expect(byTestId(page, 'btn-undo')).toBeDisabled();
 });
 
 test('SSD-195 с SSD-837: лист стал занят посреди удержания, нажатия занятости шагов не добавляют', async ({
@@ -219,7 +219,7 @@ test('SSD-195 с SSD-837: лист стал занят посреди удерж
   await expectBend(page, 0, 252);
   await setDelay(page, 700);
   await failNextWrite(page);
-  const row = tid(page, 'schema-item').first();
+  const row = byTestId(page, 'schema-item').first();
 
   await row.hover();
   await row.getByRole('button', { name: 'Rename' }).click();
@@ -244,5 +244,5 @@ test('SSD-195 с SSD-837: лист стал занят посреди удерж
   await expectBend(page, 0, 228);
   await undo(page);
   await expectBend(page, 0, 192);
-  await expect(tid(page, 'btn-undo')).toBeDisabled();
+  await expect(byTestId(page, 'btn-undo')).toBeDisabled();
 });

@@ -1,7 +1,7 @@
 // SSD-478 CT-T5, группа «чтение»: S-02.*, S-03.* (список и деталь), S-13.2, S-13.4…S-13.6 (цепочка), S-18.* (темы, axe), S-19.* (клавиатура).
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import {
   AUTH_WORLD,
   QUEUE_WORLD,
@@ -16,7 +16,7 @@ import {
 test.use({ locale: 'en-US' });
 
 function rows(page: Page) {
-  return tid(page, 'contract-row');
+  return byTestId(page, 'contract-row');
 }
 
 function rowTarget(page: Page, i: number) {
@@ -24,7 +24,7 @@ function rowTarget(page: Page, i: number) {
 }
 
 function view(page: Page) {
-  return tid(page, 'contracts-view');
+  return byTestId(page, 'contracts-view');
 }
 
 async function openAuth(page: Page): Promise<void> {
@@ -37,7 +37,7 @@ async function openChain(page: Page): Promise<void> {
   await openWorld(page, QUEUE_WORLD);
   await clickEdge(page, 'e_oq');
   await clickEdge(page, 'e_qb', 'Shift');
-  await tid(page, 'contracts-entry').click();
+  await byTestId(page, 'contracts-entry').click();
   await expect(view(page)).toBeVisible();
 }
 
@@ -54,7 +54,7 @@ test.describe('список', () => {
 
   test('S-02.2 шапка выборки показывает стороны и роли', async ({ page }) => {
     await openAuth(page);
-    const sides = tid(page, 'contracts-sides');
+    const sides = byTestId(page, 'contracts-sides');
 
     await expect(sides).toContainText('Web App');
     await expect(sides).toContainText('Client · initiator');
@@ -66,7 +66,7 @@ test.describe('список', () => {
     await openWorld(page, AUTH_WORLD);
     await selectEdge(page, 'Auth Service', 'Billing');
     await enterContracts(page);
-    await expect(tid(page, 'contracts-empty')).toBeVisible();
+    await expect(byTestId(page, 'contracts-empty')).toBeVisible();
     await expect(rows(page)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Add contract' })).toBeVisible();
   });
@@ -132,7 +132,7 @@ test.describe('деталь', () => {
     await expect(view(page)).toHaveAttribute('data-level', 'list');
     await page.keyboard.press('Escape');
     await expect(view(page)).toHaveCount(0);
-    await expect(tid(page, 'canvas')).toBeVisible();
+    await expect(byTestId(page, 'canvas')).toBeVisible();
   });
 
   test('S-03.5 Esc в поле ввода не уводит из детали', async ({ page }) => {
@@ -174,7 +174,7 @@ test.describe('цепочка', () => {
     await openWorld(page, QUEUE_WORLD);
     await clickEdge(page, 'e_iq');
     await clickEdge(page, 'e_qa', 'Shift');
-    await tid(page, 'contracts-entry').click();
+    await byTestId(page, 'contracts-entry').click();
     await expect(view(page)).toBeVisible();
     await expect(rows(page)).toHaveCount(0);
     await expect(view(page)).toContainText(/share no messages/i);
@@ -219,8 +219,8 @@ for (const scheme of ['light', 'dark'] as const) {
 
         await expect(view(page)).toHaveAttribute('data-level', level);
         await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
-        const res = await new AxeBuilder({ page }).analyze();
-        const bad = res.violations.filter(
+        const result = await new AxeBuilder({ page }).analyze();
+        const bad = result.violations.filter(
           (violation) => violation.impact === 'serious' || violation.impact === 'critical',
         );
 
@@ -230,7 +230,7 @@ for (const scheme of ['light', 'dark'] as const) {
               `${violation.impact} ${violation.id}: ${violation.nodes.map((node) => JSON.stringify(node.target)).join(';')}`,
           ),
         ).toEqual([]);
-        expect(res.passes.length, 'контроль: axe проверил страницу').toBeGreaterThan(5);
+        expect(result.passes.length, 'контроль: axe проверил страницу').toBeGreaterThan(5);
       });
     }
 
@@ -250,19 +250,19 @@ for (const scheme of ['light', 'dark'] as const) {
 test('S-18.3 технические значения не переводятся: метод и путь одинаковы в ru', async ({
   browser,
 }) => {
-  const ctx = await browser.newContext({ locale: 'ru-RU' });
-  const page = await ctx.newPage();
+  const context = await browser.newContext({ locale: 'ru-RU' });
+  const page = await context.newPage();
 
   await openAuth(page);
   await expect(rowTarget(page, 0)).toHaveAccessibleName(/POST \/login/);
-  await ctx.close();
+  await context.close();
 });
 
 test.describe('клавиатура', () => {
   test('S-19.1 путь без мыши: вход, строка, деталь, Esc, Esc', async ({ page }) => {
     await openWorld(page, AUTH_WORLD);
     await selectEdge(page, 'Web App', 'Auth Service');
-    await tid(page, 'contracts-entry').focus();
+    await byTestId(page, 'contracts-entry').focus();
     await page.keyboard.press('Enter');
     await expect(view(page)).toHaveAttribute('data-level', 'list');
     await rowTarget(page, 0).focus();
@@ -272,7 +272,7 @@ test.describe('клавиатура', () => {
     await expect(view(page)).toHaveAttribute('data-level', 'list');
     await page.keyboard.press('Escape');
     await expect(view(page)).toHaveCount(0);
-    await expect(tid(page, 'contracts-entry')).toBeFocused(); // FR-121: фокус на кнопке входа
+    await expect(byTestId(page, 'contracts-entry')).toBeFocused(); // FR-121: фокус на кнопке входа
   });
 
   test('S-19.4 доступное имя строки включает название и сигнатуру', async ({ page }) => {

@@ -8,7 +8,7 @@ import { toJsonText } from '@tests/storage/stale-project/support';
 import type { World } from '@tests/storage/stale-project/support';
 import {
   SCHEMA_X,
-  XC,
+  CONTRACTS_PATH_X,
   alerts,
   ctrlS,
   enter,
@@ -22,7 +22,7 @@ import {
   shut,
   store,
 } from './apart-room';
-import type { Lang, Options, Room } from './apart-room';
+import type { Language, Options, Room } from './apart-room';
 
 /** Answers the window that a failed test left open: an unanswered close would hold up the tests after it. */
 let answerLeft: (() => Promise<void>) | null = null;
@@ -36,7 +36,7 @@ afterEach(async () => {
 const MANIFEST = 'project.json';
 
 type Part = 'contracts' | 'schema';
-const WINDOW: Record<Lang, Record<Part, string>> = {
+const WINDOW: Record<Language, Record<Part, string>> = {
   ru: {
     contracts: 'Не удалось сохранить контракты схемы. Правки остались несохранёнными.',
     schema: 'Не удалось сохранить схему. Правки остались несохранёнными.',
@@ -51,7 +51,7 @@ const WINDOW: Record<Lang, Record<Part, string>> = {
   },
 };
 /** The bar keeps the words of SSD-938 (G-7). */
-const BAR: Record<Lang, Record<Part, string>> = {
+const BAR: Record<Language, Record<Part, string>> = {
   ru: {
     contracts: 'Не удалось сохранить контракты схемы.',
     schema: 'Не удалось сохранить схему.',
@@ -62,7 +62,7 @@ const BAR: Record<Lang, Record<Part, string>> = {
   },
   uk: { contracts: 'Не вдалося зберегти контракти схеми.', schema: 'Не вдалося зберегти схему.' },
 };
-const REASON: Record<Lang, string> = {
+const REASON: Record<Language, string> = {
   ru: 'Проверьте, что папка доступна для записи, и попробуйте ещё раз. Файл: ',
   en: 'Check that the folder is writable and try again. File: ',
   uk: 'Перевірте, що тека доступна для запису, і спробуйте ще раз. Файл: ',
@@ -70,27 +70,27 @@ const REASON: Record<Lang, string> = {
 const FOREIGN =
   'В этой папке теперь другой проект, поэтому приложение ничего в неё не записало. Несохранённые правки, если они есть, остались только в этом окне. Чтобы сохранить их, переименуйте новую папку, верните на её место прежнюю и нажмите «Сохранить». Чтобы работать с новым проектом, вернитесь к списку проектов и откройте его. Файл: ';
 const HALF = 'Файл контрактов развёрнутой связи уже записан, а схема — нет.';
-const ANSWERS: Record<Lang, string[]> = {
+const ANSWERS: Record<Language, string[]> = {
   ru: ['Отмена', 'Не сохранять', 'Сохранить'],
   en: ['Cancel', "Don't save", 'Save'],
   uk: ['Скасувати', 'Не зберігати', 'Зберегти'],
 };
 
 async function twoSided(world: World) {
-  const doc = JSON.parse(await world.get(XC)) as { edges: { e_1: object[] } };
+  const doc = JSON.parse(await world.get(CONTRACTS_PATH_X)) as { edges: { e_1: object[] } };
 
   doc.edges.e_1[0] = { ...doc.edges.e_1[0], responsibility: { from: 'A' } };
-  await world.put(XC, toJsonText(doc));
+  await world.put(CONTRACTS_PATH_X, toJsonText(doc));
 }
 
 function open(options: Options = {}): Promise<Room> {
   return enter({ autosave: false, prepare: twoSided, ...options });
 }
 
-const BACK: Record<Lang, string> = { ru: 'К схеме', en: 'Back to schema', uk: 'До схеми' };
+const BACK: Record<Language, string> = { ru: 'К схеме', en: 'Back to schema', uk: 'До схеми' };
 
 /** The title of the contract is edited in the contracts view, and the person is back at the sheet. */
-async function edit({ user }: Room, title: string, language: Lang = 'ru') {
+async function edit({ user }: Room, title: string, language: Language = 'ru') {
   act(() => store().select({ nodes: [], edges: ['e_1'] }));
   fireEvent.click(await screen.findByTestId('contracts-entry'));
   const back = () => screen.findAllByRole('button', { name: BACK[language], hidden: true });
@@ -118,7 +118,7 @@ function refuse({ tap }: Room, ...ends: string[]) {
 }
 
 function partOf(path: string) {
-  if (path.endsWith(XC)) {
+  if (path.endsWith(CONTRACTS_PATH_X)) {
     return ['contracts'];
   }
 
@@ -215,15 +215,23 @@ function tells(all: string[], words: string, reason: string, file: string) {
   expect(all[0]!.slice(-file.length - 1)).toBe(`/${file}`);
 }
 
-function windowTells(at: Asked, part: Part, file: string, lang: Lang = 'ru', why = REASON[lang]) {
-  tells(reasonsIn(at), WINDOW[lang][part], why, file);
+function windowTells(
+  at: Asked,
+  part: Part,
+  file: string,
+  language: Language = 'ru',
+  why = REASON[language],
+) {
+  tells(reasonsIn(at), WINDOW[language][part], why, file);
 }
 
 /** The bar of the sheet, not the text of the window. */
-function barTells(part: Part, file: string, lang: Lang = 'ru', why = REASON[lang]) {
+function barTells(part: Part, file: string, language: Language = 'ru', why = REASON[language]) {
   tells(
-    alerts().filter((one) => !Object.values(WINDOW[lang]).some((words) => one.startsWith(words))),
-    BAR[lang][part],
+    alerts().filter(
+      (one) => !Object.values(WINDOW[language]).some((words) => one.startsWith(words)),
+    ),
+    BAR[language][part],
     why,
     file,
   );
@@ -237,15 +245,15 @@ describe('S-1 the contracts alone were refused: the window speaks of them', () =
   )('%s, %s', async (language, way) => {
     const room = await open({ autosave: true, language });
 
-    refuse(room, XC);
+    refuse(room, CONTRACTS_PATH_X);
     await edit(room, 't1', language);
     await is('error');
     const at = await go(room, way);
 
-    windowTells(at, 'contracts', XC, language);
+    windowTells(at, 'contracts', CONTRACTS_PATH_X, language);
     expect(at.dialog().textContent).not.toContain(BAR[language].schema);
     expect(buttons(at)).toEqual(ANSWERS[language]);
-    barTells('contracts', XC, language);
+    barTells('contracts', CONTRACTS_PATH_X, language);
     await at.cancel();
   });
   it.each(WAYS)('the file is written, its record is refused: the contracts, %s', async (way) => {
@@ -266,7 +274,7 @@ describe('S-2 the sheet was refused: its words, its path', () => {
   it.each(WAYS)('both files, %s', async (way) => {
     const room = await open({ autosave: true });
 
-    refuse(room, SCHEMA_X.file, XC);
+    refuse(room, SCHEMA_X.file, CONTRACTS_PATH_X);
     await edit(room, 't1');
     move();
     await is('error');
@@ -311,18 +319,18 @@ describe('S-3 after the refusal of the sheet the contracts were written alone', 
 
     move();
     await edit(room, 't1');
-    refuse(room, SCHEMA_X.file, XC);
+    refuse(room, SCHEMA_X.file, CONTRACTS_PATH_X);
     expect(await refused(room, () => press(room))).toEqual(['sheet', 'contracts']);
     await room.user.click(screen.getByTestId('btn-undo'));
     expect(store()).toMatchObject({ hasUnsavedContracts: false, hasUnsavedSchema: true });
     refuse(room, SCHEMA_X.file);
-    await room.w.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
-    await room.w.remove(XC);
+    await room.world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
+    await room.world.remove(CONTRACTS_PATH_X);
     const from = room.tap.log.length;
 
     await rename(room.user, 'Доставка', 'Склады');
     await waitFor(() => expect(listed()).toContain('Склады'));
-    await waitFor(async () => expect(await room.w.has(XC)).toBe(true));
+    await waitFor(async () => expect(await room.world.has(CONTRACTS_PATH_X)).toBe(true));
     await is('error');
     expect(new Set(wrote(room, from))).toEqual(new Set(['contracts']));
     barTells('schema', SCHEMA_X.file);
@@ -341,7 +349,7 @@ describe('S-3 after the refusal of the sheet the contracts were written alone', 
     refuse(room, SCHEMA_X.file);
     expect(await refused(room, () => press(room))).toEqual(['contracts', 'sheet']);
     await edit(room, 't1');
-    refuse(room, XC);
+    refuse(room, CONTRACTS_PATH_X);
     expect(await refused(room, () => press(room))).toEqual(['contracts']);
     barTells('schema', SCHEMA_X.file);
     const at = await go(room, 'the close');
@@ -385,12 +393,12 @@ describe('S-4 a save under the open window changes its text', () => {
     const at = await go(room, 'the close');
 
     expect(reasonsIn(at)).toEqual([]);
-    refuse(room, XC);
+    refuse(room, CONTRACTS_PATH_X);
     expect(await saveUnder(room, at, SCHEMA_X.file)).toEqual(['sheet', 'contracts']);
-    windowTells(at, 'contracts', XC);
-    barTells('contracts', XC);
+    windowTells(at, 'contracts', CONTRACTS_PATH_X);
+    barTells('contracts', CONTRACTS_PATH_X);
     move();
-    refuse(room, SCHEMA_X.file, XC);
+    refuse(room, SCHEMA_X.file, CONTRACTS_PATH_X);
     expect(await saveUnder(room, at, SCHEMA_X.file)).toEqual(['sheet', 'contracts']);
     windowTells(at, 'schema', SCHEMA_X.file);
     barTells('schema', SCHEMA_X.file);
@@ -405,26 +413,26 @@ describe('S-4 a save under the open window changes its text', () => {
     const at = await go(room, 'the way out');
 
     expect(reasonsIn(at)).toEqual([]);
-    refuse(room, SCHEMA_X.file, XC);
+    refuse(room, SCHEMA_X.file, CONTRACTS_PATH_X);
     expect(await saveUnder(room, at, SCHEMA_X.file)).toEqual(['sheet', 'contracts']);
     windowTells(at, 'schema', SCHEMA_X.file);
     barTells('schema', SCHEMA_X.file);
-    refuse(room, XC);
+    refuse(room, CONTRACTS_PATH_X);
     expect(await saveUnder(room, at, SCHEMA_X.file)).toEqual(['sheet', 'contracts']);
-    windowTells(at, 'contracts', XC);
-    barTells('contracts', XC);
-    await inEnglish(at, 'contracts', XC);
+    windowTells(at, 'contracts', CONTRACTS_PATH_X);
+    barTells('contracts', CONTRACTS_PATH_X);
+    await inEnglish(at, 'contracts', CONTRACTS_PATH_X);
     await at.cancel();
   });
 });
 
 /** Another project lies in the folder; gives the way to put the former one back. */
-async function swap({ w }: Room) {
-  const was = await w.get(MANIFEST);
+async function swap({ world }: Room) {
+  const was = await world.get(MANIFEST);
 
-  await w.put(MANIFEST, toJsonText({ ...(JSON.parse(was) as object), id: 'prj_other' }));
+  await world.put(MANIFEST, toJsonText({ ...(JSON.parse(was) as object), id: 'prj_other' }));
 
-  return () => w.put(MANIFEST, was);
+  return () => world.put(MANIFEST, was);
 }
 
 describe('S-5 another project in the folder: the reason and «Не сохранять» agree', () => {
@@ -446,7 +454,7 @@ describe('S-5 another project in the folder: the reason and «Не сохран�
     windowTells(at, 'schema', MANIFEST, 'ru', FOREIGN);
     barTells('schema', MANIFEST, 'ru', FOREIGN);
     await back();
-    refuse(room, XC);
+    refuse(room, CONTRACTS_PATH_X);
     expect(await refused(room, () => ctrlS(room.user))).toEqual(['contracts']);
     await waitFor(() => expect(buttons(at)).toEqual(['Отмена', 'Сохранить']));
     windowTells(at, 'schema', SCHEMA_X.file);
@@ -467,15 +475,15 @@ describe('S-5 another project in the folder: the reason and «Не сохран�
     barTells('schema', MANIFEST, 'ru', FOREIGN);
     await back();
     await edit(room, 't1');
-    refuse(room, XC);
+    refuse(room, CONTRACTS_PATH_X);
     expect(await refused(room, () => press(room))).toEqual(['contracts']);
-    barTells('schema', XC);
+    barTells('schema', CONTRACTS_PATH_X);
     const at = await go(room, 'the way out');
 
     expect(buttons(at)).toEqual(['Отмена', 'Сохранить']);
     await at.answer('save');
     await waitFor(() => expect(reasonsIn(at)).toHaveLength(1));
-    windowTells(at, 'schema', XC);
+    windowTells(at, 'schema', CONTRACTS_PATH_X);
     await at.cancel();
   });
   it.each(WAYS)(
@@ -524,8 +532,8 @@ describe('beyond the scenarios: the close waits for a write', () => {
     await edit(room, 't1');
     const at = await go(room, 'the close');
 
-    refuse(room, XC);
-    const gate = hold(room.tap, 'writeText', XC);
+    refuse(room, CONTRACTS_PATH_X);
+    const gate = hold(room.tap, 'writeText', CONTRACTS_PATH_X);
 
     await at.answer('save');
     const saving = () => screen.getByTestId<HTMLButtonElement>('close-guard-save');
@@ -542,7 +550,7 @@ describe('beyond the scenarios: the close waits for a write', () => {
     await waitFor(() => expect(saving().textContent).toBe('Сохранение…'));
     await gate.release();
     await waitFor(() => expect(reasonsIn(at)).toHaveLength(1));
-    windowTells(at, 'contracts', XC);
+    windowTells(at, 'contracts', CONTRACTS_PATH_X);
     expect(buttons(at)).toEqual(ANSWERS.ru);
     await at.cancel();
   });

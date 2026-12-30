@@ -20,14 +20,14 @@ import { edited, createStage } from './stage';
 import type { Stage } from './stage';
 
 export const OWN = 'schemas/x-sch-x.json';
-export const OWN_C = 'schemas/x-sch-x.contracts.json';
+export const OWN_CONTRACTS_PATH = 'schemas/x-sch-x.contracts.json';
 export const THIRD = toJsonText(schemaOf('sch_third', 'third', 'T'));
-export const THIRD_C = toJsonText(contractsOf('sch_third'));
+export const THIRD_CONTRACTS = toJsonText(contractsOf('sch_third'));
 export const MARKS = '<<<<<<< ours\n{\n=======\n';
 
 /** The next call of `op` on the path fails, the ones after it do not. */
 export function failOnce(stage: Stage, op: Op, ends: string) {
-  stage.st.before(op, ends, 1, () => {
+  stage.storage.before(op, ends, 1, () => {
     throw new StorageError('io', `broken ${op}: ${ends}`, { path: ends });
   });
 }
@@ -39,7 +39,7 @@ export function fileInWindow(stage: Stage) {
 }
 
 export async function filesOfY(stage: Stage) {
-  return part(await stage.w.snap(), OF_Y);
+  return part(await stage.world.snap(), OF_Y);
 }
 
 /** Y took the place of X, Z is renamed, and the folder is not read once (`forever`: from now on). */
@@ -54,10 +54,10 @@ export async function mishap(
   const { loaded = true, autosave = false, lying = {}, trouble = 'once' } = options;
   const stage = loaded ? await edited({ autosave }) : await createStage({ autosave });
 
-  await namesake(stage.w);
+  await namesake(stage.world);
 
   for (const [file, content] of Object.entries(lying)) {
-    await stage.w.put(file, content);
+    await stage.world.put(file, content);
   }
 
   const yours = await filesOfY(stage);
@@ -67,13 +67,13 @@ export async function mishap(
   }
 
   if (trouble === 'forever') {
-    stage.st.break('list', 'schemas');
+    stage.storage.break('list', 'schemas');
   }
 
   expect(await stage.session.rename(SCHEMA_Z.id, 'New')).toEqual({ ok: true });
-  expect(await stage.w.fileOf(SCHEMA_X.id)).toBeUndefined();
+  expect(await stage.world.fileOf(SCHEMA_X.id)).toBeUndefined();
 
-  return { s: stage, yours };
+  return { stage, yours };
 }
 
 /** "Saved" is true: the entry names `file`, both files say what the window holds, and nothing was copied. */
@@ -83,7 +83,7 @@ export async function isWhole(stage: Stage, file = SCHEMA_X.file): Promise<void>
 }
 
 export async function liesWhole(stage: Stage, file = SCHEMA_X.file): Promise<void> {
-  expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(file);
+  expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(file);
   const { schema } = stage.editor();
   const sheet = await jsonAt(stage, file);
 
@@ -114,7 +114,7 @@ export async function opensAnew(stage: Stage): Promise<void> {
 
 export async function erase(stage: Stage, files: readonly string[]): Promise<void> {
   for (const file of files) {
-    await stage.w.remove(file);
+    await stage.world.remove(file);
   }
 }
 
@@ -130,5 +130,5 @@ export async function counted(autosave = false) {
     },
   });
 
-  return { s: stage, m: meddler };
+  return { stage, meddler };
 }

@@ -120,11 +120,11 @@ async function openWorld(textOf: ((schemaId: string) => string) | null) {
 
   project = unwrap(await saveSchema({ adapter: storage, project }, schema));
   const entry = project.manifest.schemas.find((listedEntry) => listedEntry.id === id)!;
-  const cPath = storage.join(project.dir, contractsFileOf(entry.file));
+  const contractsPath = storage.join(project.dir, contractsFileOf(entry.file));
   const text = textOf === null ? null : textOf(id);
 
   if (text !== null) {
-    await storage.writeText(cPath, text);
+    await storage.writeText(contractsPath, text);
   }
 
   const start = async () => {
@@ -150,7 +150,7 @@ async function openWorld(textOf: ((schemaId: string) => string) | null) {
     id,
     betaId: beta.schema.id,
     text,
-    cPath,
+    contractsPath,
     storage,
     open,
     store,
@@ -170,7 +170,7 @@ async function openWorld(textOf: ((schemaId: string) => string) | null) {
     set: (edgeId: string, contractId: string, key: string, value: string) =>
       store().dispatch({ type: 'setContractValue', edgeId, contractId, path: [key], value }),
     save: () => open().persistence.save(),
-    disk: (path = cPath) => storage.readText(path),
+    disk: (path = contractsPath) => storage.readText(path),
     copies: async () =>
       (await storage.list(storage.join(project.dir, 'schemas')))
         .map((listedEntry) => listedEntry.name)
@@ -533,9 +533,9 @@ describe('S-3: which numbers keep their characters', () => {
     ['0e999999999', '0'],
   ])('%s -> %s', (before, after) => {
     expect(kept(before)).toBe(after); // the reference of the random check agrees with the table of the ticket
-    const x = (value: string) => ({ form: 'soap', id: 's', x: normalize(value) });
+    const rowOf = (value: string) => ({ form: 'soap', id: 's', x: normalize(value) });
 
-    expect(round(x(before)).written).toBe(fileOf('s', { e: [x(after)] }));
+    expect(round(rowOf(before)).written).toBe(fileOf('s', { e: [rowOf(after)] }));
   });
 });
 
@@ -551,44 +551,48 @@ function createRandom(seed: number) {
     return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 
-  const int = (max: number) => Math.floor(next() * max);
+  const nextInteger = (max: number) => Math.floor(next() * max);
 
-  return { int, pick: <Item>(xs: readonly Item[]): Item => xs[int(xs.length)]! };
+  return { nextInteger, pick: <Item>(xs: readonly Item[]): Item => xs[nextInteger(xs.length)]! };
 }
 
 type Random = ReturnType<typeof createRandom>;
 
 function randomNumber(random: Random): string {
-  const digits = (length: number) => Array.from({ length }, () => random.int(10)).join('');
+  const digits = (length: number) => Array.from({ length }, () => random.nextInteger(10)).join('');
   const sign = random.pick(['', '', '-']);
-  const zeros = '0'.repeat(random.int(30));
+  const zeros = '0'.repeat(random.nextInteger(30));
   const exponent =
-    random.pick(['e', 'E']) + random.pick(['', '+', '-']) + '0'.repeat(random.int(4));
+    random.pick(['e', 'E']) + random.pick(['', '+', '-']) + '0'.repeat(random.nextInteger(4));
 
-  switch (random.int(9)) {
+  switch (random.nextInteger(9)) {
     case 0: // around 2^53 and its multiples
-      return `${sign}${(1n << BigInt(53 + random.int(12))) + BigInt(random.int(9) - 4)}`;
+      return `${sign}${(1n << BigInt(53 + random.nextInteger(12))) + BigInt(random.nextInteger(9) - 4)}`;
     case 1: // subnormal
-      return `${sign}${1 + random.int(9)}.${digits(1 + random.int(20))}e-${300 + random.int(30)}`;
+      return `${sign}${1 + random.nextInteger(9)}.${digits(1 + random.nextInteger(20))}e-${300 + random.nextInteger(30)}`;
     case 2: // near the overflow
-      return `${sign}1.79769313486231${digits(1 + random.int(8))}${random.pick(['e', 'E+'])}${306 + random.int(4)}`;
+      return `${sign}1.79769313486231${digits(1 + random.nextInteger(8))}${random.pick(['e', 'E+'])}${306 + random.nextInteger(4)}`;
     case 3: // zeros at the ends
-      return `${sign}${1 + random.int(999)}${zeros}.${zeros}${random.pick(['', digits(3)])}0`;
+      return `${sign}${1 + random.nextInteger(999)}${zeros}.${zeros}${random.pick(['', digits(3)])}0`;
     case 4: // zero in any spelling
-      return `${sign}0${random.pick(['', `.${zeros}0`])}${random.pick(['', `${exponent}${random.int(500)}`])}`;
+      return `${sign}0${random.pick(['', `.${zeros}0`])}${random.pick(['', `${exponent}${random.nextInteger(500)}`])}`;
     case 5: // what the app writes itself, spelled in its way and in others
       return random.pick([
         (value: number) => String(value),
         (value: number) => value.toExponential(),
-        (value: number) => value.toExponential(16 + random.int(8)),
-        (value: number) => value.toPrecision(17 + random.int(20)),
-      ])(Number(`${sign}${1 + random.int(9)}.${digits(random.int(17))}e${random.int(60) - 30}`));
+        (value: number) => value.toExponential(16 + random.nextInteger(8)),
+        (value: number) => value.toPrecision(17 + random.nextInteger(20)),
+      ])(
+        Number(
+          `${sign}${1 + random.nextInteger(9)}.${digits(random.nextInteger(17))}e${random.nextInteger(60) - 30}`,
+        ),
+      );
     case 6: // a small fraction with zeros in front
-      return `${sign}0.${zeros}${digits(1 + random.int(25))}`;
+      return `${sign}0.${zeros}${digits(1 + random.nextInteger(25))}`;
     case 7:
-      return `${sign}${1 + random.int(9)}${digits(random.int(30))}${random.pick(['', `.${digits(1 + random.int(20))}`])}`;
+      return `${sign}${1 + random.nextInteger(9)}${digits(random.nextInteger(30))}${random.pick(['', `.${digits(1 + random.nextInteger(20))}`])}`;
     default:
-      return `${sign}${1 + random.int(9)}${random.pick(['', `.${digits(1 + random.int(20))}`])}${exponent}${random.int(420)}`;
+      return `${sign}${1 + random.nextInteger(9)}${random.pick(['', `.${digits(1 + random.nextInteger(20))}`])}${exponent}${random.nextInteger(420)}`;
   }
 }
 
@@ -610,7 +614,7 @@ function randomText(random: Random): string {
     'a',
   ];
 
-  return `"${Array.from({ length: random.int(6) }, () => random.pick([...bits, ...more])).join('')}"`;
+  return `"${Array.from({ length: random.nextInteger(6) }, () => random.pick([...bits, ...more])).join('')}"`;
 }
 
 /**
@@ -621,7 +625,7 @@ function randomValue(random: Random, depth: number): { text: string; canonical: 
   const space = () => random.pick(['', '', ' ', '\n', '\r\n', '\t', '  ']);
   const pad = '  '.repeat(depth + 1);
   const end = '  '.repeat(depth);
-  const kind = depth > 7 ? random.int(5) : random.int(9);
+  const kind = depth > 7 ? random.nextInteger(5) : random.nextInteger(9);
 
   if (kind < 3) {
     const number = randomNumber(random);
@@ -641,15 +645,15 @@ function randomValue(random: Random, depth: number): { text: string; canonical: 
     return { text, canonical: text };
   }
 
-  const items = Array.from({ length: random.int(5) }, () => randomValue(random, depth + 1));
+  const items = Array.from({ length: random.nextInteger(5) }, () => randomValue(random, depth + 1));
 
   if (kind < 7) {
     return {
-      text: `[${space()}${items.map((i) => i.text).join(`${space()},${space()}`)}${space()}]`,
+      text: `[${space()}${items.map((item) => item.text).join(`${space()},${space()}`)}${space()}]`,
       canonical:
         items.length === 0
           ? '[]'
-          : `[\n${items.map((i) => pad + i.canonical).join(',\n')}\n${end}]`,
+          : `[\n${items.map((item) => pad + item.canonical).join(',\n')}\n${end}]`,
     };
   }
 
@@ -660,7 +664,7 @@ function randomValue(random: Random, depth: number): { text: string; canonical: 
 
   return {
     text: `{${space()}${spelled
-      .map(([key, i]) => `${key}${space()}:${space()}${i.text}`)
+      .map(([key, item]) => `${key}${space()}:${space()}${item.text}`)
       .join(`${space()},${space()}`)}${space()}}`,
     canonical:
       keyed.size === 0
@@ -694,10 +698,10 @@ describe('random files against the reference of the test', () => {
     const random = createRandom(SEED + 1);
 
     for (let i = 0; i < RUNS; i++) {
-      const x = randomValue(random, 4);
+      const sample = randomValue(random, 4);
       const top = randomValue(random, 1);
       const text =
-        `${random.pick(['', '\uFEFF'])}${random.pick(['', ' ', '\r\n'])}{"x":${top.text},"edges":{"e":[{"x":${x.text},` +
+        `${random.pick(['', '\uFEFF'])}${random.pick(['', ' ', '\r\n'])}{"x":${top.text},"edges":{"e":[{"x":${sample.text},` +
         `"id":"s","form":"soap"}]},"schemaId":"s","formatVersion":1}${random.pick(['', '\n'])}`;
       const expected = `{
   "formatVersion": 1,
@@ -707,7 +711,7 @@ describe('random files against the reference of the test', () => {
       {
         "form": "soap",
         "id": "s",
-        "x": ${x.canonical}
+        "x": ${sample.canonical}
       }
     ]
   },
@@ -982,13 +986,13 @@ describe('S-9…S-12: a file that is not read, or read as before', () => {
   });
 
   it('S-10: a number under 2000 lists', async () => {
-    let x: unknown = normalize('1e400');
+    let value: unknown = normalize('1e400');
 
     for (let i = 0; i < 2000; i++) {
-      x = [x];
+      value = [value];
     }
 
-    const world = await openWorld(withNeighbour([{ form: 'soap', id: 's', x }]));
+    const world = await openWorld(withNeighbour([{ form: 'soap', id: 's', x: value }]));
 
     await world.enter();
     world.set('e1', 'cn', 'description', 'new');
@@ -1156,7 +1160,7 @@ describe('S-13, S-14, S-15: what is written elsewhere', () => {
     const soap = `{"id":"s","form":"soap","x":[1.0,-0,\t1e400,12345678901234567890]}`;
     const theirs = `{"schemaId":"${world.id}",\r\n "formatVersion":1,"edges":{"e2":[${soap}]}}`;
 
-    await world.storage.writeText(world.cPath, theirs);
+    await world.storage.writeText(world.contractsPath, theirs);
     await world.save();
     const copies = await world.copies();
 

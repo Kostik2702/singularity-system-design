@@ -325,7 +325,7 @@ async function windowOn(picked: string | null = null) {
 }
 
 function listed() {
-  return screen.getAllByTestId('export-result-file').map((el) => el.textContent);
+  return screen.getAllByTestId('export-result-file').map((element) => element.textContent);
 }
 
 async function contents(storage: MemoryStorage, dir: string) {

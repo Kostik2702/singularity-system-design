@@ -3,7 +3,7 @@
 // does the same: the new schema does not take the place of the button that is down (G-27 of SSD-924).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { StorageError } from '@/storage/errors';
-import { XC, SCHEMA_X, SCHEMA_Z as fixtureY, lose, createRoom } from './loss';
+import { CONTRACTS_PATH_X, SCHEMA_X, SCHEMA_Z as fixtureY, lose, createRoom } from './loss';
 import type { Stage } from './loss';
 import { park } from './move';
 import { until } from './stage';
@@ -43,7 +43,7 @@ async function choosing(saved: boolean) {
 
   await lose(stage, 'whole');
   await stage.session.rename(fixtureY.id, 'Y1');
-  stage.st.log = [];
+  stage.storage.log = [];
   const gate = () => {
     let open: (ok: boolean) => void = () => {};
     let reach = () => {};
@@ -66,8 +66,8 @@ async function choosing(saved: boolean) {
 
   const [read, write] = [gate(), gate()];
 
-  stage.st.before('readText', fixtureY.file, 1, read.at);
-  stage.st.before('writeText', XC, 1, write.at);
+  stage.storage.before('readText', fixtureY.file, 1, read.at);
+  stage.storage.before('writeText', CONTRACTS_PATH_X, 1, write.at);
   stage.session.select(fixtureY.id);
   await read.reached;
 
@@ -76,7 +76,7 @@ async function choosing(saved: boolean) {
     await write.reached;
   }
 
-  return { s: stage, read, write };
+  return { stage, read, write };
 }
 
 function isOpen(stage: Stage) {
@@ -93,9 +93,9 @@ async function plainSave() {
 
   await lose(stage, 'whole');
   await stage.session.rename(fixtureY.id, 'Y1');
-  stage.st.log = [];
+  stage.storage.log = [];
   await stage.save();
-  expect(writes(stage)).toContain(`writeText ${XC}`);
+  expect(writes(stage)).toContain(`writeText ${CONTRACTS_PATH_X}`);
 
   return writes(stage);
 }
@@ -112,18 +112,18 @@ async function opened(stage: Stage, nothing = false) {
 
 describe('a button down in the header while X is written', () => {
   it('held longer than the limit: Y opens after the write, the release is not needed', async () => {
-    const { s, read, write } = await choosing(true);
+    const { stage, read, write } = await choosing(true);
 
     press();
     read.go();
     await nap(1300);
-    expect(isOpen(s)).toBe(SCHEMA_X.id);
+    expect(isOpen(stage)).toBe(SCHEMA_X.id);
     write.go();
-    await opened(s);
+    await opened(stage);
   });
 
   it('pressed for the second time while the write stands: Y waits for that release too', async () => {
-    const { s, read, write } = await choosing(true);
+    const { stage, read, write } = await choosing(true);
 
     press();
     read.go();
@@ -133,41 +133,41 @@ describe('a button down in the header while X is written', () => {
     press();
     write.go();
     await nap(300);
-    expect(isOpen(s)).toBe(SCHEMA_X.id);
+    expect(isOpen(stage)).toBe(SCHEMA_X.id);
     release();
-    await opened(s);
+    await opened(stage);
   });
 
   it('pressed for the first time while the write stands, released outside the window', async () => {
-    const { s, read, write } = await choosing(true);
+    const { stage, read, write } = await choosing(true);
 
     read.go();
     await nap();
     press();
     write.go();
     await nap(300);
-    expect(isOpen(s)).toBe(SCHEMA_X.id);
+    expect(isOpen(stage)).toBe(SCHEMA_X.id);
     // the release never comes: the limit of 1 s
-    await opened(s);
+    await opened(stage);
   });
 
   it('the click of the held button saves X: the write is waited for, and it is the only one', async () => {
-    const { s, read, write } = await choosing(false);
+    const { stage, read, write } = await choosing(false);
 
     press();
     read.go();
     await nap();
     release();
-    void s.save();
+    void stage.save();
     await write.reached;
     await nap();
-    expect(isOpen(s)).toBe(SCHEMA_X.id);
+    expect(isOpen(stage)).toBe(SCHEMA_X.id);
     write.go();
-    await opened(s);
+    await opened(stage);
   });
 
   it('the click of the second press saves X as well, and that write is refused: X stays', async () => {
-    const { s, read, write } = await choosing(true);
+    const { stage, read, write } = await choosing(true);
 
     press();
     read.go();
@@ -176,26 +176,26 @@ describe('a button down in the header while X is written', () => {
     await nap();
     press();
     // nothing is left of the first refusal but the second one
-    s.st.break('writeText', XC);
+    stage.storage.break('writeText', CONTRACTS_PATH_X);
     release();
-    void s.save();
+    void stage.save();
     write.fail();
-    await until(() => expect(s.session.getSnapshot().isBusy).toBe(false));
-    expect(isOpen(s)).toBe(SCHEMA_X.id);
-    expect(s.status()).toBe('error');
-    s.st.mend();
-    await s.save();
-    expect(await s.titleOnDisk()).toBe('loaded');
+    await until(() => expect(stage.session.getSnapshot().isBusy).toBe(false));
+    expect(isOpen(stage)).toBe(SCHEMA_X.id);
+    expect(stage.status()).toBe('error');
+    stage.storage.mend();
+    await stage.save();
+    expect(await stage.titleOnDisk()).toBe('loaded');
   });
 
   it('nothing is saved, the button is held longer than the limit: Y opens, nothing is written', async () => {
-    const { s, read } = await choosing(false);
+    const { stage, read } = await choosing(false);
 
     press();
     read.go();
     await nap(300);
-    expect(isOpen(s)).toBe(SCHEMA_X.id);
-    await opened(s, true);
+    expect(isOpen(stage)).toBe(SCHEMA_X.id);
+    await opened(stage, true);
   });
 });
 
@@ -206,9 +206,9 @@ describe('a creation, a button down in the header while the contracts of X are w
 
     await lose(stage, 'whole');
     await stage.session.rename(fixtureY.id, 'Y1');
-    const x = stage.open();
+    const openSession = stage.open();
     const sheet = park(stage, 'schemas/n.json');
-    const write = park(stage, XC);
+    const write = park(stage, CONTRACTS_PATH_X);
     let ended = false;
     const done = stage.session.create('N').then((result) => {
       ended = true;
@@ -219,7 +219,7 @@ describe('a creation, a button down in the header while the contracts of X are w
     await sheet.reached;
 
     if (saved) {
-      void x.persistence.save();
+      void openSession.persistence.save();
     }
 
     sheet.go();
@@ -233,17 +233,17 @@ describe('a creation, a button down in the header while the contracts of X are w
       stage.session
         .getSnapshot()
         .project.manifest.schemas.find((entry) => entry.id === isOpen(stage))?.name;
-    const isX = () => expect(stage.open()).toBe(x);
+    const isX = () => expect(stage.open()).toBe(openSession);
 
-    return { s: stage, x, write, done, name, isX, ended: () => ended };
+    return { stage, openSession, write, done, name, isX, ended: () => ended };
   }
 
   type Creating = Awaited<ReturnType<typeof startCreating>>;
-  const created = async ({ s, done, name }: Creating) => {
+  const created = async ({ stage, done, name }: Creating) => {
     expect(await done).toEqual({ ok: true });
     await until(() => expect(name()).toBe('N'));
-    expect(s.session.getSnapshot()).toMatchObject({ isBusy: false, notice: null });
-    expect(s.question()).toBeNull();
+    expect(stage.session.getSnapshot()).toMatchObject({ isBusy: false, notice: null });
+    expect(stage.question()).toBeNull();
   };
 
   it('N is not opened under the button, the release opens it, the contracts are on the disk', async () => {
@@ -254,10 +254,10 @@ describe('a creation, a button down in the header while the contracts of X are w
     creating.write.go();
     await nap(300);
     creating.isX();
-    expect(await creating.s.titleOnDisk()).toBe('loaded');
+    expect(await creating.stage.titleOnDisk()).toBe('loaded');
     release();
     await created(creating);
-    expect(await creating.s.titleOnDisk()).toBe('loaded');
+    expect(await creating.stage.titleOnDisk()).toBe('loaded');
   });
 
   it('the release never comes: N opens at the limit of 1 s, not later', async () => {
@@ -307,17 +307,17 @@ describe('a creation, a button down in the header while the contracts of X are w
     creating.write.go();
     await nap(200);
     creating.isX();
-    creating.s.retitle('again');
-    const second = park(creating.s, XC);
+    creating.stage.retitle('again');
+    const second = park(creating.stage, CONTRACTS_PATH_X);
 
     release();
-    void creating.x.persistence.save();
+    void creating.openSession.persistence.save();
     await second.reached;
     await nap(100);
     creating.isX();
     second.go();
     await creating.done;
-    expect(await creating.s.titleOnDisk()).toBe('again');
+    expect(await creating.stage.titleOnDisk()).toBe('again');
   });
 
   it('that write is refused: X stays with its contracts, the creation ends', async () => {
@@ -327,16 +327,16 @@ describe('a creation, a button down in the header while the contracts of X are w
     creating.write.go();
     await nap(200);
     // nothing of X is changed since: the refusal alone keeps it
-    creating.s.st.break('writeText', SCHEMA_X.file);
-    creating.s.move(555);
+    creating.stage.storage.break('writeText', SCHEMA_X.file);
+    creating.stage.move(555);
     release();
-    void creating.x.persistence.save();
+    void creating.openSession.persistence.save();
     expect(await creating.done).toEqual({ ok: true });
     creating.isX();
-    expect(creating.s.status()).toBe('error');
-    creating.s.st.mend();
-    await creating.x.persistence.save();
-    expect((await creating.s.nodeOnDisk()).x).toBe(555);
+    expect(creating.stage.status()).toBe('error');
+    creating.stage.storage.mend();
+    await creating.openSession.persistence.save();
+    expect((await creating.stage.nodeOnDisk()).x).toBe(555);
   });
 
   it('nothing of X is written: the button down in the header is waited for as before', async () => {
@@ -344,7 +344,7 @@ describe('a creation, a button down in the header while the contracts of X are w
 
     release();
     await created(creating);
-    const again = creating.s.session.create('M');
+    const again = creating.stage.session.create('M');
 
     press();
     await nap(300);
@@ -359,7 +359,7 @@ describe('a creation, a button down in the header while the contracts of X are w
     const before = await stage.nodeOnDisk();
 
     stage.move(555);
-    const x = stage.open();
+    const openSession = stage.open();
     const sheet = park(stage, 'schemas/n.json');
     const done = stage.session.create('N');
 
@@ -369,10 +369,10 @@ describe('a creation, a button down in the header while the contracts of X are w
     press();
     sheet.go();
     await nap(300);
-    expect(stage.open()).toBe(x);
+    expect(stage.open()).toBe(openSession);
     release();
     expect(await done).toEqual({ ok: true });
-    expect(stage.open()).not.toBe(x);
+    expect(stage.open()).not.toBe(openSession);
     expect(await stage.nodeOnDisk()).toEqual(before);
     expect(stage.session.getSnapshot()).toMatchObject({ isBusy: false, notice: null });
   });
@@ -382,7 +382,7 @@ describe('a creation, a button down in the header while the contracts of X are w
 
     press();
     let closed = false;
-    const closing = creating.s.session.unsavedWork.flush().then(() => {
+    const closing = creating.stage.session.unsavedWork.flush().then(() => {
       closed = true;
 
       return closed;
@@ -396,6 +396,6 @@ describe('a creation, a button down in the header while the contracts of X are w
     await closing;
     expect(Date.now() - from).toBeLessThan(2500);
     expect(creating.ended()).toBe(true);
-    expect(await creating.s.titleOnDisk()).toBe('loaded');
+    expect(await creating.stage.titleOnDisk()).toBe('loaded');
   });
 });

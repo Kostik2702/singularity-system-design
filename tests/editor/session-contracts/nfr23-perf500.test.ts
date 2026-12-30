@@ -39,15 +39,15 @@ async function perf500World() {
 
   project = unwrap(await saveSchema({ adapter: storage, project }, sheet, { now }));
   const entry = project.manifest.schemas.find((listedEntry) => listedEntry.id === alphaId)!;
-  const sPath = storage.join(project.dir, entry.file);
-  const cPath = storage.join(project.dir, contractsFileOf(entry.file));
+  const schemaPath = storage.join(project.dir, entry.file);
+  const contractsPath = storage.join(project.dir, contractsFileOf(entry.file));
   const contracts = PERF500.contracts.replace(
     '"schemaId": "sch_big500"',
     `"schemaId": ${JSON.stringify(alphaId)}`,
   );
 
   expect(contracts).not.toBe(PERF500.contracts);
-  await storage.writeText(cPath, contracts);
+  await storage.writeText(contractsPath, contracts);
 
   const session = createProjectSession({
     storage,
@@ -67,20 +67,20 @@ async function perf500World() {
         (call) => (op === undefined || call.op === op) && (match === undefined || match(call.path)),
       );
 
-  return { session, open, calls, alphaId, betaId: beta.schema.id, sPath, cPath };
+  return { session, open, calls, alphaId, betaId: beta.schema.id, schemaPath, contractsPath };
 }
 
-type W = Awaited<ReturnType<typeof perf500World>>;
+type World = Awaited<ReturnType<typeof perf500World>>;
 
-function store(world: W) {
+function store(world: World) {
   return world.open().store.getState();
 }
 
-function move(world: W, x: number) {
+function move(world: World, x: number) {
   return store(world).dispatch({ type: 'moveNodes', moves: [{ id: 'n_000', x, y: 5 }] });
 }
 
-function indexSum(world: W) {
+function indexSum(world: World) {
   return store(world).schema.edges.reduce((sum, edge) => sum + (edge.contractCount ?? 0), 0);
 }
 
@@ -108,13 +108,13 @@ describe('NFR-23 on PERF500', () => {
     expect(store(world).schema.edges).toHaveLength(700);
     move(world, 9);
     await world.open().persistence.save();
-    const sWrites = world.calls('writeText', (path) => path === world.sPath);
+    const schemaWrites = world.calls('writeText', (path) => path === world.schemaPath);
 
-    expect(sWrites.length).toBeGreaterThanOrEqual(3);
+    expect(schemaWrites.length).toBeGreaterThanOrEqual(3);
     expect(world.calls(undefined, isContractsFile)).toEqual([]);
     // control: the same filter on the same log sees the C file once the user enters
     await world.open().contracts.enter();
-    expect(world.calls('readText', (path) => path === world.cPath)).toHaveLength(1);
+    expect(world.calls('readText', (path) => path === world.contractsPath)).toHaveLength(1);
     expect(world.calls(undefined, isContractsFile).length).toBeGreaterThan(0);
   });
 
@@ -138,7 +138,7 @@ describe('NFR-23 on PERF500', () => {
 
     move(world, 11);
     await world.open().persistence.save();
-    expect(world.calls('writeText', (path) => path === world.sPath)).toHaveLength(1);
+    expect(world.calls('writeText', (path) => path === world.schemaPath)).toHaveLength(1);
     expect(world.calls('writeText', isContractsFile)).toHaveLength(before);
     expect(before).toBe(0);
     // control: a contracts edit on the same sheet is one write of C, seen by the same filter
@@ -150,6 +150,6 @@ describe('NFR-23 on PERF500', () => {
       value: 'T',
     });
     await world.open().persistence.save();
-    expect(world.calls('writeText', (path) => path === world.cPath)).toHaveLength(1);
+    expect(world.calls('writeText', (path) => path === world.contractsPath)).toHaveLength(1);
   });
 });

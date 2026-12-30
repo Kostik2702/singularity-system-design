@@ -12,7 +12,7 @@ import {
   KINDS,
   MANIFEST,
   SCHEMA_V,
-  XC,
+  CONTRACTS_PATH_X,
   SCHEMA_Y,
   cleanup,
   lay,
@@ -30,7 +30,7 @@ const CHANGES = /^(write|remove|mkdir)/;
 /** Every call is counted, `run` comes right before the call number `count`. */
 function numbered(inner: StorageAdapter, count: number, run: () => Promise<void>) {
   const calls: string[] = [];
-  const st = new Proxy(inner, {
+  const storage = new Proxy(inner, {
     get(target, key) {
       const value = Reflect.get(target, key) as unknown;
 
@@ -54,19 +54,19 @@ function numbered(inner: StorageAdapter, count: number, run: () => Promise<void>
     },
   });
 
-  return { st, calls };
+  return { storage, calls };
 }
 
 function moved(scene: Scene) {
   return async () => {
     // the third program works in the folder of the window only
-    if ((await scene.w.raw()).id !== 'prj_1') {
+    if ((await scene.world.raw()).id !== 'prj_1') {
       return;
     }
 
-    await scene.w.move(SCHEMA_X.file, 'schemas/moved.json');
-    await scene.w.move(XC, 'schemas/moved.contracts.json');
-    await scene.w.edit((all) =>
+    await scene.world.move(SCHEMA_X.file, 'schemas/moved.json');
+    await scene.world.move(CONTRACTS_PATH_X, 'schemas/moved.contracts.json');
+    await scene.world.edit((all) =>
       all.map((entry) =>
         entry.id === SCHEMA_X.id ? { ...entry, file: 'schemas/moved.json' } : entry,
       ),
@@ -93,11 +93,11 @@ const CASES: Record<string, Case> = {
   },
   'saves X, whose entry is gone': {
     act: ACTS['saves X']!,
-    before: (scene) => scene.w.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id)),
+    before: (scene) => scene.world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id)),
   },
   'saves X, no project.json': {
     act: ACTS['saves X']!,
-    before: (scene) => scene.w.remove(MANIFEST),
+    before: (scene) => scene.world.remove(MANIFEST),
   },
 };
 
@@ -235,12 +235,12 @@ async function pass(kind: Kind, one: Case, count: number) {
     tap.before('readText', MANIFEST, 2, one.middle(scene));
   }
 
-  const { st, calls } = numbered(tap, count, scene.swap);
+  const { storage, calls } = numbered(tap, count, scene.swap);
 
-  (scene.one as { st: unknown }).st = st;
+  (scene.one as { storage: unknown }).storage = storage;
   const answer = await one.act(scene.one);
 
-  return { s: scene, calls: calls.map((call) => call.replace(`${scene.dir}/`, '')), answer };
+  return { scene, calls: calls.map((call) => call.replace(`${scene.dir}/`, '')), answer };
 }
 
 describe.each(KINDS)('%s: the folder is swapped before every call', (kind) => {
@@ -251,10 +251,10 @@ describe.each(KINDS)('%s: the folder is swapped before every call', (kind) => {
     const under: Record<string, string[]> = {};
 
     for (let index = 1; index <= total; index += 1) {
-      const { s, calls, answer } = await pass(kind, CASES[label]!, index);
+      const { scene, calls, answer } = await pass(kind, CASES[label]!, index);
       const where = `${label} @ ${index} ${calls[index - 1]}`;
       const seen = calls.findIndex((call, i) => i >= index - 1 && call === `readText ${MANIFEST}`);
-      const differs = changed(s.theirs, await s.now());
+      const differs = changed(scene.theirs, await scene.now());
 
       if (seen >= 0) {
         // it was seen: the refusal, not one change after that reading, the other project.json as it was
@@ -272,13 +272,14 @@ describe.each(KINDS)('%s: the folder is swapped before every call', (kind) => {
 
       if (label.includes('contracts') && (answer.ok || answer.isWritten)) {
         // "written" is true of the folder of the window
-        const old = await treeOf(s.inner, s.aside);
+        const old = await treeOf(scene.inner, scene.aside);
         const files = Object.entries(old).filter(([key]) => key.endsWith('.contracts.json'));
         const doc = label.startsWith('starts') ? '"edges": {}' : '/edit';
         const lies = files.some(([, body]) => body.includes(doc) && body.includes(SCHEMA_X.id));
-        const ofZ = label.includes('of Z') && files.some(([, body]) => body.includes('/edit'));
+        const ofSchemaZ =
+          label.includes('of Z') && files.some(([, body]) => body.includes('/edit'));
 
-        expect(lies || ofZ, where).toBe(true);
+        expect(lies || ofSchemaZ, where).toBe(true);
       }
 
       // the number of a file is asked for on the disk only; what follows such a call is the same as after the next one
@@ -295,14 +296,14 @@ describe.each(KINDS)('%s: the folder is swapped before every call', (kind) => {
       const { inner, root } = await rootOf(kind);
       const chat = inner.join(root, 'chat');
       const tree = theirTree();
-      const { st, calls } = numbered(inner, count, async () => {
+      const { storage, calls } = numbered(inner, count, async () => {
         if (await inner.exists(chat)) {
           await moveDir(inner, chat, inner.join(root, 'aside'));
         }
 
         await lay(inner, chat, tree);
       });
-      const answer = await createProject(st, { root, name: 'Chat' }, at);
+      const answer = await createProject(storage, { root, name: 'Chat' }, at);
       const now = count === 0 ? {} : await treeOf(inner, chat);
 
       return { calls: calls.map((call) => call.replace(root, '')), answer, tree, now };
@@ -343,9 +344,9 @@ describe.each(KINDS)('%s: the folder is swapped before every call', (kind) => {
     for (let index = 1, total = 1; index <= total; index += 1) {
       const scene = await createScene(kind, { tree });
 
-      await scene.w.put(orphan, content);
-      const { st, calls } = numbered(scene.inner, index, scene.swap);
-      const answer = await openProject(st, scene.dir);
+      await scene.world.put(orphan, content);
+      const { storage, calls } = numbered(scene.inner, index, scene.swap);
+      const answer = await openProject(storage, scene.dir);
 
       total = Math.max(total, calls.length);
       const differs = changed(tree, await scene.now());

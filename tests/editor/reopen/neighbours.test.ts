@@ -29,15 +29,15 @@ it('the schema the first screen still creates outlives the writes of the second 
   const screen = await openScreen({ autosave: true });
 
   screen.addNode('N');
-  const x = screen.disk.hold('writeText', '/x.json', 'temp');
+  const heldX = screen.disk.hold('writeText', '/x.json', 'temp');
   const held = screen.disk.hold('writeText', '/z.json', 'temp');
   const creating = watch(screen.session.create('Z'), 'the creation');
 
-  await arrive(x, 'x.json');
+  await arrive(heldX, 'x.json');
   screen.session.dispose();
   const second = openScreen({ autosave: true, disk: screen.disk });
 
-  x.release();
+  heldX.release();
   await arrive(held, 'z.json');
   await calm();
   held.release();

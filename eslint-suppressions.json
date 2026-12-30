@@ -1706,7 +1706,7 @@
       "count": 2
     },
     "local/max-test-lines": {
-      "count": 1
+      "count": 2
     },
     "local/named-argument": {
       "count": 3
@@ -2439,6 +2439,9 @@
     "local/max-test-expects": {
       "count": 2
     },
+    "local/max-test-lines": {
+      "count": 1
+    },
     "local/named-argument": {
       "count": 4
     },
@@ -2547,6 +2550,9 @@
       "count": 2
     },
     "local/max-comment-lines": {
+      "count": 1
+    },
+    "local/max-test-lines": {
       "count": 1
     },
     "local/no-russian-comment": {
@@ -3737,6 +3743,9 @@
     "local/max-test-expects": {
       "count": 1
     },
+    "local/max-test-lines": {
+      "count": 1
+    },
     "local/no-await-in-condition": {
       "count": 1
     },
@@ -4029,7 +4038,7 @@
       "count": 1
     },
     "local/max-test-lines": {
-      "count": 2
+      "count": 3
     },
     "local/no-await-in-condition": {
       "count": 1
@@ -4499,7 +4508,7 @@
       "count": 4
     },
     "local/max-test-lines": {
-      "count": 2
+      "count": 3
     },
     "local/no-russian-comment": {
       "count": 9
@@ -5070,6 +5079,9 @@
     "local/max-comment-lines": {
       "count": 1
     },
+    "local/max-test-lines": {
+      "count": 1
+    },
     "local/no-await-in-condition": {
       "count": 1
     },
@@ -5225,7 +5237,7 @@
       "count": 1
     },
     "local/max-test-lines": {
-      "count": 1
+      "count": 2
     },
     "local/named-argument": {
       "count": 1
@@ -6768,6 +6780,9 @@
     "local/max-test-expects": {
       "count": 1
     },
+    "local/max-test-lines": {
+      "count": 1
+    },
     "local/no-russian-comment": {
       "count": 1
     },
@@ -6985,6 +7000,9 @@
     },
     "local/max-test-expects": {
       "count": 3
+    },
+    "local/max-test-lines": {
+      "count": 1
     },
     "local/no-await-in-condition": {
       "count": 2
@@ -9179,6 +9197,9 @@
     "local/max-test-expects": {
       "count": 2
     },
+    "local/max-test-lines": {
+      "count": 1
+    },
     "local/no-russian-comment": {
       "count": 4
     },
@@ -9357,7 +9378,7 @@
       "count": 7
     },
     "local/max-comment-lines": {
-      "count": 2
+      "count": 1
     },
     "local/named-argument": {
       "count": 1

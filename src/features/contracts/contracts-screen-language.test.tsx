@@ -15,11 +15,11 @@ function status() {
   return screen.getByRole('status');
 }
 
-const sel = { kind: 'edge', edgeId: 'e1' } as const;
+const selection = { kind: 'edge', edgeId: 'e1' } as const;
 
 describe('смена языка в виде контрактов (SSD-900)', () => {
   it('прежнее объявление убирается вместе со сменой языка', async () => {
-    mount(newStore([...nodes], [...edges], { e1: [http('c1'), http('c2')] }), sel);
+    mount(newStore([...nodes], [...edges], { e1: [http('c1'), http('c2')] }), selection);
     await waitFor(() => expect(status().textContent).not.toBe(''));
     await act(() => setLanguage('uk'));
     expect(status().textContent).toBe('');
@@ -28,13 +28,13 @@ describe('смена языка в виде контрактов (SSD-900)', () 
   it('«Контракт удалён» при смене языка не объявляется снова, фокус и прокрутка на месте', async () => {
     const store = newStore([...nodes], [...edges], { e1: [http('c1')] });
 
-    mount(store, sel);
+    mount(store, selection);
     const row = await waitFor(() => {
-      const el = document.querySelector<HTMLElement>('[data-row-key]');
+      const element = document.querySelector<HTMLElement>('[data-row-key]');
 
-      expect(el).not.toBeNull();
+      expect(element).not.toBeNull();
 
-      return el!;
+      return element!;
     });
 
     act(() => row.click());

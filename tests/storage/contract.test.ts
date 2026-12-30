@@ -40,7 +40,7 @@ describe.each(BACKENDS)('BOM при чтении, $name', ({ create }) => {
     ['без BOM (контроль)', [0x7b, 0x7d], '{}', [0x7b, 0x7d]],
   ];
 
-  it.each(cases)('%s: readText без U+FEFF, readBytes с BOM', async (_n, bytes, text, kept) => {
+  it.each(cases)('%s: readText без U+FEFF, readBytes с BOM', async (_, bytes, text, kept) => {
     const backend = await create();
 
     try {
@@ -167,7 +167,7 @@ describe.each(BACKENDS)('атомарность записи, $name', ({ create 
 
       await writer;
       expect(reads).toBeGreaterThan(0);
-      expect([...seen].filter((x) => x === 'MIXED')).toEqual([]);
+      expect([...seen].filter((entry) => entry === 'MIXED')).toEqual([]);
     } finally {
       await backend.cleanup();
     }

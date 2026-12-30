@@ -20,7 +20,7 @@ function mountWithLongName() {
   mountSheet(createEditorStore(schema));
   const node = screen
     .getAllByTestId('canvas-node')
-    .find((el) => el.getAttribute('data-node-id') === 'n_ui') as HTMLElement;
+    .find((element) => element.getAttribute('data-node-id') === 'n_ui') as HTMLElement;
 
   return node;
 }
@@ -51,18 +51,20 @@ describe('SchemaNode: a long name', () => {
     mountSheet(createEditorStore(sampleSchema()));
     const note = screen
       .getAllByTestId('canvas-node')
-      .find((el) => el.getAttribute('data-node-id') === 'n_note') as HTMLElement;
+      .find((element) => element.getAttribute('data-node-id') === 'n_note') as HTMLElement;
 
     expect(note.getAttribute('title')).toBe('Remember the retries');
   });
 });
 
 describe('SchemaNode: high contrast', () => {
-  const forced = (el: Element) =>
-    [...el.classList].filter((className) => className.startsWith('forced-colors:'));
+  const forced = (element: Element) =>
+    [...element.classList].filter((className) => className.startsWith('forced-colors:'));
 
   const node = (id: string) =>
-    screen.getAllByTestId('canvas-node').find((el) => el.getAttribute('data-node-id') === id)!;
+    screen
+      .getAllByTestId('canvas-node')
+      .find((element) => element.getAttribute('data-node-id') === id)!;
 
   function mountSelected(ids: string[]) {
     const store = createEditorStore(sampleSchema());

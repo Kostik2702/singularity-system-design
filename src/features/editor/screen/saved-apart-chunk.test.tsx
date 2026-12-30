@@ -78,7 +78,7 @@ async function createStage() {
   return {
     storage,
     user,
-    X: sheetPathX,
+    schemaPathX: sheetPathX,
     drop: async () => {
       const raw = JSON.parse(await storage.readText(MANIFEST)) as { schemas: { name: string }[] };
 
@@ -97,7 +97,7 @@ describe('the code of the window does not come (SSD-835)', () => {
     await stage.user.click(screen.getAllByRole('button', { name: 'Rename' })[1]!);
     await stage.user.keyboard('Zed{Enter}');
     await stage.user.click(await screen.findByRole('button', { name: 'Save diagram' }));
-    await waitFor(async () => expect(await stage.storage.exists(stage.X)).toBe(true));
+    await waitFor(async () => expect(await stage.storage.exists(stage.schemaPathX)).toBe(true));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Save diagram' })).toBeNull());
   });
 

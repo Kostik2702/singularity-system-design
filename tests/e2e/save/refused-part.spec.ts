@@ -6,7 +6,7 @@ import {
   openWorld,
   QUEUE_WORLD,
 } from '@tests/e2e/contracts/support/world';
-import { alerts, expectState, filesOf, saveButton, setAutosave, tid } from './support';
+import { alerts, expectState, filesOf, saveButton, setAutosave, byTestId } from './support';
 
 // SSD-938, S-1 (первая строка), S-4 (вторая) и S-7 (первая) глазами человека: красная полоса говорит о той записи,
 // которая отказала, а не о том, что правлено в окне. Остальные строки - tests/editor/stale-project/refused-part.test.tsx.
@@ -49,14 +49,17 @@ async function start(page: Page) {
       return set.call(this, key, value);
     };
   });
-  const { cPath } = await openWorld(page, { ...QUEUE_WORLD, contracts: { e_oq: [MESSAGE] } });
+  const { contractsPath } = await openWorld(page, {
+    ...QUEUE_WORLD,
+    contracts: { e_oq: [MESSAGE] },
+  });
 
   await setAutosave(page, false);
 
   return {
-    cPath,
-    sPath: cPath.replace(/\.contracts\.json$/, '.json'),
-    manifest: cPath.replace(/\/schemas\/.*$/, '/project.json'),
+    contractsPath,
+    schemaPath: contractsPath.replace(/\.contracts\.json$/, '.json'),
+    manifest: contractsPath.replace(/\/schemas\/.*$/, '/project.json'),
   };
 }
 
@@ -68,9 +71,9 @@ function live(page: Page, path: string): Promise<boolean> {
 }
 
 /** Другая программа: записи схемы в project.json нет, её контракты стёрты, лист лежит. */
-async function lose(page: Page, { cPath, sPath, manifest }: Paths): Promise<void> {
+async function lose(page: Page, { contractsPath, schemaPath, manifest }: Paths): Promise<void> {
   const raw = JSON.parse((await fileText(page, manifest))!) as { schemas: { file: string }[] };
-  const rest = raw.schemas.filter((schema) => !sPath.endsWith(schema.file));
+  const rest = raw.schemas.filter((schema) => !schemaPath.endsWith(schema.file));
 
   expect(rest).toHaveLength(raw.schemas.length - 1);
   await page.evaluate(
@@ -81,14 +84,14 @@ async function lose(page: Page, { cPath, sPath, manifest }: Paths): Promise<void
         map.delete(gone);
       }
     },
-    [manifest, JSON.stringify({ ...raw, schemas: rest }), cPath] as const,
+    [manifest, JSON.stringify({ ...raw, schemas: rest }), contractsPath] as const,
   );
-  expect(await live(page, cPath)).toBe(false);
+  expect(await live(page, contractsPath)).toBe(false);
 }
 
 /** Схему переименовали: её запись снова в project.json. */
-async function bringBack(page: Page, { sPath, manifest }: Paths): Promise<void> {
-  const item = tid(page, 'schema-item').first();
+async function bringBack(page: Page, { schemaPath, manifest }: Paths): Promise<void> {
+  const item = byTestId(page, 'schema-item').first();
 
   await item.hover();
   await item.getByRole('button', { name: 'Rename', exact: true }).click();
@@ -99,14 +102,14 @@ async function bringBack(page: Page, { sPath, manifest }: Paths): Promise<void> 
   await expect(item).toContainText('Renamed');
   await expect
     .poll(async () => (await fileText(page, manifest)) ?? '')
-    .toContain(sPath.split('/').pop()!);
+    .toContain(schemaPath.split('/').pop()!);
 }
 
 /** Название сообщения связи `e_oq` правят в «Контрактах», человек возвращается к листу. */
 async function editContract(page: Page): Promise<void> {
   await clickEdge(page, 'e_oq');
   await enterContracts(page);
-  await tid(page, 'contract-row').first().locator('[data-row-key]').click();
+  await byTestId(page, 'contract-row').first().locator('[data-row-key]').click();
   await page.getByRole('button', { name: 'Edit' }).click();
   const name = page.getByRole('textbox', { name: 'Message name', exact: true }).first();
 
@@ -116,12 +119,12 @@ async function editContract(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Back to list' }).click();
   await page.getByRole('button', { name: 'Back to schema' }).click();
   // пока виды сменяются, на странице оба, и у каждого своя строка состояния
-  await expect(tid(page, 'save-status')).toHaveCount(1);
+  await expect(byTestId(page, 'save-status')).toHaveCount(1);
 }
 
 /** Узел `Inventory` сдвинут стрелкой: правка одного листа. */
 async function nudge(page: Page): Promise<void> {
-  await tid(page, 'canvas-node').filter({ hasText: 'Inventory' }).click();
+  await byTestId(page, 'canvas-node').filter({ hasText: 'Inventory' }).click();
   await page.keyboard.press('ArrowRight');
 }
 
@@ -161,7 +164,7 @@ test('S-1: запись схемы вернулась без контракто�
   await expectState(page, 'dirty');
   await refuse(page, '.contracts.json');
   await saveButton(page).click();
-  await barIs(page, OF_CONTRACTS, paths.cPath);
+  await barIs(page, OF_CONTRACTS, paths.contractsPath);
   await saveButton(page).click();
   await expectState(page, 'saved');
   await expect(alerts(page)).toHaveCount(0);
@@ -175,14 +178,14 @@ test('S-4: отказали обе записи - о схеме; правку л
 
   await editContract(page);
   await nudge(page);
-  await refuseAll(page, paths.sPath, paths.cPath);
+  await refuseAll(page, paths.schemaPath, paths.contractsPath);
   await saveButton(page).click();
   // путь того файла, о котором полоса говорит (SSD-943, FR-2)
-  await barIs(page, OF_SCHEMA, paths.sPath);
+  await barIs(page, OF_SCHEMA, paths.schemaPath);
   await undo(page);
-  await barIs(page, OF_SCHEMA, paths.sPath);
+  await barIs(page, OF_SCHEMA, paths.schemaPath);
   await saveButton(page).click();
-  await barIs(page, OF_CONTRACTS, paths.cPath);
+  await barIs(page, OF_CONTRACTS, paths.contractsPath);
 });
 
 test('S-7: контракты разворота отказали, разворот отменили, запись вернулась и контракты легли одни - полосы нет', async ({
@@ -192,17 +195,17 @@ test('S-7: контракты разворота отказали, развор�
 
   await nudge(page);
   await clickEdge(page, 'e_oq');
-  await tid(page, 'inspector-reverse').click();
-  await expect(tid(page, 'inspector-from')).toContainText('Orders Queue');
-  await refuse(page, paths.cPath);
+  await byTestId(page, 'inspector-reverse').click();
+  await expect(byTestId(page, 'inspector-from')).toContainText('Orders Queue');
+  await refuse(page, paths.contractsPath);
   await saveButton(page).click();
-  await barIs(page, OF_CONTRACTS, paths.cPath);
+  await barIs(page, OF_CONTRACTS, paths.contractsPath);
   await undo(page);
-  await expect(tid(page, 'inspector-from')).toContainText('Order Service');
+  await expect(byTestId(page, 'inspector-from')).toContainText('Order Service');
   await lose(page, paths);
   await bringBack(page, paths);
-  await expect.poll(() => live(page, paths.cPath)).toBe(true);
+  await expect.poll(() => live(page, paths.contractsPath)).toBe(true);
   await expectState(page, 'dirty');
-  await expect(tid(page, 'save-status')).toContainText('Unsaved');
+  await expect(byTestId(page, 'save-status')).toContainText('Unsaved');
   await expect(alerts(page)).toHaveCount(0);
 });

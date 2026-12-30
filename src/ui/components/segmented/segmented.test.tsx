@@ -144,8 +144,8 @@ describe('SegmentedControl', () => {
 });
 
 describe('SegmentedControl: высокая контрастность', () => {
-  const forced = (el: Element) =>
-    [...el.classList].filter((className) => className.startsWith('forced-colors:'));
+  const forced = (element: Element) =>
+    [...element.classList].filter((className) => className.startsWith('forced-colors:'));
 
   it('выбранный отрезок залит Highlight, фокус той же системной краской', () => {
     render(<Controlled />);

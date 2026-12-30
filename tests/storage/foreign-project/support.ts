@@ -28,7 +28,7 @@ export type Kind = (typeof KINDS)[number];
 export type Tree = Record<string, string>;
 
 export const MANIFEST = 'project.json';
-export const XC = 'schemas/x.contracts.json';
+export const CONTRACTS_PATH_X = 'schemas/x.contracts.json';
 export const SCHEMA_Y: Seed = { id: 'sch_y', name: 'Of the other', file: 'schemas/x.json' };
 export const SCHEMA_V: Seed = { id: 'sch_v', name: 'Second of the other', file: 'schemas/z.json' };
 export const NEW_ID = 'prj_2';
@@ -80,11 +80,11 @@ export async function treeOf(inner: StorageAdapter, dir: string): Promise<Tree> 
 export async function lay(inner: StorageAdapter, dir: string, tree: Tree): Promise<void> {
   await inner.mkdir(dir);
 
-  for (const [rel, bytes] of Object.entries(tree)) {
-    if (rel.endsWith('/')) {
-      await inner.mkdir(inner.join(dir, ...rel.slice(0, -1).split('/')));
+  for (const [relativePath, bytes] of Object.entries(tree)) {
+    if (relativePath.endsWith('/')) {
+      await inner.mkdir(inner.join(dir, ...relativePath.slice(0, -1).split('/')));
     } else {
-      const parts = rel.split('/');
+      const parts = relativePath.split('/');
 
       await inner.mkdir(inner.join(dir, ...parts.slice(0, -1)));
       await inner.writeBytes(inner.join(dir, ...parts), Buffer.from(bytes, 'latin1'));
@@ -136,7 +136,7 @@ export function theirTree(seeds: readonly Seed[] = [SCHEMA_Y], more: object = {}
 }
 
 export interface Scene {
-  w: World;
+  world: World;
   one: Window;
   inner: StorageAdapter;
   root: string;
@@ -168,7 +168,7 @@ export async function createScene(
   const tree = options.tree ?? theirTree();
   const aside = inner.join(root, 'proj-old');
   const scene: Scene = {
-    w: world,
+    world,
     one: await world.open(),
     inner,
     root,
@@ -235,13 +235,13 @@ export function ofContracts(label: string) {
 export function refusal(scene: Scene, label = ''): object {
   return {
     ok: false,
-    error: { code: 'project_mismatch', path: scene.w.path(MANIFEST) },
+    error: { code: 'project_mismatch', path: scene.world.path(MANIFEST) },
     ...(ofContracts(label) ? { isWritten: false, aside: null } : {}),
   };
 }
 
 export function callsOf(scene: Scene) {
-  return scene.one.st.log.map((call) => `${call.op} ${call.path.slice(scene.dir.length + 1)}`);
+  return scene.one.storage.log.map((call) => `${call.op} ${call.path.slice(scene.dir.length + 1)}`);
 }
 
 export { T0 };

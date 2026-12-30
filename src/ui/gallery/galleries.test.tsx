@@ -73,13 +73,13 @@ describe('галереи компонентов', () => {
   });
 
   it('названия галерей не повторяются', () => {
-    const titles = entries.map(([, mod]) => mod.default.title);
+    const titles = entries.map(([, galleryModule]) => galleryModule.default.title);
 
     expect(new Set(titles).size).toBe(titles.length);
   });
 
-  describe.each(entries)('%s', (_path, mod) => {
-    const gallery = mod.default;
+  describe.each(entries)('%s', (_path, galleryModule) => {
+    const gallery = galleryModule.default;
 
     it('есть примеры с уникальными именами', () => {
       expect(gallery.title).not.toBe('');
@@ -103,27 +103,26 @@ describe('галереи компонентов', () => {
     });
   });
 
-  describe.each(entries.filter(([, mod]) => stateful.includes(mod.default.title)))(
-    '%s: состояния',
-    (_path, mod) => {
-      it('показывает наведение, фокус и выключено отдельными примерами', () => {
-        const names = mod.default.examples.map((example) => example.name);
+  describe.each(
+    entries.filter(([, galleryModule]) => stateful.includes(galleryModule.default.title)),
+  )('%s: состояния', (_path, galleryModule) => {
+    it('показывает наведение, фокус и выключено отдельными примерами', () => {
+      const names = galleryModule.default.examples.map((example) => example.name);
 
-        for (const state of ['hover', 'focus', 'disabled']) {
-          // состояние - отдельное слово в имени примера, а не кусок другого слова
-          const word = new RegExp(`(^|[^a-zA-Z])${state}([^a-zA-Z]|$)`);
+      for (const state of ['hover', 'focus', 'disabled']) {
+        // состояние - отдельное слово в имени примера, а не кусок другого слова
+        const word = new RegExp(`(^|[^a-zA-Z])${state}([^a-zA-Z]|$)`);
 
-          expect(
-            names.some((name) => word.test(name)),
-            `${mod.default.title}: нет примера «${state}» среди ${names.join(' | ')}`,
-          ).toBe(true);
-        }
-      });
-    },
-  );
+        expect(
+          names.some((name) => word.test(name)),
+          `${galleryModule.default.title}: нет примера «${state}» среди ${names.join(' | ')}`,
+        ).toBe(true);
+      }
+    });
+  });
 
   it('без состояний только Color, Icon, Typography и компоненты без интерактива: список stateful не сужается молча', () => {
-    const titles = entries.map(([, mod]) => mod.default.title);
+    const titles = entries.map(([, galleryModule]) => galleryModule.default.title);
 
     expect(titles.filter((title) => !stateful.includes(title)).sort()).toEqual(
       ['CodeBlock', 'Color', 'DataTable', 'Icon', 'Notice', 'Sequence', 'Tag', 'Typography'].sort(),
@@ -133,19 +132,21 @@ describe('галереи компонентов', () => {
 });
 
 describe('страница галереи', () => {
-  const overlayLabels = entries.flatMap(([, mod]) =>
-    mod.default.examples
+  const overlayLabels = entries.flatMap(([, galleryModule]) =>
+    galleryModule.default.examples
       .filter((example) => example.isOverlay)
-      .map((example) => `${mod.default.title} / ${example.name}`),
+      .map((example) => `${galleryModule.default.title} / ${example.name}`),
   );
 
   it('показывает data-gallery-item для каждого примера каждого компонента', () => {
     const { container } = render(<Gallery />);
-    const expected = entries.flatMap(([, mod]) =>
-      mod.default.examples.map((example) => `${mod.default.title} / ${example.name}`),
+    const expected = entries.flatMap(([, galleryModule]) =>
+      galleryModule.default.examples.map(
+        (example) => `${galleryModule.default.title} / ${example.name}`,
+      ),
     );
-    const shown = [...container.querySelectorAll('[data-gallery-item]')].map((el) =>
-      el.getAttribute('data-gallery-item'),
+    const shown = [...container.querySelectorAll('[data-gallery-item]')].map((element) =>
+      element.getAttribute('data-gallery-item'),
     );
 
     expect(shown.sort()).toEqual(expected.sort());
@@ -180,8 +181,8 @@ describe('страница галереи', () => {
 
   it('кнопка показа есть только у примеров с overlay', () => {
     const { container } = render(<Gallery />);
-    const labels = [...container.querySelectorAll('[data-gallery-show]')].map((el) =>
-      el.getAttribute('data-gallery-show'),
+    const labels = [...container.querySelectorAll('[data-gallery-show]')].map((element) =>
+      element.getAttribute('data-gallery-show'),
     );
 
     expect(labels).toEqual(overlayLabels);

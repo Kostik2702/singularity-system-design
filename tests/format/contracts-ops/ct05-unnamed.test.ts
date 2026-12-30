@@ -40,7 +40,7 @@ const NAMES: [string, string | undefined][] = [
   ['absent', undefined],
 ];
 
-function msg(id: string, name: string | undefined, extra: Raw = {}): Raw {
+function message(id: string, name: string | undefined, extra: Raw = {}): Raw {
   return {
     id,
     form: 'async',
@@ -61,8 +61,8 @@ function of(doc: ContractsFile, edgeId: string, id: string) {
 
 function groups(doc: ContractsFile) {
   return queueMessages(graph, doc, 'Q')
-    .map((gr) => gr.copies.map((copy) => `${copy.edgeId}/${copy.contractId}`))
-    .sort((x, y) => (x[0]! < y[0]! ? -1 : 1));
+    .map((group) => group.copies.map((copy) => `${copy.edgeId}/${copy.contractId}`))
+    .sort((first, second) => (first[0]! < second[0]! ? -1 : 1));
 }
 
 function code(action: () => unknown): string | null {
@@ -82,16 +82,16 @@ function code(action: () => unknown): string | null {
 describe.each(NAMES)('unnamed (%s)', (_label, name) => {
   const createDoc = () =>
     file({
-      e1: [msg('m1', name, { description: 'same' })],
-      e2: [msg('m2', name, { description: 'same' })],
-      e3: [msg('n3', 'Ord', { description: 'same' })],
+      e1: [message('m1', name, { description: 'same' })],
+      e2: [message('m2', name, { description: 'same' })],
+      e3: [message('n3', 'Ord', { description: 'same' })],
     });
 
   it('each copy is its own group of one, usage 1; the named control still counts alone', () => {
     const doc = createDoc();
 
     expect(groups(doc)).toEqual([['e1/m1'], ['e2/m2'], ['e3/n3']]);
-    expect(queueMessages(graph, doc, 'Q').every((gr) => !gr.hasConflict)).toBe(true);
+    expect(queueMessages(graph, doc, 'Q').every((group) => !group.hasConflict)).toBe(true);
     expect([
       usageCount(graph, doc, { edgeId: 'e1', contractId: 'm1' }),
       usageCount(graph, doc, { edgeId: 'e2', contractId: 'm2' }),
@@ -99,8 +99,8 @@ describe.each(NAMES)('unnamed (%s)', (_label, name) => {
   });
   it('an edit of shared content is not handed out (only the own copy changes)', () => {
     const doc = createDoc();
-    const next = produce(doc, (x) =>
-      setContractValue(x, graph, {
+    const next = produce(doc, (draft) =>
+      setContractValue(draft, graph, {
         edgeId: 'e1',
         contractId: 'm1',
         path: ['description'],
@@ -123,7 +123,7 @@ describe.each(NAMES)('unnamed (%s)', (_label, name) => {
     expect(out).toEqual({ items: [], conflicts: 0 });
   });
   it('FR-61: two unnamed messages with equal channel and direction on one edge are no duplicates', () => {
-    const doc = file({ e1: [msg('x1', name), msg('x2', name)] });
+    const doc = file({ e1: [message('x1', name), message('x2', name)] });
 
     expect([...duplicateMessageIds(doc, 'e1')]).toEqual([]);
   });
@@ -144,17 +144,20 @@ describe.each(NAMES)('unnamed (%s)', (_label, name) => {
     expect(JSON.stringify(doc)).toBe(before);
   });
   it('an empty unnamed message does not join another unnamed one with content', () => {
-    const doc = file({ e1: [msg('m1', name)], e2: [msg('m2', name, { description: 'full' })] });
-    const next = produce(doc, (x) =>
-      joinQueueMessage(x, graph, { edgeId: 'e1', contractId: 'm1' }),
+    const doc = file({
+      e1: [message('m1', name)],
+      e2: [message('m2', name, { description: 'full' })],
+    });
+    const next = produce(doc, (draft) =>
+      joinQueueMessage(draft, graph, { edgeId: 'e1', contractId: 'm1' }),
     );
 
     expect(of(next, 'e1', 'm1')['description']).toBeUndefined();
   });
   it('a duplicate of an unnamed message keeps the name as it was (no Copy suffix), right after the source', () => {
     const doc = createDoc();
-    const next = produce(doc, (x) =>
-      duplicateContract(x, graph, {
+    const next = produce(doc, (draft) =>
+      duplicateContract(draft, graph, {
         edgeId: 'e1',
         contractId: 'm1',
         newId: 'd1',
@@ -173,8 +176,8 @@ describe.each(NAMES)('unnamed (%s)', (_label, name) => {
 describe('controls and consequences', () => {
   it('named control: two Ord with equal content group together, usage 2, chain has the pair, FR-61 sees named duplicates', () => {
     const doc = file({
-      e1: [msg('m1', 'Ord', { description: 's' })],
-      e2: [msg('m2', 'Ord', { description: 's' })],
+      e1: [message('m1', 'Ord', { description: 's' })],
+      e2: [message('m2', 'Ord', { description: 's' })],
     });
 
     expect(groups(doc)).toEqual([['e1/m1', 'e2/m2']]);
@@ -183,10 +186,12 @@ describe('controls and consequences', () => {
       chainMessages(graph, doc, { kind: 'chain', queueId: 'Q', edges: ['e1', 'e2'] }).items,
     ).toHaveLength(1);
     expect(
-      [...duplicateMessageIds(file({ e1: [msg('x1', 'Ord'), msg('x2', 'Ord')] }), 'e1')].sort(),
+      [
+        ...duplicateMessageIds(file({ e1: [message('x1', 'Ord'), message('x2', 'Ord')] }), 'e1'),
+      ].sort(),
     ).toEqual([0, 1]);
-    const dup = produce(doc, (x) =>
-      duplicateContract(x, graph, {
+    const dup = produce(doc, (draft) =>
+      duplicateContract(draft, graph, {
         edgeId: 'e1',
         contractId: 'm1',
         newId: 'd1',
@@ -196,8 +201,8 @@ describe('controls and consequences', () => {
     );
 
     expect(of(dup, 'e1', 'd1')['name']).toBe('OrdCopy');
-    const att = produce(doc, (x) =>
-      attachQueueMessage(x, graph, {
+    const att = produce(doc, (draft) =>
+      attachQueueMessage(draft, graph, {
         edgeId: 'e3',
         newId: 'z',
         source: { edgeId: 'e1', contractId: 'm1' },
@@ -209,41 +214,51 @@ describe('controls and consequences', () => {
   });
   it('a name given later makes a group (empty channel with a name groups too)', () => {
     const doc = file({
-      e1: [msg('m1', '', { description: 's' })],
-      e2: [msg('m2', 'Ord', { description: 's' })],
+      e1: [message('m1', '', { description: 's' })],
+      e2: [message('m2', 'Ord', { description: 's' })],
     });
-    const next = produce(doc, (x) =>
-      setContractValue(x, graph, { edgeId: 'e1', contractId: 'm1', path: ['name'], value: 'Ord' }),
+    const next = produce(doc, (draft) =>
+      setContractValue(draft, graph, {
+        edgeId: 'e1',
+        contractId: 'm1',
+        path: ['name'],
+        value: 'Ord',
+      }),
     );
 
     expect(groups(next)).toEqual([['e1/m1', 'e2/m2']]);
-    const noCh = file({
-      e1: [{ ...msg('m1', 'Ord'), channel: '' }],
-      e2: [{ ...msg('m2', 'Ord') }],
+    const withoutChannel = file({
+      e1: [{ ...message('m1', 'Ord'), channel: '' }],
+      e2: [{ ...message('m2', 'Ord') }],
     });
 
-    delete (noCh.edges['e2'] as Raw[])[0]!['channel'];
-    expect(groups(noCh)).toEqual([['e1/m1', 'e2/m2']]);
+    delete (withoutChannel.edges['e2'] as Raw[])[0]!['channel'];
+    expect(groups(withoutChannel)).toEqual([['e1/m1', 'e2/m2']]);
   });
   it('CT-11 consequence: clearing the name of a group writes "" to all copies; they fall apart; re-typing edits one copy', () => {
     const doc = file({
-      e1: [msg('m1', 'Ord', { description: 's' })],
-      e2: [msg('m2', 'Ord', { description: 's' })],
+      e1: [message('m1', 'Ord', { description: 's' })],
+      e2: [message('m2', 'Ord', { description: 's' })],
     });
-    const cleared = produce(doc, (x) =>
-      setContractValue(x, graph, { edgeId: 'e1', contractId: 'm1', path: ['name'], value: '' }),
+    const cleared = produce(doc, (draft) =>
+      setContractValue(draft, graph, { edgeId: 'e1', contractId: 'm1', path: ['name'], value: '' }),
     );
 
     expect([of(cleared, 'e1', 'm1')['name'], of(cleared, 'e2', 'm2')['name']]).toEqual(['', '']);
     expect(groups(cleared)).toEqual([['e1/m1'], ['e2/m2']]);
-    const retyped = produce(cleared, (x) =>
-      setContractValue(x, graph, { edgeId: 'e1', contractId: 'm1', path: ['name'], value: 'Ord' }),
+    const retyped = produce(cleared, (draft) =>
+      setContractValue(draft, graph, {
+        edgeId: 'e1',
+        contractId: 'm1',
+        path: ['name'],
+        value: 'Ord',
+      }),
     );
 
     expect([of(retyped, 'e1', 'm1')['name'], of(retyped, 'e2', 'm2')['name']]).toEqual(['Ord', '']);
     // undefined on name behaves as '' (required text) — not a removal
-    const undef = produce(doc, (x) =>
-      setContractValue(x, graph, {
+    const undef = produce(doc, (draft) =>
+      setContractValue(draft, graph, {
         edgeId: 'e1',
         contractId: 'm1',
         path: ['name'],
@@ -254,7 +269,7 @@ describe('controls and consequences', () => {
     expect([of(undef, 'e1', 'm1')['name'], of(undef, 'e2', 'm2')['name']]).toEqual(['', '']);
   });
   it('direction of a message cannot be cleared (p.3): invalid_path, nothing written', () => {
-    const doc = file({ e1: [msg('m1', 'Ord')], e2: [msg('m2', 'Ord')] });
+    const doc = file({ e1: [message('m1', 'Ord')], e2: [message('m2', 'Ord')] });
     const before = JSON.stringify(doc);
 
     for (const value of ['', undefined]) {

@@ -25,8 +25,8 @@ function docOf(store: EditorStore): ContractsFile {
   return phase.doc;
 }
 
-function ok(store: EditorStore, cmd: EditorCommand) {
-  const result = store.getState().dispatch(cmd);
+function ok(store: EditorStore, command: EditorCommand) {
+  const result = store.getState().dispatch(command);
 
   if (!result.ok) {
     throw result.error;
@@ -47,11 +47,11 @@ function countOf(schema: SchemaFile, id: string) {
   return schema.edges.find((edge) => edge.id === id)?.contractCount ?? 0;
 }
 
-function lenOf(doc: ContractsFile, id: string) {
+function lengthOf(doc: ContractsFile, id: string) {
   return (doc.edges[id] ?? []).length;
 }
 
-function pos(store: EditorStore) {
+function positionOf(store: EditorStore) {
   const state = store.getState();
 
   return [
@@ -312,13 +312,13 @@ describe('R1 return item 1: a value of the wrong type is refused without a trace
         // a real step before: the refusal must not add a phantom one on top of it
         ok(store, set('plain', id, ['description'], 'before'));
         const before = store.getState();
-        const p0 = pos(store);
+        const p0 = positionOf(store);
         const result = store.getState().dispatch(set('plain', id, testCase.path, value));
 
         expect(result.ok).toBe(false);
         expect(result.ok ? null : result.error.code).toBe('invalid_path');
         expect(store.getState()).toBe(before); // no publish at all
-        expect(pos(store)).toEqual(p0);
+        expect(positionOf(store)).toEqual(p0);
         store.getState().undo();
         expect((docOf(store).edges.plain![0] as Record<string, unknown>)['description']).toBe(
           (SAMPLES[testCase.form]! as Record<string, unknown>)['description'],
@@ -575,17 +575,17 @@ describe('R5 return item 3 (С-18): an undo/redo in ready brings an edge back wi
 
     stale.getState().undo();
     right.getState().undo();
-    expect(lenOf(docOf(stale), 'web')).toBe(2);
+    expect(lengthOf(docOf(stale), 'web')).toBe(2);
     expect(countOf(stale.getState().schema, 'web')).toBe(2);
     expect(docOf(stale)).toBe(doc);
-    expect(pos(stale)).toEqual(pos(right));
+    expect(positionOf(stale)).toEqual(positionOf(right));
     expect(stale.getState().schema).toEqual(right.getState().schema);
     // redo removes it again, undo brings it back reconciled again
     stale.getState().redo();
     expect(stale.getState().schema.edges.some((edge) => edge.id === 'web')).toBe(false);
     stale.getState().undo();
     expect(countOf(stale.getState().schema, 'web')).toBe(2);
-    expect(pos(stale)).toEqual(pos(right));
+    expect(positionOf(stale)).toEqual(positionOf(right));
   });
   it('stale 9 (review probe), C holds 2 -> 2', () => {
     const store = run(9);
@@ -619,12 +619,12 @@ describe('R5 return item 3 (С-18): an undo/redo in ready brings an edge back wi
     const ticket = store.getState().beginContractsLoad();
 
     store.getState().settleContractsLoad(ticket, { kind: 'doc', doc: disk });
-    const p0 = pos(store);
+    const p0 = positionOf(store);
 
     store.getState().redo();
     expect(countOf(store.getState().schema, 'fresh')).toBe(3);
     // outside the history: the same positions as a plain redo would give
-    const p1 = pos(store);
+    const p1 = positionOf(store);
 
     expect([p1[2], p1[3]]).toEqual([true, false]);
     expect(p1[1]).toBe(p0[1]); // contractsRev unchanged by a schema-only step
@@ -648,7 +648,7 @@ describe('R5 return item 3 (С-18): an undo/redo in ready brings an edge back wi
     expect(countOf(store.getState().schema, 'web')).toBe(1);
     store.getState().undo();
     expect(countOf(store.getState().schema, 'web')).toBe(2);
-    expect(lenOf(docOf(store), 'web')).toBe(2);
+    expect(lengthOf(docOf(store), 'web')).toBe(2);
     // the reconciled undo of the removal is not a record: the redo of it was cut by the new step
     expect([store.getState().canUndo, store.getState().canRedo]).toEqual([false, true]);
     expect(() => {

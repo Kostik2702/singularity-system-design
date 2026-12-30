@@ -41,14 +41,14 @@ describe('isOverlayOpen', () => {
 });
 
 describe('isSheetUnavailable', () => {
-  const sheetIn = (attrs: string) => {
-    add(`<div ${attrs}><div><section></section></div></div>`);
+  const sheetIn = (attributes: string) => {
+    add(`<div ${attributes}><div><section></section></div></div>`);
 
     return added.at(-1)!.querySelector('section');
   };
 
-  it.each(['inert', 'hidden'])('is true under an ancestor with %s', (attr) => {
-    expect(isSheetUnavailable(sheetIn(attr))).toBe(true);
+  it.each(['inert', 'hidden'])('is true under an ancestor with %s', (attribute) => {
+    expect(isSheetUnavailable(sheetIn(attribute))).toBe(true);
   });
 
   it('is false for a sheet that is shown, and for a sheet not yet drawn', () => {

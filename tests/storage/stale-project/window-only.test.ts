@@ -27,24 +27,24 @@ function listOf(one: Window) {
 const TWO = 'schemas/x-2.json';
 
 /** Window 1 has X only in its list: Y has the path of X, window 1 wrote project.json once. */
-async function kept(): Promise<{ w: World; one: Window; y: string; two: Window }> {
+async function kept(): Promise<{ world: World; one: Window; idY: string; two: Window }> {
   const world = await memoryWorld();
   const one = await world.open();
-  const { y, two } = await namesake(world);
+  const { idY, two } = await namesake(world);
 
   ok(await one.save(SCHEMA_Z.id, 'z 0'));
 
-  return { w: world, one, y, two };
+  return { world, one, idY, two };
 }
 
 it('the list does not grow and the name does not change, whatever the window does next', async () => {
-  const { w, one, y } = await kept();
+  const { world, one, idY } = await kept();
   const list = listOf(one);
 
   expect(new Map(list as [string, string][])).toEqual(
     new Map([
       [SCHEMA_Z.id, SCHEMA_Z.file],
-      [y, SCHEMA_X.file],
+      [idY, SCHEMA_X.file],
       [SCHEMA_X.id, TWO],
     ]),
   );
@@ -53,36 +53,36 @@ it('the list does not grow and the name does not change, whatever the window doe
     ok(await one.save(SCHEMA_Z.id, `z ${i}`));
     ok(await one.rename(SCHEMA_Z.id, `z name ${i}`));
     ok(await one.contracts(SCHEMA_Z.id, `/z/${i}`));
-    ok(await one.save(y, `y ${i}`));
+    ok(await one.save(idY, `y ${i}`));
     expect(listOf(one)).toEqual(list);
-    expect((await w.places()).map(([id]) => id).sort()).toEqual([y, SCHEMA_Z.id].sort());
+    expect((await world.places()).map(([id]) => id).sort()).toEqual([idY, SCHEMA_Z.id].sort());
   }
 
-  expect(await w.has(TWO)).toBe(false);
-  await w.healthy();
+  expect(await world.has(TWO)).toBe(false);
+  await world.healthy();
 });
 
 it('opened, it says that there is no file; its contracts are absent; a new schema takes another name', async () => {
-  const { w, one } = await kept();
+  const { world, one } = await kept();
 
   expect(await one.load(SCHEMA_X.id)).toMatchObject({ ok: false, error: { code: 'not_found' } });
   expect(ok(await one.loadContracts(SCHEMA_X.id))).toEqual({ kind: 'absent' });
   const { schema } = ok(await one.create('x'));
 
-  expect(await w.fileOf(schema.id)).toBe('schemas/x-3.json');
+  expect(await world.fileOf(schema.id)).toBe('schemas/x-3.json');
   ok(await one.save(SCHEMA_X.id, 'edit'));
-  expect(await w.fileOf(SCHEMA_X.id)).toBe(TWO);
-  await w.healthy();
+  expect(await world.fileOf(SCHEMA_X.id)).toBe(TWO);
+  await world.healthy();
 });
 
 it('deleted from the list, it touches no file and is gone from it', async () => {
-  const { w, one, y } = await kept();
-  const before = await w.snap();
+  const { world, one, idY } = await kept();
+  const before = await world.snap();
 
   ok(await one.drop(SCHEMA_X.id));
-  expect(without(await w.snap(), 'project.json')).toEqual(without(before, 'project.json'));
-  expect(listOf(one).map(([id]) => id)).toEqual((await w.places()).map(([id]) => id));
-  expect((await w.places()).map(([id]) => id).sort()).toEqual([y, SCHEMA_Z.id].sort());
+  expect(without(await world.snap(), 'project.json')).toEqual(without(before, 'project.json'));
+  expect(listOf(one).map(([id]) => id)).toEqual((await world.places()).map(([id]) => id));
+  expect((await world.places()).map(([id]) => id).sort()).toEqual([idY, SCHEMA_Z.id].sort());
   expect(await one.save(SCHEMA_X.id, 'late')).toMatchObject({
     ok: false,
     error: { code: 'schema_not_found' },
@@ -90,24 +90,24 @@ it('deleted from the list, it touches no file and is gone from it', async () => 
 });
 
 it('another schema takes the name kept for it: the list never has two entries of one file', async () => {
-  const { w, one, two } = await kept();
+  const { world, one, two } = await kept();
   const other = ok(await two.create('x')).schema.id;
 
-  expect(await w.fileOf(other)).toBe(TWO);
+  expect(await world.fileOf(other)).toBe(TWO);
   ok(await one.save(SCHEMA_Z.id, 'z 1'));
   const files = listOf(one).map(([, file]) => file);
 
   expect(new Set(files).size).toBe(files.length);
   expect(files).toHaveLength(4);
-  const before = await w.snap();
+  const before = await world.snap();
 
   ok(await one.save(SCHEMA_X.id, 'edit'));
-  const mine = (await w.fileOf(SCHEMA_X.id))!;
+  const mine = (await world.fileOf(SCHEMA_X.id))!;
 
   expect([...OF_Y, TWO]).not.toContain(mine);
-  expect(part(await w.snap(), [...OF_Y, TWO])).toEqual(part(before, [...OF_Y, TWO]));
-  await w.healthy();
-  expect(await w.markIn(SCHEMA_X.id)).toBe('edit');
+  expect(part(await world.snap(), [...OF_Y, TWO])).toEqual(part(before, [...OF_Y, TWO]));
+  await world.healthy();
+  expect(await world.markIn(SCHEMA_X.id)).toBe('edit');
 });
 
 it('two lost schemas of one name get different names', async () => {
@@ -147,9 +147,9 @@ it('a deletion by the path of the disk spares the file of a schema that only thi
   const before = await world.snap();
 
   ok(await one.drop(SCHEMA_A.id));
-  const ofB = [SCHEMA_B.file, 'schemas/b.contracts.json'];
+  const ofSchemaB = [SCHEMA_B.file, 'schemas/b.contracts.json'];
 
-  expect(part(await world.snap(), ofB)).toEqual(part(before, ofB));
+  expect(part(await world.snap(), ofSchemaB)).toEqual(part(before, ofSchemaB));
   expect(await world.places()).toEqual([
     [SCHEMA_D.id, SCHEMA_D.file],
     [SCHEMA_B.id, SCHEMA_B.file],
@@ -195,7 +195,7 @@ it('a lost entry of another schema with a path outside schemas/ comes back and n
   await world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_D.id));
   ok(await one.save(SCHEMA_A.id, 'edit'));
   expect(await world.fileOf(SCHEMA_D.id)).toBe('schemas/../../secret.json');
-  expect(one.st.log.filter((call) => call.path.includes('secret'))).toEqual([]);
+  expect(one.storage.log.filter((call) => call.path.includes('secret'))).toEqual([]);
 });
 
 it('two lost schemas whose files have one name in two folders get different names', async () => {
@@ -227,7 +227,7 @@ it('two lost entries never come back with one file: the path of A was corrected 
       .map((entry) => (entry.id === SCHEMA_A.id ? { ...entry, file: SCHEMA_B.file } : entry)),
   );
   await world.put(SCHEMA_B.file, '{');
-  one.st.before('readText', 'project.json', 2, () =>
+  one.storage.before('readText', 'project.json', 2, () =>
     world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_A.id)),
   );
   await one.contracts(SCHEMA_A.id, '/edit');

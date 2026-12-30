@@ -1,13 +1,13 @@
 // Лист рисует связь через изломы из layout.edges[id].waypoints, только H/V отрезки.
 import { expect, test, type Page } from '@playwright/test';
-import { edges, openEmptySheet, replaceEmptySheet, takeSnapshot, tid } from './support';
+import { edges, openEmptySheet, replaceEmptySheet, takeSnapshot, byTestId } from './support';
 
 test.use({ locale: 'en-US' });
-type Pt = { x: number; y: number };
+type Point = { x: number; y: number };
 
-function pts(pathData: string): Pt[] {
+function pointsOf(pathData: string): Point[] {
   const numbers = (pathData.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
-  const out: Pt[] = [];
+  const out: Point[] = [];
 
   for (let i = 0; i + 1 < numbers.length; i += 2) {
     out.push({ x: numbers[i]!, y: numbers[i + 1]! });
@@ -16,14 +16,18 @@ function pts(pathData: string): Pt[] {
   return out;
 }
 
-function onlyHV(points: Pt[]) {
+function isAxisAligned(points: Point[]) {
   return points.every(
     (point, i) => i === 0 || point.x === points[i - 1]!.x || point.y === points[i - 1]!.y,
   );
 }
 
 /** Подменяет пустую схему файлом со своими узлами/связью, открывает её. */
-async function openWith(page: Page, wps: Pt[] | undefined, withLoop = false): Promise<void> {
+async function openWith(
+  page: Page,
+  waypoints: Point[] | undefined,
+  withLoop = false,
+): Promise<void> {
   await openEmptySheet(page, 'Chat', '/?storage=session');
   const schema = {
     formatVersion: 1,
@@ -43,15 +47,15 @@ async function openWith(page: Page, wps: Pt[] | undefined, withLoop = false): Pr
     layout: {
       nodes: { n_a: { x: 100, y: 200 }, n_b: { x: 600, y: 200 } },
       edges: {
-        e_1: { waypoints: wps ?? [] },
-        ...(withLoop ? { e_2: { waypoints: wps ?? [] } } : {}),
+        e_1: { waypoints: waypoints ?? [] },
+        ...(withLoop ? { e_2: { waypoints: waypoints ?? [] } } : {}),
       },
     },
   };
 
   await replaceEmptySheet(page, JSON.stringify(schema));
   await page.reload();
-  await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
+  await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
   await expect(edges(page)).toHaveCount(withLoop ? 2 : 1);
 }
 
@@ -71,14 +75,14 @@ test('W1: излом рисуется ортогонально через точ
 
   await openWith(page, [w1, w2]);
   const pathData = await pathOf(page);
-  const points = pts(pathData);
+  const points = pointsOf(pathData);
 
   expect(pathData.startsWith('M')).toBe(true);
   // углы скруглены квадратичной кривой Q (радиус EDGE_CORNER_RADIUS), других кривых нет
   expect(pathData).not.toMatch(/[CSAZ]/);
   expect(pathData).toMatch(/Q/);
   expect(pathData).not.toContain('NaN');
-  expect(onlyHV(points), 'все отрезки H/V').toBe(true);
+  expect(isAxisAligned(points), 'все отрезки H/V').toBe(true);
   expect(points).toContainEqual(w1);
   expect(points).toContainEqual(w2);
   expect(points.length).toBeGreaterThanOrEqual(4);
@@ -89,17 +93,17 @@ test('W2: сдвиг узла мышью — изломы на месте, ко�
     w2 = { x: 350, y: 400 };
 
   await openWith(page, [w1, w2]);
-  const p0 = pts(await pathOf(page));
-  const alpha = tid(page, 'canvas-node').filter({ hasText: 'Alpha' });
+  const p0 = pointsOf(await pathOf(page));
+  const alpha = byTestId(page, 'canvas-node').filter({ hasText: 'Alpha' });
   const box = (await alpha.boundingBox())!;
 
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 - 60, box.y + box.height / 2 + 40, { steps: 12 });
   await page.mouse.up();
-  const p1 = pts(await pathOf(page));
+  const p1 = pointsOf(await pathOf(page));
 
-  expect(onlyHV(p1)).toBe(true);
+  expect(isAxisAligned(p1)).toBe(true);
   expect(p1).toContainEqual(w1);
   expect(p1).toContainEqual(w2);
   expect(p1[0], 'ручка источника сместилась').not.toEqual(p0[0]);
@@ -115,11 +119,11 @@ test('W3: waypoints [] — автомаршрут (smoothstep)', async ({ page }
 
 test('W4: самосвязь игнорирует изломы', async ({ page }) => {
   await openWith(page, [{ x: 350, y: 60 }], true);
-  const withW = await pathOf(page, 'e_2');
+  const withWaypoints = await pathOf(page, 'e_2');
   const other = await page.context().newPage();
 
   await openWith(other, [], true);
-  expect(await pathOf(other, 'e_2')).toBe(withW);
+  expect(await pathOf(other, 'e_2')).toBe(withWaypoints);
 });
 
 test('W5: излом назад — ортогонально, без NaN', async ({ page }) => {
@@ -127,10 +131,10 @@ test('W5: излом назад — ортогонально, без NaN', async
   const pathData = await pathOf(page);
 
   expect(pathData).not.toContain('NaN');
-  expect(onlyHV(pts(pathData))).toBe(true);
+  expect(isAxisAligned(pointsOf(pathData))).toBe(true);
   // UX-02 P4: the bend is on the line, on a straight run or in a corner
-  const points = pts(pathData);
-  const on = (point: Pt) =>
+  const points = pointsOf(pathData);
+  const on = (point: Point) =>
     points.some((end, i) => {
       const start = points[i - 1];
 

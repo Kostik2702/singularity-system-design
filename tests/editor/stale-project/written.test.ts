@@ -2,7 +2,7 @@
 // application; the way an edge and its contracts must agree is that of `move.ts` (FORWARD, REVERSED).
 import { expect, describe, it, vi } from 'vitest';
 import { SCHEMA_X, SCHEMA_Z, contractsOf, toJsonText } from '@tests/storage/stale-project/support';
-import { XC, edited, createStage, until } from './stage';
+import { CONTRACTS_PATH_X, edited, createStage, until } from './stage';
 import type { Stage } from './stage';
 import {
   FORWARD,
@@ -21,19 +21,19 @@ import {
 } from './move';
 
 const MOVED = 'schemas/moved.json';
-const MC = 'schemas/moved.contracts.json';
+const MOVED_CONTRACTS = 'schemas/moved.contracts.json';
 const AGAIN = 'schemas/again.json';
 const JUNK = '<<<<<<< HEAD';
 
 function point(stage: Stage, file: string) {
-  return stage.w.edit((all) =>
+  return stage.world.edit((all) =>
     all.map((entry) => (entry.id === SCHEMA_X.id ? { ...entry, file } : entry)),
   );
 }
 
 async function movePair(stage: Stage, from = SCHEMA_X.file, to = MOVED) {
-  await stage.w.move(from, to);
-  await stage.w.move(
+  await stage.world.move(from, to);
+  await stage.world.move(
     from.replace('.json', '.contracts.json'),
     to.replace('.json', '.contracts.json'),
   );
@@ -41,27 +41,27 @@ async function movePair(stage: Stage, from = SCHEMA_X.file, to = MOVED) {
 }
 
 async function moveSchema(stage: Stage) {
-  await stage.w.move(SCHEMA_X.file, MOVED);
+  await stage.world.move(SCHEMA_X.file, MOVED);
   await point(stage, MOVED);
 }
 
 /** Takes the entry and the schema file of X; gives what puts both back. */
 async function takeSchema(stage: Stage) {
-  const [raw, sheet] = [await stage.w.get(MANIFEST), await stage.w.get(SCHEMA_X.file)];
+  const [raw, sheet] = [await stage.world.get(MANIFEST), await stage.world.get(SCHEMA_X.file)];
 
   await stage.dropEntry();
-  await stage.w.remove(SCHEMA_X.file);
+  await stage.world.remove(SCHEMA_X.file);
 
   return async () => {
-    await stage.w.put(SCHEMA_X.file, sheet);
-    await stage.w.put(MANIFEST, raw);
+    await stage.world.put(SCHEMA_X.file, sheet);
+    await stage.world.put(MANIFEST, raw);
   };
 }
 
 /** Right after the next write of the contracts, whatever is written before them. */
 function afterContracts(stage: Stage, act: () => Promise<unknown>) {
-  stage.st.before('writeText', XC, 1, () =>
-    stage.st.before('readText', MANIFEST, 1, async () => {
+  stage.storage.before('writeText', CONTRACTS_PATH_X, 1, () =>
+    stage.storage.before('readText', MANIFEST, 1, async () => {
       await act();
     }),
   );
@@ -69,7 +69,7 @@ function afterContracts(stage: Stage, act: () => Promise<unknown>) {
 
 /** The next save writes the contracts, the files move, and the repeat cannot write. */
 function refuseMoved(stage: Stage) {
-  stage.st.break('writeText', MC);
+  stage.storage.break('writeText', MOVED_CONTRACTS);
   stage.afterWrite(() => movePair(stage));
 }
 
@@ -101,7 +101,7 @@ function messages(stage: Stage): Told[] {
 }
 
 function full(stage: Stage, name: string) {
-  return stage.w.path(`schemas/${name}`);
+  return stage.world.path(`schemas/${name}`);
 }
 
 async function theOnlyCopy(stage: Stage) {
@@ -120,14 +120,14 @@ describe('S-6 the edit is undone after the refusal', () => {
     refuseMoved(stage);
     await stage.save();
     expect(stage.status()).toBe('error');
-    stage.st.mend();
+    stage.storage.mend();
     stage.editor().undo();
     expect(stage.status()).not.toBe('saved');
-    expect(await stage.titleOnDisk(MC)).toBe('undone');
+    expect(await stage.titleOnDisk(MOVED_CONTRACTS)).toBe('undone');
     await stage.save();
     expect(stage.status()).toBe('saved');
-    expect(await stage.titleOnDisk(MC)).toBe('loaded');
-    expect(await stage.w.has(XC)).toBe(false);
+    expect(await stage.titleOnDisk(MOVED_CONTRACTS)).toBe('loaded');
+    expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(false);
     expect(await stage.copies()).toEqual([]);
   });
 
@@ -138,13 +138,13 @@ describe('S-6 the edit is undone after the refusal', () => {
     stage.retitle('undone');
     await stage.save();
     expect(stage.status()).toBe('error');
-    stage.st.mend();
+    stage.storage.mend();
     stage.editor().undo();
     expect(stage.status()).not.toBe('saved');
-    expect(await stage.titleOnDisk(MC)).toBe('undone');
+    expect(await stage.titleOnDisk(MOVED_CONTRACTS)).toBe('undone');
     await until(() => expect(stage.status()).toBe('saved'));
-    expect(await stage.titleOnDisk(MC)).toBe('loaded');
-    expect(await stage.w.has(XC)).toBe(false);
+    expect(await stage.titleOnDisk(MOVED_CONTRACTS)).toBe('loaded');
+    expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(false);
     expect(await stage.copies()).toEqual([]);
   });
 });
@@ -155,7 +155,9 @@ const REFUSALS: Record<string, { file: string; arm: (stage: Stage) => void }> = 
     file: MOVED,
     arm(stage) {
       stage.afterWrite(() => movePair(stage));
-      stage.st.before('readText', MANIFEST, 3, () => stage.st.break('readText', MANIFEST));
+      stage.storage.before('readText', MANIFEST, 3, () =>
+        stage.storage.break('readText', MANIFEST),
+      );
     },
   },
   'the files move again after the repeat wrote': {
@@ -164,7 +166,7 @@ const REFUSALS: Record<string, { file: string; arm: (stage: Stage) => void }> = 
       stage.afterWrite(() => movePair(stage));
       stage.afterWrite(() => movePair(stage, MOVED, AGAIN), 2);
       // the schema is written after the contracts in one save: it must not hide the half
-      stage.st.break('writeText', AGAIN);
+      stage.storage.break('writeText', AGAIN);
     },
   },
 };
@@ -216,7 +218,7 @@ describe('S-8 a half of the reversal under the new name: no way out has "Don\'t 
     expect(stage.status()).toBe('error');
     expect(await pairAt(stage, file)).toEqual({ from: FORWARD.from, side: REVERSED.side });
     await WAYS[way]!(stage);
-    stage.st.mend();
+    stage.storage.mend();
     await stage.save();
     expect(stage.status()).toBe('saved');
     expect(await pairAt(stage, file)).toEqual(REVERSED);
@@ -229,21 +231,21 @@ it('S-9 only the schema is under the new name: no half there, "Don\'t save" lets
   const stage = await edited();
 
   stage.reverse();
-  stage.st.break('writeText', MC);
-  stage.st.break('writeText', MOVED);
+  stage.storage.break('writeText', MOVED_CONTRACTS);
+  stage.storage.break('writeText', MOVED);
   stage.afterWrite(() => moveSchema(stage));
-  const sheet = await stage.w.get(SCHEMA_X.file);
+  const sheet = await stage.world.get(SCHEMA_X.file);
 
   await stage.save();
   expect(stage.status()).toBe('error');
   expect((await stage.leave()).hasHalfSavedLink ?? false).toBe(false);
-  const mark = stage.st.log.length;
+  const mark = stage.storage.log.length;
 
   stage.session.answerLeave('discard');
   await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
   expect(allWrites(stage, mark)).toEqual([]);
-  expect(await stage.w.get(MOVED)).toBe(sheet);
-  expect(await stage.w.has(MC)).toBe(false);
+  expect(await stage.world.get(MOVED)).toBe(sheet);
+  expect(await stage.world.has(MOVED_CONTRACTS)).toBe(false);
 });
 
 it.each(Object.keys(WAYS))(
@@ -256,15 +258,15 @@ it.each(Object.keys(WAYS))(
 
     stage.afterWrite(async () => {
       back = await takeSchema(stage);
-      stage.st.break('writeText', XC);
-      stage.st.break('writeText', SCHEMA_X.file);
+      stage.storage.break('writeText', CONTRACTS_PATH_X);
+      stage.storage.break('writeText', SCHEMA_X.file);
     });
     await stage.save();
     expect(stage.status()).toBe('error');
     await back();
     expect(await pairAt(stage, SCHEMA_X.file)).toEqual({ from: FORWARD.from, side: REVERSED.side });
     await WAYS[way]!(stage);
-    stage.st.mend();
+    stage.storage.mend();
     await stage.save();
     expect(stage.status()).toBe('saved');
     expect(await pairAt(stage, SCHEMA_X.file)).toEqual(REVERSED);
@@ -288,7 +290,7 @@ it.each<[string, (stage: Stage) => void, typeof FORWARD | typeof REVERSED]>([
   stage.reverse();
   refuseMoved(stage);
   await stage.save();
-  stage.st.mend();
+  stage.storage.mend();
   act(stage);
   expect((await stage.leave()).hasHalfSavedLink).toBe(true);
   await cancelQuestion(stage);
@@ -301,7 +303,7 @@ it.each<[string, (stage: Stage) => void, typeof FORWARD | typeof REVERSED]>([
 async function corrupt(): Promise<Stage> {
   const stage = await createStage();
 
-  await stage.w.put(XC, JUNK);
+  await stage.world.put(CONTRACTS_PATH_X, JUNK);
   await stage.open().contracts.enter();
   expect(stage.editor().contracts.kind).toBe('blocked');
 
@@ -332,8 +334,8 @@ describe('"Start over" whose repeat was refused', () => {
 
     expect(told).toEqual([{ kind: 'contractsStartedOver', path }]);
     expect(answer).toEqual({ copy: path });
-    expect(await stage.w.inner.readText(path!)).toBe(JUNK);
-    const mark = stage.st.log.length;
+    expect(await stage.world.inner.readText(path!)).toBe(JUNK);
+    const mark = stage.storage.log.length;
 
     expect(await stage.open().contracts.startOver()).toBeNull();
     expect(stage.calls(mark)).toEqual([]);
@@ -344,17 +346,17 @@ describe('"Start over" whose repeat was refused', () => {
     const stage = await corrupt();
     const told = messages(stage);
 
-    stage.st.break('writeText', MC);
+    stage.storage.break('writeText', MOVED_CONTRACTS);
     stage.afterWrite(async () => {
       await moveSchema(stage);
-      await stage.w.put(MC, JUNK);
+      await stage.world.put(MOVED_CONTRACTS, JUNK);
     });
     const before = stage.editor().contracts;
 
     expect(await stage.open().contracts.startOver()).toBeNull();
     expect(stage.editor().contracts).toEqual(before);
     expect(told).toEqual([]);
-    expect(await stage.w.get(MC)).toBe(JUNK);
+    expect(await stage.world.get(MOVED_CONTRACTS)).toBe(JUNK);
   });
 
   it('S-5 the empty file cannot be read: not done, the screen is the former one', async () => {
@@ -363,7 +365,7 @@ describe('"Start over" whose repeat was refused', () => {
 
     stage.afterWrite(async () => {
       await movePair(stage);
-      stage.st.break('readBytes', MC);
+      stage.storage.break('readBytes', MOVED_CONTRACTS);
     });
     const before = stage.editor().contracts;
 
@@ -379,7 +381,7 @@ describe('"Start over" whose repeat was refused', () => {
     await stage.open().contracts.startOver();
     const copies = await stage.copies();
 
-    expect(await stage.w.fileOf(SCHEMA_X.id)).toBeUndefined();
+    expect(await stage.world.fileOf(SCHEMA_X.id)).toBeUndefined();
     stage.dispatch({
       type: 'addContract',
       edgeId: 'e_1',
@@ -387,9 +389,11 @@ describe('"Start over" whose repeat was refused', () => {
     });
     await stage.save();
     expect(stage.status()).toBe('saved');
-    expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+    expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
     expect((await jsonAt(stage, SCHEMA_X.file)).id).toBe(SCHEMA_X.id);
-    expect((await jsonAt(stage, XC)).edges.e_1.map((contract) => contract.id)).toEqual(['c_new']);
+    expect(
+      (await jsonAt(stage, CONTRACTS_PATH_X)).edges.e_1.map((contract) => contract.id),
+    ).toEqual(['c_new']);
     expect(await stage.copies()).toEqual(copies);
     expect(await reopened(stage)).toMatchObject({
       schema: { ok: true },
@@ -401,7 +405,7 @@ describe('"Start over" whose repeat was refused', () => {
 /** The view of X is ready with no contracts on the disk, a file of another program came since. */
 async function junkCame(): Promise<Stage> {
   const stage = await createStage();
-  const sheet = JSON.parse(await stage.w.get(SCHEMA_X.file)) as {
+  const sheet = JSON.parse(await stage.world.get(SCHEMA_X.file)) as {
     edges: { contractCount?: number }[];
   };
 
@@ -411,11 +415,11 @@ async function junkCame(): Promise<Stage> {
 
   stage.session.select(SCHEMA_Z.id);
   await until(() => expect(stage.open().schemaId).toBe(SCHEMA_Z.id));
-  await stage.w.put(SCHEMA_X.file, toJsonText(sheet));
-  await stage.w.remove(XC);
+  await stage.world.put(SCHEMA_X.file, toJsonText(sheet));
+  await stage.world.remove(CONTRACTS_PATH_X);
   await openX(stage);
-  await stage.w.put(XC, JUNK);
-  stage.st.log = [];
+  await stage.world.put(CONTRACTS_PATH_X, JUNK);
+  stage.storage.log = [];
 
   return stage;
 }
@@ -445,22 +449,22 @@ function add(stage: Stage, id: string) {
 }
 
 /** The save made a copy and was answered "not written": the schema alone moved, the repeat could not write. */
-async function untold(): Promise<{ s: Stage; told: Told[]; copy: string }> {
+async function untold(): Promise<{ stage: Stage; told: Told[]; copy: string }> {
   const stage = await appeared();
   const told = messages(stage);
 
-  stage.st.break('writeText', MC);
-  stage.st.break('writeText', MOVED);
+  stage.storage.break('writeText', MOVED_CONTRACTS);
+  stage.storage.break('writeText', MOVED);
   afterContracts(stage, () => moveSchema(stage));
   await stage.save();
   expect(stage.open().persistence.lastError).toMatchObject({ hasWrittenContracts: false });
   expect(told).toEqual([]);
   const copy = await theOnlyCopy(stage);
 
-  expect(await stage.w.get(`schemas/${copy}`)).toBe(JUNK);
-  stage.st.mend();
+  expect(await stage.world.get(`schemas/${copy}`)).toBe(JUNK);
+  stage.storage.mend();
 
-  return { s: stage, told, copy };
+  return { stage, told, copy };
 }
 
 function appearedAs(stage: Stage, copy: string) {
@@ -476,7 +480,7 @@ describe('the copy of the first pass is named once (FR-5, G-16)', () => {
     const stage = await appeared();
     const told = messages(stage);
 
-    stage.st.break('writeText', MC);
+    stage.storage.break('writeText', MOVED_CONTRACTS);
     afterContracts(stage, () => movePair(stage));
     await stage.save();
     expect(stage.open().persistence.lastError).toMatchObject({ hasWrittenContracts: true });
@@ -486,54 +490,56 @@ describe('the copy of the first pass is named once (FR-5, G-16)', () => {
     const copy = told[0]!.path!.slice(full(stage, '').length);
 
     expect(told).toEqual([appearedAs(stage, copy)]);
-    expect(await stage.w.get(`schemas/${copy}`)).toBe(JUNK);
-    stage.st.mend();
+    expect(await stage.world.get(`schemas/${copy}`)).toBe(JUNK);
+    stage.storage.mend();
     await stage.save();
     expect(stage.status()).toBe('saved');
     expect(told).toHaveLength(1);
     expect(await stage.copies()).toEqual(copies);
-    expect((await jsonAt(stage, MC)).edges.e_1.map((contract) => contract.id)).toEqual(['c_1']);
+    expect((await jsonAt(stage, MOVED_CONTRACTS)).edges.e_1.map((contract) => contract.id)).toEqual(
+      ['c_1'],
+    );
   });
 
   it('not written: the next save that passes names it, the one after does not', async () => {
-    const { s, told, copy } = await untold();
+    const { stage, told, copy } = await untold();
 
-    await s.save();
-    expect(s.status()).toBe('saved');
-    expect(told).toEqual([appearedAs(s, copy)]);
-    add(s, 'c_2');
-    await s.save();
-    expect(s.status()).toBe('saved');
+    await stage.save();
+    expect(stage.status()).toBe('saved');
+    expect(told).toEqual([appearedAs(stage, copy)]);
+    add(stage, 'c_2');
+    await stage.save();
+    expect(stage.status()).toBe('saved');
     expect(told).toHaveLength(1);
-    expect(await s.copies()).toEqual([copy]);
+    expect(await stage.copies()).toEqual([copy]);
   });
 
   it('not written: the next save fails at project.json only and names it, the one after does not', async () => {
-    const { s, told, copy } = await untold();
+    const { stage, told, copy } = await untold();
 
-    s.st.break('writeText', MANIFEST);
-    await s.save();
-    expect(s.open().persistence.lastError).toMatchObject({ hasWrittenContracts: true });
-    expect(told).toEqual([appearedAs(s, copy)]);
-    s.st.mend();
-    await s.save();
-    expect(s.status()).toBe('saved');
+    stage.storage.break('writeText', MANIFEST);
+    await stage.save();
+    expect(stage.open().persistence.lastError).toMatchObject({ hasWrittenContracts: true });
+    expect(told).toEqual([appearedAs(stage, copy)]);
+    stage.storage.mend();
+    await stage.save();
+    expect(stage.status()).toBe('saved');
     expect(told).toHaveLength(1);
-    expect(await s.copies()).toEqual([copy]);
+    expect(await stage.copies()).toEqual([copy]);
   });
 
   it('not written twice: the save that passes at last names it', async () => {
-    const { s, told, copy } = await untold();
+    const { stage, told, copy } = await untold();
 
-    s.st.break('writeText', MC);
-    await s.save();
-    expect(s.open().persistence.lastError).toMatchObject({ hasWrittenContracts: false });
+    stage.storage.break('writeText', MOVED_CONTRACTS);
+    await stage.save();
+    expect(stage.open().persistence.lastError).toMatchObject({ hasWrittenContracts: false });
     expect(told).toEqual([]);
-    s.st.mend();
-    await s.save();
-    expect(s.status()).toBe('saved');
-    expect(told).toEqual([appearedAs(s, copy)]);
-    expect(await s.copies()).toEqual([copy]);
+    stage.storage.mend();
+    await stage.save();
+    expect(stage.status()).toBe('saved');
+    expect(told).toEqual([appearedAs(stage, copy)]);
+    expect(await stage.copies()).toEqual([copy]);
   });
 
   it('not written, and the same bytes lie there again: the next save takes that copy and names it once', async () => {
@@ -543,9 +549,9 @@ describe('the copy of the first pass is named once (FR-5, G-16)', () => {
 
     afterContracts(stage, async () => {
       back = await takeSchema(stage);
-      await stage.w.put(XC, JUNK);
-      stage.st.break('writeText', XC);
-      stage.st.break('writeText', SCHEMA_X.file);
+      await stage.world.put(CONTRACTS_PATH_X, JUNK);
+      stage.storage.break('writeText', CONTRACTS_PATH_X);
+      stage.storage.break('writeText', SCHEMA_X.file);
     });
     await stage.save();
     expect(stage.open().persistence.lastError).toMatchObject({ hasWrittenContracts: false });
@@ -553,7 +559,7 @@ describe('the copy of the first pass is named once (FR-5, G-16)', () => {
 
     expect(told).toEqual([]);
     await back();
-    stage.st.mend();
+    stage.storage.mend();
     await stage.save();
     expect(stage.status()).toBe('saved');
     expect(told).toEqual([appearedAs(stage, copy)]);
@@ -567,7 +573,7 @@ describe('the copy of the first pass is named once (FR-5, G-16)', () => {
 
     afterContracts(stage, async () => {
       back = await takeSchema(stage);
-      await stage.w.remove(XC);
+      await stage.world.remove(CONTRACTS_PATH_X);
     });
     expect(await stage.open().contracts.startOver()).toBeNull();
     expect(told).toEqual([]);
@@ -584,73 +590,75 @@ describe('the copy of the first pass is named once (FR-5, G-16)', () => {
   });
 
   it('the edit is undone, the view left and entered again: the next save names the copy that is there', async () => {
-    const { s, told, copy } = await untold();
+    const { stage, told, copy } = await untold();
 
-    s.editor().undo();
-    s.open().contracts.leave();
-    await s.open().contracts.enter();
-    expect(docOf(s)).not.toBeNull();
-    add(s, 'c_2');
-    await s.save();
-    expect(s.status()).toBe('saved');
-    expect(told).toEqual([appearedAs(s, copy)]);
-    expect(await s.w.get(`schemas/${copy}`)).toBe(JUNK);
+    stage.editor().undo();
+    stage.open().contracts.leave();
+    await stage.open().contracts.enter();
+    expect(docOf(stage)).not.toBeNull();
+    add(stage, 'c_2');
+    await stage.save();
+    expect(stage.status()).toBe('saved');
+    expect(told).toEqual([appearedAs(stage, copy)]);
+    expect(await stage.world.get(`schemas/${copy}`)).toBe(JUNK);
   });
 });
 
 // SSD-946: Z opens only after the write of X, so the copy that write made or found is named, by its full path, over Z
 describe('X is saved while Z is read: Z opens after that write, and the copy is named', () => {
-  it.each<[string, string, () => Promise<{ s: Stage; told: Told[] }>]>([
+  it.each<[string, string, () => Promise<{ stage: Stage; told: Told[] }>]>([
     [
       'the write made the copy itself',
-      XC,
+      CONTRACTS_PATH_X,
       async () => {
         const stage = await junkCame();
 
-        return { s: stage, told: messages(stage) };
+        return { stage, told: messages(stage) };
       },
     ],
     [
       'the copy was made before, and no message named it',
-      MC,
+      MOVED_CONTRACTS,
       async () => {
-        const { s, told } = await untold();
+        const { stage, told } = await untold();
 
-        s.editor().undo();
+        stage.editor().undo();
         // the contracts are what they were, so the sheet alone is written
-        await s.save();
-        expect([s.status(), told]).toEqual(['saved', []]);
+        await stage.save();
+        expect([stage.status(), told]).toEqual(['saved', []]);
 
-        return { s, told };
+        return { stage, told };
       },
     ],
   ])('%s', async (_what, file, prepare) => {
-    const { s, told } = await prepare();
-    const x = s.open();
+    const { stage, told } = await prepare();
+    const opened = stage.open();
     // Z is still being read: X is on the screen and takes an edit
-    const reading = park(s, SCHEMA_Z.file, 1, 'readText');
+    const reading = park(stage, SCHEMA_Z.file, 1, 'readText');
 
-    s.session.select(SCHEMA_Z.id);
+    stage.session.select(SCHEMA_Z.id);
     await reading.reached;
-    expect(s.open()).toBe(x);
-    add(s, 'c_late');
-    const writing = park(s, file);
-    const saving = x.persistence.save();
+    expect(stage.open()).toBe(opened);
+    add(stage, 'c_late');
+    const writing = park(stage, file);
+    const saving = opened.persistence.save();
 
     await parkedIn(writing, saving);
     reading.go();
     await new Promise((resolve) => setTimeout(resolve, 60));
-    expect(s.open()).toBe(x);
+    expect(stage.open()).toBe(opened);
     writing.go();
     await saving;
-    await until(() => expect(s.open().schemaId).toBe(SCHEMA_Z.id));
+    await until(() => expect(stage.open().schemaId).toBe(SCHEMA_Z.id));
     // the write did land, and its copy is there
-    expect((await jsonAt(s, file)).edges.e_1.map((contract) => contract.id)).toEqual(['c_late']);
-    const copy = await theOnlyCopy(s);
+    expect((await jsonAt(stage, file)).edges.e_1.map((contract) => contract.id)).toEqual([
+      'c_late',
+    ]);
+    const copy = await theOnlyCopy(stage);
 
-    expect(await s.w.get(`schemas/${copy}`)).toBe(JUNK);
-    expect(told).toEqual([appearedAs(s, copy)]);
-    expect(s.session.getSnapshot().notice).toEqual(appearedAs(s, copy));
+    expect(await stage.world.get(`schemas/${copy}`)).toBe(JUNK);
+    expect(told).toEqual([appearedAs(stage, copy)]);
+    expect(stage.session.getSnapshot().notice).toEqual(appearedAs(stage, copy));
   });
 });
 
@@ -672,20 +680,20 @@ describe('S-16 a file of another put at the path after "written"', () => {
 
     stage.afterWrite(async () => {
       back = await takeSchema(stage);
-      stage.st.break('writeText', XC);
-      stage.st.break('writeText', SCHEMA_X.file);
+      stage.storage.break('writeText', CONTRACTS_PATH_X);
+      stage.storage.break('writeText', SCHEMA_X.file);
     });
     await stage.save();
     expect(stage.open().persistence.lastError).toMatchObject({ hasWrittenContracts: true });
     await back();
-    await stage.w.put(XC, theirs);
-    stage.st.mend();
+    await stage.world.put(CONTRACTS_PATH_X, theirs);
+    stage.storage.mend();
     await stage.save();
 
     if (code !== null) {
       expect(stage.status()).toBe('error');
       expect(stage.error()?.code).toBe(code);
-      expect(await stage.w.get(XC)).toBe(theirs);
+      expect(await stage.world.get(CONTRACTS_PATH_X)).toBe(theirs);
       expect(docOf(stage)!.edges.e_1![0]).toMatchObject({ title: 'mine' });
       expect(await stage.copies()).toEqual([]);
     } else {
@@ -693,7 +701,7 @@ describe('S-16 a file of another put at the path after "written"', () => {
       expect(await stage.titleOnDisk()).toBe('mine');
       const copy = await theOnlyCopy(stage);
 
-      expect(await stage.w.get(`schemas/${copy}`)).toBe(theirs);
+      expect(await stage.world.get(`schemas/${copy}`)).toBe(theirs);
       expect(told).toEqual([appearedAs(stage, copy)]);
     }
   });
@@ -717,19 +725,19 @@ describe('S-16 a file of another put at the path after "written"', () => {
     const copies = await stage.copies();
 
     await back();
-    await stage.w.put(XC, theirs);
+    await stage.world.put(CONTRACTS_PATH_X, theirs);
     add(stage, 'c_2');
     await stage.save();
 
     if (code !== null) {
       expect(stage.error()?.code).toBe(code);
-      expect(await stage.w.get(XC)).toBe(theirs);
+      expect(await stage.world.get(CONTRACTS_PATH_X)).toBe(theirs);
       expect(await stage.copies()).toEqual(copies);
     } else {
       expect(stage.status()).toBe('saved');
       const more = (await stage.copies()).filter((name) => !copies.includes(name));
 
-      expect(await Promise.all(more.map((name) => stage.w.get(`schemas/${name}`)))).toEqual([
+      expect(await Promise.all(more.map((name) => stage.world.get(`schemas/${name}`)))).toEqual([
         theirs,
       ]);
     }

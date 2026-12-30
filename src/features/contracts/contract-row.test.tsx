@@ -18,7 +18,7 @@ function words(text: string): string[] {
 function visibleText(button: HTMLElement): string {
   const clone = button.cloneNode(true) as HTMLElement;
 
-  clone.querySelectorAll('.sr-only').forEach((el) => el.remove());
+  clone.querySelectorAll('.sr-only').forEach((element) => element.remove());
 
   return clone.textContent ?? '';
 }
@@ -267,7 +267,7 @@ describe('деталь: предупреждения списком, тольк�
 });
 
 describe('повтор сообщения Async (FR-61, S-09.3): счётчик и деталь (SSD-563)', () => {
-  const MSG = {
+  const MESSAGE = {
     id: 'm1',
     form: 'async',
     name: 'PaymentSucceeded',
@@ -279,7 +279,7 @@ describe('повтор сообщения Async (FR-61, S-09.3): счётчик 
     const store = newStore(
       [createNode('a', 'service'), createNode('b', 'service')],
       [createEdge({ id: 'e1', type: 'async', from: 'a', to: 'b' })],
-      { e1: [MSG, { ...MSG, id: 'm2' } as Contract] },
+      { e1: [MESSAGE, { ...MESSAGE, id: 'm2' } as Contract] },
     );
 
     mount(store, { kind: 'edge', edgeId: 'e1' });
@@ -300,7 +300,7 @@ describe('повтор сообщения Async (FR-61, S-09.3): счётчик 
     const store = newStore(
       [createNode('a', 'service'), createNode('b', 'service')],
       [createEdge({ id: 'e1', type: 'async', from: 'a', to: 'b' })],
-      { e1: [MSG, { ...MSG, id: 'm2', name: 'Other' } as Contract] },
+      { e1: [MESSAGE, { ...MESSAGE, id: 'm2', name: 'Other' } as Contract] },
     );
 
     mount(store, { kind: 'edge', edgeId: 'e1' });
@@ -313,8 +313,8 @@ describe('повтор сообщения Async (FR-61, S-09.3): счётчик 
 
 describe('подсказка подписи стрелки (FR-17, SSD-873)', () => {
   const titlesOf = (button: HTMLElement) =>
-    [...button.querySelectorAll('li[data-step] > span:not([aria-hidden])')].map((el) =>
-      el.getAttribute('title'),
+    [...button.querySelectorAll('li[data-step] > span:not([aria-hidden])')].map((element) =>
+      element.getAttribute('title'),
     );
 
   it('подпись - свой полный текст, стрелка исходов - все метки, а не только первые шесть', async () => {

@@ -21,7 +21,7 @@ describe('NFR-23: contracts are not touched without need', () => {
     await settleAll();
     moveNode(world, 9);
     await world.open().persistence.save();
-    expect(world.writesOfS().length).toBeGreaterThanOrEqual(2);
+    expect(world.schemaWriteCalls().length).toBeGreaterThanOrEqual(2);
     expect(world.calls(undefined, isContractsFile)).toEqual([]);
     // control: the same filter sees the file once the user enters
     await world.open().contracts.enter();
@@ -35,12 +35,12 @@ describe('NFR-23: contracts are not touched without need', () => {
     expect(world.phase().kind).toBe('ready');
     moveNode(world);
     await world.open().persistence.save();
-    expect(world.writesOfS()).toHaveLength(1);
-    expect(world.writesOfC()).toEqual([]);
+    expect(world.schemaWriteCalls()).toHaveLength(1);
+    expect(world.contractsWriteCalls()).toEqual([]);
     // control: a contracts edit is a write of C
     editTitle(world, 'T');
     await world.open().persistence.save();
-    expect(world.writesOfC()).toHaveLength(1);
+    expect(world.contractsWriteCalls()).toHaveLength(1);
   });
 });
 
@@ -50,7 +50,7 @@ describe('К-08: entering right after Ctrl+S while S is written', () => {
     const persistence = world.open().persistence;
 
     moveNode(world);
-    const held = world.storage.hold('writeText', (path) => path === world.sPath);
+    const held = world.storage.hold('writeText', (path) => path === world.schemaPath);
     const seen: PersistenceStatus[] = [];
     const stop = persistence.subscribe(() => seen.push(persistence.status));
     const saving = persistence.save();
@@ -60,7 +60,7 @@ describe('К-08: entering right after Ctrl+S while S is written', () => {
 
     await settleAll();
     // the read of C queues behind the write of S that started earlier (С-16, write-queue)
-    expect(world.readsOfC()).toEqual([]);
+    expect(world.contractsReads()).toEqual([]);
     held.release();
     await saving;
     await entering;
@@ -71,19 +71,19 @@ describe('К-08: entering right after Ctrl+S while S is written', () => {
     expect(seen).not.toContain('dirty');
     expect(persistence.status).toBe('saved');
     expect(persistence.hasUnsavedChanges()).toBe(false);
-    expect(world.writesOfS()).toHaveLength(1);
-    expect(world.writesOfC()).toEqual([]);
+    expect(world.schemaWriteCalls()).toHaveLength(1);
+    expect(world.contractsWriteCalls()).toEqual([]);
   });
 
   it('К-08: also when the entry reconciles the index (С-03 file): no "dirty", one write of S, the read waits', async () => {
     const world = await createWorld({
       autosave: true,
-      c: ({ alpha }) => docOf(alpha, { e1: [http('c1')] }),
+      contracts: ({ alpha }) => docOf(alpha, { e1: [http('c1')] }),
     });
     const persistence = world.open().persistence;
 
     moveNode(world);
-    const held = world.storage.hold('writeText', (path) => path === world.sPath);
+    const held = world.storage.hold('writeText', (path) => path === world.schemaPath);
     const seen: PersistenceStatus[] = [];
     const stop = persistence.subscribe(() => seen.push(persistence.status));
     const saving = persistence.save();
@@ -92,7 +92,7 @@ describe('К-08: entering right after Ctrl+S while S is written', () => {
     const entering = world.open().contracts.enter();
 
     await settleAll();
-    expect(world.readsOfC()).toEqual([]);
+    expect(world.contractsReads()).toEqual([]);
     held.release();
     await saving;
     await entering;
@@ -101,7 +101,7 @@ describe('К-08: entering right after Ctrl+S while S is written', () => {
     expect(world.indexSum()).toBe(1);
     expect(seen).not.toContain('dirty');
     expect(persistence.hasUnsavedChanges()).toBe(false);
-    expect(world.writesOfS()).toHaveLength(1);
+    expect(world.schemaWriteCalls()).toHaveLength(1);
   });
 
   it('К-08 control: the same counter sees a second write of S and the same recorder sees "dirty"', async () => {
@@ -109,7 +109,7 @@ describe('К-08: entering right after Ctrl+S while S is written', () => {
     const persistence = world.open().persistence;
 
     moveNode(world);
-    const held = world.storage.hold('writeText', (path) => path === world.sPath);
+    const held = world.storage.hold('writeText', (path) => path === world.schemaPath);
     const seen: PersistenceStatus[] = [];
     const stop = persistence.subscribe(() => seen.push(persistence.status));
     const saving = persistence.save();
@@ -119,7 +119,7 @@ describe('К-08: entering right after Ctrl+S while S is written', () => {
     held.release();
     await saving;
     await settleAll();
-    expect(world.writesOfS()).toHaveLength(2);
+    expect(world.schemaWriteCalls()).toHaveLength(2);
     moveNode(world, 43);
     await settleAll();
     stop();
@@ -133,7 +133,7 @@ describe('T9.1: the contracts phase does not change while contractsSettled() is 
 
     await world.open().contracts.enter();
     editTitle(world, 'Kept');
-    const held = world.storage.hold('writeText', (path) => path === world.cPath);
+    const held = world.storage.hold('writeText', (path) => path === world.contractsPath);
     const saving = world.open().persistence.save();
 
     await held.reached;
@@ -155,7 +155,7 @@ describe('T9.1: the contracts phase does not change while contractsSettled() is 
 
     await world.open().contracts.enter();
     editTitle(world, 'Kept');
-    const held = world.storage.hold('writeText', (path) => path === world.cPath);
+    const held = world.storage.hold('writeText', (path) => path === world.contractsPath);
     const saving = world.open().persistence.save();
 
     await held.reached;
@@ -188,7 +188,7 @@ describe('T9.1: the contracts phase does not change while contractsSettled() is 
     expect(phase.kind === 'ready' && (phase.doc.edges['e1']![0] as { title?: string }).title).toBe(
       'Unsaved',
     );
-    expect(world.readsOfC()).toHaveLength(1);
+    expect(world.contractsReads()).toHaveLength(1);
   });
 });
 
@@ -199,14 +199,16 @@ describe('С-04 / С-05 end to end: the parts are independent', () => {
     await world.open().contracts.enter();
     editTitle(world, 'C1');
     moveNode(world, 11);
-    world.storage.failOn('writeText', { match: (path) => path === world.cPath });
+    world.storage.failOn('writeText', { match: (path) => path === world.contractsPath });
     await world.open().persistence.save();
     const persistence = world.open().persistence;
 
     expect(persistence.status).toBe('error');
     expect(persistence.hasUnsavedChanges()).toBe(true);
     const nodes = (
-      parse(await world.onDisk(world.sPath))['layout'] as { nodes: Record<string, { x: number }> }
+      parse(await world.onDisk(world.schemaPath))['layout'] as {
+        nodes: Record<string, { x: number }>;
+      }
     ).nodes;
 
     expect(nodes['a']!.x).toBe(11);
@@ -223,7 +225,7 @@ describe('С-04 / С-05 end to end: the parts are independent', () => {
     await world.open().contracts.enter();
     editTitle(world, 'C2');
     moveNode(world, 12);
-    world.storage.failOn('writeText', { match: (path) => path === world.sPath });
+    world.storage.failOn('writeText', { match: (path) => path === world.schemaPath });
     await world.open().persistence.save();
     const persistence = world.open().persistence;
 
@@ -234,7 +236,9 @@ describe('С-04 / С-05 end to end: the parts are independent', () => {
     await persistence.save();
     expect(persistence.status).toBe('saved');
     const nodes = (
-      parse(await world.onDisk(world.sPath))['layout'] as { nodes: Record<string, { x: number }> }
+      parse(await world.onDisk(world.schemaPath))['layout'] as {
+        nodes: Record<string, { x: number }>;
+      }
     ).nodes;
 
     expect(nodes['a']!.x).toBe(12);

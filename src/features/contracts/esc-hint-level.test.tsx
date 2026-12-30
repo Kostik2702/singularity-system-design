@@ -12,8 +12,8 @@ beforeAll(() => initI18n('en'));
 afterEach(cleanup);
 
 const [nodes, edges] = webApi();
-const edgeSel: ContractSelection = { kind: 'edge', edgeId: 'e1' };
-const chainSel: ContractSelection = { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] };
+const edgeSelection: ContractSelection = { kind: 'edge', edgeId: 'e1' };
+const chainSelection: ContractSelection = { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] };
 
 /** The level the screen hands to the frame: the status bar picks the Esc hint from it. */
 function mountSpy(store: ReturnType<typeof newStore>, selection: ContractSelection) {
@@ -54,7 +54,7 @@ describe('the level of the contracts view for the Esc hint (SSD-537)', () => {
     const user = userEvent.setup();
     const last = mountSpy(
       newStore([...nodes], [...edges], { e1: [http('c1', { title: 'Token' })] }),
-      edgeSel,
+      edgeSelection,
     );
 
     await screen.findByTestId('contract-row');
@@ -79,7 +79,7 @@ describe('the level of the contracts view for the Esc hint (SSD-537)', () => {
       ],
       { e1: [message('m1')], e2: [message('m2')] },
     );
-    const last = mountSpy(store, chainSel);
+    const last = mountSpy(store, chainSelection);
 
     await screen.findByTestId('contract-row');
     expect(last().level).toBe('list');
@@ -90,7 +90,7 @@ describe('the level of the contracts view for the Esc hint (SSD-537)', () => {
   });
 
   it('while the contracts load the level is "list"', async () => {
-    const last = mountSpy(newStore([...nodes], [...edges], 'loading'), edgeSel);
+    const last = mountSpy(newStore([...nodes], [...edges], 'loading'), edgeSelection);
 
     await screen.findByTestId('contracts-view');
     expect(last().level).toBe('list');

@@ -31,7 +31,7 @@ import {
   waitParked,
   writesOf,
 } from './held-support';
-import { expectState, nodeByName, schemaItem, tid } from './support';
+import { expectState, nodeByName, schemaItem, byTestId } from './support';
 
 test.use({ locale: 'en-US' });
 const FLOW_THREE = 'Flow 3';
@@ -78,7 +78,7 @@ async function grab(page: Page, what: Thing) {
   };
 }
 
-async function byKey(page: Page, button: ReturnType<typeof tid>) {
+async function byKey(page: Page, button: ReturnType<typeof byTestId>) {
   await button.focus();
   await expect(button).toBeFocused();
   await page.keyboard.press('Enter');
@@ -97,7 +97,7 @@ async function remove(page: Page, of: string): Promise<void> {
 }
 
 async function create(page: Page): Promise<void> {
-  await byKey(page, tid(page, 'create-schema'));
+  await byKey(page, byTestId(page, 'create-schema'));
   await expect(field(page)).toBeFocused();
   await field(page).fill(ZULU);
   await page.keyboard.press('Enter');
@@ -402,15 +402,15 @@ test('S-8: автосохранение выключено, «Не сохран�
   const on = await grab(page, 'node');
 
   await create(page);
-  await expect(tid(page, 'leave-dialog')).toBeVisible();
+  await expect(byTestId(page, 'leave-dialog')).toBeVisible();
   // мышь занята: отвечают клавишей, щелчок отпустил бы узел
-  await byKey(page, tid(page, 'leave-discard'));
+  await byKey(page, byTestId(page, 'leave-discard'));
   await expect.poll(() => onDisk(page)).toContain(ZULU);
   await on();
   await pause(page, 1200);
   await open(page, DIAGRAM_ONE);
   await page.mouse.up();
-  await expect(tid(page, 'leave-dialog')).toHaveCount(0);
+  await expect(byTestId(page, 'leave-dialog')).toHaveCount(0);
   await open(page, DIAGRAM_ONE);
   await expectState(page, 'dirty');
   const now = await centre(page, nodeByName(page, 'Alpha') as never);

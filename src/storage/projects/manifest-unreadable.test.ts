@@ -17,7 +17,7 @@ const ROOT = '/projects';
 const DIR = '/projects/chat-app';
 const MANIFEST = `${DIR}/project.json`;
 const SCHEMAS = `${DIR}/schemas`;
-const C_PATH = `${SCHEMAS}/orders.contracts.json`;
+const CONTRACTS_PATH = `${SCHEMAS}/orders.contracts.json`;
 const T0 = '2026-01-01T00:00:00.000Z';
 const T1 = '2026-12-18T10:20:30.456Z';
 
@@ -228,7 +228,7 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
     const { storage, project, schema, good } = await setup();
 
     // a file of C is on disk: with a base other than `ours` it would be copied aside before the write
-    await storage.writeText(C_PATH, serializeContracts(docOf(schema.id)));
+    await storage.writeText(CONTRACTS_PATH, serializeContracts(docOf(schema.id)));
     await apply(storage, good);
     const before = await snapshot(storage);
     const first = docOf(schema.id);
@@ -255,7 +255,7 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
   it('setAsideContracts: no copy, the file of C keeps its bytes', async () => {
     const { storage, project, schema, good } = await setup();
 
-    await storage.writeText(C_PATH, serializeContracts(docOf(schema.id)));
+    await storage.writeText(CONTRACTS_PATH, serializeContracts(docOf(schema.id)));
     await apply(storage, good);
     const before = await snapshot(storage);
 
@@ -380,7 +380,7 @@ describe('the stamp after C (the manifest breaks between the check and the stamp
       isWritten: true,
       aside: null,
     });
-    expect(await storage.readText(C_PATH)).toBe(serializeContracts(doc));
+    expect(await storage.readText(CONTRACTS_PATH)).toBe(serializeContracts(doc));
     expect(await storage.readText(MANIFEST)).toBe('{bad');
   });
 });

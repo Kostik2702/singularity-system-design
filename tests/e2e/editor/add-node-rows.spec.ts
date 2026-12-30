@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { canvasOf, nodes, openEmptySheet, tid, NODE_TYPES, type NodeType } from './support';
+import { canvasOf, nodes, openEmptySheet, byTestId, NODE_TYPES, type NodeType } from './support';
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -32,7 +32,7 @@ async function pressEnter(page: Page, type: NodeType): Promise<Box> {
 
 async function expectInsideAndClear(page: Page, boxes: Box[]) {
   const sheet = (await canvasOf(page).boundingBox())!;
-  const stamp = (await tid(page, 'title-block').boundingBox())!;
+  const stamp = (await byTestId(page, 'title-block').boundingBox())!;
 
   boxes.forEach((box, i) => {
     const line = `node ${i + 1} at ${box.x},${box.y}`;
@@ -80,13 +80,13 @@ const VIEWPORTS = [
   { width: 1280, height: 720 },
 ];
 
-for (const vp of VIEWPORTS) {
-  test.describe(`${vp.width}x${vp.height}`, () => {
+for (const viewportSize of VIEWPORTS) {
+  test.describe(`${viewportSize.width}x${viewportSize.height}`, () => {
     test(`R1 Enter x20 on 100%: 20 distinct places in rows, inside the sheet, off the stamp`, async ({
       page,
     }, info) => {
-      await openEmptySheet(page, 'Rows', '/', vp);
-      expect(await tid(page, 'zoom-level').textContent()).toContain('100');
+      await openEmptySheet(page, 'Rows', '/', viewportSize);
+      expect(await byTestId(page, 'zoom-level').textContent()).toContain('100');
       const boxes: Box[] = [];
 
       for (let i = 0; i < 20; i++) {
@@ -101,7 +101,7 @@ for (const vp of VIEWPORTS) {
       expect(places.size, '20 distinct places').toBe(20);
       await expectInsideAndClear(page, boxes);
       // 1280x720 holds 19 cells off the stamp; the 20th falls back to the diagonal and may lie over a node
-      expectNoOverlap(vp.height >= 900 ? boxes : boxes.slice(0, 19));
+      expectNoOverlap(viewportSize.height >= 900 ? boxes : boxes.slice(0, 19));
       expectRows(boxes);
       // the first node: centred on the sheet, as before (UX-01)
       const sheet = (await canvasOf(page).boundingBox())!;
@@ -118,7 +118,7 @@ for (const vp of VIEWPORTS) {
     test(`R2 mixed types incl. note: no overlaps, inside, off the stamp, rows`, async ({
       page,
     }) => {
-      await openEmptySheet(page, 'Mixed', '/', vp);
+      await openEmptySheet(page, 'Mixed', '/', viewportSize);
       const boxes: Box[] = [];
 
       for (let i = 0; i < 12; i++) {
@@ -135,19 +135,19 @@ for (const vp of VIEWPORTS) {
     test(`R3 zoomed in: Enter x6 stays inside the visible sheet, off the stamp`, async ({
       page,
     }) => {
-      await openEmptySheet(page, 'Zoom', '/', vp);
-      const zin = page.getByRole('button', { name: 'Zoom in', exact: true });
+      await openEmptySheet(page, 'Zoom', '/', viewportSize);
+      const zoomIn = page.getByRole('button', { name: 'Zoom in', exact: true });
 
-      await zin.click();
-      await zin.click();
+      await zoomIn.click();
+      await zoomIn.click();
       const level = Number(
-        ((await tid(page, 'zoom-level').textContent()) ?? '').replace(/\D/g, ''),
+        ((await byTestId(page, 'zoom-level').textContent()) ?? '').replace(/\D/g, ''),
       );
 
       expect(level).toBeGreaterThan(100);
       const boxes: Box[] = [];
       // at 144% 1280x720 holds 4 cells, 1440x900 holds 6
-      const count = vp.height >= 900 ? 6 : 4;
+      const count = viewportSize.height >= 900 ? 6 : 4;
 
       for (let i = 0; i < count; i++) {
         boxes.push(await pressEnter(page, 'service'));
@@ -156,7 +156,7 @@ for (const vp of VIEWPORTS) {
       await expectInsideAndClear(page, boxes);
       expectNoOverlap(boxes);
 
-      if (vp.height >= 900) {
+      if (viewportSize.height >= 900) {
         expectRows(boxes, 3);
       }
     });
@@ -164,7 +164,7 @@ for (const vp of VIEWPORTS) {
     test(`R6 panned sheet: Enter x6 stays inside the visible sheet, off the stamp`, async ({
       page,
     }) => {
-      await openEmptySheet(page, 'Pan', '/', vp);
+      await openEmptySheet(page, 'Pan', '/', viewportSize);
       const viewport = () =>
         page.locator('[data-canvas-viewport]').getAttribute('data-canvas-viewport');
       const before = await viewport();
@@ -185,13 +185,13 @@ for (const vp of VIEWPORTS) {
     });
 
     test(`R4 zoomed out: Enter x20 stays inside, off the stamp`, async ({ page }) => {
-      await openEmptySheet(page, 'ZoomOut', '/', vp);
-      const zout = page.getByRole('button', { name: 'Zoom out', exact: true });
+      await openEmptySheet(page, 'ZoomOut', '/', viewportSize);
+      const zoomOut = page.getByRole('button', { name: 'Zoom out', exact: true });
 
-      await zout.click();
-      await zout.click();
+      await zoomOut.click();
+      await zoomOut.click();
       const level = Number(
-        ((await tid(page, 'zoom-level').textContent()) ?? '').replace(/\D/g, ''),
+        ((await byTestId(page, 'zoom-level').textContent()) ?? '').replace(/\D/g, ''),
       );
 
       expect(level).toBeLessThan(100);
@@ -209,11 +209,11 @@ for (const vp of VIEWPORTS) {
     test(`R7 zoomed in, view full: Enter x9 never piles two nodes on one place`, async ({
       page,
     }) => {
-      await openEmptySheet(page, 'ZoomFull', '/', vp);
-      const zin = page.getByRole('button', { name: 'Zoom in', exact: true });
+      await openEmptySheet(page, 'ZoomFull', '/', viewportSize);
+      const zoomIn = page.getByRole('button', { name: 'Zoom in', exact: true });
 
-      await zin.click();
-      await zin.click();
+      await zoomIn.click();
+      await zoomIn.click();
       const boxes: Box[] = [];
 
       for (let i = 0; i < 9; i++) {
@@ -229,7 +229,7 @@ for (const vp of VIEWPORTS) {
     });
 
     test(`R5 full view: Enter x60 never leaves the sheet or enters the stamp`, async ({ page }) => {
-      await openEmptySheet(page, 'Full', '/', vp);
+      await openEmptySheet(page, 'Full', '/', viewportSize);
       const boxes: Box[] = [];
 
       for (let i = 0; i < 60; i++) {
@@ -243,7 +243,7 @@ for (const vp of VIEWPORTS) {
 
       // the distinct cells fill first; afterwards nodes may share a place (documented in addNodeCommand)
       expect(places.size).toBeGreaterThanOrEqual(8);
-      await expect(tid(page, 'node-count')).toContainText('60');
+      await expect(byTestId(page, 'node-count')).toContainText('60');
     });
   });
 }

@@ -16,7 +16,7 @@ import {
   contractsSchema,
   createField,
   http,
-  msg,
+  messageContract,
   readyDoc,
   readyStore,
   written,
@@ -54,14 +54,14 @@ function joinable(): ContractsFile {
     ...emptyContractsFile('sch_1'),
     edges: {
       out: [
-        msg({
+        messageContract({
           id: 'a',
           name: 'M',
           direction: 'forward',
           extra: { channel: 'c', title: 'T', payload: [createField('p1')] },
         }),
       ],
-      in: [msg({ id: 'b', name: 'M', direction: 'forward', extra: { channel: 'c' } })],
+      in: [messageContract({ id: 'b', name: 'M', direction: 'forward', extra: { channel: 'c' } })],
       web: [http('h1', { title: 'List' }), http('h2', { title: 'Get' })],
     },
   };
@@ -316,11 +316,11 @@ describe('isDirtyPart by part (criterion 2)', () => {
   });
 
   it('an undo to the saved state of the part makes it clean, and the other part keeps its flag', () => {
-    const { store, c } = readyStore();
+    const { store, clock } = readyStore();
 
     run(store, setValue('web', 'h1', ['title'], 'X'));
     store.getState().markSaved('contracts');
-    c.advance(10 * MERGE_WINDOW_MS);
+    clock.advance(10 * MERGE_WINDOW_MS);
     run(store, { type: 'renameSchema', name: 'Renamed' });
     run(store, setValue('web', 'h1', ['title'], 'Y'));
     expect(store.getState()).toMatchObject({ hasUnsavedSchema: true, hasUnsavedContracts: true });
@@ -449,12 +449,12 @@ describe('the scope of a step (criterion 3)', () => {
 
 describe('typing into a field (criterion 4)', () => {
   it('the same field within the window is one entry; one undo returns the text from before the typing', () => {
-    const { store, c } = readyStore();
+    const { store, clock } = readyStore();
 
     run(store, setValue('web', 'h1', ['title'], 'L'));
-    c.advance(300);
+    clock.advance(300);
     run(store, setValue('web', 'h1', ['title'], 'Li'));
-    c.advance(MERGE_WINDOW_MS);
+    clock.advance(MERGE_WINDOW_MS);
     run(store, setValue('web', 'h1', ['title'], 'Lis'));
     expect(contractsOfEdge(store, 'web')[0]!['title']).toBe('Lis');
     store.getState().undo();
@@ -465,10 +465,10 @@ describe('typing into a field (criterion 4)', () => {
   });
 
   it('after a pause longer than the window it is a new entry', () => {
-    const { store, c } = readyStore();
+    const { store, clock } = readyStore();
 
     run(store, setValue('web', 'h1', ['title'], 'L'));
-    c.advance(MERGE_WINDOW_MS + 1);
+    clock.advance(MERGE_WINDOW_MS + 1);
     run(store, setValue('web', 'h1', ['title'], 'Li'));
     store.getState().undo();
     expect(contractsOfEdge(store, 'web')[0]!['title']).toBe('L');
@@ -482,7 +482,7 @@ describe('typing into a field (criterion 4)', () => {
     run(store, setValue('web', 'h1', ['description'], 'B'));
     run(store, setValue('web', 'h2', ['description'], 'C'));
     run(store, setValue('out', 'a', ['title'], 'D'));
-    const rev = store.getState().contractsRevision;
+    const revision = store.getState().contractsRevision;
     let undone = 0;
 
     while (store.getState().canUndo) {
@@ -491,7 +491,7 @@ describe('typing into a field (criterion 4)', () => {
     }
 
     expect(undone).toBe(4);
-    expect(store.getState().contractsRevision).not.toBe(rev);
+    expect(store.getState().contractsRevision).not.toBe(revision);
     expect(written(store)).toEqual(written(readyStore().store));
   });
 
@@ -922,12 +922,12 @@ describe('releaseContracts (criterion 7)', () => {
   });
 
   it('an unsaved part without steps in the history is held too: the entry fell out of the history', () => {
-    const { store, c } = readyStore();
+    const { store, clock } = readyStore();
 
     run(store, setValue('web', 'h1', ['title'], 'X'));
 
     for (let i = 0; i < HISTORY_LIMIT; i += 1) {
-      c.advance(MERGE_WINDOW_MS + 1);
+      clock.advance(MERGE_WINDOW_MS + 1);
       run(store, { type: 'renameSchema', name: `N${i}` });
       run(store, { type: 'moveNodes', moves: [{ id: 'order', x: i, y: i }] });
     }
@@ -1003,12 +1003,12 @@ describe('the schema commands leave the contracts alone (criterion 8; С-11)', (
     (_type, command) => {
       const { store } = readyStore();
       const before = store.getState().contracts;
-      const rev = store.getState().contractsRevision;
+      const revision = store.getState().contractsRevision;
 
       run(store, command);
       expect(store.getState().contracts).toBe(before);
       expect(readyDoc(store)).toBe((before as { doc: ContractsFile }).doc);
-      expect(store.getState().contractsRevision).toBe(rev);
+      expect(store.getState().contractsRevision).toBe(revision);
       expect(store.getState().hasUnsavedContracts).toBe(false);
       expect(store.getState().undoScope).toEqual({ kind: 'schema' });
       store.getState().undo();

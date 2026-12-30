@@ -6,21 +6,21 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { chooseTheme, closeSettings, expectTheme, openSettings } from '@tests/e2e/projects/support';
 import { expectState, setAutosave, setDelay } from '@tests/e2e/save/support';
 import { AUTH_WORLD, openWorld, selectEdge, type World } from '@tests/e2e/contracts/support/world';
-import { nodeByName, selectNode, setName, tid } from './support';
+import { nodeByName, selectNode, setName, byTestId } from './support';
 
 test.use({ locale: 'en-US' });
 
 // оба вида могут быть в DOM: берётся видимая кнопка
-function undoBtn(page: Page): Locator {
+function undoButton(page: Page): Locator {
   return page.locator('[data-testid=btn-undo]:visible');
 }
 
-function redoBtn(page: Page): Locator {
+function redoButton(page: Page): Locator {
   return page.locator('[data-testid=btn-redo]:visible');
 }
 
-function reverseBtn(page: Page): Locator {
-  return tid(page, 'inspector-reverse');
+function reverseButton(page: Page): Locator {
+  return byTestId(page, 'inspector-reverse');
 }
 
 function edgeLabelOf(page: Page): Locator {
@@ -30,25 +30,25 @@ function edgeLabelOf(page: Page): Locator {
 const FORWARD = 'Edge from Web App to Auth Service';
 const BACKWARD = 'Edge from Auth Service to Web App';
 
-function opacity(el: Locator): Promise<string> {
-  return el.evaluate((element) => getComputedStyle(element).opacity);
+function opacity(button: Locator): Promise<string> {
+  return button.evaluate((element) => getComputedStyle(element).opacity);
 }
 
-function focused(el: Locator): Promise<boolean> {
-  return el.evaluate((element) => element === document.activeElement);
+function focused(button: Locator): Promise<boolean> {
+  return button.evaluate((element) => element === document.activeElement);
 }
 
-async function expectHeld(el: Locator): Promise<void> {
-  await expect(el).toHaveAttribute('aria-disabled', 'true');
-  expect(await el.evaluate((element) => element.hasAttribute('disabled'))).toBe(false);
-  expect(await el.getAttribute('aria-description')).toBeNull();
-  expect(await opacity(el)).toBe('0.5');
+async function expectHeld(button: Locator): Promise<void> {
+  await expect(button).toHaveAttribute('aria-disabled', 'true');
+  expect(await button.evaluate((element) => element.hasAttribute('disabled'))).toBe(false);
+  expect(await button.getAttribute('aria-description')).toBeNull();
+  expect(await opacity(button)).toBe('0.5');
 }
 
-async function expectFree(el: Locator): Promise<void> {
-  await expect(el).not.toHaveAttribute('aria-disabled', /.*/, { timeout: 20_000 });
-  await expect(el).toBeEnabled();
-  expect(await opacity(el)).toBe('1');
+async function expectFree(element: Locator): Promise<void> {
+  await expect(element).not.toHaveAttribute('aria-disabled', /.*/, { timeout: 20_000 });
+  await expect(element).toBeEnabled();
+  expect(await opacity(element)).toBe('1');
 }
 
 /** Шаг в каждую сторону: Billing → Pay сделан, Auth Service → Login отменён. Связь Web App → Auth Service выделена. */
@@ -59,30 +59,30 @@ async function openWithSteps(page: Page, world: World = AUTH_WORLD): Promise<voi
   await setName(page, 'Pay');
   await selectNode(page, nodeByName(page, 'Auth Service'));
   await setName(page, 'Login');
-  await undoBtn(page).click();
+  await undoButton(page).click();
   await expect(nodeByName(page, 'Auth Service')).toHaveCount(1);
   await selectEdge(page, 'Web App', 'Auth Service');
-  await expectFree(undoBtn(page));
-  await expectFree(redoBtn(page));
+  await expectFree(undoButton(page));
+  await expectFree(redoButton(page));
 }
 
 /** «⇄ Reverse» при медленном хранилище: разворот ждёт чтения файла контрактов. */
 async function reverseSlowly(page: Page, ms: number): Promise<void> {
   await setDelay(page, ms);
-  await reverseBtn(page).click();
-  await expect(reverseBtn(page)).toHaveAttribute('aria-busy', 'true');
+  await reverseButton(page).click();
+  await expect(reverseButton(page)).toHaveAttribute('aria-busy', 'true');
 }
 
-function names(el: Locator) {
-  return el.evaluate((element) =>
+function names(button: Locator) {
+  return button.evaluate((element) =>
     ['aria-label', 'aria-keyshortcuts'].map((attribute) => element.getAttribute(attribute)),
   );
 }
 
-async function tipOf(page: Page, el: Locator): Promise<string | null> {
+async function tipOf(page: Page, element: Locator): Promise<string | null> {
   await page.mouse.move(5, 400, { steps: 5 }); // подсказка закрывается по движению мыши вне её
   await expect(page.getByRole('tooltip')).toHaveCount(0);
-  await el.hover();
+  await element.hover();
   await expect(page.getByRole('tooltip')).toHaveCount(1);
 
   return page.getByRole('tooltip').textContent();
@@ -93,29 +93,29 @@ test.describe('SSD-770: кнопки истории, пока разворот �
     page,
   }) => {
     await openWithSteps(page);
-    const both = [undoBtn(page), redoBtn(page)];
+    const both = [undoButton(page), redoButton(page)];
     const before: unknown[] = [];
 
-    for (const el of both) {
-      before.push([await names(el), await tipOf(page, el)]);
+    for (const element of both) {
+      before.push([await names(element), await tipOf(page, element)]);
     }
 
     await reverseSlowly(page, 6000);
     const during: unknown[] = [];
 
-    for (const el of both) {
-      await expectHeld(el);
-      during.push([await names(el), await tipOf(page, el)]);
+    for (const element of both) {
+      await expectHeld(element);
+      during.push([await names(element), await tipOf(page, element)]);
     }
 
-    await expect(reverseBtn(page)).toHaveAttribute('aria-busy', 'true'); // всё снято во время ожидания
+    await expect(reverseButton(page)).toHaveAttribute('aria-busy', 'true'); // всё снято во время ожидания
     expect(during).toEqual(before);
-    await expect(undoBtn(page)).toHaveAccessibleName('Undo');
-    await expect(redoBtn(page)).toHaveAccessibleName('Redo');
+    await expect(undoButton(page)).toHaveAccessibleName('Undo');
+    await expect(redoButton(page)).toHaveAccessibleName('Redo');
     // конец ожидания: разворот сделан, ветка повтора обрезана
     await expect(edgeLabelOf(page)).toHaveAttribute('aria-label', BACKWARD, { timeout: 20_000 });
-    await expectFree(undoBtn(page));
-    await expect(redoBtn(page)).toBeDisabled();
+    await expectFree(undoButton(page));
+    await expect(redoButton(page)).toBeDisabled();
   });
 
   for (const [name, way] of [
@@ -129,22 +129,22 @@ test.describe('SSD-770: кнопки истории, пока разворот �
       // повреждённый файл: разворот отказывает, поэтому после ожидания целы оба шага
       await openWithSteps(page, {
         ...AUTH_WORLD,
-        rawC: '{"formatVersion":1,"schemaId":"x","edges":5}',
+        rawContracts: '{"formatVersion":1,"schemaId":"x","edges":5}',
       });
-      const el = name === 'Undo' ? undoBtn(page) : redoBtn(page);
+      const element = name === 'Undo' ? undoButton(page) : redoButton(page);
       const press = async () => {
         if (way === 'мышь') {
-          const box = (await el.boundingBox())!;
+          const box = (await element.boundingBox())!;
 
           await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
         } else {
-          await el.focus();
+          await element.focus();
           await page.keyboard.press(way);
         }
       };
 
       await reverseSlowly(page, 3000);
-      await expectHeld(el);
+      await expectHeld(element);
       // после КАЖДОГО нажатия: прошедшие «отменить» и «повторить» гасят друг друга, и проверка в конце это не видит
       const expectStill = async () => {
         await expect(nodeByName(page, 'Pay')).toHaveCount(1);
@@ -160,10 +160,10 @@ test.describe('SSD-770: кнопки истории, пока разворот �
       await expectStill();
       await page.keyboard.press('ControlOrMeta+Shift+z');
       await expectStill();
-      await expect(reverseBtn(page)).toHaveAttribute('aria-busy', 'true'); // ожидание ещё шло
+      await expect(reverseButton(page)).toHaveAttribute('aria-busy', 'true'); // ожидание ещё шло
       await expect(page.getByRole('alert')).toHaveCount(1, { timeout: 20_000 });
-      await expectFree(undoBtn(page));
-      await expectFree(redoBtn(page));
+      await expectFree(undoButton(page));
+      await expectFree(redoButton(page));
       await press();
       await expect(nodeByName(page, name === 'Undo' ? 'Billing' : 'Login')).toHaveCount(1);
     });
@@ -178,19 +178,19 @@ test.describe('SSD-770: кнопки истории, пока разворот �
 
     for (let i = 0; i < 80 && !reached; i += 1) {
       await page.keyboard.press('Tab');
-      reached = await focused(undoBtn(page));
+      reached = await focused(undoButton(page));
     }
 
     expect(reached, 'Tab дошёл до «Отменить»').toBe(true);
-    await expectHeld(undoBtn(page));
+    await expectHeld(undoButton(page));
     // ни одного ухода фокуса до конца ожидания и после него
-    await undoBtn(page).evaluate((element) => {
+    await undoButton(page).evaluate((element) => {
       element.addEventListener('blur', () => element.setAttribute('data-blurred', ''));
     });
     await expect(edgeLabelOf(page)).toHaveAttribute('aria-label', BACKWARD, { timeout: 20_000 });
-    await expectFree(undoBtn(page));
-    expect(await focused(undoBtn(page))).toBe(true);
-    expect(await undoBtn(page).getAttribute('data-blurred')).toBeNull();
+    await expectFree(undoButton(page));
+    expect(await focused(undoButton(page))).toBe(true);
+    expect(await undoButton(page).getAttribute('data-blurred')).toBeNull();
     await page.keyboard.press('Enter');
     await expect(edgeLabelOf(page)).toHaveAttribute('aria-label', FORWARD);
     await expect(nodeByName(page, 'Pay')).toHaveCount(1); // отменён один шаг
@@ -211,17 +211,17 @@ test.describe('SSD-770: кнопки истории, пока разворот �
       await route.abort();
     });
     await openWithSteps(page);
-    await reverseBtn(page).click();
-    await expectHeld(undoBtn(page));
-    await expectHeld(redoBtn(page));
+    await reverseButton(page).click();
+    await expectHeld(undoButton(page));
+    await expectHeld(redoButton(page));
     expect(asked).toBe(1);
     await expect(page.getByRole('alert')).toHaveCount(0);
     fail();
-    await expectFree(undoBtn(page));
-    await expectFree(redoBtn(page));
+    await expectFree(undoButton(page));
+    await expectFree(redoButton(page));
     await expect(page.getByRole('alert')).toHaveCount(1);
     await expect(edgeLabelOf(page)).toHaveAttribute('aria-label', FORWARD);
-    await undoBtn(page).click();
+    await undoButton(page).click();
     await expect(nodeByName(page, 'Billing')).toHaveCount(1);
   });
 
@@ -229,18 +229,18 @@ test.describe('SSD-770: кнопки истории, пока разворот �
     await openWithSteps(page);
     await expectState(page, 'dirty');
     await reverseSlowly(page, 4000);
-    await expectHeld(undoBtn(page));
+    await expectHeld(undoButton(page));
 
     for (const id of ['btn-save', 'btn-export', 'btn-settings', 'btn-back']) {
-      await expect(tid(page, id)).toBeEnabled();
-      await expect(tid(page, id)).not.toHaveAttribute('aria-disabled', /.*/);
+      await expect(byTestId(page, id)).toBeEnabled();
+      await expect(byTestId(page, id)).not.toHaveAttribute('aria-disabled', /.*/);
     }
 
-    await tid(page, 'btn-save').click();
+    await byTestId(page, 'btn-save').click();
     await expectState(page, 'saving');
-    await tid(page, 'btn-export').click();
+    await byTestId(page, 'btn-export').click();
     await expect(page.getByRole('dialog')).toBeVisible();
-    await expect(reverseBtn(page)).toHaveAttribute('aria-busy', 'true');
+    await expect(reverseButton(page)).toHaveAttribute('aria-busy', 'true');
   });
 
   for (const theme of ['light', 'dark'] as const) {
@@ -253,12 +253,12 @@ test.describe('SSD-770: кнопки истории, пока разворот �
       await expectTheme(page, theme);
       await closeSettings(page);
       await reverseSlowly(page, 8000);
-      await expectHeld(undoBtn(page));
-      await expectHeld(redoBtn(page));
+      await expectHeld(undoButton(page));
+      await expectHeld(redoButton(page));
       // те же правила, что в reverse-edge.spec.ts (R7); его исключение для contracts-entry здесь не нужно
       const result = await new AxeBuilder({ page }).include('header').analyze();
 
-      await expect(reverseBtn(page)).toHaveAttribute('aria-busy', 'true'); // проверено во время ожидания
+      await expect(reverseButton(page)).toHaveAttribute('aria-busy', 'true'); // проверено во время ожидания
       expect(
         result.violations.map((violation) => [
           violation.id,

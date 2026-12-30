@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import { serializeContracts, serializeContractsSliced } from './index';
-import { perf500C, randomContractsFile } from './test-support';
+import { perf500Contracts, randomContractsFile } from './test-support';
 
 // The sliced text is the text of `serializeContracts`, byte for byte: the file on disk must not depend on how it
 // was written (NFR-19). The clock is faked where a test counts slices: every read of it moves it by one millisecond.
@@ -50,7 +50,7 @@ function entries(count: number): Record<string, unknown[]> {
 
 describe('serializeContractsSliced: the same bytes', () => {
   it('PERF500-C of S0: the text of serializeContracts, in slices of 8 ms', async () => {
-    const doc = perf500C();
+    const doc = perf500Contracts();
     const expected = serializeContracts(doc);
 
     // control: the sample is the size S0 measured (about 14 MB), not a small stand-in

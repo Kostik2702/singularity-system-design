@@ -300,7 +300,7 @@ describe('createContractsMarkdown', () => {
 });
 
 describe('queues (FR-106)', () => {
-  const pub = (id: string, extra: Record<string, unknown> = {}) => ({
+  const publisher = (id: string, extra: Record<string, unknown> = {}) => ({
     id,
     form: 'async',
     name: 'OrderCreated',
@@ -309,8 +309,8 @@ describe('queues (FR-106)', () => {
     payload: [{ id: 'f', name: 'orderId', type: 'string', required: true }],
     ...extra,
   });
-  const rd = (id: string, extra: Record<string, unknown> = {}) =>
-    pub(id, { direction: 'forward', ...extra });
+  const reader = (id: string, extra: Record<string, unknown> = {}) =>
+    publisher(id, { direction: 'forward', ...extra });
   const EDGES = [
     createEdge('e_o', 'async', 'n_order', 'n_q'),
     createEdge('e_i', 'async', 'n_inv', 'n_q'),
@@ -319,11 +319,11 @@ describe('queues (FR-106)', () => {
     createEdge('e_u', 'async', 'n_q', 'n_aud'),
   ];
   const DOC = {
-    e_o: [pub('a')],
-    e_i: [pub('b')],
-    e_b: [rd('c', { direction: 'forward' })],
-    e_a: [rd('d')],
-    e_u: [rd('e', { responsibility: { to: 'Пишет журнал' } })],
+    e_o: [publisher('a')],
+    e_i: [publisher('b')],
+    e_b: [reader('c', { direction: 'forward' })],
+    e_a: [reader('d')],
+    e_u: [reader('e', { responsibility: { to: 'Пишет журнал' } })],
   };
 
   it('S-17.5: a message is described once with all five names; edges link to it', () => {
@@ -341,7 +341,7 @@ describe('queues (FR-106)', () => {
   });
 
   it('a key with other content is a separate group with a mark and its own anchor', () => {
-    const out = run(EDGES, { ...DOC, e_i: [pub('b', { payload: [] })] });
+    const out = run(EDGES, { ...DOC, e_i: [publisher('b', { payload: [] })] });
 
     expect(out).toContain(
       'msg-n_q-a"></a>OrderCreated @ orders (то же имя и канал, другое содержимое)',
@@ -354,8 +354,8 @@ describe('queues (FR-106)', () => {
 
   it('a message without a name is a group of its own, marked incomplete, and not merged', () => {
     const out = run(EDGES, {
-      e_o: [pub('a', { name: '' })],
-      e_i: [pub('b', { name: '  ' })],
+      e_o: [publisher('a', { name: '' })],
+      e_i: [publisher('b', { name: '  ' })],
     });
 
     expect(out).toContain('(#msg-n_q-a)');
@@ -374,7 +374,7 @@ describe('queues (FR-106)', () => {
   it('queue sub-sections follow the order of the nodes of the schema', () => {
     const q2 = createNode('n_q2', 'queue', 'Alpha Queue');
     const e2 = createEdge('e_q2', 'async', 'n_order', 'n_q2');
-    const out = run([...EDGES, e2], { ...DOC, e_q2: [pub('z', { name: 'Other' })] }, [q2]);
+    const out = run([...EDGES, e2], { ...DOC, e_q2: [publisher('z', { name: 'Other' })] }, [q2]);
 
     expect(out.indexOf('### Очередь Orders Queue')).toBeLessThan(
       out.indexOf('### Очередь Alpha Queue'),
@@ -384,7 +384,7 @@ describe('queues (FR-106)', () => {
   it('a hostile node id stays inside the anchor attribute', () => {
     const queue = createNode('q"><x', 'queue', 'Weird');
     const edge = createEdge('e_w', 'async', 'n_order', 'q"><x');
-    const out = run([edge], { e_w: [pub('a')] }, [queue]);
+    const out = run([edge], { e_w: [publisher('a')] }, [queue]);
 
     expect(out).not.toContain('"><x');
     expect(out).toMatch(/<a id="msg-q\.22\..*-a"><\/a>/);
@@ -395,15 +395,15 @@ describe('queues (FR-106)', () => {
 
   it('SSD-533: the anchor of a group does not move when other groups of the queue merge, split or appear', () => {
     const other = (id: string, name: string, extra: Record<string, unknown> = {}) =>
-      pub(id, { name, ...extra });
+      publisher(id, { name, ...extra });
     const allEdges = [...EDGES, createEdge('e_x', 'async', 'n_order', 'n_q')];
-    const before = run(allEdges, { e_o: [pub('a')], e_x: [other('x1', 'Zzz')] });
+    const before = run(allEdges, { e_o: [publisher('a')], e_x: [other('x1', 'Zzz')] });
 
     expect(anchors(before)).toEqual(['msg-n_q-a', 'msg-n_q-x1']);
     // 'OrderCreated' on e_i with other content: a new group of the same key; 'Aaa' appears before in the sort order
     const split = run(allEdges, {
-      e_o: [pub('a')],
-      e_i: [pub('b', { payload: [] })],
+      e_o: [publisher('a')],
+      e_i: [publisher('b', { payload: [] })],
       e_x: [other('x1', 'Zzz'), other('y1', 'Aaa')],
     });
 
@@ -411,7 +411,11 @@ describe('queues (FR-106)', () => {
       expect.arrayContaining(['msg-n_q-a', 'msg-n_q-x1', 'msg-n_q-b', 'msg-n_q-y1']),
     );
     // the split group merges back with the first one: the others stay
-    const merged = run(allEdges, { e_o: [pub('a')], e_i: [pub('b')], e_x: [other('x1', 'Zzz')] });
+    const merged = run(allEdges, {
+      e_o: [publisher('a')],
+      e_i: [publisher('b')],
+      e_x: [other('x1', 'Zzz')],
+    });
 
     expect(anchors(merged)).toEqual(['msg-n_q-a', 'msg-n_q-x1']);
     expect(merged).toContain('Публикуют:** Order Service, Inventory');
@@ -424,8 +428,8 @@ describe('queues (FR-106)', () => {
       [...EDGES, e2],
       {
         ...DOC,
-        e_i: [pub('b', { payload: [] })],
-        e_q2: [pub('a2'), pub('q2n', { name: '' })],
+        e_i: [publisher('b', { payload: [] })],
+        e_q2: [publisher('a2'), publisher('q2n', { name: '' })],
       },
       [q2],
     );
@@ -445,7 +449,7 @@ describe('queues (FR-106)', () => {
   });
 
   it('SSD-533: an unnamed message is titled by the label in the subsection and in the link; the channel is a line', () => {
-    const out = run(EDGES, { e_o: [pub('a', { name: '' })] });
+    const out = run(EDGES, { e_o: [publisher('a', { name: '' })] });
 
     expect(out).toContain('#### <a id="msg-n_q-a"></a>Сообщение без имени (не заполнен)');
     expect(out).toContain('- публикует [Сообщение без имени](#msg-n_q-a) (не заполнен)');
@@ -457,12 +461,12 @@ describe('queues (FR-106)', () => {
   });
 
   it('SSD-533: an anchor that repeats (ids joined through a hyphen) gets -2; every link leads to its own heading', () => {
-    const qa = createNode('a-b', 'queue', 'QA');
-    const qb = createNode('a', 'queue', 'QB');
+    const firstQueue = createNode('a-b', 'queue', 'QA');
+    const secondQueue = createNode('a', 'queue', 'QB');
     const out = run(
       [createEdge('e_1', 'async', 'n_order', 'a-b'), createEdge('e_2', 'async', 'n_order', 'a')],
-      { e_1: [pub('c', { name: 'One' })], e_2: [pub('b-c', { name: 'Two' })] },
-      [qa, qb],
+      { e_1: [publisher('c', { name: 'One' })], e_2: [publisher('b-c', { name: 'Two' })] },
+      [firstQueue, secondQueue],
     );
 
     expect(anchors(out)).toEqual(['msg-a-b-c', 'msg-a-b-c-2']);
@@ -473,7 +477,10 @@ describe('queues (FR-106)', () => {
   });
 
   it('SSD-533: a duplicate contract id on two edges of one queue gives distinct anchors in document order', () => {
-    const out = run(EDGES, { e_o: [pub('d', { name: 'One' })], e_i: [pub('d', { name: 'Two' })] });
+    const out = run(EDGES, {
+      e_o: [publisher('d', { name: 'One' })],
+      e_i: [publisher('d', { name: 'Two' })],
+    });
 
     expect(anchors(out)).toEqual(['msg-n_q-d', 'msg-n_q-d-2']);
     expect(out).toContain('[`One` @ `orders`](#msg-n_q-d)');
@@ -488,7 +495,7 @@ describe('queues (FR-106)', () => {
 
 describe('SSD-718: a contract id that repeats on one edge', () => {
   const OUT = createEdge('e_o', 'async', 'n_order', 'n_q');
-  const msg = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
+  const message = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
     id,
     form: 'async',
     name,
@@ -499,7 +506,9 @@ describe('SSD-718: a contract id that repeats on one edge', () => {
   });
 
   it('x, y, x: each message has its own heading and content, each link leads to it', () => {
-    const out = run([OUT], { e_o: [msg('x', 'One'), msg('y', 'Two'), msg('x', 'Three')] });
+    const out = run([OUT], {
+      e_o: [message('x', 'One'), message('y', 'Two'), message('x', 'Three')],
+    });
     const sections = out.split('#### <a id="').slice(1);
 
     expect(sections).toHaveLength(3);
@@ -521,7 +530,7 @@ describe('SSD-718: a contract id that repeats on one edge', () => {
 
   it('a contract of another form with the id of a queue message is shown as itself', () => {
     const http = (path: string) => ({ id: 'x', form: 'http', method: 'GET', path });
-    const out = run([OUT], { e_o: [http('/before'), msg('x', 'One'), http('/after')] });
+    const out = run([OUT], { e_o: [http('/before'), message('x', 'One'), http('/after')] });
 
     expect(out).toContain('#### GET /before (форма HTTP)');
     expect(out).toContain('#### GET /after (форма HTTP)');
@@ -530,7 +539,7 @@ describe('SSD-718: a contract id that repeats on one edge', () => {
 
   it('copies of one group with one id keep their own roles', () => {
     const out = run([OUT], {
-      e_o: [msg('x', 'One'), msg('x', 'One', { direction: 'backward' })],
+      e_o: [message('x', 'One'), message('x', 'One', { direction: 'backward' })],
     });
 
     expect(out.match(/<a id="msg-/g)).toHaveLength(1);
@@ -598,26 +607,26 @@ describe('error keys of the form (SSD-803)', () => {
   });
 
   it('websocket: `when` of the first message is not read, `when` of a reply is printed', () => {
-    const ws = (extra: Record<string, unknown>) =>
+    const webSocket = (extra: Record<string, unknown>) =>
       render({
         form: 'websocket',
         message: { name: 'ping', direction: 'forward', ...extra },
         replies: [{ id: 'r', name: 'pong', direction: 'backward', when: 'сразу' }],
       });
-    const plain = ws({});
+    const plain = webSocket({});
 
     expect(plain.match(/\*\*Когда приходит\*\*/g)).toHaveLength(1);
     expect(plain).toContain('**Когда приходит**\n\nсразу');
 
     for (const when of ['потом', 5, null, { a: 1 }]) {
-      expect(ws({ when })).toBe(plain);
+      expect(webSocket({ when })).toBe(plain);
     }
   });
 });
 
 describe('a contract the app cannot read (SSD-806)', () => {
   const LINK = createEdge('e_login', 'http', 'n_web', 'n_auth');
-  const RESP = { from: 'Не хранит пароль', to: 'Ограничивает попытки' };
+  const RESPONSE = { from: 'Не хранит пароль', to: 'Ограничивает попытки' };
   const contractsBlocks = (out: string) => out.slice(out.indexOf('####'));
   const one = (raw: unknown) => contractsBlocks(run([LINK], { e_login: [raw] }));
   const soap = (extra: Record<string, unknown>) => ({
@@ -631,7 +640,7 @@ describe('a contract the app cannot read (SSD-806)', () => {
 
   it('FR-1, FR-2: the description and the responsibility of each side, without roles', () => {
     const out = one(
-      soap({ description: 'Вход *старый* | до 2027\n\nВторой', responsibility: RESP }),
+      soap({ description: 'Вход *старый* | до 2027\n\nВторой', responsibility: RESPONSE }),
     );
 
     expect(out).toBe(
@@ -668,9 +677,9 @@ describe('a contract the app cannot read (SSD-806)', () => {
     }
   });
 
-  const PUB = createEdge('e_pub', 'async', 'n_order', 'n_q');
-  const SUB = createEdge('e_sub', 'async', 'n_q', 'n_bill');
-  const msg = (extra: Record<string, unknown>) => ({
+  const PUBLISH_EDGE = createEdge('e_pub', 'async', 'n_order', 'n_q');
+  const SUBSCRIBE_EDGE = createEdge('e_sub', 'async', 'n_q', 'n_bill');
+  const message = (extra: Record<string, unknown>) => ({
     id: 'm1',
     form: 'async',
     name: 'OrderCreated',
@@ -678,10 +687,10 @@ describe('a contract the app cannot read (SSD-806)', () => {
     description: 'Заказ',
     ...extra,
   });
-  const damaged = (extra: Record<string, unknown>) => msg({ payload: 'не список', ...extra });
+  const damaged = (extra: Record<string, unknown>) => message({ payload: 'не список', ...extra });
 
   it('FR-4: the description in the queue subsection, the responsibility under the line of the edge', () => {
-    const out = run([PUB, SUB], {
+    const out = run([PUBLISH_EDGE, SUBSCRIBE_EDGE], {
       e_pub: [damaged({ responsibility: { from: 'Шлёт', to: 'Хранит' } })],
       e_sub: [damaged({ id: 'm2', responsibility: { to: 'Читает всё' } })],
     });
@@ -712,7 +721,7 @@ describe('a contract the app cannot read (SSD-806)', () => {
   });
 
   it('G-7: a damaged message without a known direction is printed on its edge, without a role', () => {
-    const out = run([PUB], {
+    const out = run([PUBLISH_EDGE], {
       e_pub: [damaged({ direction: 'up', responsibility: { from: 'Шлёт' } })],
     });
 
@@ -728,14 +737,14 @@ describe('a contract the app cannot read (SSD-806)', () => {
   });
 
   it('FR-5: the queue subsection is built from the first copy that is read, wherever it stands', () => {
-    const good = msg({ payload: [{ id: 'f', name: 'orderId', type: 'string' }] });
+    const good = message({ payload: [{ id: 'f', name: 'orderId', type: 'string' }] });
     const bad = { ...good, id: 'm2', responsibility: { from: 5 } };
 
     for (const [first, second] of [
       [good, bad],
       [bad, good],
     ]) {
-      const out = run([PUB, SUB], { e_pub: [first], e_sub: [second] });
+      const out = run([PUBLISH_EDGE, SUBSCRIBE_EDGE], { e_pub: [first], e_sub: [second] });
       const queue = out.slice(out.indexOf('### Очередь'));
 
       expect(queue).toContain('| orderId | string | нет |  |');

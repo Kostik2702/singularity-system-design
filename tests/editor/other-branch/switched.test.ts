@@ -40,13 +40,13 @@ describe.each(KINDS)('%s', (kind) => {
       'billing-2',
       [latin(OTHERS)],
     ],
-  ])('S-20 beside lies: %s', async (_l, beside, name, expected) => {
+  ])('S-20 beside lies: %s', async (_, beside, name, expected) => {
     const world = await shop(kind, [SCHEMA_F, SCHEMA_O]);
 
     await putBytes(world, PLACE, FILE_F);
-    const { st, project } = await world.open();
+    const { storage, project } = await world.open();
     const session = createProjectSession({
-      storage: st,
+      storage,
       initial: project,
       isAutosaveOn: () => false,
       onLeave: vi.fn(),
@@ -77,8 +77,8 @@ describe.each(KINDS)('%s', (kind) => {
 
     await world.put(SHEET, sheetM);
 
-    for (const [rel, content] of Object.entries(beside)) {
-      await putBytes(world, rel, content);
+    for (const [relativePath, content] of Object.entries(beside)) {
+      await putBytes(world, relativePath, content);
     }
 
     await world.edit((all) =>

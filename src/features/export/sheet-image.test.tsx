@@ -17,7 +17,7 @@ const captured: {
   hasStamp: boolean;
   stampText: string;
   spoken: string[];
-  hostLang: string | null;
+  hostLanguage: string | null;
 }[] = [];
 
 vi.mock('@/export/image', () => ({
@@ -29,7 +29,7 @@ vi.mock('@/export/image', () => ({
       hidden: handles.map((handle) => handle.style.visibility === 'hidden'),
       at: Date.now(),
       args: rest,
-      hostLang: sheet.parentElement?.getAttribute('lang') ?? null,
+      hostLanguage: sheet.parentElement?.getAttribute('lang') ?? null,
       inBody: sheet.parentElement !== null && document.body.contains(sheet),
       sheetClass: sheet.className,
       hasGrid: sheet.querySelector('[data-testid=rf__background]') !== null,
@@ -337,7 +337,7 @@ describe('the language of the sheet (SSD-964)', () => {
   it('is the `lang` of the element the sheet is drawn in; none without a job language', async () => {
     await domSheetRenderer.png({ schema: sampleSchema(), stamp, language: 'ru' });
     await domSheetRenderer.png({ schema: sampleSchema(), stamp });
-    expect(captured.map((capture) => capture.hostLang)).toEqual(['ru', null]);
+    expect(captured.map((capture) => capture.hostLanguage)).toEqual(['ru', null]);
   });
 
   it('is that of the interface when the job names none', async () => {

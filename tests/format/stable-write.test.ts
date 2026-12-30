@@ -57,10 +57,10 @@ describe('П7: порядок ключей во входном файле не �
   it.each(GOOD_SCHEMAS)('%s: 20 случайных порядков ключей (зерно зафиксировано)', (name) => {
     const text = readFixture('good', name);
     const value: unknown = JSON.parse(text);
-    const rnd = seeded(20261206);
+    const nextRandom = seeded(20261206);
 
     for (let i = 0; i < 20; i += 1) {
-      const variant = JSON.stringify(shuffleKeys(value, rnd));
+      const variant = JSON.stringify(shuffleKeys(value, nextRandom));
 
       expect(serializeSchema(mustParseSchema(variant))).toBe(text);
     }
@@ -127,29 +127,29 @@ describe('П7: одна и та же модель, полученная разн
 
   it('все перестановки четырёх правок дают одни байты', () => {
     const four = independent.slice(0, 4);
-    const perms: Op[][] = [];
-    const permute = (rest: Op[], acc: Op[]) => {
+    const permutations: Op[][] = [];
+    const permute = (rest: Op[], taken: Op[]) => {
       if (rest.length === 0) {
-        return void perms.push(acc);
+        return void permutations.push(taken);
       }
 
-      rest.forEach((op, i) => permute([...rest.slice(0, i), ...rest.slice(i + 1)], [...acc, op]));
+      rest.forEach((op, i) => permute([...rest.slice(0, i), ...rest.slice(i + 1)], [...taken, op]));
     };
 
     permute(four, []);
-    expect(perms).toHaveLength(24);
-    const outputs = new Set(perms.map((ops) => apply(full(), ops)));
+    expect(permutations).toHaveLength(24);
+    const outputs = new Set(permutations.map((ops) => apply(full(), ops)));
 
     expect(outputs.size).toBe(1);
     expect(outputs.has(fullText())).toBe(false);
   });
 
   it('20 случайных порядков семи правок (зерно зафиксировано) дают одни байты', () => {
-    const rnd = seeded(7);
+    const nextRandom = seeded(7);
     const outputs = new Set<string>();
 
     for (let i = 0; i < 20; i += 1) {
-      outputs.add(apply(full(), shuffled(independent, rnd)));
+      outputs.add(apply(full(), shuffled(independent, nextRandom)));
     }
 
     expect(outputs.size).toBe(1);
@@ -293,40 +293,49 @@ describe('П7: одна итоговая модель, разные цепочк
 }
 `;
 
-  const addA: Op = (draft) =>
+  const addNodeA: Op = (draft) =>
     addNode(draft, { id: 'n_a', type: 'client', name: 'A', position: { x: 10, y: 10 } });
-  const addB: Op = (draft) =>
+  const addNodeB: Op = (draft) =>
     addNode(draft, { id: 'n_b', type: 'service', name: 'B', position: { x: 20, y: 20 } });
-  const addC: Op = (draft) =>
+  const addNodeC: Op = (draft) =>
     addNode(draft, { id: 'n_c', type: 'database', name: 'C', position: { x: 30, y: 30 } });
   const addE1: Op = (draft) => addEdge(draft, { id: 'e_1', type: 'http', from: 'n_a', to: 'n_b' });
   const addE2: Op = (draft) => addEdge(draft, { id: 'e_2', type: 'data', from: 'n_b', to: 'n_c' });
-  const descA: Op = (draft) => updateNode(draft, 'n_a', { description: 'первый' });
-  const propsC: Op = (draft) => updateNode(draft, 'n_c', { props: { a: 1, b: 2 } });
+  const descriptionOfNodeA: Op = (draft) => updateNode(draft, 'n_a', { description: 'первый' });
+  const propsOfNodeC: Op = (draft) => updateNode(draft, 'n_c', { props: { a: 1, b: 2 } });
   const nameE2: Op = (draft) => updateEdge(draft, 'e_2', { name: 'запись' });
 
   const chains: Record<string, Op[]> = {
-    'прямая цепочка': [addA, addB, addC, addE1, addE2, descA, propsC, nameE2],
+    'прямая цепочка': [
+      addNodeA,
+      addNodeB,
+      addNodeC,
+      addE1,
+      addE2,
+      descriptionOfNodeA,
+      propsOfNodeC,
+      nameE2,
+    ],
     'поля сразу после каждого добавления, props с ключами в другом порядке': [
-      addA,
-      descA,
-      addB,
-      addC,
+      addNodeA,
+      descriptionOfNodeA,
+      addNodeB,
+      addNodeC,
       (draft) => updateNode(draft, 'n_c', { props: { b: 2, a: 1 } }),
       addE1,
       addE2,
       nameE2,
     ],
     'добавить лишний узел между A и B и удалить его': [
-      addA,
+      addNodeA,
       (draft) => addNode(draft, { id: 'n_x', type: 'cache', name: 'X', position: { x: 1, y: 2 } }),
-      addB,
+      addNodeB,
       (draft) => removeNodes(draft, ['n_x']),
-      addC,
+      addNodeC,
       addE1,
       addE2,
-      descA,
-      propsC,
+      descriptionOfNodeA,
+      propsOfNodeC,
       nameE2,
     ],
     'позиции заданы сдвигом после добавления в других местах': [
@@ -341,32 +350,32 @@ describe('П7: одна итоговая модель, разные цепочк
       addE1,
       addE2,
       nameE2,
-      descA,
-      propsC,
+      descriptionOfNodeA,
+      propsOfNodeC,
     ],
     'связь добавлена, удалена и добавлена заново с тем же id': [
-      addA,
-      addB,
-      addC,
+      addNodeA,
+      addNodeB,
+      addNodeC,
       addE1,
       addE2,
       (draft) => removeEdges(draft, ['e_2']),
       addE2,
       nameE2,
-      descA,
-      propsC,
+      descriptionOfNodeA,
+      propsOfNodeC,
     ],
     'имя и тип узла менялись и вернулись': [
-      addA,
-      addB,
-      addC,
+      addNodeA,
+      addNodeB,
+      addNodeC,
       (draft) => updateNode(draft, 'n_b', { name: 'Временное', type: 'queue' }),
       (draft) => updateNode(draft, 'n_b', { name: 'B', type: 'service' }),
       addE1,
       addE2,
-      propsC,
+      propsOfNodeC,
       nameE2,
-      descA,
+      descriptionOfNodeA,
     ],
   };
 
@@ -382,21 +391,23 @@ describe('П7: одна итоговая модель, разные цепочк
   });
 
   it('удалённая и добавленная заново связь стоит в конце массива: другой порядок — другая модель', () => {
-    const reAddedE1 = apply(base(), [
-      addA,
-      addB,
-      addC,
+    const addedAgainE1 = apply(base(), [
+      addNodeA,
+      addNodeB,
+      addNodeC,
       addE1,
       addE2,
       (draft) => removeEdges(draft, ['e_1']),
       addE1,
-      descA,
-      propsC,
+      descriptionOfNodeA,
+      propsOfNodeC,
       nameE2,
     ]);
 
-    expect(reAddedE1).not.toBe(expected);
-    const ids = (JSON.parse(reAddedE1) as { edges: { id: string }[] }).edges.map((edge) => edge.id);
+    expect(addedAgainE1).not.toBe(expected);
+    const ids = (JSON.parse(addedAgainE1) as { edges: { id: string }[] }).edges.map(
+      (edge) => edge.id,
+    );
 
     expect(ids).toEqual(['e_2', 'e_1']);
   });

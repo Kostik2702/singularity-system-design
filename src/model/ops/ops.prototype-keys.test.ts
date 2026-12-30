@@ -14,7 +14,7 @@ import {
   RESERVED_IDS,
 } from './ops.prototype-keys.globals';
 
-const ORD = 'ordinary';
+const ORDINARY = 'ordinary';
 
 function buildSchema(): SchemaFile {
   return {
@@ -193,26 +193,26 @@ const CASES: Case[] = [
 type Outcome = { schema: SchemaFile; error?: string };
 
 function apply(testCase: Case, id: string, mode: 'immer' | 'plain'): Outcome {
-  const src = testCase.build(id);
-  const before = structuredClone(src);
+  const source = testCase.build(id);
+  const before = structuredClone(source);
 
   try {
     if (mode === 'immer') {
-      return { schema: produce(src, (draft) => testCase.op(draft, id)) };
+      return { schema: produce(source, (draft) => testCase.op(draft, id)) };
     }
 
-    testCase.op(src, id);
+    testCase.op(source, id);
 
-    return { schema: src };
+    return { schema: source };
   } catch (error) {
     if (!(error instanceof ModelError)) {
       throw error;
     }
 
     // rejection leaves no side effect
-    expect(src).toEqual(before);
+    expect(source).toEqual(before);
 
-    return { schema: src, error: error.code };
+    return { schema: source, error: error.code };
   }
 }
 
@@ -269,11 +269,11 @@ describe('Object.prototype keys as ids behave like an ordinary id', () => {
         for (const id of PROTO_KEYS) {
           it(`id "${id}"`, () => {
             const globals = globalsSnapshot();
-            const ord = apply(testCase, ORD, mode);
+            const ordinary = apply(testCase, ORDINARY, mode);
             const got = apply(testCase, id, mode);
 
             expect(got.error).toBe(testCase.error);
-            expect(ord.error).toBe(testCase.error);
+            expect(ordinary.error).toBe(testCase.error);
             const map = got.schema.layout[testCase.expectEntry.map] as Record<string, unknown>;
 
             if (testCase.expectEntry.value === undefined) {
@@ -283,7 +283,7 @@ describe('Object.prototype keys as ids behave like an ordinary id', () => {
               expect(map[id]).toEqual(testCase.expectEntry.value);
             }
 
-            expect(normalise(got.schema, id)).toEqual(normalise(ord.schema, ORD));
+            expect(normalise(got.schema, id)).toEqual(normalise(ordinary.schema, ORDINARY));
             expect(globalsSnapshot()).toEqual(globals);
           });
         }
@@ -312,24 +312,24 @@ describe('Object.prototype keys as ids behave like an ordinary id', () => {
     for (const mode of ['immer', 'plain'] as const) {
       it.each(ops)(`%s is refused (${mode}), no side effect, no pollution`, (_name, op, code) => {
         const globals = globalsSnapshot();
-        const src = buildSchema();
-        const before = structuredClone(src);
+        const source = buildSchema();
+        const before = structuredClone(source);
         let got = 'ok';
 
         try {
           if (mode === 'immer') {
-            produce(src, op);
+            produce(source, op);
           } else {
-            op(src);
+            op(source);
           }
         } catch (error) {
           got = error instanceof ModelError ? error.code : `other:${String(error)}`;
         }
 
         expect(got).toBe(code);
-        expect(src).toEqual(before);
-        expect(Object.getPrototypeOf(src.layout.nodes)).toBe(Object.prototype);
-        expect(Object.getPrototypeOf(src.layout.edges)).toBe(Object.prototype);
+        expect(source).toEqual(before);
+        expect(Object.getPrototypeOf(source.layout.nodes)).toBe(Object.prototype);
+        expect(Object.getPrototypeOf(source.layout.edges)).toBe(Object.prototype);
         expect(globalsSnapshot()).toEqual(globals);
       });
     }
@@ -337,33 +337,33 @@ describe('Object.prototype keys as ids behave like an ordinary id', () => {
 
   it('negative control: an ordinary id passes the op that refuses the reserved ids', () => {
     const next = produce(buildSchema(), (draft) => {
-      addNode(draft, { id: ORD, type: 'db', name: 'N', position: { x: 1, y: 1 } });
+      addNode(draft, { id: ORDINARY, type: 'db', name: 'N', position: { x: 1, y: 1 } });
     });
 
-    expect(next.layout.nodes[ORD]).toEqual({ x: 1, y: 1 });
+    expect(next.layout.nodes[ORDINARY]).toEqual({ x: 1, y: 1 });
   });
 });
 
 // Store contract (EditorState.schema): unchanged parts keep their references. An op that has no layout entry to drop
 // must leave the layout map as it was, for a prototype-key id exactly as for an ordinary id.
 describe('removal without a layout entry keeps the layout map reference', () => {
-  for (const id of [ORD, ...PROTO_KEYS]) {
+  for (const id of [ORDINARY, ...PROTO_KEYS]) {
     it(`id "${id}"`, () => {
       const node = withNode(id);
-      const nn = produce(node, (draft) => removeNodes(draft, [id]));
+      const pruned = produce(node, (draft) => removeNodes(draft, [id]));
 
-      expect(nn.layout.nodes).toBe(node.layout.nodes);
+      expect(pruned.layout.nodes).toBe(node.layout.nodes);
       const edge = withEdge(id);
-      const ne = produce(edge, (draft) => removeEdges(draft, [id]));
+      const withoutEdge = produce(edge, (draft) => removeEdges(draft, [id]));
 
-      expect(ne.layout.edges).toBe(edge.layout.edges);
+      expect(withoutEdge.layout.edges).toBe(edge.layout.edges);
       const e2 = withEdge(id);
 
       e2.edges.at(-1)!.to = { node: 'c' };
       e2.nodes.push({ id: 'c', type: 'db', name: 'C' });
-      const ne2 = produce(e2, (draft) => removeNodes(draft, ['c']));
+      const withoutNode = produce(e2, (draft) => removeNodes(draft, ['c']));
 
-      expect(ne2.layout.edges).toBe(e2.layout.edges);
+      expect(withoutNode.layout.edges).toBe(e2.layout.edges);
     });
   }
 });

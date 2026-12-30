@@ -317,38 +317,38 @@ describe('S-8: the way out goes last, the latest one counts', () => {
     await calm();
     expect(world.now().notice?.kind).toBe('delete');
 
-    return { w: world, second };
+    return { world, second };
   }
 
   it('V not deleted and told, the name W is being written, Y', async () => {
-    const { w, second } = await refusedInQueue();
+    const { world, second } = await refusedInQueue();
 
-    w.session.select(w.y);
+    world.session.select(world.y);
     second.release();
     await calm();
-    expect(w.open()).toBe(w.y);
-    expect(await w.onDisk()).toEqual(['X', 'Y', 'W2', 'V']);
-    free(w);
+    expect(world.open()).toBe(world.y);
+    expect(await world.onDisk()).toEqual(['X', 'Y', 'W2', 'V']);
+    free(world);
   });
   it('the same, "to the projects"', async () => {
-    const { w, second } = await refusedInQueue();
+    const { world, second } = await refusedInQueue();
 
-    w.session.leave();
+    world.session.leave();
     second.release();
     await calm();
-    expect(w.onLeave).toHaveBeenCalledTimes(1);
+    expect(world.onLeave).toHaveBeenCalledTimes(1);
   });
   it('the same, Y was chosen before the refusal too: the click after it counts, twice is once', async () => {
-    const { w, second } = await refusedInQueue((world) => world.session.select(world.y));
+    const { world: stage, second } = await refusedInQueue((world) => world.session.select(world.y));
 
-    w.session.select(w.y);
-    w.session.select(w.y);
+    stage.session.select(stage.y);
+    stage.session.select(stage.y);
     second.release();
     await calm();
-    expect(w.open()).toBe(w.y);
-    expect(reads(w, w.y)).toBe(1);
-    expect(await w.onDisk()).toEqual(['X', 'Y', 'W2', 'V']);
-    free(w);
+    expect(stage.open()).toBe(stage.y);
+    expect(reads(stage, stage.y)).toBe(1);
+    expect(await stage.onDisk()).toEqual(['X', 'Y', 'W2', 'V']);
+    free(stage);
   });
   it('the press that chose Y came before the refusal: the click is off, the next one counts', async () => {
     const mouse = (type: 'mousedown' | 'mouseup') =>
@@ -382,51 +382,51 @@ describe('S-8: the way out goes last, the latest one counts', () => {
     free(world);
   });
   it('two refusals in a row: Y waits for the click after the second one', async () => {
-    const { w, second } = await refusedInQueue((world) => world.session.select(world.y));
+    const { world: stage, second } = await refusedInQueue((world) => world.session.select(world.y));
 
-    w.session.select(w.y);
-    void w.session.rename(w.v, 'V2');
-    const third = manifest(w);
+    stage.session.select(stage.y);
+    void stage.session.rename(stage.v, 'V2');
+    const third = manifest(stage);
 
     second.fail();
     await arrive(third, 'the name of V');
     await calm();
-    expect(w.now().notice?.kind).toBe('rename');
-    expect(w.open()).toBe(w.x);
-    w.session.select(w.y);
+    expect(stage.now().notice?.kind).toBe('rename');
+    expect(stage.open()).toBe(stage.x);
+    stage.session.select(stage.y);
     third.release();
     await calm();
-    expect(w.open()).toBe(w.y);
-    expect(reads(w, w.y)).toBe(1);
-    expect(await w.onDisk()).toEqual(['X', 'Y', 'W', 'V2']);
-    free(w);
+    expect(stage.open()).toBe(stage.y);
+    expect(reads(stage, stage.y)).toBe(1);
+    expect(await stage.onDisk()).toEqual(['X', 'Y', 'W', 'V2']);
+    free(stage);
   });
   it('control: two refusals, Y chosen before the second one only, nothing opens', async () => {
-    const { w, second } = await refusedInQueue();
+    const { world, second } = await refusedInQueue();
 
-    w.session.select(w.y);
+    world.session.select(world.y);
     second.fail();
     await calm();
-    expect(w.open()).toBe(w.x);
-    expect(reads(w, w.y)).toBe(0);
-    free(w);
+    expect(world.open()).toBe(world.x);
+    expect(reads(world, world.y)).toBe(0);
+    free(world);
   });
   it('the same, "to the projects" was pressed before the refusal too', async () => {
-    const { w, second } = await refusedInQueue((world) => world.session.leave());
+    const { world: stage, second } = await refusedInQueue((world) => world.session.leave());
 
-    w.session.leave();
+    stage.session.leave();
     second.release();
     await calm();
-    expect(w.onLeave).toHaveBeenCalledTimes(1);
+    expect(stage.onLeave).toHaveBeenCalledTimes(1);
   });
   it('control: chosen before the refusal only, nothing opens', async () => {
-    const { w, second } = await refusedInQueue((world) => world.session.select(world.y));
+    const { world: stage, second } = await refusedInQueue((world) => world.session.select(world.y));
 
     second.release();
     await calm();
-    expect(w.open()).toBe(w.x);
-    expect(w.now().notice?.kind).toBe('delete');
-    free(w);
+    expect(stage.open()).toBe(stage.x);
+    expect(stage.now().notice?.kind).toBe('delete');
+    free(stage);
   });
 
   describe('Y is chosen and deleted while X is being written', () => {
@@ -452,7 +452,7 @@ describe('S-8: the way out goes last, the latest one counts', () => {
       const list = world.stop('writeText', 'project.json');
       const removed = world.session.remove(world.y);
 
-      return { w: world, sheet, list, removed };
+      return { world, sheet, list, removed };
     }
 
     it.each([
@@ -461,47 +461,47 @@ describe('S-8: the way out goes last, the latest one counts', () => {
       ['discard', 'while Y is being deleted'],
       ['discard', 'after Y is deleted'],
     ] as const)('X refused, "%s" %s: passed over without a word', async (answer, when) => {
-      const { w, sheet, list, removed } = await chosenAndDeleted();
+      const { world, sheet, list, removed } = await chosenAndDeleted();
 
-      w.disk.failOn('writeText', w.fileOf[w.x]!);
+      world.disk.failOn('writeText', world.fileOf[world.x]!);
       sheet.fail();
       await arrive(list, 'the deletion');
       await calm();
-      expect(w.now().leaveQuestion?.name).toBe('X');
-      w.disk.mend();
+      expect(world.now().leaveQuestion?.name).toBe('X');
+      world.disk.mend();
 
       if (when === 'after Y is deleted') {
         list.release();
         await calm();
-        expect(await w.onDisk()).toEqual(['X', 'W', 'V']);
+        expect(await world.onDisk()).toEqual(['X', 'W', 'V']);
       }
 
-      w.session.answerLeave(answer);
+      world.session.answerLeave(answer);
       list.release();
       await calm();
       expect((await removed).ok).toBe(true);
-      expect(shownIn(w)).toEqual({ notices: [], questions: 1 });
-      expect(w.open()).toBe(w.x);
-      expect(w.shown()).toContain('N');
+      expect(shownIn(world)).toEqual({ notices: [], questions: 1 });
+      expect(world.open()).toBe(world.x);
+      expect(world.shown()).toContain('N');
       // nobody left X, so its changes are not given up
-      expect((await w.nodesOnDisk(w.x)).includes('N')).toBe(answer === 'save');
-      expect(w.unsaved()).toBe(answer === 'discard');
-      expect(await w.onDisk()).toEqual(['X', 'W', 'V']);
-      free(w);
+      expect((await world.nodesOnDisk(world.x)).includes('N')).toBe(answer === 'save');
+      expect(world.unsaved()).toBe(answer === 'discard');
+      expect(await world.onDisk()).toEqual(['X', 'W', 'V']);
+      free(world);
     });
     it('X written, no question: Y opens, is deleted, and the next one takes its place (G-13)', async () => {
-      const { w, sheet, list, removed } = await chosenAndDeleted();
+      const { world, sheet, list, removed } = await chosenAndDeleted();
 
       sheet.release();
       await calm();
       list.release();
       await calm();
       expect((await removed).ok).toBe(true);
-      expect(shownIn(w)).toEqual({ notices: [], questions: 0 });
-      expect(await w.nodesOnDisk(w.x)).toContain('N');
-      expect(await w.onDisk()).toEqual(['X', 'W', 'V']);
-      expect(w.open()).toBe(w.w);
-      free(w);
+      expect(shownIn(world)).toEqual({ notices: [], questions: 0 });
+      expect(await world.nodesOnDisk(world.x)).toContain('N');
+      expect(await world.onDisk()).toEqual(['X', 'W', 'V']);
+      expect(world.open()).toBe(world.w);
+      free(world);
     });
   });
 });
@@ -525,56 +525,56 @@ describe('S-9: X is not written and the question comes in the middle of the queu
     await calm();
     expect(world.now().leaveQuestion?.name).toBe('X');
 
-    return { w: world, list, renamed };
+    return { world, list, renamed };
   }
 
   it.each(['discard', 'save', 'cancel'] as const)(
     'Y, the name W; "%s" while it is written',
     async (answer) => {
-      const { w, list, renamed } = await asked();
+      const { world, list, renamed } = await asked();
 
       if (answer === 'save') {
-        w.disk.mend();
+        world.disk.mend();
       }
 
-      w.session.answerLeave(answer);
-      expect(w.now().leaveQuestion).toBeNull();
+      world.session.answerLeave(answer);
+      expect(world.now().leaveQuestion).toBeNull();
       await calm();
       list.release();
       await calm();
       expect((await renamed).ok).toBe(true);
-      expect(await w.onDisk()).toEqual(['X', 'Y', 'W2', 'V']);
-      expect(w.open()).toBe(answer === 'cancel' ? w.x : w.y);
-      expect((await w.nodesOnDisk(w.x)).includes('N')).toBe(answer === 'save');
+      expect(await world.onDisk()).toEqual(['X', 'Y', 'W2', 'V']);
+      expect(world.open()).toBe(answer === 'cancel' ? world.x : world.y);
+      expect((await world.nodesOnDisk(world.x)).includes('N')).toBe(answer === 'save');
 
       if (answer === 'cancel') {
-        expect([w.shown().includes('N'), w.unsaved()]).toEqual([true, true]);
+        expect([world.shown().includes('N'), world.unsaved()]).toEqual([true, true]);
       } else {
-        expect(reads(w, w.y)).toBe(1);
+        expect(reads(world, world.y)).toBe(1);
       }
 
-      free(w);
+      free(world);
     },
   );
   it.each(['v', 'out'] as const)('Y, the name W, then %s; "discard"', async (way) => {
-    const { w, list } = await asked((world) =>
+    const { world: stage, list } = await asked((world) =>
       way === 'v' ? world.session.select(world.v) : world.session.leave(),
     );
 
     list.release();
     await calm();
-    expect(w.now().leaveQuestion?.name).toBe('X');
-    w.session.answerLeave('discard');
+    expect(stage.now().leaveQuestion?.name).toBe('X');
+    stage.session.answerLeave('discard');
     await calm();
-    expect(reads(w, w.y)).toBe(0);
+    expect(reads(stage, stage.y)).toBe(0);
 
     if (way === 'v') {
-      expect(w.open()).toBe(w.v);
+      expect(stage.open()).toBe(stage.v);
     }
 
-    expect(w.onLeave).toHaveBeenCalledTimes(way === 'out' ? 1 : 0);
-    expect(await w.nodesOnDisk(w.x)).not.toContain('N');
-    expect(await w.onDisk()).toEqual(['X', 'Y', 'W2', 'V']);
+    expect(stage.onLeave).toHaveBeenCalledTimes(way === 'out' ? 1 : 0);
+    expect(await stage.nodesOnDisk(stage.x)).not.toContain('N');
+    expect(await stage.onDisk()).toEqual(['X', 'Y', 'W2', 'V']);
   });
 });
 
@@ -598,37 +598,37 @@ describe('S-9: what follows "Cancel", and the ways out that were called off', ()
     await calm();
     expect(world.now().leaveQuestion?.name).toBe('X');
 
-    return { w: world, list };
+    return { world, list };
   }
 
   it('"Cancel", then the same Y twice while the name is written: Y opens, read once', async () => {
-    const { w, list } = await asked();
+    const { world, list } = await asked();
 
-    w.session.answerLeave('cancel');
-    w.disk.mend();
-    w.session.select(w.y);
-    w.session.select(w.y);
+    world.session.answerLeave('cancel');
+    world.disk.mend();
+    world.session.select(world.y);
+    world.session.select(world.y);
     list.release();
     await calm();
-    expect(w.open()).toBe(w.y);
-    expect(reads(w, w.y)).toBe(1);
-    expect(await w.nodesOnDisk(w.x)).toContain('N');
-    expect(await w.onDisk()).toEqual(['X', 'Y', 'W2', 'V']);
-    free(w);
+    expect(world.open()).toBe(world.y);
+    expect(reads(world, world.y)).toBe(1);
+    expect(await world.nodesOnDisk(world.x)).toContain('N');
+    expect(await world.onDisk()).toEqual(['X', 'Y', 'W2', 'V']);
+    free(world);
   });
   it('"Cancel", the same Y, X is refused again: asked again, and the answer goes to Y', async () => {
-    const { w, list } = await asked();
+    const { world, list } = await asked();
 
-    w.session.answerLeave('cancel');
-    w.session.select(w.y);
+    world.session.answerLeave('cancel');
+    world.session.select(world.y);
     list.release();
     await calm();
-    expect(w.now().leaveQuestion?.name).toBe('X');
-    w.session.answerLeave('discard');
+    expect(world.now().leaveQuestion?.name).toBe('X');
+    world.session.answerLeave('discard');
     await calm();
-    expect(w.open()).toBe(w.y);
-    expect(await w.nodesOnDisk(w.x)).not.toContain('N');
-    free(w);
+    expect(world.open()).toBe(world.y);
+    expect(await world.nodesOnDisk(world.x)).not.toContain('N');
+    free(world);
   });
 
   /** "To the projects" is pressed and called off by something begun, both while X is written. */
@@ -645,10 +645,10 @@ describe('S-9: what follows "Cancel", and the ways out that were called off', ()
   ] as const)(
     'Y, "to the projects" called off; "%s" %s: the answer goes to Y (FR-10)',
     async (answer, when) => {
-      const { w, list } = await asked(calledOff);
+      const { world, list } = await asked(calledOff);
 
       if (answer === 'save') {
-        w.disk.mend();
+        world.disk.mend();
       }
 
       if (when === 'after it') {
@@ -656,51 +656,51 @@ describe('S-9: what follows "Cancel", and the ways out that were called off', ()
         await calm();
       }
 
-      w.session.answerLeave(answer);
+      world.session.answerLeave(answer);
       list.release();
       await calm();
-      expect(w.open()).toBe(w.y);
-      expect(w.onLeave).not.toHaveBeenCalled();
-      expect((await w.nodesOnDisk(w.x)).includes('N')).toBe(answer === 'save');
-      expect(await w.onDisk()).toEqual(['X', 'Y', 'W2', 'V']);
-      free(w);
+      expect(world.open()).toBe(world.y);
+      expect(world.onLeave).not.toHaveBeenCalled();
+      expect((await world.nodesOnDisk(world.x)).includes('N')).toBe(answer === 'save');
+      expect(await world.onDisk()).toEqual(['X', 'Y', 'W2', 'V']);
+      free(world);
     },
   );
   it('Y, V, "to the projects" called off: one way out is kept in mind, the answer goes to Y', async () => {
-    const { w, list } = await asked((world) => {
+    const { world: stage, list } = await asked((world) => {
       world.session.select(world.v);
       calledOff(world);
     });
 
     list.release();
-    w.session.answerLeave('discard');
+    stage.session.answerLeave('discard');
     await calm();
-    expect(w.open()).toBe(w.y);
-    expect(w.onLeave).not.toHaveBeenCalled();
-    free(w);
+    expect(stage.open()).toBe(stage.y);
+    expect(stage.onLeave).not.toHaveBeenCalled();
+    free(stage);
   });
   it.each(['discard', 'save'] as const)(
     'both ways out are off, Y by the refused name; "%s": X stays and keeps its changes',
     async (answer) => {
-      const { w, list } = await asked(calledOff);
+      const { world, list } = await asked(calledOff);
 
       list.fail();
       await calm();
-      expect(w.now().notice?.kind).toBe('rename');
+      expect(world.now().notice?.kind).toBe('rename');
 
       if (answer === 'save') {
-        w.disk.mend();
+        world.disk.mend();
       }
 
-      w.session.answerLeave(answer);
+      world.session.answerLeave(answer);
       await calm();
-      expect(w.onLeave).not.toHaveBeenCalled();
-      expect(w.open()).toBe(w.x);
-      expect(w.shown()).toContain('N');
-      expect(w.unsaved()).toBe(answer === 'discard');
-      expect((await w.nodesOnDisk(w.x)).includes('N')).toBe(answer === 'save');
-      expect(w.now().notice?.kind).toBe('rename');
-      free(w);
+      expect(world.onLeave).not.toHaveBeenCalled();
+      expect(world.open()).toBe(world.x);
+      expect(world.shown()).toContain('N');
+      expect(world.unsaved()).toBe(answer === 'discard');
+      expect((await world.nodesOnDisk(world.x)).includes('N')).toBe(answer === 'save');
+      expect(world.now().notice?.kind).toBe('rename');
+      free(world);
     },
   );
 });

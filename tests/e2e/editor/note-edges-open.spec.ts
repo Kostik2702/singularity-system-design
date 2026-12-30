@@ -10,7 +10,7 @@ import {
   SNAPSHOT_KEY,
   selectNode,
   setName,
-  tid,
+  byTestId,
 } from './support';
 
 // SSD-266 / SSD-272: a file edited by hand may hold edges at a note. Opening it drops those edges with
@@ -83,7 +83,7 @@ function decode(data: string): {
 }
 
 function project(page: Page) {
-  return tid(page, 'project-row').filter({ hasText: 'Chat' });
+  return byTestId(page, 'project-row').filter({ hasText: 'Chat' });
 }
 
 /** Project with one schema whose file is `text`, autosave on; ends on the opened sheet. */
@@ -107,7 +107,7 @@ async function reopen(page: Page): Promise<void> {
 
 /** The bar of the dropped edges: yellow, in the area of the bars (SSD-186). */
 function noteBar(page: Page) {
-  return tid(page, 'warning-bars').getByRole('status');
+  return byTestId(page, 'warning-bars').getByRole('status');
 }
 
 test.describe('SSD-266: opening a schema with edges at a note', () => {
@@ -123,7 +123,7 @@ test.describe('SSD-266: opening a schema with edges at a note', () => {
     await expect(edges(page)).toHaveCount(1);
     await expect(edges(page)).toHaveAttribute('data-edge-id', 'e_keep');
     await selectNode(page, nodeByName(page, 'Alpha'));
-    await expect(tid(page, 'inspector-edge-row')).toHaveCount(1);
+    await expect(byTestId(page, 'inspector-edge-row')).toHaveCount(1);
     await blank(page);
     const message = noteBar(page);
 
@@ -131,7 +131,7 @@ test.describe('SSD-266: opening a schema with edges at a note', () => {
     await expect(message).toBeVisible();
     await expect(message).toContainText('Opening the diagram removed 4 edges attached to notes');
     await expectState(page, 'saved');
-    await expect(tid(page, 'btn-undo')).toBeDisabled();
+    await expect(byTestId(page, 'btn-undo')).toBeDisabled();
     expect(await storedData(page)).toBe(written);
 
     // a second opening of the untouched file: the same message, and still no write

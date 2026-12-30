@@ -75,24 +75,24 @@ function edgeChangeDeps(initial: EditorSelection) {
 
 describe('handleEdgeChanges', () => {
   it('writes the selected edges into the editor and leaves the selected nodes alone', () => {
-    const ctx = edgeChangeDeps({ nodes: ['n_ui'], edges: [] });
+    const context = edgeChangeDeps({ nodes: ['n_ui'], edges: [] });
 
-    handleEdgeChanges([edgeSelect('e_1', true)], ctx.deps);
-    expect(ctx.selection()).toEqual({ nodes: ['n_ui'], edges: ['e_1'] });
+    handleEdgeChanges([edgeSelect('e_1', true)], context.deps);
+    expect(context.selection()).toEqual({ nodes: ['n_ui'], edges: ['e_1'] });
   });
 
   it('removes a deselected edge', () => {
-    const ctx = edgeChangeDeps({ nodes: [], edges: ['e_1', 'e_2'] });
+    const context = edgeChangeDeps({ nodes: [], edges: ['e_1', 'e_2'] });
 
-    handleEdgeChanges([edgeSelect('e_1', false)], ctx.deps);
-    expect(ctx.selection()).toEqual({ nodes: [], edges: ['e_2'] });
+    handleEdgeChanges([edgeSelect('e_1', false)], context.deps);
+    expect(context.selection()).toEqual({ nodes: [], edges: ['e_2'] });
   });
 
   it('does not call select when nothing changes', () => {
-    const ctx = edgeChangeDeps({ nodes: [], edges: ['e_1'] });
+    const context = edgeChangeDeps({ nodes: [], edges: ['e_1'] });
 
-    handleEdgeChanges([edgeSelect('e_1', true), edgeSelect('x', false)], ctx.deps);
-    handleEdgeChanges([], ctx.deps);
-    expect(ctx.select).not.toHaveBeenCalled();
+    handleEdgeChanges([edgeSelect('e_1', true), edgeSelect('x', false)], context.deps);
+    handleEdgeChanges([], context.deps);
+    expect(context.select).not.toHaveBeenCalled();
   });
 });

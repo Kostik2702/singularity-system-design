@@ -25,13 +25,14 @@ function fakeStore(initial: SchemaFile) {
   const listeners = new Set<(state: PersistableState, previous: PersistableState) => void>();
   // the schema is immutable: another reference is another revision
   const set = (patch: Partial<PersistableState>) => {
-    const prev = state;
-    const schemaRev = patch.schema === undefined ? prev.schemaRevision : prev.schemaRevision + 1;
+    const previous = state;
+    const schemaRevision =
+      patch.schema === undefined ? previous.schemaRevision : previous.schemaRevision + 1;
 
-    state = { ...state, schemaRevision: schemaRev, ...patch };
+    state = { ...state, schemaRevision, ...patch };
 
     for (const listener of [...listeners]) {
-      listener(state, prev);
+      listener(state, previous);
     }
   };
 
@@ -74,55 +75,55 @@ function setup() {
     isAutosaveOn: () => true,
   });
 
-  return { store, set, p: persistence, save, finish: () => finish() };
+  return { store, set, persistence, save, finish: () => finish() };
 }
 
 describe('persistence follows schemaEpoch', () => {
   it('a replacement (epoch grew) during a write: the loaded schema is not unsaved, whatever the shape', async () => {
-    const { set, p, finish } = setup();
+    const { set, persistence, finish } = setup();
 
     set({ schema: blankSchema({ name: 'v1' }), hasUnsavedSchema: true });
-    const done = p.save();
+    const done = persistence.save();
 
     // the replacement keeps "history" in this fake: not the shape the real store produces
     set({ schema: blankSchema({ name: 'loaded' }), hasUnsavedSchema: false, schemaEpoch: 1 });
     finish();
     await done;
 
-    expect(p.hasUnsavedChanges()).toBe(false);
-    expect(p.status).toBe('saved');
+    expect(persistence.hasUnsavedChanges()).toBe(false);
+    expect(persistence.status).toBe('saved');
   });
 
   it('the same state without an epoch change: the disk is stale and the document stays unsaved', async () => {
-    const { set, p, finish } = setup();
+    const { set, persistence, finish } = setup();
 
     set({ schema: blankSchema({ name: 'v1' }), hasUnsavedSchema: true });
-    const done = p.save();
+    const done = persistence.save();
 
     set({ schema: blankSchema({ name: 'v2' }), hasUnsavedSchema: false });
     finish();
     // the loop of `save` has started the repeat write for the stale disk
     await settleMicrotasks();
-    expect(p.hasUnsavedChanges()).toBe(true);
+    expect(persistence.hasUnsavedChanges()).toBe(true);
     finish();
     await done;
   });
 
   it('a replacement while idle clears a stale disk state', async () => {
-    const { set, p, finish } = setup();
+    const { set, persistence, finish } = setup();
 
     set({ schema: blankSchema({ name: 'v1' }), hasUnsavedSchema: true });
-    const done = p.save();
+    const done = persistence.save();
 
     set({ schema: blankSchema({ name: 'v2' }), hasUnsavedSchema: false });
     finish();
     await settleMicrotasks();
-    expect(p.hasUnsavedChanges()).toBe(true);
+    expect(persistence.hasUnsavedChanges()).toBe(true);
 
     set({ schema: blankSchema({ name: 'loaded' }), hasUnsavedSchema: false, schemaEpoch: 1 });
-    expect(p.hasUnsavedChanges()).toBe(false);
+    expect(persistence.hasUnsavedChanges()).toBe(false);
     finish();
     await done;
-    expect(p.status).toBe('saved');
+    expect(persistence.status).toBe('saved');
   });
 });

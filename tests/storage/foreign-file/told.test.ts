@@ -20,29 +20,29 @@ import {
 } from '@tests/storage/stale-project/support';
 import type { World } from '@tests/storage/stale-project/support';
 import { SCHEMA_A, SCHEMA_B, SCHEMA_D, broken, contracts, reserved, shop, whole } from './support';
-import { LANGS, say } from './texts';
-import type { Lang } from './texts';
+import { LANGUAGES, say } from './texts';
+import type { Language } from './texts';
 
 const PATH = '/work/proj/schemas/a.json';
-const OPEN: Record<Lang, string> = {
+const OPEN: Record<Language, string> = {
   ru: 'Не удалось открыть схему «Заказы».',
   en: 'Could not open the diagram “Заказы”.',
   uk: 'Не вдалося відкрити схему «Заказы».',
 };
-const RENAME: Record<Lang, string> = {
+const RENAME: Record<Language, string> = {
   ru: 'Не удалось переименовать схему.',
   en: 'Could not rename the diagram.',
   uk: 'Не вдалося перейменувати схему.',
 };
 
-function t(lang: Lang) {
-  initI18n(lang);
+function t(language: Language) {
+  initI18n(language);
 
   return i18n.t.bind(i18n);
 }
 
-function load(error: ProjectError, lang: Lang) {
-  return noticeText(t(lang) as never, { kind: 'load', name: 'Заказы', error });
+function load(error: ProjectError, language: Language) {
+  return noticeText(t(language) as never, { kind: 'load', name: 'Заказы', error });
 }
 
 const forbidden =
@@ -54,17 +54,17 @@ async function refused(
   act: 'open' | 'rename' = 'open',
 ) {
   const world = await shop();
-  const { st, project } = await world.open();
+  const { storage, project } = await world.open();
 
   await prepare(world);
   const before = await world.snap();
   let result;
 
   if (act === 'open') {
-    result = await loadSchema(st, project, SCHEMA_A.id);
+    result = await loadSchema(storage, project, SCHEMA_A.id);
   } else {
     result = await renameSchema(
-      { adapter: st, project },
+      { adapter: storage, project },
       { schemaId: SCHEMA_A.id, name: 'Новое имя' },
       at,
     );
@@ -76,10 +76,10 @@ async function refused(
     return expect.fail('expected a refusal');
   }
 
-  return { error: result.error, st, w: world };
+  return { error: result.error, st: storage, w: world };
 }
 
-function inA(content: string) {
+function inSchemaA(content: string) {
   return (world: World) => world.put(SCHEMA_A.file, content);
 }
 
@@ -90,16 +90,16 @@ type Row = [
   string?,
 ];
 const S1: Row[] = [
-  ['whole B', inA(whole(SCHEMA_B.id, 'в файле')), 'schemaFileForeign', 'Оплата'],
-  ['broken B', inA(broken(SCHEMA_B.id, 'в файле')), 'schemaFileForeign', 'Оплата'],
+  ['whole B', inSchemaA(whole(SCHEMA_B.id, 'в файле')), 'schemaFileForeign', 'Оплата'],
+  ['broken B', inSchemaA(broken(SCHEMA_B.id, 'в файле')), 'schemaFileForeign', 'Оплата'],
   [
     'B with the reserved word',
-    inA(reserved(SCHEMA_B.id, SCHEMA_B.name)),
+    inSchemaA(reserved(SCHEMA_B.id, SCHEMA_B.name)),
     'schemaFileForeign',
     'Оплата',
   ],
-  ['whole outsider', inA(whole('sch_z', 'Чужая')), 'schemaFileOutsider', 'Чужая'],
-  ['broken outsider', inA(broken('sch_z', 'Чужая')), 'schemaFileOutsider', 'Чужая'],
+  ['whole outsider', inSchemaA(whole('sch_z', 'Чужая')), 'schemaFileOutsider', 'Чужая'],
+  ['broken outsider', inSchemaA(broken('sch_z', 'Чужая')), 'schemaFileOutsider', 'Чужая'],
   [
     'E, recorded by git after the opening',
     async (world) => {
@@ -112,9 +112,9 @@ const S1: Row[] = [
     'schemaFileForeign',
     'Из записи',
   ],
-  ['outsider with a blank name', inA(whole('sch_z', '   ')), 'schemaFileNotThis'],
-  ['contracts of B', inA(contracts(SCHEMA_B.id)), 'schemaFileNotThis'],
-  ['contracts of A', inA(contracts(SCHEMA_A.id)), 'schemaFileNotThis'],
+  ['outsider with a blank name', inSchemaA(whole('sch_z', '   ')), 'schemaFileNotThis'],
+  ['contracts of B', inSchemaA(contracts(SCHEMA_B.id)), 'schemaFileNotThis'],
+  ['contracts of A', inSchemaA(contracts(SCHEMA_A.id)), 'schemaFileNotThis'],
   [
     'a copy of project.json',
     async (world) => world.put(SCHEMA_A.file, await world.get('project.json')),
@@ -123,17 +123,17 @@ const S1: Row[] = [
   // beyond the table: other JSON with an id and a name and no `nodes`, and a name that is not a string
   [
     'other JSON with id and name',
-    inA(toJsonText({ id: 'x1', name: 'Не схема' })),
+    inSchemaA(toJsonText({ id: 'x1', name: 'Не схема' })),
     'schemaFileNotThis',
   ],
   [
     'nodes, name is a number',
-    inA(toJsonText({ id: 'x1', name: 7, nodes: [] })),
+    inSchemaA(toJsonText({ id: 'x1', name: 7, nodes: [] })),
     'schemaFileNotThis',
   ],
   [
     'a name that looks like markup of i18n',
-    inA(whole('sch_z', '{{path}} $t(errors.fileTooNew)')),
+    inSchemaA(whole('sch_z', '{{path}} $t(errors.fileTooNew)')),
     'schemaFileOutsider',
     '{{path}} $t(errors.fileTooNew)',
   ],
@@ -145,10 +145,12 @@ describe('S-1: opening names the schema in the file and never says to delete it'
 
     expect(error.code).toBe('corrupt');
 
-    for (const lang of LANGS) {
-      const told = load(error, lang);
+    for (const language of LANGUAGES) {
+      const told = load(error, language);
 
-      expect(told).toBe(`${OPEN[lang]} ${say(key, lang, { path: PATH, owner: owner ?? '' })}`);
+      expect(told).toBe(
+        `${OPEN[language]} ${say(key, language, { path: PATH, owner: owner ?? '' })}`,
+      );
       expect(told).not.toMatch(forbidden);
     }
   });
@@ -156,21 +158,23 @@ describe('S-1: opening names the schema in the file and never says to delete it'
 
 describe('S-9: a refused renaming does not say to delete a file of something else', () => {
   it.each<Row>([
-    ['broken B', inA(broken(SCHEMA_B.id, SCHEMA_B.name)), 'schemaFileForeign', 'Оплата'],
-    ['contracts of B', inA(contracts(SCHEMA_B.id)), 'schemaFileNotThis'],
-    ['broken outsider', inA(broken('sch_z', 'Чужая')), 'schemaFileOutsider', 'Чужая'],
+    ['broken B', inSchemaA(broken(SCHEMA_B.id, SCHEMA_B.name)), 'schemaFileForeign', 'Оплата'],
+    ['contracts of B', inSchemaA(contracts(SCHEMA_B.id)), 'schemaFileNotThis'],
+    ['broken outsider', inSchemaA(broken('sch_z', 'Чужая')), 'schemaFileOutsider', 'Чужая'],
   ])('%s', async (_name, prepare, key, owner) => {
     const { error } = await refused(prepare, 'rename');
 
-    for (const lang of LANGS) {
-      const told = noticeText(t(lang) as never, { kind: 'rename', error });
+    for (const language of LANGUAGES) {
+      const told = noticeText(t(language) as never, { kind: 'rename', error });
 
-      expect(told).toBe(`${RENAME[lang]} ${say(key, lang, { path: PATH, owner: owner ?? '' })}`);
+      expect(told).toBe(
+        `${RENAME[language]} ${say(key, language, { path: PATH, owner: owner ?? '' })}`,
+      );
       expect(told).not.toMatch(forbidden);
     }
   });
   it('a whole B under the name of A keeps the words of the contracts mismatch (G-14)', async () => {
-    const { error } = await refused(inA(whole(SCHEMA_B.id, SCHEMA_B.name)), 'rename');
+    const { error } = await refused(inSchemaA(whole(SCHEMA_B.id, SCHEMA_B.name)), 'rename');
 
     expect(error.code).toBe('schema_mismatch');
     expect(error.holds).toBeUndefined();
@@ -178,13 +182,15 @@ describe('S-9: a refused renaming does not say to delete a file of something els
 });
 
 describe('G-18: the title of the owner at a refusal is the one the window shows', () => {
-  const renameB = (name: string) => async (world: World) => {
+  const renameSchemaB = (name: string) => async (world: World) => {
     await world.put(SCHEMA_A.file, broken(SCHEMA_B.id, 'в файле'));
-    await world.edit((entries) => entries.map((x) => (x.id === SCHEMA_B.id ? { ...x, name } : x)));
+    await world.edit((entries) =>
+      entries.map((entry) => (entry.id === SCHEMA_B.id ? { ...entry, name } : entry)),
+    );
   };
 
   it('the memory of the window wins over project.json', async () => {
-    const { error } = await refused(renameB('Новое'));
+    const { error } = await refused(renameSchemaB('Новое'));
 
     expect(load(error, 'ru')).toContain('«Оплата»');
   });
@@ -192,12 +198,12 @@ describe('G-18: the title of the owner at a refusal is the one the window shows'
     const world = await shop();
 
     await world.edit((entries) =>
-      entries.map((x) => (x.id === SCHEMA_B.id ? { ...x, name: '  ' } : x)),
+      entries.map((entry) => (entry.id === SCHEMA_B.id ? { ...entry, name: '  ' } : entry)),
     );
-    const { st, project } = await world.open();
+    const { storage, project } = await world.open();
 
     await world.put(SCHEMA_A.file, broken(SCHEMA_B.id, 'в файле'));
-    const result = await loadSchema(st, project, SCHEMA_A.id);
+    const result = await loadSchema(storage, project, SCHEMA_A.id);
 
     expect(!result.ok && load(result.error, 'ru')).toBe(
       `${OPEN.ru} ${say('schemaFileForeign', 'ru', { path: PATH, owner: 'b' })}`,
@@ -231,27 +237,32 @@ const RESERVED = new RegExp(
 describe('S-2: the old words stay where there is no other owner or a stronger reason', () => {
   const base = async (error: ProjectError) => load(error, 'ru').slice(OPEN.ru.length + 1);
   const cases: [string, (world: World) => Promise<unknown>, string, ProjectError['code']][] = [
-    ['not JSON', inA('{ no'), 'fileCorrupted', 'corrupt'],
-    ['empty', inA(''), 'fileCorrupted', 'corrupt'],
-    ['broken A', inA(broken(SCHEMA_A.id, SCHEMA_A.name)), 'fileCorrupted', 'corrupt'],
-    ['U+FFFD in the id', inA(whole('sch_\uFFFD', 'X')), 'fileCorrupted', 'corrupt'],
-    ['empty id, no schemaId', inA(whole('', 'X')), 'fileCorrupted', 'corrupt'],
+    ['not JSON', inSchemaA('{ no'), 'fileCorrupted', 'corrupt'],
+    ['empty', inSchemaA(''), 'fileCorrupted', 'corrupt'],
+    ['broken A', inSchemaA(broken(SCHEMA_A.id, SCHEMA_A.name)), 'fileCorrupted', 'corrupt'],
+    ['U+FFFD in the id', inSchemaA(whole('sch_\uFFFD', 'X')), 'fileCorrupted', 'corrupt'],
+    ['empty id, no schemaId', inSchemaA(whole('', 'X')), 'fileCorrupted', 'corrupt'],
     [
       'id is a number',
-      inA(toJsonText({ id: 5, name: 'X', nodes: [] })),
+      inSchemaA(toJsonText({ id: 5, name: 'X', nodes: [] })),
       'fileCorrupted',
       'corrupt',
     ],
-    ['reserved word in A', inA(reserved(SCHEMA_A.id, SCHEMA_A.name)), 'reservedId', 'corrupt'],
+    [
+      'reserved word in A',
+      inSchemaA(reserved(SCHEMA_A.id, SCHEMA_A.name)),
+      'reservedId',
+      'corrupt',
+    ],
     [
       'A of a newer format',
-      inA(whole(SCHEMA_A.id, SCHEMA_A.name, { formatVersion: 99 })),
+      inSchemaA(whole(SCHEMA_A.id, SCHEMA_A.name, { formatVersion: 99 })),
       'fileTooNew',
       'newer_version',
     ],
     [
       'B of a newer format',
-      inA(whole(SCHEMA_B.id, SCHEMA_B.name, { formatVersion: 99 })),
+      inSchemaA(whole(SCHEMA_B.id, SCHEMA_B.name, { formatVersion: 99 })),
       'fileTooNew',
       'newer_version',
     ],
@@ -271,17 +282,17 @@ describe('S-2: the old words stay where there is no other owner or a stronger re
   });
   it('the read fails', async () => {
     const world = await shop();
-    const { st, project } = await world.open();
+    const { storage, project } = await world.open();
 
-    st.break('readText', SCHEMA_A.file);
-    const result = await loadSchema(st, project, SCHEMA_A.id);
+    storage.break('readText', SCHEMA_A.file);
+    const result = await loadSchema(storage, project, SCHEMA_A.id);
 
     expect(!result.ok && (await base(result.error))).toBe(KEPT.readFailed);
   });
   it('A was removed from the project', async () => {
     const { error } = await refused(async (world) => {
       await world.put(SCHEMA_A.file, whole(SCHEMA_B.id, SCHEMA_B.name));
-      await world.edit((entries) => entries.filter((x) => x.id !== SCHEMA_A.id));
+      await world.edit((entries) => entries.filter((entry) => entry.id !== SCHEMA_A.id));
     });
 
     expect(error.isRemoved).toBe(true);
@@ -301,8 +312,12 @@ describe('S-2: the old words stay where there is no other owner or a stronger re
 describe('S-5: nothing to say, and the handler of a kept file stays silent', () => {
   const rows: [string, (world: World) => Promise<unknown>, string | null][] = [
     ['files in place', async () => undefined, null],
-    ['a whole outsider in a.json', inA(whole('sch_z', 'Чужая')), null],
-    ['contracts of B at the place of a.json', inA(contracts(SCHEMA_B.id)), contracts(SCHEMA_B.id)],
+    ['a whole outsider in a.json', inSchemaA(whole('sch_z', 'Чужая')), null],
+    [
+      'contracts of B at the place of a.json',
+      inSchemaA(contracts(SCHEMA_B.id)),
+      contracts(SCHEMA_B.id),
+    ],
     [
       'contracts of B beside a.json',
       (world) => world.put('schemas/a.contracts.json', contracts(SCHEMA_B.id)),
@@ -314,8 +329,8 @@ describe('S-5: nothing to say, and the handler of a kept file stays silent', () 
         await world.put(SCHEMA_A.file, whole(SCHEMA_B.id, SCHEMA_B.name));
         await world.edit((entries) =>
           entries
-            .filter((x) => x.id !== SCHEMA_A.id)
-            .map((x) => (x.id === SCHEMA_B.id ? { ...x, file: SCHEMA_A.file } : x)),
+            .filter((entry) => entry.id !== SCHEMA_A.id)
+            .map((entry) => (entry.id === SCHEMA_B.id ? { ...entry, file: SCHEMA_A.file } : entry)),
         );
       },
       whole(SCHEMA_B.id, SCHEMA_B.name),
@@ -324,38 +339,38 @@ describe('S-5: nothing to say, and the handler of a kept file stays silent', () 
       'B record and b.json both removed outside',
       async (world) => {
         await world.put(SCHEMA_A.file, whole(SCHEMA_B.id, SCHEMA_B.name));
-        await world.edit((entries) => entries.filter((x) => x.id !== SCHEMA_B.id));
+        await world.edit((entries) => entries.filter((entry) => entry.id !== SCHEMA_B.id));
         await world.remove(SCHEMA_B.file);
       },
       whole(SCHEMA_B.id, SCHEMA_B.name),
     ],
   ];
 
-  it.each(rows)('%s', async (_name, prepare, leftInA) => {
+  it.each(rows)('%s', async (_name, prepare, leftInSchemaA) => {
     const world = await shop();
-    const { st, project } = await world.open();
+    const { storage, project } = await world.open();
 
     await prepare(world);
     const onKept = vi.fn();
 
-    ok(await deleteSchema({ adapter: st, project }, SCHEMA_A.id, { ...at, onKept }));
+    ok(await deleteSchema({ adapter: storage, project }, SCHEMA_A.id, { ...at, onKept }));
     expect(onKept).not.toHaveBeenCalled();
     expect((await world.entries()).map((entry) => entry.id)).not.toContain(SCHEMA_A.id);
 
-    if (leftInA === null) {
+    if (leftInSchemaA === null) {
       expect(await world.has(SCHEMA_A.file)).toBe(false);
     } else {
-      expect(await world.get(SCHEMA_A.file)).toBe(leftInA);
+      expect(await world.get(SCHEMA_A.file)).toBe(leftInSchemaA);
     }
   });
   it('the removal of a.json fails', async () => {
     const world = await shop();
-    const { st, project } = await world.open();
+    const { storage, project } = await world.open();
 
-    st.break('remove', SCHEMA_A.file);
+    storage.break('remove', SCHEMA_A.file);
     const onKept = vi.fn();
 
-    ok(await deleteSchema({ adapter: st, project }, SCHEMA_A.id, { ...at, onKept }));
+    ok(await deleteSchema({ adapter: storage, project }, SCHEMA_A.id, { ...at, onKept }));
     expect(onKept).not.toHaveBeenCalled();
     expect(await world.get(SCHEMA_A.file)).toBe(toJsonText(schemaOf(SCHEMA_A.id, SCHEMA_A.name)));
   });
@@ -367,7 +382,7 @@ describe('S-5: nothing to say, and the handler of a kept file stays silent', () 
       await fs.rm(dir, { recursive: true, force: true });
     }
   });
-  it('B is schemas/A.json, the same file for a real disk that folds case', async (ctx) => {
+  it('B is schemas/A.json, the same file for a real disk that folds case', async (context) => {
     const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ssd-790-')));
 
     cleanups.push(root);
@@ -377,7 +392,7 @@ describe('S-5: nothing to say, and the handler of a kept file stays silent', () 
     await world.put(SCHEMA_A.file, whole(SCHEMA_B.id, SCHEMA_B.name));
 
     if (!(await world.has('schemas/A.json'))) {
-      ctx.skip();
+      context.skip();
     }
 
     await world.edit((entries) => [
@@ -399,13 +414,13 @@ describe('S-5: nothing to say, and the handler of a kept file stays silent', () 
 describe('S-4 (storage half): what the handler is told', () => {
   it('a is a copy of B, the record of B removed, b.json whole: the deletion brings B back and says so', async () => {
     const world = await shop();
-    const { st, project } = await world.open();
+    const { storage, project } = await world.open();
 
     await world.put(SCHEMA_A.file, whole(SCHEMA_B.id, SCHEMA_B.name));
-    await world.edit((entries) => entries.filter((x) => x.id !== SCHEMA_B.id));
+    await world.edit((entries) => entries.filter((entry) => entry.id !== SCHEMA_B.id));
     const onKept = vi.fn();
 
-    ok(await deleteSchema({ adapter: st, project }, SCHEMA_A.id, { ...at, onKept }));
+    ok(await deleteSchema({ adapter: storage, project }, SCHEMA_A.id, { ...at, onKept }));
     expect(onKept.mock.calls).toEqual([
       [{ ownerId: SCHEMA_B.id, owner: 'Оплата', path: PATH, file: 'b.json' }],
     ]);
@@ -418,16 +433,16 @@ describe('S-7: a refusal costs only reads, a success one read', () => {
     tap.log.map((call) => `${call.op} ${call.path.replace('/work/proj/', '')}`);
   const run = async (content: string | null) => {
     const world = await shop();
-    const { st, project } = await world.open();
+    const { storage, project } = await world.open();
 
     if (content !== null) {
       await world.put(SCHEMA_A.file, content);
     }
 
-    st.log = [];
-    await loadSchema(st, project, SCHEMA_A.id);
+    storage.log = [];
+    await loadSchema(storage, project, SCHEMA_A.id);
 
-    return journal(st);
+    return journal(storage);
   };
 
   it('files in place: one read, also of a file of 8 MB, and nothing is encoded anew', async () => {
@@ -437,13 +452,13 @@ describe('S-7: a refusal costs only reads, a success one read', () => {
 
     try {
       const world = await shop();
-      const { st, project } = await world.open();
+      const { storage, project } = await world.open();
 
       await world.put(SCHEMA_A.file, big);
-      st.log = [];
+      storage.log = [];
       encode.mockClear();
-      await loadSchema(st, project, SCHEMA_A.id);
-      expect(journal(st)).toEqual(['readText schemas/a.json']);
+      await loadSchema(storage, project, SCHEMA_A.id);
+      expect(journal(storage)).toEqual(['readText schemas/a.json']);
       expect(encode.mock.calls.filter(([text]) => (text ?? '').length > 1_000_000)).toEqual([]);
     } finally {
       encode.mockRestore();
@@ -458,14 +473,17 @@ describe('S-7: a refusal costs only reads, a success one read', () => {
   });
   it('deleting A with a copy of B in a.json: the writes and removals of the base', async () => {
     const world = await shop();
-    const { st, project } = await world.open();
+    const { storage, project } = await world.open();
 
     await world.put(SCHEMA_A.file, await world.get(SCHEMA_B.file));
-    st.log = [];
+    storage.log = [];
     ok(
-      await deleteSchema({ adapter: st, project }, SCHEMA_A.id, { ...at, onKept: () => undefined }),
+      await deleteSchema({ adapter: storage, project }, SCHEMA_A.id, {
+        ...at,
+        onKept: () => undefined,
+      }),
     );
-    expect(journal(st)).toEqual([
+    expect(journal(storage)).toEqual([
       'readText project.json',
       'writeText project.json',
       'readBytes schemas/a.json',

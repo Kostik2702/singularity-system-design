@@ -55,12 +55,12 @@ function inNode(id: string): Element {
 }
 
 function elsewhere(testId: string): Element {
-  const el = document.createElement('div');
+  const element = document.createElement('div');
 
-  el.dataset.testid = testId;
-  document.body.append(el);
+  element.dataset.testid = testId;
+  document.body.append(element);
 
-  return el;
+  return element;
 }
 
 function withTarget<Dispatched extends Event>(event: Dispatched, target: Element): Dispatched {

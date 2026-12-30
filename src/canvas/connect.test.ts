@@ -74,30 +74,30 @@ function connectDeps(overrides: Partial<Parameters<typeof handleConnect>[1]> = {
 
 describe('handleConnect', () => {
   it('sends exactly one addEdge of the generic type from the source to the target', () => {
-    const ctx = connectDeps();
+    const context = connectDeps();
 
-    handleConnect({ source: 'n_ui', target: 'n_ext' }, ctx.deps);
-    expect(ctx.commands).toEqual([
+    handleConnect({ source: 'n_ui', target: 'n_ext' }, context.deps);
+    expect(context.commands).toEqual([
       { type: 'addEdge', args: { id: 'e_new', type: 'generic', from: 'n_ui', to: 'n_ext' } },
     ]);
   });
 
   it('does not put the sides it was dragged between into the command', () => {
-    const ctx = connectDeps();
+    const context = connectDeps();
 
     handleConnect(
       { source: 'n_ui', target: 'n_ext', sourceHandle: 'top', targetHandle: 'left' } as never,
-      ctx.deps,
+      context.deps,
     );
-    expect(JSON.stringify(ctx.commands)).not.toMatch(/top|left|Handle/);
+    expect(JSON.stringify(context.commands)).not.toMatch(/top|left|Handle/);
   });
 
   it('joins a pair that is already joined by an edge of another type: the new edge is generic, the one there is http', () => {
-    const ctx = connectDeps();
+    const context = connectDeps();
 
-    handleConnect({ source: 'n_ui', target: 'n_ext' }, ctx.deps);
-    expect(ctx.commands).toHaveLength(1);
-    expect(ctx.onRejected).not.toHaveBeenCalled();
+    handleConnect({ source: 'n_ui', target: 'n_ext' }, context.deps);
+    expect(context.commands).toHaveLength(1);
+    expect(context.onRejected).not.toHaveBeenCalled();
   });
 
   describe('an exact copy of an edge', () => {
@@ -111,13 +111,13 @@ describe('handleConnect', () => {
 
     it('is refused: no addEdge, and the refusal says the nodes and the type', () => {
       const schema = withGeneric('n_ui', 'n_ext');
-      const ctx = connectDeps({ getSchema: () => schema });
+      const context = connectDeps({ getSchema: () => schema });
 
-      handleConnect({ source: 'n_ui', target: 'n_ext' }, ctx.deps);
-      expect(ctx.commands).toEqual([]);
-      const error: unknown = ctx.onRejected.mock.calls[0]?.[0];
+      handleConnect({ source: 'n_ui', target: 'n_ext' }, context.deps);
+      expect(context.commands).toEqual([]);
+      const error: unknown = context.onRejected.mock.calls[0]?.[0];
 
-      expect(ctx.onRejected).toHaveBeenCalledOnce();
+      expect(context.onRejected).toHaveBeenCalledOnce();
       expect(error).toBeInstanceOf(DuplicateEdgeError);
       expect(error).toBeInstanceOf(ModelError);
       expect((error as DuplicateEdgeError).duplicate).toEqual({
@@ -129,18 +129,18 @@ describe('handleConnect', () => {
 
     it('is not a copy in the other direction', () => {
       const schema = withGeneric('n_ext', 'n_ui');
-      const ctx = connectDeps({ getSchema: () => schema });
+      const context = connectDeps({ getSchema: () => schema });
 
-      handleConnect({ source: 'n_ui', target: 'n_ext' }, ctx.deps);
-      expect(ctx.commands).toHaveLength(1);
-      expect(ctx.onRejected).not.toHaveBeenCalled();
+      handleConnect({ source: 'n_ui', target: 'n_ext' }, context.deps);
+      expect(context.commands).toHaveLength(1);
+      expect(context.onRejected).not.toHaveBeenCalled();
     });
 
     it('is not a copy of an edge of another type between the same nodes', () => {
-      const ctx = connectDeps();
+      const context = connectDeps();
 
-      handleConnect({ source: 'n_ui', target: 'n_ext' }, ctx.deps);
-      expect(ctx.commands).toHaveLength(1);
+      handleConnect({ source: 'n_ui', target: 'n_ext' }, context.deps);
+      expect(context.commands).toHaveLength(1);
     });
 
     it('is refused for a loop too, and a first loop is made', () => {
@@ -158,11 +158,11 @@ describe('handleConnect', () => {
 
     it('is refused on a drop on the body of a node as well', () => {
       const schema = withGeneric('n_ui', 'n_ext');
-      const ctx = connectDeps({ getSchema: () => schema });
+      const context = connectDeps({ getSchema: () => schema });
 
-      handleConnectionEnd({ from: 'n_ui', isOnHandle: false, over: 'n_ext' }, ctx.deps);
-      expect(ctx.commands).toEqual([]);
-      expect(ctx.onRejected).toHaveBeenCalledOnce();
+      handleConnectionEnd({ from: 'n_ui', isOnHandle: false, over: 'n_ext' }, context.deps);
+      expect(context.commands).toEqual([]);
+      expect(context.onRejected).toHaveBeenCalledOnce();
     });
 
     it('uses the key of an unknown type as its label', () => {
@@ -179,13 +179,13 @@ describe('handleConnect', () => {
   });
 
   it('sends exactly one addEdge from a node to itself', () => {
-    const ctx = connectDeps();
+    const context = connectDeps();
 
-    handleConnect({ source: 'n_ui', target: 'n_ui' }, ctx.deps);
-    expect(ctx.commands).toEqual([
+    handleConnect({ source: 'n_ui', target: 'n_ui' }, context.deps);
+    expect(context.commands).toEqual([
       { type: 'addEdge', args: { id: 'e_new', type: 'generic', from: 'n_ui', to: 'n_ui' } },
     ]);
-    expect(ctx.onRejected).not.toHaveBeenCalled();
+    expect(context.onRejected).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -195,11 +195,11 @@ describe('handleConnect', () => {
     ['a note as the end', 'n_ui', 'n_note'],
     ['a node the schema does not have', 'ghost', 'n_ui'],
   ])('sends nothing for %s', (_what, source, target) => {
-    const ctx = connectDeps();
+    const context = connectDeps();
 
-    handleConnect({ source, target }, ctx.deps);
-    expect(ctx.commands).toEqual([]);
-    expect(ctx.onRejected).not.toHaveBeenCalled();
+    handleConnect({ source, target }, context.deps);
+    expect(context.commands).toEqual([]);
+    expect(context.onRejected).not.toHaveBeenCalled();
   });
 
   it('asks for a new id only when it sends a command', () => {
@@ -211,10 +211,10 @@ describe('handleConnect', () => {
 
   it('reports a rejected addEdge', () => {
     const error = new ModelError('unknown_node', 'gone');
-    const ctx = connectDeps({ dispatch: () => ({ ok: false, error }) });
+    const context = connectDeps({ dispatch: () => ({ ok: false, error }) });
 
-    handleConnect({ source: 'n_ui', target: 'n_ext' }, ctx.deps);
-    expect(ctx.onRejected).toHaveBeenCalledExactlyOnceWith(error);
+    handleConnect({ source: 'n_ui', target: 'n_ext' }, context.deps);
+    expect(context.onRejected).toHaveBeenCalledExactlyOnceWith(error);
   });
 });
 
@@ -230,10 +230,10 @@ describe('handleConnectionEnd', () => {
   });
 
   it('sends exactly one generic addEdge for a drop on the body of another node', () => {
-    const ctx = connectDeps();
+    const context = connectDeps();
 
-    handleConnectionEnd(end('n_ext'), ctx.deps);
-    expect(ctx.commands).toEqual([
+    handleConnectionEnd(end('n_ext'), context.deps);
+    expect(context.commands).toEqual([
       { type: 'addEdge', args: { id: 'e_new', type: 'generic', from: 'n_ui', to: 'n_ext' } },
     ]);
   });
@@ -246,18 +246,18 @@ describe('handleConnectionEnd', () => {
     ['a note as the start', end('n_ext', { from: 'n_note' })],
     ['no connection at all', end('n_ext', { from: null })],
   ])('sends nothing for a drop on %s', (_what, drop) => {
-    const ctx = connectDeps();
+    const context = connectDeps();
 
-    handleConnectionEnd(drop, ctx.deps);
-    expect(ctx.commands).toEqual([]);
-    expect(ctx.onRejected).not.toHaveBeenCalled();
+    handleConnectionEnd(drop, context.deps);
+    expect(context.commands).toEqual([]);
+    expect(context.onRejected).not.toHaveBeenCalled();
   });
 
   it('leaves a drop on a point to onConnect, so one drag is not two edges', () => {
-    const ctx = connectDeps();
+    const context = connectDeps();
 
-    handleConnectionEnd(end('n_ext', { isOnHandle: true }), ctx.deps);
-    expect(ctx.commands).toEqual([]);
+    handleConnectionEnd(end('n_ext', { isOnHandle: true }), context.deps);
+    expect(context.commands).toEqual([]);
   });
 });
 

@@ -89,20 +89,20 @@ function press(key: string, more: KeyboardEventInit = {}) {
   return fireEvent.keyDown(document.activeElement ?? document.body, { key, ...more });
 }
 
-async function refused(src = source()) {
-  render(<Screen load={src.load} />);
+async function refused(loader = source()) {
+  render(<Screen load={loader.load} />);
   await userEvent.click(opener());
-  await src.read(0).fail();
+  await loader.read(0).fail();
   await focusOnRetry();
 
-  return src;
+  return loader;
 }
 
 describe('while the code of the window comes', () => {
   it('a layer named by the loading text covers the page and the focus stays on the button', async () => {
-    const src = source();
+    const loader = source();
 
-    render(<Screen load={src.load} />);
+    render(<Screen load={loader.load} />);
     await userEvent.click(opener());
 
     const cover = screen.getByRole('dialog', { name: 'Loading…' });
@@ -114,17 +114,17 @@ describe('while the code of the window comes', () => {
     expect(fireEvent.mouseDown(cover)).toBe(false);
     await userEvent.click(cover);
     expect(document.activeElement).toBe(opener());
-    expect(src.load).toHaveBeenCalledTimes(1);
+    expect(loader.load).toHaveBeenCalledTimes(1);
 
-    await src.read(0).come();
+    await loader.read(0).come();
     expect(layer()).toBeNull();
     expect(windowOf()).not.toBeNull();
   });
 
   it.each(['Tab', 'Enter', ' '])('the key %j does nothing', async (key) => {
-    const src = source();
+    const loader = source();
 
-    render(<Screen load={src.load} />);
+    render(<Screen load={loader.load} />);
     await userEvent.click(opener());
     const page = vi.fn();
 
@@ -139,9 +139,9 @@ describe('while the code of the window comes', () => {
     ['ctrlKey', { ctrlKey: true }],
     ['metaKey', { metaKey: true }],
   ])('a save with %s goes through to the page', async (_name, modifier) => {
-    const src = source();
+    const loader = source();
 
-    render(<Screen load={src.load} />);
+    render(<Screen load={loader.load} />);
     await userEvent.click(opener());
     const page = vi.fn();
 
@@ -153,14 +153,14 @@ describe('while the code of the window comes', () => {
   });
 
   it('Esc cancels the opening: the code that comes later shows nothing, the next opening reads nothing', async () => {
-    const src = source();
+    const loader = source();
 
-    render(<Screen load={src.load} />);
+    render(<Screen load={loader.load} />);
     await userEvent.click(opener());
 
     await userEvent.keyboard('{Escape}');
     expect(layer()).toBeNull();
-    await src.read(0).come();
+    await loader.read(0).come();
     expect(windowOf()).toBeNull();
     expect(document.activeElement).toBe(opener());
 
@@ -168,35 +168,35 @@ describe('while the code of the window comes', () => {
     // at once: no layer and no second read
     expect(windowOf()).not.toBeNull();
     expect(layer()).toBeNull();
-    expect(src.load).toHaveBeenCalledTimes(1);
+    expect(loader.load).toHaveBeenCalledTimes(1);
   });
 
   it('a refusal that comes after Esc shows nothing, and the next opening reads again', async () => {
-    const src = source();
+    const loader = source();
 
-    render(<Screen load={src.load} />);
+    render(<Screen load={loader.load} />);
     await userEvent.click(opener());
     await userEvent.keyboard('{Escape}');
-    await src.read(0).fail();
+    await loader.read(0).fail();
     expect(screen.queryByRole('dialog')).toBeNull();
 
     await userEvent.click(opener());
-    expect(src.load).toHaveBeenCalledTimes(2);
+    expect(loader.load).toHaveBeenCalledTimes(2);
     expect(layer()).not.toBeNull();
   });
 
   it('closing the window that came returns the focus, and the next opening reads nothing', async () => {
-    const src = source();
+    const loader = source();
 
-    render(<Screen load={src.load} />);
+    render(<Screen load={loader.load} />);
     await userEvent.click(opener());
-    await src.read(0).come();
+    await loader.read(0).come();
 
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(document.activeElement).toBe(opener()));
     await userEvent.click(opener());
     expect(windowOf()).not.toBeNull();
-    expect(src.load).toHaveBeenCalledTimes(1);
+    expect(loader.load).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -204,28 +204,28 @@ describe('another window is open when the answer comes', () => {
   it.each(['come', 'fail'] as const)(
     'the opening is cancelled: the code %s shows no window over it',
     async (answer) => {
-      const src = source();
-      const view = render(<Screen load={src.load} />);
+      const loader = source();
+      const view = render(<Screen load={loader.load} />);
 
       await userEvent.click(opener());
-      view.rerender(<Screen load={src.load} asked />);
+      view.rerender(<Screen load={loader.load} asked />);
 
-      await src.read(0)[answer]();
-      expect(screen.getAllByRole('dialog').map((el) => el.textContent)).toEqual([
+      await loader.read(0)[answer]();
+      expect(screen.getAllByRole('dialog').map((element) => element.textContent)).toEqual([
         expect.stringContaining('Unsaved changes'),
       ]);
-      view.rerender(<Screen load={src.load} />);
+      view.rerender(<Screen load={loader.load} />);
       expect(windowOf()).toBeNull();
       expect(refusal()).toBeNull();
     },
   );
 
   it('its keys are not taken by the layer under it', async () => {
-    const src = source();
-    const view = render(<Screen load={src.load} />);
+    const loader = source();
+    const view = render(<Screen load={loader.load} />);
 
     await userEvent.click(opener());
-    view.rerender(<Screen load={src.load} asked />);
+    view.rerender(<Screen load={loader.load} asked />);
     const page = vi.fn();
 
     window.addEventListener('keydown', page);
@@ -258,37 +258,37 @@ describe('the code did not come', () => {
     ['Close', () => userEvent.click(screen.getByRole('button', { name: 'Close' }))],
     ['Esc', () => userEvent.keyboard('{Escape}')],
   ])('%s closes it and returns the focus; the next opening reads again', async (_name, close) => {
-    const src = await refused();
+    const loader = await refused();
 
     await close();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(opener()));
     await userEvent.click(opener());
-    expect(src.load).toHaveBeenCalledTimes(2);
+    expect(loader.load).toHaveBeenCalledTimes(2);
   });
 
   it('"Try again" reads again; a new refusal leaves the window, the focus back on the button', async () => {
-    const src = await refused();
+    const loader = await refused();
 
     await userEvent.click(retry());
-    expect(src.load).toHaveBeenCalledTimes(2);
+    expect(loader.load).toHaveBeenCalledTimes(2);
     expect(refusal()).not.toBeNull();
     expect(retry().getAttribute('aria-disabled')).toBe('true');
     screen.getByRole('button', { name: 'Close' }).focus();
-    await src.read(1).fail();
+    await loader.read(1).fail();
 
     expect(refusal()).not.toBeNull();
     expect(retry().getAttribute('aria-disabled')).toBe('false');
     await focusOnRetry();
     await userEvent.click(retry());
-    expect(src.load).toHaveBeenCalledTimes(3);
+    expect(loader.load).toHaveBeenCalledTimes(3);
   });
 
   it('"Try again" that gets the code opens the window, and closing it returns the focus to the opener', async () => {
-    const src = await refused();
+    const loader = await refused();
 
     await userEvent.click(retry());
-    await src.read(1).come();
+    await loader.read(1).come();
 
     await waitFor(() => expect(windowOf()?.textContent).toContain('The window itself'));
     expect(refusal()).toBeNull();
@@ -301,16 +301,16 @@ describe('the code did not come', () => {
 
   it('another window that came during "Try again" cancels the opening, at a refusal and at the code', async () => {
     for (const answer of ['come', 'fail'] as const) {
-      const src = source();
-      const view = render(<Screen load={src.load} />);
+      const loader = source();
+      const view = render(<Screen load={loader.load} />);
 
       await userEvent.click(opener());
-      await src.read(0).fail();
+      await loader.read(0).fail();
       await focusOnRetry();
       await userEvent.click(retry());
-      view.rerender(<Screen load={src.load} asked />);
+      view.rerender(<Screen load={loader.load} asked />);
 
-      await src.read(1)[answer]();
+      await loader.read(1)[answer]();
       expect(screen.getAllByRole('dialog')).toHaveLength(1);
       expect(screen.getByRole('dialog', { name: 'Unsaved changes' })).toBeTruthy();
       view.unmount();

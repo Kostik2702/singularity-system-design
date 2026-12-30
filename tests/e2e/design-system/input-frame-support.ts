@@ -9,7 +9,7 @@ import {
   setTheme,
   type World,
 } from '@tests/e2e/contracts/support/world';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import { openGallery, type Theme } from './support';
 
 export type Rgb = [number, number, number];
@@ -46,14 +46,16 @@ export interface Look {
 /** Что нарисовано у элемента. Четыре стороны рамки обязаны быть одного цвета и по 1 px. */
 export async function lookOf(target: Locator): Promise<Look> {
   return target.evaluate((node) => {
-    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+    const context = document
+      .createElement('canvas')
+      .getContext('2d', { willReadFrequently: true })!;
 
     type Rgba = [number, number, number, number];
     const parse = (css: string): Rgba => {
-      ctx.clearRect(0, 0, 1, 1);
-      ctx.fillStyle = css;
-      ctx.fillRect(0, 0, 1, 1);
-      const [red, green, blue, alpha] = ctx.getImageData(0, 0, 1, 1).data;
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = css;
+      context.fillRect(0, 0, 1, 1);
+      const [red, green, blue, alpha] = context.getImageData(0, 0, 1, 1).data;
 
       return [red!, green!, blue!, alpha! / 255];
     };
@@ -71,8 +73,8 @@ export async function lookOf(target: Locator): Promise<Look> {
     let opacity = Number(getComputedStyle(node).opacity);
     let solid = false;
 
-    for (let el = node.parentElement; el; el = el.parentElement) {
-      const parentStyle = getComputedStyle(el);
+    for (let element = node.parentElement; element; element = element.parentElement) {
+      const parentStyle = getComputedStyle(element);
 
       opacity *= Number(parentStyle.opacity);
 
@@ -113,8 +115,8 @@ export async function lookOf(target: Locator): Promise<Look> {
     if (ring !== undefined) {
       frame = over(parse(ring), own);
       kind = 'inset';
-    } else if (sides.some((x) => x.width !== '0px')) {
-      const all = new Set(sides.map((x) => `${x.width} ${x.css}`));
+    } else if (sides.some((side) => side.width !== '0px')) {
+      const all = new Set(sides.map((side) => `${side.width} ${side.css}`));
 
       if (all.size !== 1 || sides[0]!.width !== '1px') {
         throw new Error(`рамка неровная: ${[...all].join(' ; ')}`);
@@ -138,18 +140,18 @@ export async function lookOf(target: Locator): Promise<Look> {
 /** Контраст WCAG 2.x двух непрозрачных цветов. */
 export function contrast(left: Rgb, right: Rgb): number {
   const lum = (rgb: Rgb) => {
-    const [red, green, bl] = rgb.map((channel) => {
+    const [red, green, blue] = rgb.map((channel) => {
       const x = channel / 255;
 
       return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
     }) as Rgb;
 
-    return 0.2126 * red + 0.7152 * green + 0.0722 * bl;
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
   };
 
-  const [hi, lo] = [lum(left), lum(right)].sort((x, y) => y - x) as [number, number];
+  const [high, low] = [lum(left), lum(right)].sort((x, y) => y - x) as [number, number];
 
-  return (hi + 0.05) / (lo + 0.05);
+  return (high + 0.05) / (low + 0.05);
 }
 
 const WORLD: World = {
@@ -195,22 +197,24 @@ export async function openPlace(page: Page, place: Place, theme: Theme): Promise
 
   if (place === 'edit') {
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
-    await expect(tid(page, 'contract-editor')).toBeVisible();
+    await expect(byTestId(page, 'contract-editor')).toBeVisible();
   }
 
   if (place === 'settings') {
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    await expect(tid(page, 'settings-dialog')).toBeVisible();
+    await expect(byTestId(page, 'settings-dialog')).toBeVisible();
   }
 
   if (place === 'export') {
-    await tid(page, 'btn-export').click();
-    await expect(tid(page, 'export-folder')).not.toBeEmpty();
+    await byTestId(page, 'btn-export').click();
+    await expect(byTestId(page, 'export-folder')).not.toBeEmpty();
   }
 
   if (place === 'rename') {
-    await tid(page, 'schema-item').getByRole('button', { name: 'Rename', exact: true }).click();
-    await expect(tid(page, 'schema-name-editor')).toBeVisible();
+    await byTestId(page, 'schema-item')
+      .getByRole('button', { name: 'Rename', exact: true })
+      .click();
+    await expect(byTestId(page, 'schema-name-editor')).toBeVisible();
   }
 
   await page.evaluate(() => document.fonts.ready);
@@ -222,7 +226,7 @@ export async function openGalleryAt(page: Page, theme: Theme): Promise<void> {
 }
 
 function textbox(page: Page, name: string) {
-  return tid(page, 'contract-editor').getByRole('textbox', { name, exact: true });
+  return byTestId(page, 'contract-editor').getByRole('textbox', { name, exact: true });
 }
 
 /** Элементы ввода на своих экранах; каждый локатор обязан находить ровно один элемент. */
@@ -232,30 +236,30 @@ export const CONTROLS = {
   select: {
     place: 'edit',
     at: (page: Page) =>
-      tid(page, 'contract-editor').getByRole('combobox', { name: 'Method', exact: true }),
+      byTestId(page, 'contract-editor').getByRole('combobox', { name: 'Method', exact: true }),
   },
   required: {
     place: 'edit',
     at: (page: Page) =>
-      tid(page, 'contract-editor').getByRole('switch', { name: 'Req.', exact: true }).first(),
+      byTestId(page, 'contract-editor').getByRole('switch', { name: 'Req.', exact: true }).first(),
   },
-  autosave: { place: 'sheet', at: (page: Page) => tid(page, 'autosave-switch') },
-  segmented: { place: 'settings', at: (page: Page) => tid(page, 'settings-theme') },
-  card: { place: 'export', at: (page: Page) => tid(page, 'export-format-svg') },
+  autosave: { place: 'sheet', at: (page: Page) => byTestId(page, 'autosave-switch') },
+  segmented: { place: 'settings', at: (page: Page) => byTestId(page, 'settings-theme') },
+  card: { place: 'export', at: (page: Page) => byTestId(page, 'export-format-svg') },
   rename: {
     place: 'rename',
-    at: (page: Page) => tid(page, 'schema-name-editor').getByRole('textbox'),
+    at: (page: Page) => byTestId(page, 'schema-name-editor').getByRole('textbox'),
   },
 } as const satisfies Record<string, { place: Place; at: (page: Page) => Locator }>;
 
-export async function turnOff(page: Page, sw: Locator): Promise<void> {
-  await expect(sw).toBeVisible();
+export async function turnOff(page: Page, autosaveSwitch: Locator): Promise<void> {
+  await expect(autosaveSwitch).toBeVisible();
 
-  if ((await sw.getAttribute('aria-checked')) === 'true') {
-    await sw.click();
+  if ((await autosaveSwitch.getAttribute('aria-checked')) === 'true') {
+    await autosaveSwitch.click();
   }
 
-  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  await expect(autosaveSwitch).toHaveAttribute('aria-checked', 'false');
   await page.mouse.move(0, 0);
 }
 
@@ -263,8 +267,8 @@ export interface Box {
   what: string;
   x: number;
   y: number;
-  w: number;
-  h: number;
+  width: number;
+  height: number;
 }
 
 /** Прямоугольники всех элементов ввода экрана в порядке DOM. */
@@ -287,8 +291,8 @@ export async function inputBoxes(page: Page): Promise<Box[]> {
           what,
           x: round(rect.x),
           y: round(rect.y),
-          w: round(rect.width),
-          h: round(rect.height),
+          width: round(rect.width),
+          height: round(rect.height),
         };
       });
   });

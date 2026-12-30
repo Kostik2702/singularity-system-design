@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { StorageError } from '@/storage/errors';
 import { NEW, mouse, parkedIn, questions, until } from './create-edit';
-import { XC, edited } from './stage';
+import { CONTRACTS_PATH_X, edited } from './stage';
 import type { Stage } from './stage';
 
 afterEach(() => mouse.cancel());
@@ -19,11 +19,11 @@ function parkRefused(room: Stage) {
     go = resolve;
   });
 
-  room.st.before('writeText', XC, 1, async () => {
+  room.storage.before('writeText', CONTRACTS_PATH_X, 1, async () => {
     reach();
     await gate;
 
-    throw new StorageError('io', 'refused', { path: XC });
+    throw new StorageError('io', 'refused', { path: CONTRACTS_PATH_X });
   });
 
   return { reached, go };
@@ -61,7 +61,7 @@ describe('a creation with a button pressed while it waits', () => {
 
     // either the new schema is written or the question is up
     await until(async () => {
-      const isWritten = await room.w.has(NEW);
+      const isWritten = await room.world.has(NEW);
 
       expect(isWritten || room.question() !== null).toBe(true);
     });

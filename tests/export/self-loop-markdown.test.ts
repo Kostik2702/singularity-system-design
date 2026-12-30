@@ -39,8 +39,8 @@ describe('Экспорт Markdown: связь узла с самим собой'
   });
 
   it('не теряется и не двоится: ровно одна строка с узлом на обоих концах', () => {
-    const md = exportSchemaMarkdown(readSchema(), labels);
-    const loops = md.split('\n').filter((line) => /^- (.+) → \1, /.test(line));
+    const markdown = exportSchemaMarkdown(readSchema(), labels);
+    const loops = markdown.split('\n').filter((line) => /^- (.+) → \1, /.test(line));
 
     expect(loops).toHaveLength(1);
   });

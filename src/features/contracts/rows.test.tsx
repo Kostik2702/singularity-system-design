@@ -325,7 +325,7 @@ describe('код вида: без выбора по форме, ключи пе�
   const dir = __dirname;
   const sources = readdirSync(dir, { recursive: true, encoding: 'utf8' })
     .filter((file) => /\.tsx?$/.test(file) && !/\.test\./.test(file) && file !== 'test-support.tsx')
-    .map((file) => ({ f: file, text: readFileSync(join(dir, file), 'utf8') }));
+    .map((file) => ({ file, text: readFileSync(join(dir, file), 'utf8') }));
 
   // Ключ формы пишут строкой или константой `EDGE_TYPE`: проверки читают обе записи как строку.
   const name = '(http|grpc|websocket|async|data|generic)';
@@ -336,14 +336,14 @@ describe('код вида: без выбора по форме, ключи пе�
   const spelled = (text: string) => text.replace(constant, "'$1$2'");
 
   it('нет выбора по форме: константа формы берётся только по имени формы', () => {
-    for (const { f, text } of sources) {
+    for (const { file, text } of sources) {
       const code = spelled(
         text.replace(/^import\s*\{[^}]*\bEDGE_TYPE\b(?!\s+as\b)[^}]*\}[^;]*;/gm, ''),
       );
 
       // деструктуризация, другое имя и ключ из переменной прячут форму от проверок ниже
-      expect(code, f).not.toMatch(/\bEDGE_TYPE\b/);
-      expect(code, f).not.toMatch(
+      expect(code, file).not.toMatch(/\bEDGE_TYPE\b/);
+      expect(code, file).not.toMatch(
         new RegExp(
           `\\b(const|let|var)\\s+\\w+(\\s*:[^=;]+)?\\s*=\\s*'${name}'(\\s+as const)?\\s*;`,
         ),
@@ -355,8 +355,10 @@ describe('код вида: без выбора по форме, ключи пе�
   });
 
   it('нет выбора по форме: меток case с ключами форм нет', () => {
-    for (const { f, text } of sources) {
-      expect(spelled(text), f).not.toMatch(/case ['"](http|grpc|websocket|async|data|generic)['"]/);
+    for (const { file, text } of sources) {
+      expect(spelled(text), file).not.toMatch(
+        /case ['"](http|grpc|websocket|async|data|generic)['"]/,
+      );
     }
   });
 
@@ -371,9 +373,9 @@ describe('код вида: без выбора по форме, ключи пе�
     const comparison = new RegExp(`[=!]==?\\s*${key}|${key}\\s*[=!]==?`, 'g');
     const found: Record<string, number> = {};
 
-    for (const { f, text } of sources) {
+    for (const { file, text } of sources) {
       for (const match of spelled(text).matchAll(comparison)) {
-        const id = `${f} ${match[1] ?? match[2]}`;
+        const id = `${file} ${match[1] ?? match[2]}`;
 
         found[id] = (found[id] ?? 0) + 1;
       }
@@ -399,10 +401,10 @@ describe('код вида: без выбора по форме, ключи пе�
     walk(en);
     const missing: string[] = [];
 
-    for (const { f, text } of sources) {
+    for (const { file, text } of sources) {
       for (const match of text.matchAll(/\bt\(\s*'([a-zA-Z0-9_.]+)'(?!\s*,\s*\{\s*ns:)/g)) {
         if (!flat.has(match[1]!)) {
-          missing.push(`${f}: ${match[1]}`);
+          missing.push(`${file}: ${match[1]}`);
         }
       }
 
@@ -410,7 +412,7 @@ describe('код вида: без выбора по форме, ключи пе�
         /'((?:section|block|example|form|empty|flow)\.[a-zA-Z]+)'/g,
       )) {
         if (!flat.has(match[1]!)) {
-          missing.push(`${f}: ${match[1]}`);
+          missing.push(`${file}: ${match[1]}`);
         }
       }
     }
@@ -453,18 +455,18 @@ describe('счётчик: склонения для 0, 1, 2, 5, 11, 21, 22, 101 
     ],
   };
 
-  it.each(['en', 'ru', 'uk'])('%s', async (lng) => {
+  it.each(['en', 'ru', 'uk'])('%s', async (language) => {
     i18n.addResourceBundle('en', 'contracts', en, true, true);
     i18n.addResourceBundle('ru', 'contracts', ru, true, true);
     i18n.addResourceBundle('uk', 'contracts', uk, true, true);
-    await i18n.changeLanguage(lng);
-    const t = i18n.getFixedT(lng, 'contracts') as unknown as (
+    await i18n.changeLanguage(language);
+    const t = i18n.getFixedT(language, 'contracts') as unknown as (
       key: string,
       options: object,
     ) => string;
 
     expect([0, 1, 2, 5, 11, 21, 22, 101].map((count) => t('count', { count }))).toEqual(
-      EXPECT[lng],
+      EXPECT[language],
     );
     await i18n.changeLanguage('en');
   });
@@ -478,25 +480,25 @@ describe('счётчик предупреждений: склонения (SSD-5
   };
   const COUNTS = [1, 2, 5, 21];
 
-  it.each(['en', 'ru', 'uk'])('%s', async (lng) => {
+  it.each(['en', 'ru', 'uk'])('%s', async (language) => {
     i18n.addResourceBundle('en', 'contracts', en, true, true);
     i18n.addResourceBundle('ru', 'contracts', ru, true, true);
     i18n.addResourceBundle('uk', 'contracts', uk, true, true);
-    await i18n.changeLanguage(lng);
-    const t = i18n.getFixedT(lng, 'contracts') as unknown as (
+    await i18n.changeLanguage(language);
+    const t = i18n.getFixedT(language, 'contracts') as unknown as (
       key: string,
       options: object,
     ) => string;
 
     expect(
-      COUNTS.slice(0, EXPECT[lng]!.length).map((count) => t('warningCount', { count })),
-    ).toEqual(EXPECT[lng]);
+      COUNTS.slice(0, EXPECT[language]!.length).map((count) => t('warningCount', { count })),
+    ).toEqual(EXPECT[language]);
     await i18n.changeLanguage('en');
   });
 });
 
 describe('repeated id of a queue message: each row is its own record (SSD-820)', () => {
-  const msg = (id: string, name: string, direction = 'forward'): Contract =>
+  const message = (id: string, name: string, direction = 'forward'): Contract =>
     ({ id, form: 'async', name, channel: 'orders', direction }) as Contract;
   const listOf = (e1: Contract[], selection: 'edge' | 'chain' = 'edge', e2: Contract[] = []) => {
     const store = newStore(
@@ -507,23 +509,23 @@ describe('repeated id of a queue message: each row is its own record (SSD-820)',
       ],
       { e1, e2 },
     );
-    const sel =
+    const chosenSelection =
       selection === 'edge'
         ? ({ kind: 'edge', edgeId: 'e1' } as const)
         : ({ kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] } as const);
 
-    return buildListModel(createContractsSliceSnapshot(store, sel)())!;
+    return buildListModel(createContractsSliceSnapshot(store, chosenSelection)())!;
   };
 
   const groupsOf = (model: ReturnType<typeof listOf>) =>
     model.groups.map((group) => [group.key, group.rows.map((row) => row.index)]);
 
   it('a repeat of an unread form takes its own role, whichever stands first', () => {
-    expect(groupsOf(listOf([msg('x', 'F1'), msg('x', 'F2', 'backward')]))).toEqual([
+    expect(groupsOf(listOf([message('x', 'F1'), message('x', 'F2', 'backward')]))).toEqual([
       ['publishes', [0]],
       ['reads', [1]],
     ]);
-    expect(groupsOf(listOf([msg('x', 'F2', 'backward'), msg('x', 'F1')]))).toEqual([
+    expect(groupsOf(listOf([message('x', 'F2', 'backward'), message('x', 'F1')]))).toEqual([
       ['publishes', [1]],
       ['reads', [0]],
     ]);
@@ -532,7 +534,7 @@ describe('repeated id of a queue message: each row is its own record (SSD-820)',
   it('a record of another form takes no role from the repeat that shares its id', () => {
     const other = { id: 'x', form: 'http', method: 'GET', path: '/a' } as Contract;
 
-    expect(groupsOf(listOf([other, msg('x', 'F1')]))).toEqual([
+    expect(groupsOf(listOf([other, message('x', 'F1')]))).toEqual([
       ['publishes', [1]],
       ['other', [0]],
     ]);
@@ -544,14 +546,14 @@ describe('repeated id of a queue message: each row is its own record (SSD-820)',
         .rows.filter((row) => row.isDuplicateMessage)
         .map((row) => row.index);
 
-    expect(marked([msg('x', 'F1'), msg('x', 'F2'), msg('y', 'F2')])).toEqual([1, 2]);
-    expect(marked([msg('x', 'F1'), msg('x', 'F2')])).toEqual([]);
+    expect(marked([message('x', 'F1'), message('x', 'F2'), message('y', 'F2')])).toEqual([1, 2]);
+    expect(marked([message('x', 'F1'), message('x', 'F2')])).toEqual([]);
   });
 
   it('the chain row of a repeat is the repeat: place key, own name, own peer', () => {
-    const model = listOf([msg('x', 'F1'), msg('x', 'F2')], 'chain', [
-      msg('x', 'F1'),
-      msg('x', 'F2'),
+    const model = listOf([message('x', 'F1'), message('x', 'F2')], 'chain', [
+      message('x', 'F1'),
+      message('x', 'F2'),
     ]);
 
     expect(

@@ -90,18 +90,18 @@ interface Way {
 }
 
 async function run(seed: number, met: Met): Promise<void> {
-  const rand = mulberry32(seed);
-  const pick = (total: number) => Math.floor(rand() * total);
+  const random = mulberry32(seed);
+  const pick = (total: number) => Math.floor(random() * total);
   const trace: string[] = [];
   const say = (what: string) => `seed ${seed}: ${what}\n${trace.join(' | ')}`;
-  const autosave = rand() < 0.6;
+  const autosave = random() < 0.6;
 
   if (!autosave) {
     met.autosaveOff += 1;
   }
 
   const world = await four({ autosave });
-  const refusesX = autosave && rand() < 0.35;
+  const refusesX = autosave && random() < 0.35;
 
   trace.push(`autosave ${autosave}, X refused ${refusesX}`);
   let xRefused = refusesX;
@@ -114,7 +114,7 @@ async function run(seed: number, met: Met): Promise<void> {
       return;
     }
 
-    if (chaos && rand() < 0.5) {
+    if (chaos && random() < 0.5) {
       await new Promise<void>((go) => parked.push(go));
     }
 
@@ -128,13 +128,13 @@ async function run(seed: number, met: Met): Promise<void> {
       return;
     }
 
-    if (op === 'writeText' && path.endsWith('project.json') && rand() < 0.1) {
+    if (op === 'writeText' && path.endsWith('project.json') && random() < 0.1) {
       trace.push('refuse project.json');
 
       throw new StorageError('io', 'refused', { path });
     }
 
-    if (op === 'readText' && /schemas\/[^/.]+\.json$/.test(path) && rand() < 0.06) {
+    if (op === 'readText' && /schemas\/[^/.]+\.json$/.test(path) && random() < 0.06) {
       trace.push(`refuse the read of ${path}`);
       reading = path;
 
@@ -554,7 +554,7 @@ async function run(seed: number, met: Met): Promise<void> {
     if (what === 'save') {
       met.savedByAnswer += 1;
 
-      if (rand() < 0.5) {
+      if (random() < 0.5) {
         xRefused = false;
       }
     }
@@ -577,7 +577,7 @@ async function run(seed: number, met: Met): Promise<void> {
     count += 1;
     given = false;
     const id = open.schemaId;
-    const both = (id === world.x || id === world.y) && rand() < 0.5;
+    const both = (id === world.x || id === world.y) && random() < 0.5;
 
     if (both) {
       const entered = Promise.resolve(open.contracts.enter()).catch(() => undefined);
@@ -657,11 +657,11 @@ async function run(seed: number, met: Met): Promise<void> {
   const isFree = () =>
     !world.now().isBusy && waiting.length === 0 && world.now().leaveQuestion === null;
 
-  if (rand() < 0.6) {
+  if (random() < 0.6) {
     await edit();
   }
 
-  if (rand() < 0.3) {
+  if (random() < 0.3) {
     await edit();
   }
 
@@ -699,11 +699,11 @@ async function run(seed: number, met: Met): Promise<void> {
       way !== null &&
       way.refused < refused &&
       way.to !== 'projects' &&
-      rand() < 0.4
+      random() < 0.4
     ) {
       choose(way.to);
 
-      if (rand() < 0.4) {
+      if (random() < 0.4) {
         break;
       }
 
@@ -711,7 +711,7 @@ async function run(seed: number, met: Met): Promise<void> {
     }
 
     if (act === 99) {
-      if (rand() < 0.5) {
+      if (random() < 0.5) {
         answer();
       }
     } else if (act < 3) {
@@ -737,7 +737,7 @@ async function run(seed: number, met: Met): Promise<void> {
       trace.push('begin');
       begun();
 
-      if (rand() < 0.3) {
+      if (random() < 0.3) {
         const busy = world.now().isBusy || waiting.length > 0;
         const label = `create ${(count += 1)}`;
 
@@ -775,7 +775,7 @@ async function run(seed: number, met: Met): Promise<void> {
           fileOf.set(entry.id, entry.file);
         });
       }
-    } else if (rand() < 0.4) {
+    } else if (random() < 0.4) {
       trace.push('close the window');
       met.windowClosed += 1;
       const already = [...waiting];
@@ -795,11 +795,11 @@ async function run(seed: number, met: Met): Promise<void> {
       });
     }
 
-    if (rand() < 0.6) {
+    if (random() < 0.6) {
       await calm(1 + pick(5));
     }
 
-    while (parked.length > 0 && rand() < 0.5) {
+    while (parked.length > 0 && random() < 0.5) {
       parked.splice(pick(parked.length), 1)[0]!();
     }
   }

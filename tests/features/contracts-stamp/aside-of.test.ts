@@ -26,7 +26,7 @@ import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
 import { docOf, http } from '@tests/editor/session-contracts/support';
 
-const BAK = /\.bak\.json$/i;
+const BACKUP = /\.bak\.json$/i;
 // a stamp no clock of this file makes (the writes run at 2020-01-02 12:0x local time)
 const OLD = '20190101T000000Z';
 
@@ -67,25 +67,25 @@ async function createWorld(kind: Backend) {
   const alphaFile = project.manifest.schemas.find((entry) => entry.id === alpha.schema.id)!.file;
   const betaFile = project.manifest.schemas.find((entry) => entry.id === beta.schema.id)!.file;
   const schemasDir = storage.join(project.dir, 'schemas');
-  const cPath = storage.join(project.dir, contractsFileOf(alphaFile));
+  const contractsPath = storage.join(project.dir, contractsFileOf(alphaFile));
   // `<stem>` of the copies of Alpha's C and of Beta's C, as the criteria define it (the name of C without `.json`)
   const stemOf = (file: string) =>
     contractsFileOf(file).split('/').pop()!.slice(0, -'.json'.length);
   const alphaStem = stemOf(alphaFile);
   const betaStem = stemOf(betaFile);
   // an unseen C (no base): any write of it sets it aside first
-  const contractsPath = serializeContracts(docOf(alpha.schema.id, { e1: [http('z')] }));
+  const unseenContracts = serializeContracts(docOf(alpha.schema.id, { e1: [http('z')] }));
 
-  await storage.inner.writeText(cPath, contractsPath);
-  const baks = async (dir = schemasDir) =>
+  await storage.inner.writeText(contractsPath, unseenContracts);
+  const backups = async (dir = schemasDir) =>
     (await storage.inner.list(dir))
       .map((entry) => entry.name)
-      .filter((name) => BAK.test(name))
+      .filter((name) => BACKUP.test(name))
       .sort();
   /** A file at `path` that holds the very bytes of C now. */
   const lookalike = async (path: string) => {
     await storage.inner.mkdir(path.slice(0, path.lastIndexOf('/')));
-    await storage.inner.writeText(path, contractsPath);
+    await storage.inner.writeText(path, unseenContracts);
   };
 
   const callsOn = (path: string) => storage.log.filter((call) => call.path === path);
@@ -106,11 +106,11 @@ async function createWorld(kind: Backend) {
     storage,
     project,
     schemasDir,
-    cPath,
+    contractsPath,
     alphaStem,
     betaStem,
-    C: contractsPath,
-    baks,
+    unseenContracts,
+    backups,
     lookalike,
     callsOn,
     save,
@@ -153,8 +153,8 @@ for (const kind of ['memory', 'disk'] as const) {
 
           expect(result.ok).toBe(true);
           expect(asideOf(result)).toBe(reuse);
-          expect(await world.baks()).toEqual([reuse.split('/').pop()]);
-          expect(await world.storage.inner.readText(reuse)).toBe(world.C);
+          expect(await world.backups()).toEqual([reuse.split('/').pop()]);
+          expect(await world.storage.inner.readText(reuse)).toBe(world.unseenContracts);
           expect(world.callsOn(reuse).filter((call) => call.op !== 'readBytes')).toEqual([]);
         }
       });
@@ -200,7 +200,7 @@ for (const kind of ['memory', 'disk'] as const) {
         'RF10 a stem that only ends like ours',
         (world) => `${world.schemasDir}/x${world.alphaStem}.${OLD}.bak.json`,
       ],
-      ['RF11 the contracts file C itself', (world) => world.cPath],
+      ['RF11 the contracts file C itself', (world) => world.contractsPath],
       ['RF12 a relative path', (world) => `schemas/${world.alphaStem}.${OLD}.bak.json`],
     ];
 
@@ -209,9 +209,9 @@ for (const kind of ['memory', 'disk'] as const) {
         for (const op of ['save', 'setAside'] as const) {
           const world = await createWorld(kind);
           const reuse = pathOf(world);
-          const isC = reuse === world.cPath;
+          const isContractsPath = reuse === world.contractsPath;
 
-          if (!isC && !reuse.startsWith('schemas/')) {
+          if (!isContractsPath && !reuse.startsWith('schemas/')) {
             await world.lookalike(reuse);
           }
 
@@ -223,11 +223,11 @@ for (const kind of ['memory', 'disk'] as const) {
 
           expect(aside).not.toBe(reuse);
           expect(aside.startsWith(`${world.schemasDir}/${world.alphaStem}.`)).toBe(true);
-          expect(await world.storage.inner.readText(aside)).toBe(world.C);
-          expect(world.callsOn(reuse).filter(() => !isC)).toEqual([]);
+          expect(await world.storage.inner.readText(aside)).toBe(world.unseenContracts);
+          expect(world.callsOn(reuse).filter(() => !isContractsPath)).toEqual([]);
 
-          if (!isC && !reuse.startsWith('schemas/')) {
-            expect(await world.storage.inner.readText(reuse)).toBe(world.C);
+          if (!isContractsPath && !reuse.startsWith('schemas/')) {
+            expect(await world.storage.inner.readText(reuse)).toBe(world.unseenContracts);
           }
         }
       });
@@ -246,9 +246,11 @@ for (const kind of ['memory', 'disk'] as const) {
         const result = await world.save(reuse);
 
         expect(asideOf(result)).not.toBe(reuse);
-        expect(await world.baks()).toHaveLength(2);
+        expect(await world.backups()).toHaveLength(2);
         expect(world.callsOn(reuse)).toEqual([]);
-        expect(await world.storage.inner.readText(`${world.schemasDir}/${name}`)).toBe(world.C);
+        expect(await world.storage.inner.readText(`${world.schemasDir}/${name}`)).toBe(
+          world.unseenContracts,
+        );
       }
     });
 
@@ -264,9 +266,11 @@ for (const kind of ['memory', 'disk'] as const) {
 
       expect(result.ok).toBe(true);
       expect(asideOf(result)).not.toBe(reuse);
-      expect(await world.baks()).toHaveLength(2);
+      expect(await world.backups()).toHaveLength(2);
       expect(world.callsOn(reuse)).toEqual([]);
-      expect(await world.storage.inner.readText(`${world.schemasDir}/${name}`)).toBe(world.C);
+      expect(await world.storage.inner.readText(`${world.schemasDir}/${name}`)).toBe(
+        world.unseenContracts,
+      );
     });
 
     it('RF15 idempotent refusal: two repeats with the copy of Beta, two own copies, Beta untouched', async () => {
@@ -276,24 +280,24 @@ for (const kind of ['memory', 'disk'] as const) {
       await world.lookalike(beta);
       const first = asideOf(await world.setAside(beta, 5));
 
-      await world.storage.inner.writeText(world.cPath, world.C);
+      await world.storage.inner.writeText(world.contractsPath, world.unseenContracts);
       const second = asideOf(await world.setAside(beta, 5));
 
       expect(first).not.toBe(second);
       expect([first, second].every((path) => path!.includes(`/${world.alphaStem}.`))).toBe(true);
       expect(world.callsOn(beta)).toEqual([]);
-      expect(await world.storage.inner.readText(beta)).toBe(world.C);
+      expect(await world.storage.inner.readText(beta)).toBe(world.unseenContracts);
     });
 
     it('RF16 own copy, other bytes: refused as before (regression)', async () => {
       const world = await createWorld(kind);
       const own = `${world.schemasDir}/${world.alphaStem}.${OLD}.bak.json`;
 
-      await world.storage.inner.writeText(own, `${world.C} `);
+      await world.storage.inner.writeText(own, `${world.unseenContracts} `);
       const result = await world.save(own);
 
       expect(asideOf(result)).not.toBe(own);
-      expect(await world.storage.inner.readText(own)).toBe(`${world.C} `);
+      expect(await world.storage.inner.readText(own)).toBe(`${world.unseenContracts} `);
     });
   });
 }
@@ -318,13 +322,13 @@ describe('C1 the name rule of reuse and of the sweep agree on the names freeAsid
   it('C1 a real copy made by a failed write is kept on the repeat and reserved for the sweep', async () => {
     const world = await createWorld('memory');
 
-    world.storage.failOn('writeText', { match: (path) => path === world.cPath, times: 1 });
+    world.storage.failOn('writeText', { match: (path) => path === world.contractsPath, times: 1 });
     const failed = await world.save(null, 1);
     const made = (failed as { aside: string | null }).aside!;
 
     expect(made).toBeTruthy();
     expect(isReservedContractsName(made.split('/').pop()!)).toBe(true);
     expect(asideOf(await world.save(made, 2))).toBe(made);
-    expect(await world.baks()).toHaveLength(1);
+    expect(await world.backups()).toHaveLength(1);
   });
 });

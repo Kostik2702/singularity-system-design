@@ -1,13 +1,19 @@
 // SSD-816: помощники проверок чтения адресов и многострочного описания поля.
 import { expect, type Locator, type Page } from '@playwright/test';
-import { box, editor, rows, tokenWorld, type Rec } from '@tests/fixtures/contracts/two-files';
-import { tid } from '@tests/e2e/editor/support';
+import {
+  box,
+  editor,
+  rows,
+  tokenWorld,
+  type UnknownRecord,
+} from '@tests/fixtures/contracts/two-files';
+import { byTestId } from '@tests/e2e/editor/support';
 import { enterContracts, http, openWorld, selectEdge } from './world';
 
 export const EDGE = 'e_web_auth';
 
 /** Контракт HTTP, у которого в теле запроса поля `p1`, `p2`, … с описаниями `texts`. */
-export function bodyOf(texts: (string | undefined)[]): Rec {
+export function bodyOf(texts: (string | undefined)[]): UnknownRecord {
   return http('c1', {
     title: 'Login',
     description: 'about',
@@ -25,16 +31,20 @@ export function bodyOf(texts: (string | undefined)[]): Rec {
 /** Первый контракт связи Web App → Auth Service открыт в правке. */
 export async function openEdit(
   page: Page,
-  contract: Rec,
+  contract: UnknownRecord,
   viewport?: { width: number; height: number },
 ): Promise<string> {
-  const { cPath } = await openWorld(page, tokenWorld([contract]), viewport ? { viewport } : {});
+  const { contractsPath } = await openWorld(
+    page,
+    tokenWorld([contract]),
+    viewport ? { viewport } : {},
+  );
 
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await editFirst(page);
 
-  return cPath;
+  return contractsPath;
 }
 
 export async function editFirst(page: Page): Promise<void> {
@@ -64,16 +74,16 @@ export interface Fit {
 
 export function fitOf(field: Locator): Promise<Fit> {
   return field.evaluate((node) => {
-    const el = node as HTMLTextAreaElement;
-    const rect = el.getBoundingClientRect();
-    const probe = el.cloneNode() as HTMLTextAreaElement;
+    const element = node as HTMLTextAreaElement;
+    const rect = element.getBoundingClientRect();
+    const probe = element.cloneNode() as HTMLTextAreaElement;
 
     probe.removeAttribute('id');
-    probe.value = el.value;
-    const own = getComputedStyle(el);
+    probe.value = element.value;
+    const own = getComputedStyle(element);
 
     probe.style.cssText = `position:absolute;inset:auto;box-sizing:border-box;min-height:0;height:0;width:${own.width}`;
-    el.parentElement!.append(probe);
+    element.parentElement!.append(probe);
     const need = Math.max(32, probe.scrollHeight + 2);
 
     probe.remove();
@@ -81,9 +91,9 @@ export function fitOf(field: Locator): Promise<Fit> {
     return {
       height: rect.height,
       need,
-      hiddenY: el.scrollHeight - el.clientHeight,
-      hiddenX: el.scrollWidth - el.clientWidth,
-      scrolled: el.scrollTop,
+      hiddenY: element.scrollHeight - element.clientHeight,
+      hiddenX: element.scrollWidth - element.clientWidth,
+      scrolled: element.scrollTop,
       resize: own.resize,
     };
   });
@@ -107,21 +117,23 @@ export function sideways(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const found: string[] = [];
 
-    for (const el of [document.documentElement, document.body]) {
-      if (el.scrollWidth > el.clientWidth) {
-        found.push(`${el.tagName} ${el.scrollWidth}>${el.clientWidth}`);
+    for (const element of [document.documentElement, document.body]) {
+      if (element.scrollWidth > element.clientWidth) {
+        found.push(`${element.tagName} ${element.scrollWidth}>${element.clientWidth}`);
       }
     }
 
     const view = document.querySelector('[data-testid=contracts-view]')!;
 
-    for (const el of [view, ...view.querySelectorAll('*')]) {
+    for (const element of [view, ...view.querySelectorAll('*')]) {
       if (
-        el.scrollWidth > el.clientWidth + 1 &&
-        /auto|scroll/.test(getComputedStyle(el).overflowX) &&
-        el.clientWidth > 1
+        element.scrollWidth > element.clientWidth + 1 &&
+        /auto|scroll/.test(getComputedStyle(element).overflowX) &&
+        element.clientWidth > 1
       ) {
-        found.push(`${el.tagName}.${el.className} ${el.scrollWidth}>${el.clientWidth}`);
+        found.push(
+          `${element.tagName}.${element.className} ${element.scrollWidth}>${element.clientWidth}`,
+        );
       }
     }
 
@@ -130,5 +142,5 @@ export function sideways(page: Page): Promise<string[]> {
 }
 
 export function section(page: Page, key: string): Locator {
-  return tid(page, 'contract-detail').locator(`[data-section="${key}"]`);
+  return byTestId(page, 'contract-detail').locator(`[data-section="${key}"]`);
 }

@@ -511,7 +511,7 @@ describe('stable bytes for equal models', () => {
 }
 `;
 
-  const modelA = {
+  const firstModel = {
     formatVersion: 1,
     id: 's',
     kind: 'architecture',
@@ -541,7 +541,7 @@ describe('stable bytes for equal models', () => {
   } satisfies SchemaFile;
 
   // The same content as modelA, every object built with the opposite key insertion order.
-  const modelB = {
+  const secondModel = {
     '10': 3,
     a: 2,
     b: 1,
@@ -571,8 +571,8 @@ describe('stable bytes for equal models', () => {
   } satisfies SchemaFile;
 
   it('two models equal in content give identical bytes', () => {
-    expect(serializeSchema(modelA)).toBe(EXPECTED);
-    expect(serializeSchema(modelB)).toBe(EXPECTED);
+    expect(serializeSchema(firstModel)).toBe(EXPECTED);
+    expect(serializeSchema(secondModel)).toBe(EXPECTED);
   });
 
   it('the same text comes out after re-reading', () => {
@@ -619,10 +619,10 @@ describe('stable bytes for equal models', () => {
   });
 
   it('does not change the model it writes', () => {
-    const before = JSON.stringify(modelB);
+    const before = JSON.stringify(secondModel);
 
-    serializeSchema(modelB);
-    expect(JSON.stringify(modelB)).toBe(before);
+    serializeSchema(secondModel);
+    expect(JSON.stringify(secondModel)).toBe(before);
   });
 });
 

@@ -2,12 +2,12 @@
 // A bend drag with real mouse buttons: a browser reports one more button pressed as a move, not as a
 // new press, and such a move does not cut the drag off.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { blank, connect, edges, openEmptySheet, place, tid } from './support';
+import { blank, connect, edges, openEmptySheet, place, byTestId } from './support';
 
 type Point = { x: number; y: number };
 
 function handles(page: Page): Locator {
-  return tid(page, 'canvas-waypoint');
+  return byTestId(page, 'canvas-waypoint');
 }
 
 async function centre(locator: Locator): Promise<Point> {
@@ -35,8 +35,8 @@ async function sheetWithBend(page: Page): Promise<void> {
     .first()
     .locator('.react-flow__edge-path')
     .first()
-    .evaluate((el) => {
-      const path = el as unknown as SVGPathElement;
+    .evaluate((element) => {
+      const path = element as unknown as SVGPathElement;
       const matrix = path.getScreenCTM()!;
       const point = path.getPointAtLength(path.getTotalLength() * 0.35);
 
@@ -61,7 +61,9 @@ test('the secondary button held in the middle of a bend drag does not cut it off
   const before = (await handle.getAttribute('transform'))!;
   const point = await centre(handle);
   // the distance that is allowed: half of the 12 grid at the zoom of the sheet, and a pixel of rounding
-  const scale = await handle.evaluate((el) => (el as unknown as SVGGElement).getScreenCTM()!.a);
+  const scale = await handle.evaluate(
+    (element) => (element as unknown as SVGGElement).getScreenCTM()!.a,
+  );
   const near = 6 * scale + 1;
 
   await page.mouse.move(point.x, point.y);
@@ -106,7 +108,7 @@ async function nearOf(page: Page): Promise<number> {
     6 *
       (await handles(page)
         .first()
-        .evaluate((el) => (el as unknown as SVGGElement).getScreenCTM()!.a)) +
+        .evaluate((element) => (element as unknown as SVGGElement).getScreenCTM()!.a)) +
     1
   );
 }
@@ -152,7 +154,7 @@ async function dragging(page: Page) {
 
   await follows(page, at, 'first move');
 
-  return { c: point, at, before, errors };
+  return { point, at, before, errors };
 }
 
 const CHORDS: [string, [Button, 'down' | 'up'][]][] = [
@@ -201,14 +203,18 @@ const CHORDS: [string, [Button, 'down' | 'up'][]][] = [
 
 for (const [name, acts] of CHORDS) {
   test(`S-1 the bend follows through: ${name}`, async ({ page }) => {
-    const { c, before, errors } = await dragging(page);
+    const { point, before, errors } = await dragging(page);
     const sheet = await sheetAt(page);
     let step = 0;
 
     for (const [button, way] of acts) {
       await page.mouse[way]({ button });
       step += 1;
-      await follows(page, plus(c, 48 + step * 36, 24 + (step % 2) * 36), `after ${button} ${way}`);
+      await follows(
+        page,
+        plus(point, 48 + step * 36, 24 + (step % 2) * 36),
+        `after ${button} ${way}`,
+      );
     }
 
     await page.mouse.up();
@@ -481,7 +487,7 @@ test('S-10 the link is deleted in the middle of a drag with the secondary down: 
 
   await page.mouse.down({ button: 'right' });
   // the focused handle takes the Delete key for itself: the link is removed by its command
-  await tid(page, 'inspector-delete').evaluate((el) => (el as HTMLElement).click());
+  await byTestId(page, 'inspector-delete').evaluate((element) => (element as HTMLElement).click());
   await expect(edges(page)).toHaveCount(0);
   await page.mouse.up({ button: 'right' });
   await page.mouse.move(at.x + 100, at.y + 50);

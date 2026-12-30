@@ -3,15 +3,15 @@
 // ровно такими, как их положили (ожидания заданы здесь руками, не из кода), и после перезапуска все контракты видны.
 // Свидетель подсадки лида LEAD-last-edge-dropped (контракты последней связи теряются при записи, ≥ 2 связей).
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import {
   box,
   editor,
   rows,
   saved,
   TOKEN,
-  type CFile,
-  type Rec,
+  type ContractsFile,
+  type UnknownRecord,
 } from '@tests/fixtures/contracts/two-files';
 import { enterContracts, fileText, http, openWorld, selectEdge, type World } from './support/world';
 
@@ -28,7 +28,7 @@ const POST = http('c_post', {
   path: '/entries',
   description: 'ledger',
 });
-const C0: Record<string, Rec[]> = {
+const C0: Record<string, UnknownRecord[]> = {
   e1_web_auth: [TOKEN],
   e2_auth_bill: [LIST, PAY],
   e3_bill_ledger: [POST],
@@ -61,13 +61,13 @@ function visible(page: Page, id: string): Locator {
 }
 
 async function setAutosave(page: Page, on: boolean): Promise<void> {
-  const sw = visible(page, 'autosave-switch');
+  const autosaveSwitch = visible(page, 'autosave-switch');
 
-  if ((await sw.getAttribute('aria-checked')) !== String(on)) {
-    await sw.click();
+  if ((await autosaveSwitch.getAttribute('aria-checked')) !== String(on)) {
+    await autosaveSwitch.click();
   }
 
-  await expect(sw).toHaveAttribute('aria-checked', String(on));
+  await expect(autosaveSwitch).toHaveAttribute('aria-checked', String(on));
 }
 
 /** Описание первого контракта связи `from → to` меняется на `text` в режиме правки детали. */
@@ -81,21 +81,21 @@ async function editFirst(page: Page, from: string, to: string, text: string): Pr
 }
 
 /** C на диске, разобранный; null — файла нет. */
-async function readC(page: Page, cPath: string): Promise<CFile | null> {
-  const text = await fileText(page, cPath);
+async function readContracts(page: Page, contractsPath: string): Promise<ContractsFile | null> {
+  const text = await fileText(page, contractsPath);
 
-  return text === null ? null : (JSON.parse(text) as CFile);
+  return text === null ? null : (JSON.parse(text) as ContractsFile);
 }
 
 /** После перезапуска: у каждой связи с контрактами число и заголовки контрактов прежние, у связи без них — нет. */
 async function allVisibleAfterReload(page: Page): Promise<void> {
   await page.reload();
-  await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
-  await expect(tid(page, 'title-block')).toBeVisible();
+  await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
+  await expect(byTestId(page, 'title-block')).toBeVisible();
 
   for (const [, from, to, titles] of EDGES) {
     await selectEdge(page, from, to);
-    await expect(tid(page, 'contracts-entry')).toHaveText(
+    await expect(byTestId(page, 'contracts-entry')).toHaveText(
       new RegExp(`Contracts\\s*${titles.length}$`),
     );
     await enterContracts(page);
@@ -106,18 +106,18 @@ async function allVisibleAfterReload(page: Page): Promise<void> {
     }
 
     await page.getByRole('button', { name: 'Back to schema' }).click();
-    await expect(tid(page, 'canvas')).toBeVisible();
+    await expect(byTestId(page, 'canvas')).toBeVisible();
   }
 
   // правка дошла до перезапуска; связь без контрактов их не получила
   await selectEdge(page, 'Web App', 'Ledger');
-  await expect(tid(page, 'contracts-entry')).not.toHaveText(/Contracts\s*[1-9]/);
+  await expect(byTestId(page, 'contracts-entry')).not.toHaveText(/Contracts\s*[1-9]/);
 }
 
 test('S-16.2 Ctrl+S правка контракта первой из трёх связей: C хранит контракты каждой связи, после перезапуска все на месте', async ({
   page,
 }) => {
-  const { cPath } = await openWorld(page, WORLD);
+  const { contractsPath } = await openWorld(page, WORLD);
 
   await setAutosave(page, false);
   await editFirst(page, 'Web App', 'Auth Service', 'Новое');
@@ -126,10 +126,10 @@ test('S-16.2 Ctrl+S правка контракта первой из трёх �
   const expected = { ...C0, e1_web_auth: [{ ...TOKEN, description: 'Новое' }] };
 
   await expect
-    .poll(async () => (await readC(page, cPath))?.edges, { timeout: 5_000 })
+    .poll(async () => (await readContracts(page, contractsPath))?.edges, { timeout: 5_000 })
     .toEqual(expected);
   // ключи edges — ровно три связи с контрактами, по возрастанию; связи без контрактов нет
-  expect(Object.keys((await readC(page, cPath))!.edges)).toEqual([
+  expect(Object.keys((await readContracts(page, contractsPath))!.edges)).toEqual([
     'e1_web_auth',
     'e2_auth_bill',
     'e3_bill_ledger',
@@ -139,26 +139,29 @@ test('S-16.2 Ctrl+S правка контракта первой из трёх �
   await enterContracts(page);
   await expect(rows(page).first()).toContainText('Issue token');
   await rows(page).first().locator('[data-row-key]').click();
-  await expect(tid(page, 'contracts-view')).toContainText('Новое');
+  await expect(byTestId(page, 'contracts-view')).toContainText('Новое');
 });
 
 test('S-16.1 автосохранение правки контракта последней из трёх связей: C хранит контракты каждой связи, после перезапуска все на месте', async ({
   page,
 }) => {
-  const { cPath } = await openWorld(page, WORLD);
+  const { contractsPath } = await openWorld(page, WORLD);
 
   await setAutosave(page, true);
   await editFirst(page, 'Billing', 'Ledger', 'Новое');
   const expected = { ...C0, e3_bill_ledger: [{ ...POST, description: 'Новое' }] };
 
   await expect
-    .poll(async () => (await readC(page, cPath))?.edges, { timeout: 15_000 })
+    .poll(async () => (await readContracts(page, contractsPath))?.edges, { timeout: 15_000 })
     .toEqual(expected);
   await saved(page);
-  expect(await readC(page, cPath)).toMatchObject({ formatVersion: 1, edges: expected });
+  expect(await readContracts(page, contractsPath)).toMatchObject({
+    formatVersion: 1,
+    edges: expected,
+  });
   await allVisibleAfterReload(page);
   await selectEdge(page, 'Billing', 'Ledger');
   await enterContracts(page);
   await rows(page).first().locator('[data-row-key]').click();
-  await expect(tid(page, 'contracts-view')).toContainText('Новое');
+  await expect(byTestId(page, 'contracts-view')).toContainText('Новое');
 });

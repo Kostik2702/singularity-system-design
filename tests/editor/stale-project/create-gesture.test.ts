@@ -2,8 +2,8 @@
 // a creation. S-5, S-9, S-15, S-17, S-19, S-22 (the window), S-26, S-30 of the ticket and what the lead asked to try by
 // events. The rest is worked with the real mouse in tests/e2e/save/create-gesture.spec.ts. X is open, Z is the new one.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { OF_Z, guardOf, takeOut } from './move';
-import { XC, edited } from './stage';
+import { OF_SCHEMA_Z, guardOf, takeOut } from './move';
+import { CONTRACTS_PATH_X, edited } from './stage';
 import {
   MANIFEST,
   NEW,
@@ -99,7 +99,7 @@ function types(stage: Stage) {
 }
 
 async function typesIn(stage: Stage, file: string) {
-  return (JSON.parse(await stage.w.get(file)) as { nodes: { type: string }[] }).nodes.map(
+  return (JSON.parse(await stage.world.get(file)) as { nodes: { type: string }[] }).nodes.map(
     (node) => node.type,
   );
 }
@@ -118,7 +118,7 @@ describe('S-9 the end of the drag got lost', () => {
 
     press.dragged();
     await pass(3000);
-    expect(await stage.w.has(NEW), 'Z is on the disk already').toBe(true);
+    expect(await stage.world.has(NEW), 'Z is on the disk already').toBe(true);
     expect([openName(stage), busy(stage)]).toEqual(['x', true]);
 
     mouse.move(0);
@@ -278,7 +278,7 @@ it('S-5 a type chosen while X is written before the creation goes to Z', async (
   shift(stage);
   let kept = false;
 
-  stage.st.before('writeText', SCHEMA_X.file, 1, () => {
+  stage.storage.before('writeText', SCHEMA_X.file, 1, () => {
     kept = choose(stage);
   });
   void stage.session.create('new');
@@ -293,7 +293,7 @@ it('S-15 autosave, every write of X is refused: asked once, at the release; "Sav
   const stage = await createWorld({ autosave: true });
 
   shift(stage);
-  stage.st.break('writeText', SCHEMA_X.file);
+  stage.storage.break('writeText', SCHEMA_X.file);
   const asked = questions(stage);
   const press = take();
   const done = stage.session.create('new');
@@ -306,7 +306,7 @@ it('S-15 autosave, every write of X is refused: asked once, at the release; "Sav
   send('dragend');
   await pass(10);
   expect(asked()).toBe(1);
-  stage.st.mend();
+  stage.storage.mend();
   stage.session.answerLeave('save');
   await pass(50);
   expect(await done).toEqual({ ok: true });
@@ -321,7 +321,7 @@ it.each([
   const stage = await createWorld({ autosave: true });
 
   stage.dispatch({ type: 'updateNode', id: 'n_1', patch: { name: 'Edited' } });
-  stage.st.break('writeText', SCHEMA_X.file);
+  stage.storage.break('writeText', SCHEMA_X.file);
   const asked = questions(stage);
 
   mouse.press();
@@ -345,7 +345,9 @@ it.each([
 
 describe('S-17 Z did not open: the type is nowhere and does not come up at the next creation', () => {
   const other = (stage: Stage) =>
-    stage.w.raw().then((raw) => stage.w.put(MANIFEST, JSON.stringify({ ...raw, id: 'prj_other' })));
+    stage.world
+      .raw()
+      .then((raw) => stage.world.put(MANIFEST, JSON.stringify({ ...raw, id: 'prj_other' })));
   const ROWS: Record<
     string,
     {
@@ -358,9 +360,9 @@ describe('S-17 Z did not open: the type is nowhere and does not come up at the n
   > = {
     'the write is refused': {
       autosave: true,
-      hinder: (stage) => stage.st.break('writeText', NEW),
+      hinder: (stage) => stage.storage.break('writeText', NEW),
       notice: { kind: 'create' },
-      mend: (stage) => stage.st.mend(),
+      mend: (stage) => stage.storage.mend(),
     },
     'another project is in the folder': {
       autosave: true,
@@ -370,9 +372,9 @@ describe('S-17 Z did not open: the type is nowhere and does not come up at the n
     },
     'project.json cannot be read': {
       autosave: true,
-      hinder: (stage) => stage.st.break('readText', MANIFEST),
+      hinder: (stage) => stage.storage.break('readText', MANIFEST),
       notice: { kind: 'create' },
-      mend: (stage) => stage.st.mend(),
+      mend: (stage) => stage.storage.mend(),
     },
     'not saved, "Cancel"': {
       autosave: false,
@@ -383,19 +385,19 @@ describe('S-17 Z did not open: the type is nowhere and does not come up at the n
     },
     'not saved, "Save" is refused': {
       autosave: false,
-      hinder: (stage) => (shift(stage), stage.st.break('writeText', SCHEMA_X.file)),
+      hinder: (stage) => (shift(stage), stage.storage.break('writeText', SCHEMA_X.file)),
       reply: 'save',
       notice: { kind: 'unsaved' },
-      mend: (stage) => stage.st.mend(),
+      mend: (stage) => stage.storage.mend(),
     },
   };
 
   it.each(Object.keys(ROWS))('%s', async (name) => {
     const row = ROWS[name]!;
     const stage = await createWorld({ autosave: row.autosave });
-    const x = stage.open();
-    const manifest = await stage.w.get(MANIFEST);
-    const files = await stage.w.names();
+    const opened = stage.open();
+    const manifest = await stage.world.get(MANIFEST);
+    const files = await stage.world.names();
 
     await row.hinder(stage);
     mouse.press();
@@ -411,10 +413,10 @@ describe('S-17 Z did not open: the type is nowhere and does not come up at the n
 
     await pass(50);
     expect((await done).ok).toBe(false);
-    expect(stage.open()).toBe(x);
+    expect(stage.open()).toBe(opened);
     expect(types(stage)).toEqual(OF_X);
     expect(await typesIn(stage, SCHEMA_X.file)).toEqual(OF_X);
-    expect(await stage.w.names()).toEqual(files);
+    expect(await stage.world.names()).toEqual(files);
 
     if (row.notice === null) {
       expect(notice(stage)).toBeNull();
@@ -425,7 +427,7 @@ describe('S-17 Z did not open: the type is nowhere and does not come up at the n
     expect(unsaved(stage)).toBe(!row.autosave);
 
     await row.mend(stage);
-    await stage.w.put(MANIFEST, manifest);
+    await stage.world.put(MANIFEST, manifest);
     void stage.session.create('new');
     await pass(10);
 
@@ -440,22 +442,22 @@ describe('S-17 Z did not open: the type is nowhere and does not come up at the n
 
 it('S-19 Z is made, X stays because its contracts are not written: the type is nowhere', async () => {
   const stage = await createWorld();
-  const x = stage.open();
+  const opened = stage.open();
 
-  await takeOut(stage, [XC]);
-  stage.st.break('writeText', XC);
+  await takeOut(stage, [CONTRACTS_PATH_X]);
+  stage.storage.break('writeText', CONTRACTS_PATH_X);
   mouse.press();
   void stage.session.create('new');
   expect(choose(stage)).toBe(true);
   mouse.release();
   await pass(50);
-  expect(stage.open()).toBe(x);
+  expect(stage.open()).toBe(opened);
   expect(types(stage)).toEqual(OF_X);
   expect(await listed(stage)).toContain('new');
   expect(await typesIn(stage, NEW)).toEqual([]);
   expect(notice(stage) !== null || stage.status() === 'error', 'the refusal is told').toBe(true);
 
-  stage.st.mend();
+  stage.storage.mend();
   void stage.session.create('next');
   await pass(10);
 
@@ -547,7 +549,7 @@ describe('S-26, S-30 the journal of the storage', () => {
     async (name) => {
       const stage = await createWorld({ autosave: true });
       const other = name !== 'X is saved';
-      const x = await stage.w.get(SCHEMA_X.file);
+      const textX = await stage.world.get(SCHEMA_X.file);
 
       if (other) {
         shift(stage);
@@ -572,11 +574,11 @@ describe('S-26, S-30 the journal of the storage', () => {
       expect((await onDisk(stage)).place).toEqual(other ? P1 : P0);
 
       if (!other) {
-        expect(await stage.w.get(SCHEMA_X.file)).toBe(x);
+        expect(await stage.world.get(SCHEMA_X.file)).toBe(textX);
       }
 
       expect((await listed(stage)).filter((title) => title === 'new')).toHaveLength(1);
-      expect(await stage.w.has(OF_Z[0])).toBe(true);
+      expect(await stage.world.has(OF_SCHEMA_Z[0])).toBe(true);
     },
   );
 });
@@ -597,7 +599,7 @@ describe('FR-1, FR-2, FR-8, FR-11 a type accepted at any moment', () => {
 
     for (const file of [SCHEMA_X.file, NEW, MANIFEST]) {
       for (const nth of [1, 2]) {
-        stage.st.before('writeText', file, nth, async () => {
+        stage.storage.before('writeText', file, nth, async () => {
           offer();
           await new Promise((resolve) => setTimeout(resolve, 20));
           offer();
@@ -650,7 +652,7 @@ describe('FR-1, FR-2, FR-8, FR-11 a type accepted at any moment', () => {
     async (next) => {
       const stage = await createWorld();
 
-      stage.st.break('writeText', NEW);
+      stage.storage.break('writeText', NEW);
       let accepted = 0;
       const stop = stage.session.subscribe(() => {
         if (busy(stage) && choose(stage)) {
@@ -669,7 +671,7 @@ describe('FR-1, FR-2, FR-8, FR-11 a type accepted at any moment', () => {
       expect(await done).toMatchObject({ ok: false });
       expect([openName(stage), types(stage)]).toEqual(['x', OF_X]);
 
-      stage.st.mend();
+      stage.storage.mend();
       const other = stage.session
         .getSnapshot()
         .project.manifest.schemas.find((entry) => entry.id !== SCHEMA_X.id)!;
@@ -734,7 +736,7 @@ describe('FR-7 no autosave, the press that began the creation went to "Save"', (
     const asked = questions(stage);
     let first = true;
 
-    stage.st.before('writeText', SCHEMA_X.file, 1, async () => {
+    stage.storage.before('writeText', SCHEMA_X.file, 1, async () => {
       if (!first) {
         return;
       }

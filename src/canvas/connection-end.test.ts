@@ -14,11 +14,11 @@ function nodeBody(id: string): HTMLElement {
 }
 
 function plain(): HTMLElement {
-  const el = document.createElement('div');
+  const element = document.createElement('div');
 
-  document.body.append(el);
+  document.body.append(element);
 
-  return el;
+  return element;
 }
 
 /** jsdom builds no TouchEvent with touches, and the lookup reads only `changedTouches`. */

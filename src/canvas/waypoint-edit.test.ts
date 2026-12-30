@@ -193,7 +193,7 @@ describe('insertedWaypoints on an edge without bends', () => {
 
   it.each(forms)(
     '%s: a double click on any leg keeps the line and puts the bend on it',
-    (_n, source, target) => {
+    (_, source, target) => {
       const drawn = drawnCorners(source, target);
 
       expect(drawn.length).toBeGreaterThan(1);

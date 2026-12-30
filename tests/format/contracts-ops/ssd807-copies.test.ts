@@ -62,7 +62,7 @@ function field(name: string) {
   return { id: `f_${name}`, name, type: 'string' };
 }
 
-function msg(id: string, name: string | undefined, extra: Raw = {}): Raw {
+function message(id: string, name: string | undefined, extra: Raw = {}): Raw {
   return {
     id,
     form: 'async',
@@ -74,7 +74,7 @@ function msg(id: string, name: string | undefined, extra: Raw = {}): Raw {
 }
 
 function order(extra: Raw = {}): Raw {
-  return msg('o', 'Order', { title: 'Заказ', payload: [field('orderId')], ...extra });
+  return message('o', 'Order', { title: 'Заказ', payload: [field('orderId')], ...extra });
 }
 
 function file(edges: Record<string, Raw[]>): ContractsFile {
@@ -89,7 +89,7 @@ function names(doc: ContractsFile, edgeId = 'e1') {
   return list(doc, edgeId).map((contract) => contract['name']);
 }
 
-let seq = 0;
+let sequenceNumber = 0;
 
 function dup(
   doc: ContractsFile,
@@ -97,7 +97,7 @@ function dup(
   edgeId = 'e1',
   extra: { titleSuffix?: string; queueNameSuffix?: string; graph?: SchemaGraph } = {},
 ): { doc: ContractsFile; copy: Raw } {
-  const newId = `new${++seq}`;
+  const newId = `new${++sequenceNumber}`;
   const next = produce(doc, (draft) => {
     duplicateContract(draft as ContractsFile, extra.graph ?? schema(), {
       edgeId,
@@ -139,8 +139,8 @@ describe('S-2 освободившееся имя', () => {
   ])('на e2 %s, удалён %s', (_label, removed, onE2, want) => {
     const all = ['Order', 'OrderCopy', 'OrderCopy2', 'OrderCopy3'];
     let doc = file({
-      e1: all.map((name, i) => msg(i === 0 ? 'o' : name, name)),
-      ...(onE2 ? { e2: [msg('z', 'OrderCopy2')] } : {}),
+      e1: all.map((name, i) => message(i === 0 ? 'o' : name, name)),
+      ...(onE2 ? { e2: [message('z', 'OrderCopy2')] } : {}),
     });
 
     doc = produce(doc, (draft) => {
@@ -151,18 +151,19 @@ describe('S-2 освободившееся имя', () => {
 });
 
 describe('S-3 какое имя считается занятым', () => {
-  const taken = (extra: Raw = {}): Raw => msg('t', 'OrderCopy', { description: 'other', ...extra });
+  const taken = (extra: Raw = {}): Raw =>
+    message('t', 'OrderCopy', { description: 'other', ...extra });
 
   it.each<[string, Record<string, Raw[]>, string, string?]>([
     ['на e2', { e2: [taken()] }, 'OrderCopy2'],
     ['на e1 с обратным направлением', { e1: [taken({ direction: 'backward' })] }, 'OrderCopy2'],
-    ['без содержимого на e2', { e2: [msg('t', 'OrderCopy')] }, 'OrderCopy2'],
-    ['на e2 повтором id соседа', { e2: [msg('t', 'Other'), taken()] }, 'OrderCopy2'],
+    ['без содержимого на e2', { e2: [message('t', 'OrderCopy')] }, 'OrderCopy2'],
+    ['на e2 повтором id соседа', { e2: [message('t', 'Other'), taken()] }, 'OrderCopy2'],
     ['на e2 типа HTTP', { e2: [taken()] }, 'OrderCopy2', 'http'],
     ['на r1 другой очереди', { r1: [taken()] }, 'OrderCopy'],
     ['канал refunds', { e2: [taken({ channel: 'refunds' })] }, 'OrderCopy'],
-    ['ordercopy', { e2: [msg('t', 'ordercopy')] }, 'OrderCopy'],
-    ['OrderCopy с пробелом', { e2: [msg('t', 'OrderCopy ')] }, 'OrderCopy'],
+    ['ordercopy', { e2: [message('t', 'ordercopy')] }, 'OrderCopy'],
+    ['OrderCopy с пробелом', { e2: [message('t', 'OrderCopy ')] }, 'OrderCopy'],
   ])('%s', (_label, extra, want, e2Type) => {
     const { e1 = [], ...rest } = extra;
     const doc = file({ e1: [order(), ...e1], ...rest });
@@ -173,7 +174,7 @@ describe('S-3 какое имя считается занятым', () => {
 
 describe('S-4 пустой канал', () => {
   const withChannel = (id: string, name: string, channel: string | undefined): Raw => {
-    const raw = msg(id, name);
+    const raw = message(id, name);
 
     if (channel === undefined) {
       delete raw['channel'];
@@ -205,7 +206,7 @@ describe('S-5 в исходном имени уже есть суффикс', ()
     ['OrderCopy2', 'OrderCopy2Copy', 'OrderCopy2Copy2'],
     ['Order ', 'Order Copy', 'Order Copy2'],
   ])('%s', (name, first, second) => {
-    const one = dup(file({ e1: [msg('o', name)] }));
+    const one = dup(file({ e1: [message('o', name)] }));
     const two = dup(one.doc);
 
     expect([one.copy['name'], two.copy['name']]).toEqual([first, second]);
@@ -323,7 +324,7 @@ describe('S-7 дубли двух разных описаний одного и�
   it('OrderCopy и OrderCopy2 без предупреждения', () => {
     const stage = storeOf({
       e1: [order()],
-      e2: [msg('p', 'Order', { title: 'Заказ', payload: [field('id')] })],
+      e2: [message('p', 'Order', { title: 'Заказ', payload: [field('id')] })],
     });
     const conflicts = () =>
       queueMessages(schema(), stage.doc(), 'q')
@@ -353,7 +354,7 @@ describe('S-8 где имя не меняется', () => {
     ['петля Q-Q', 'loop', 'Order'],
     ['связь Q-R', 'qr', 'Order'],
   ])('%s', (_label, edgeId, name) => {
-    const one = dup(file({ [edgeId]: [msg('o', name)] }), 'o', edgeId);
+    const one = dup(file({ [edgeId]: [message('o', name)] }), 'o', edgeId);
     const two = dup(one.doc, 'o', edgeId);
 
     for (const { copy } of [one, two]) {
@@ -404,10 +405,10 @@ describe('S-9 одно нажатие - один шаг (стор)', () => {
 describe('S-10 очередь с 200 сообщениями', () => {
   /** Дубль Order с подсчётом обращений к списку e2 и к `edges` схемы. */
   function counted(rest: string[]) {
-    const e1 = [msg('o', 'Order')];
+    const e1 = [message('o', 'Order')];
     const e2: Raw[] = [];
 
-    rest.forEach((name, i) => (i % 2 === 0 ? e2 : e1).push(msg(`m${i}`, name)));
+    rest.forEach((name, i) => (i % 2 === 0 ? e2 : e1).push(message(`m${i}`, name)));
     const reads = { e2: 0, schemaEdges: 0 };
     const doc = file({ e1 });
 
@@ -452,7 +453,7 @@ describe('необычные имена и пустые суффиксы', () =>
   it.each(['constructor', '__proto__', 'toString', 'prototype', 'ЗаказКопия', 'x'.repeat(10_000)])(
     'имя %#',
     (name) => {
-      const one = dup(file({ e1: [msg('o', name)] }));
+      const one = dup(file({ e1: [message('o', name)] }));
       const two = dup(one.doc);
 
       expect([one.copy['name'], two.copy['name']]).toEqual([`${name}Copy`, `${name}Copy2`]);

@@ -4,7 +4,7 @@
 // what happens when that write is refused, and what the writer of the session does meanwhile.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SCHEMA_X, SCHEMA_Z, contractsOf, toJsonText } from '@tests/storage/stale-project/support';
-import { XC, edited, createStage, until } from './stage';
+import { CONTRACTS_PATH_X, edited, createStage, until } from './stage';
 import type { Stage } from './stage';
 import {
   FORWARD,
@@ -37,7 +37,7 @@ const ACTS: Record<string, (stage: Stage) => Promise<unknown>> = {
 const names = Object.keys(ACTS);
 
 async function created(stage: Stage) {
-  return (await stage.w.entries()).find((entry) => entry.name === 'New')?.id;
+  return (await stage.world.entries()).find((entry) => entry.name === 'New')?.id;
 }
 
 describe.each([false, true])('S-39 the entry of X is brought back, autosave %s', (autosave) => {
@@ -45,22 +45,22 @@ describe.each([false, true])('S-39 the entry of X is brought back, autosave %s',
     const stage = await edited({ autosave });
     const doc = docOf(stage);
 
-    await takeOut(stage, [XC]);
+    await takeOut(stage, [CONTRACTS_PATH_X]);
     expect(await ACTS[name]!(stage)).toEqual({ ok: true });
-    expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
-    expect(await jsonAt(stage, XC)).toEqual(doc);
+    expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+    expect(await jsonAt(stage, CONTRACTS_PATH_X)).toEqual(doc);
     saved(stage);
     expect(stage.open().schemaId).toBe(
       name === 'creates a schema' ? await created(stage) : SCHEMA_X.id,
     );
     expect(await stage.copies()).toEqual([]);
     // one write of them, and none of x.json but by its own rename
-    expect(writesOf(stage, XC)).toBe(1);
+    expect(writesOf(stage, CONTRACTS_PATH_X)).toBe(1);
     expect(writesOf(stage, SCHEMA_X.file)).toBe(name === 'renames X' ? 1 : 0);
-    const { st, project } = await stage.w.open();
+    const { storage, project } = await stage.world.open();
     const { loadContracts } = await import('@/storage/projects');
 
-    expect(await loadContracts({ adapter: st, project }, SCHEMA_X.id)).toMatchObject({
+    expect(await loadContracts({ adapter: storage, project }, SCHEMA_X.id)).toMatchObject({
       ok: true,
       value: { doc },
     });
@@ -77,16 +77,16 @@ describe('the file beside it by the rules of G-28', () => {
         await stage.dropEntry();
 
         if (changed) {
-          await stage.w.put(XC, mine('theirs'));
+          await stage.world.put(CONTRACTS_PATH_X, mine('theirs'));
         }
 
-        const before = await stage.w.get(XC);
+        const before = await stage.world.get(CONTRACTS_PATH_X);
 
         await ACTS[name]!(stage);
-        expect(writesOf(stage, XC)).toBe(changed ? 1 : 0);
+        expect(writesOf(stage, CONTRACTS_PATH_X)).toBe(changed ? 1 : 0);
         const copies = await stage.copies();
 
-        expect(await Promise.all(copies.map((copy) => stage.w.get(`schemas/${copy}`)))).toEqual(
+        expect(await Promise.all(copies.map((copy) => stage.world.get(`schemas/${copy}`)))).toEqual(
           changed ? [before] : [],
         );
         expect(await stage.titleOnDisk()).toBe('loaded');
@@ -97,13 +97,13 @@ describe('the file beside it by the rules of G-28', () => {
   it.each<[string, string, string]>([
     ['the live Z', toJsonText(contractsOf(SCHEMA_Z.id, '/put there')), 'schema_mismatch'],
     ['X of a newer version', mine('later', { formatVersion: 99 }), 'newer_version'],
-  ])('the file is of %s: whole, X stays open with the reason', async (_l, there, code) => {
+  ])('the file is of %s: whole, X stays open with the reason', async (_, there, code) => {
     const stage = await edited();
 
     await stage.dropEntry();
-    await stage.w.put(XC, there);
+    await stage.world.put(CONTRACTS_PATH_X, there);
     expect(await stage.session.create('New')).toEqual({ ok: true });
-    expect(await stage.w.get(XC)).toBe(there);
+    expect(await stage.world.get(CONTRACTS_PATH_X)).toBe(there);
     expect(await stage.copies()).toEqual([]);
     expect(stage.open().schemaId).toBe(SCHEMA_X.id);
     expect(stage.status()).toBe('error');
@@ -118,13 +118,13 @@ describe('the contracts are refused (K-8)', () => {
       const stage = await edited();
       const session = stage.open();
 
-      await takeOut(stage, [XC]);
-      stage.st.break('writeText', XC);
+      await takeOut(stage, [CONTRACTS_PATH_X]);
+      stage.storage.break('writeText', CONTRACTS_PATH_X);
       expect(await ACTS[name]!(stage)).toEqual({ ok: true });
       expect(stage.open()).toBe(session);
       expect(stage.status()).toBe('error');
-      expect(stage.error()).toMatchObject({ code: 'io', path: stage.w.path(XC) });
-      expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+      expect(stage.error()).toMatchObject({ code: 'io', path: stage.world.path(CONTRACTS_PATH_X) });
+      expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
 
       if (name === 'creates a schema') {
         const id = await created(stage);
@@ -137,12 +137,12 @@ describe('the contracts are refused (K-8)', () => {
 
       expect((await stage.leave()).hasHalfSavedLink ?? false).toBe(false);
       await cancelQuestion(stage);
-      stage.st.mend();
-      const from = stage.st.log.length;
+      stage.storage.mend();
+      const from = stage.storage.log.length;
 
       await stage.save();
       saved(stage);
-      expect(await jsonAt(stage, XC)).toEqual(docOf(stage));
+      expect(await jsonAt(stage, CONTRACTS_PATH_X)).toEqual(docOf(stage));
       expect(writesOf(stage, SCHEMA_X.file, from)).toBe(0);
     },
   );
@@ -151,24 +151,24 @@ describe('the contracts are refused (K-8)', () => {
     const stage = await edited();
     const doc = docOf(stage);
 
-    await takeOut(stage, [XC]);
-    stage.st.before('writeText', XC, 1, () => {
-      stage.st.break('writeText', XC);
-      stage.st.before('readText', MANIFEST, 1, () => stage.st.mend());
+    await takeOut(stage, [CONTRACTS_PATH_X]);
+    stage.storage.before('writeText', CONTRACTS_PATH_X, 1, () => {
+      stage.storage.break('writeText', CONTRACTS_PATH_X);
+      stage.storage.before('readText', MANIFEST, 1, () => stage.storage.mend());
     });
     expect(await stage.session.create('New')).toEqual({ ok: true });
-    expect(writesOf(stage, XC)).toBe(2);
-    expect(await jsonAt(stage, XC)).toEqual(doc);
+    expect(writesOf(stage, CONTRACTS_PATH_X)).toBe(2);
+    expect(await jsonAt(stage, CONTRACTS_PATH_X)).toEqual(doc);
     expect(stage.open().schemaId).toBe(await created(stage));
     saved(stage);
   });
 
   it('after "Don’t save" of the sheet: the new schema is made, X stays with both edits unsaved, then is saved', async () => {
     const stage = await edited();
-    const sheet = await stage.w.get(SCHEMA_X.file);
+    const sheet = await stage.world.get(SCHEMA_X.file);
 
-    await takeOut(stage, [XC]);
-    stage.st.break('writeText', XC);
+    await takeOut(stage, [CONTRACTS_PATH_X]);
+    stage.storage.break('writeText', CONTRACTS_PATH_X);
     stage.move(40);
     const making = stage.session.create('New');
 
@@ -178,27 +178,27 @@ describe('the contracts are refused (K-8)', () => {
     expect(await created(stage)).toBeDefined();
     expect(stage.open().schemaId).toBe(SCHEMA_X.id);
     expect(stage.status()).toBe('error');
-    expect(stage.error()).toMatchObject({ code: 'io', path: stage.w.path(XC) });
+    expect(stage.error()).toMatchObject({ code: 'io', path: stage.world.path(CONTRACTS_PATH_X) });
     expect(stage.open().persistence.hasUnsavedChanges()).toBe(true);
     expect(stage.open().persistence.hasSettledContracts()).toBe(false);
     // the answer holds: the sheet was not written
-    expect(await stage.w.get(SCHEMA_X.file)).toBe(sheet);
+    expect(await stage.world.get(SCHEMA_X.file)).toBe(sheet);
     // and the hold of the answer is off: the next save writes both
-    stage.st.mend();
+    stage.storage.mend();
     await stage.save();
     saved(stage);
     expect((await stage.nodeOnDisk()).x).toBe(40);
-    expect(await jsonAt(stage, XC)).toEqual(docOf(stage));
+    expect(await jsonAt(stage, CONTRACTS_PATH_X)).toEqual(docOf(stage));
     expect(await stage.session.create('New 2')).toEqual({ ok: true });
     expect(stage.open().schemaId).not.toBe(SCHEMA_X.id);
   });
 
   it('after "Don’t save" of the sheet, and they are written: the sheet is not, the new schema opens', async () => {
     const stage = await edited();
-    const sheet = await stage.w.get(SCHEMA_X.file);
+    const sheet = await stage.world.get(SCHEMA_X.file);
     const doc = docOf(stage);
 
-    await takeOut(stage, [XC]);
+    await takeOut(stage, [CONTRACTS_PATH_X]);
     stage.move(40);
     const making = stage.session.create('New');
 
@@ -206,8 +206,8 @@ describe('the contracts are refused (K-8)', () => {
     stage.session.answerLeave('discard');
     expect(await making).toEqual({ ok: true });
     expect(stage.open().schemaId).toBe(await created(stage));
-    expect(await stage.w.get(SCHEMA_X.file)).toBe(sheet);
-    expect(await jsonAt(stage, XC)).toEqual(doc);
+    expect(await stage.world.get(SCHEMA_X.file)).toBe(sheet);
+    expect(await jsonAt(stage, CONTRACTS_PATH_X)).toEqual(doc);
   });
 });
 
@@ -217,11 +217,11 @@ describe('a save begins while they are written', () => {
     ['the autosave', true, async () => {}],
   ])(
     'a field is edited meanwhile, then %s: their order holds, the last edit is on the disk',
-    async (_l, autosave, go) => {
+    async (_, autosave, go) => {
       const stage = await edited({ autosave });
 
-      await takeOut(stage, [XC]);
-      const gate = park(stage, XC);
+      await takeOut(stage, [CONTRACTS_PATH_X]);
+      const gate = park(stage, CONTRACTS_PATH_X);
       const renaming = stage.session.rename(SCHEMA_Z.id, 'New');
 
       await parkedIn(gate, renaming);
@@ -234,19 +234,19 @@ describe('a save begins while they are written', () => {
 
       expect(stage.status()).toBe('saving');
       // the second write has not begun: they go one after the other
-      expect(writesOf(stage, XC)).toBe(1);
+      expect(writesOf(stage, CONTRACTS_PATH_X)).toBe(1);
       gate.go();
       await Promise.all([renaming, saving]);
       await until(() => expect(stage.status()).toBe('saved'));
-      expect(writesOf(stage, XC)).toBe(2);
+      expect(writesOf(stage, CONTRACTS_PATH_X)).toBe(2);
       expect(await stage.titleOnDisk()).toBe('second');
       expect(await stage.copies()).toEqual([]);
       // the file is its own again: the next write does not read it
-      const from = stage.st.log.length;
+      const from = stage.storage.log.length;
 
       stage.retitle('third');
       await stage.save();
-      expect(stage.calls(from)).not.toContain(`readBytes ${XC}`);
+      expect(stage.calls(from)).not.toContain(`readBytes ${CONTRACTS_PATH_X}`);
       expect(await stage.titleOnDisk()).toBe('third');
     },
   );
@@ -254,27 +254,27 @@ describe('a save begins while they are written', () => {
   it('a field is edited meanwhile and the first write is refused: not saved until the edit is there', async () => {
     const stage = await edited();
 
-    await takeOut(stage, [XC]);
-    const gate = park(stage, XC);
+    await takeOut(stage, [CONTRACTS_PATH_X]);
+    const gate = park(stage, CONTRACTS_PATH_X);
     const renaming = stage.session.rename(SCHEMA_Z.id, 'New');
 
     await parkedIn(gate, renaming);
     stage.retitle('second');
-    stage.st.break('writeText', XC);
+    stage.storage.break('writeText', CONTRACTS_PATH_X);
     const saving = stage.save();
 
     gate.go();
     await Promise.all([renaming, saving]);
     expect(stage.status()).toBe('error');
-    expect(await stage.w.has(XC)).toBe(false);
-    stage.st.mend();
-    await stage.w.put(XC, mine('theirs'));
+    expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(false);
+    stage.storage.mend();
+    await stage.world.put(CONTRACTS_PATH_X, mine('theirs'));
     await stage.save();
     saved(stage);
     expect(await stage.titleOnDisk()).toBe('second');
     const copies = await stage.copies();
 
-    expect(await Promise.all(copies.map((copy) => stage.w.get(`schemas/${copy}`)))).toEqual([
+    expect(await Promise.all(copies.map((copy) => stage.world.get(`schemas/${copy}`)))).toEqual([
       mine('theirs'),
     ]);
   });
@@ -282,7 +282,7 @@ describe('a save begins while they are written', () => {
   it('the sheet is being saved when Z is renamed: the entry comes back once, with the contracts', async () => {
     const stage = await edited();
 
-    await takeOut(stage, [XC]);
+    await takeOut(stage, [CONTRACTS_PATH_X]);
     stage.move(40);
     const gate = park(stage, SCHEMA_X.file);
     const saving = stage.save();
@@ -294,8 +294,8 @@ describe('a save begins while they are written', () => {
     await Promise.all([saving, renaming]);
     saved(stage);
     expect((await stage.nodeOnDisk()).x).toBe(40);
-    expect(await jsonAt(stage, XC)).toEqual(docOf(stage));
-    expect(writesOf(stage, XC)).toBe(1);
+    expect(await jsonAt(stage, CONTRACTS_PATH_X)).toEqual(docOf(stage));
+    expect(writesOf(stage, CONTRACTS_PATH_X)).toBe(1);
     expect(await pairAt(stage, SCHEMA_X.file)).toEqual(FORWARD);
   });
 });
@@ -313,22 +313,22 @@ describe('nothing to bring: not a call more', () => {
         return stage;
       },
     ],
-  ])('%s: the rename of Z writes no contracts of X', async (_l, make) => {
+  ])('%s: the rename of Z writes no contracts of X', async (_, make) => {
     const stage = await make();
 
-    await takeOut(stage, [XC]);
-    const from = stage.st.log.length;
+    await takeOut(stage, [CONTRACTS_PATH_X]);
+    const from = stage.storage.log.length;
 
     await stage.session.rename(SCHEMA_Z.id, 'New');
-    expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
-    expect(stage.calls(from).filter((call) => call.endsWith(XC))).toEqual([]);
+    expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+    expect(stage.calls(from).filter((call) => call.endsWith(CONTRACTS_PATH_X))).toEqual([]);
   });
 
   it('the unsaved edit goes with the next save', async () => {
     const stage = await edited();
 
     stage.retitle('unsaved');
-    await takeOut(stage, [XC]);
+    await takeOut(stage, [CONTRACTS_PATH_X]);
     await stage.session.rename(SCHEMA_Z.id, 'New');
     expect(stage.open().persistence.hasSettledContracts()).toBe(false);
     await stage.save();
@@ -341,17 +341,17 @@ describe('the view of the contracts is left while they are written', () => {
   it('a document with a step in the history is held: nothing is lost', async () => {
     const stage = await edited();
 
-    await takeOut(stage, [XC]);
-    const gate = park(stage, XC);
+    await takeOut(stage, [CONTRACTS_PATH_X]);
+    const gate = park(stage, CONTRACTS_PATH_X);
     const renaming = stage.session.rename(SCHEMA_Z.id, 'New');
 
     await parkedIn(gate, renaming);
     stage.open().contracts.leave();
-    stage.st.break('writeText', XC);
+    stage.storage.break('writeText', CONTRACTS_PATH_X);
     gate.go();
     await renaming;
     expect(stage.status()).toBe('error');
-    stage.st.mend();
+    stage.storage.mend();
     await stage.save();
     saved(stage);
     expect(await stage.titleOnDisk()).toBe('loaded');
@@ -363,25 +363,25 @@ describe('the view of the contracts is left while they are written', () => {
     await stage.open().contracts.enter();
     const doc = docOf(stage);
 
-    await takeOut(stage, [XC]);
-    const gate = park(stage, XC);
+    await takeOut(stage, [CONTRACTS_PATH_X]);
+    const gate = park(stage, CONTRACTS_PATH_X);
     const renaming = stage.session.rename(SCHEMA_Z.id, 'New');
 
     await parkedIn(gate, renaming);
     stage.open().contracts.leave();
-    stage.st.break('writeText', XC);
+    stage.storage.break('writeText', CONTRACTS_PATH_X);
     gate.go();
     await renaming;
-    expect(await stage.w.has(XC)).toBe(false);
-    expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+    expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(false);
+    expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
     expect(docOf(stage)).toEqual(doc);
     expect(stage.status()).toBe('error');
-    stage.st.mend();
-    const from = stage.st.log.length;
+    stage.storage.mend();
+    const from = stage.storage.log.length;
 
     await stage.save();
     saved(stage);
-    expect(await jsonAt(stage, XC)).toEqual(doc);
+    expect(await jsonAt(stage, CONTRACTS_PATH_X)).toEqual(doc);
     expect(writesOf(stage, SCHEMA_X.file, from)).toBe(0);
   });
 });

@@ -5,7 +5,7 @@
 // whose files are in place do remove the file. Expectations come from the ticket and the texts of the interface.
 import { expect, test, type Page } from '@playwright/test';
 import { say } from '@tests/storage/foreign-file/texts';
-import { rows, tid } from './support';
+import { rows, byTestId } from './support';
 
 const SNAPSHOT_KEY = 'ssd.web-storage.v1';
 const DIR = '/projects/shop';
@@ -100,7 +100,7 @@ function onDisk(page: Page): Promise<Record<string, string>> {
 }
 
 function item(page: Page, name: string) {
-  return tid(page, 'schema-item').filter({ hasText: name });
+  return byTestId(page, 'schema-item').filter({ hasText: name });
 }
 
 async function openShop(page: Page, left: string, right: string): Promise<void> {
@@ -119,7 +119,7 @@ async function openShop(page: Page, left: string, right: string): Promise<void> 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?storage=session');
   await rows(page).filter({ hasText: 'Магазин' }).click();
-  await expect(tid(page, 'schema-item')).toHaveCount(2);
+  await expect(byTestId(page, 'schema-item')).toHaveCount(2);
   await item(page, 'Заказы').click();
 }
 
@@ -154,7 +154,7 @@ test('S-20 a schema whose file holds another one is deleted, the content of the 
     file: 'b.json',
   });
 
-  await expect(tid(page, 'warning-bars').getByRole('status')).toHaveText(kept);
+  await expect(byTestId(page, 'warning-bars').getByRole('status')).toHaveText(kept);
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect.poll(() => onDisk(page)).toEqual({ 'a.json': TEXT_B, 'b.json': TEXT_A });
   // the same after a reload: the list comes from the disk, the opening of the project cleans nothing up
@@ -169,10 +169,10 @@ test('control: with the files in place the same clicks remove the file of the sc
   page,
 }) => {
   await openShop(page, TEXT_A, TEXT_B);
-  await expect(tid(page, 'title-block')).toContainText('Заказы');
+  await expect(byTestId(page, 'title-block')).toContainText('Заказы');
   await deleteOrders(page);
-  await expect(tid(page, 'warning-bars').getByRole('status')).toHaveCount(0);
+  await expect(byTestId(page, 'warning-bars').getByRole('status')).toHaveCount(0);
   await expect.poll(async () => Object.keys(await onDisk(page))).toEqual(['b.json']);
   expect((await onDisk(page))['b.json']).toBe(TEXT_B);
-  await expect(tid(page, 'title-block')).toContainText('Оплата');
+  await expect(byTestId(page, 'title-block')).toContainText('Оплата');
 });

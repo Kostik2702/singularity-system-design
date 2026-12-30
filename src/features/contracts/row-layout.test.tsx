@@ -22,8 +22,8 @@ async function openEditor() {
   await user.click(await screen.findByRole('button', { name: 'Edit' }));
 }
 
-function classes(el: Element) {
-  return el.className.split(' ');
+function classes(element: Element) {
+  return element.className.split(' ');
 }
 
 describe('строка действий и строка таблицы полей: раскладка', () => {

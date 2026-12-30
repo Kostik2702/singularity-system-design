@@ -83,12 +83,12 @@ export const BAD_NOT_JSON = [
   'truncated.schema.txt',
 ] as const;
 
-export function listDir(sub: 'good' | 'bad'): string[] {
-  return readdirSync(path.join(FIXTURES, sub)).sort();
+export function listDir(folder: 'good' | 'bad'): string[] {
+  return readdirSync(path.join(FIXTURES, folder)).sort();
 }
 
-export function readFixture(sub: 'good' | 'bad', name: string): string {
-  return readFileSync(path.join(FIXTURES, sub, name), 'utf8');
+export function readFixture(folder: 'good' | 'bad', name: string): string {
+  return readFileSync(path.join(FIXTURES, folder, name), 'utf8');
 }
 
 export function kindOf(name: string): FileKind {
@@ -179,17 +179,17 @@ export function mustParseProject(text: string): ProjectFile {
 
 /** Walks a dotted path ("nodes.0.x-color"); throws when a step is missing so a lost field is loud. */
 export function at(value: unknown, dotted: string): unknown {
-  let cur: unknown = value;
+  let current: unknown = value;
 
   for (const step of dotted.split('.')) {
-    if (typeof cur !== 'object' || cur === null || !Object.hasOwn(cur, step)) {
+    if (typeof current !== 'object' || current === null || !Object.hasOwn(current, step)) {
       throw new Error(`path "${dotted}" is missing at "${step}"`);
     }
 
-    cur = (cur as Record<string, unknown>)[step];
+    current = (current as Record<string, unknown>)[step];
   }
 
-  return cur;
+  return current;
 }
 
 /** Ids of the edges whose two ends are the same node, read from the raw JSON (not through the app parser). */
@@ -207,7 +207,7 @@ export function selfLoopEdgeIds(text: string): string[] {
 export type Doc = Record<string, unknown>;
 
 /** The object at a dotted path ("layout.nodes"); `at` throws if it is missing. */
-export function sub(value: unknown, dotted: string): Doc {
+export function subtreeOf(value: unknown, dotted: string): Doc {
   return at(value, dotted) as Doc;
 }
 
@@ -243,11 +243,11 @@ export function seeded(seed: number): () => number {
   };
 }
 
-export function shuffled<Item>(items: readonly Item[], rnd: () => number): Item[] {
+export function shuffled<Item>(items: readonly Item[], nextRandom: () => number): Item[] {
   const out = [...items];
 
   for (let i = out.length - 1; i > 0; i -= 1) {
-    const otherIndex = Math.floor(rnd() * (i + 1));
+    const otherIndex = Math.floor(nextRandom() * (i + 1));
 
     [out[i], out[otherIndex]] = [out[otherIndex] as Item, out[i] as Item];
   }
@@ -256,14 +256,17 @@ export function shuffled<Item>(items: readonly Item[], rnd: () => number): Item[
 }
 
 /** Same data, every object's keys in a seeded random order. */
-export function shuffleKeys(value: unknown, rnd: () => number): unknown {
+export function shuffleKeys(value: unknown, nextRandom: () => number): unknown {
   if (Array.isArray(value)) {
-    return value.map((item) => shuffleKeys(item, rnd));
+    return value.map((item) => shuffleKeys(item, nextRandom));
   }
 
   if (typeof value === 'object' && value !== null) {
     return Object.fromEntries(
-      shuffled(Object.entries(value), rnd).map(([key, item]) => [key, shuffleKeys(item, rnd)]),
+      shuffled(Object.entries(value), nextRandom).map(([key, item]) => [
+        key,
+        shuffleKeys(item, nextRandom),
+      ]),
     );
   }
 

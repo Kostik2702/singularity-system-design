@@ -278,8 +278,8 @@ describe('the bar of the sheet limit (SSD-910)', () => {
       </SharedFilesProvider>,
     );
     const texts = [...view.container.querySelectorAll('[role="status"], [role="alert"], p')]
-      .filter((el) => !el.parentElement!.closest('[role="status"], [role="alert"]'))
-      .map((el) => el.textContent);
+      .filter((element) => !element.parentElement!.closest('[role="status"], [role="alert"]'))
+      .map((element) => element.textContent);
 
     expect(texts).toHaveLength(5);
     expect(texts[0]).toContain('schemas/x.json');

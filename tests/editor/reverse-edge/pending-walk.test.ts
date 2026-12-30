@@ -20,7 +20,7 @@ function tick() {
   return new Promise<void>((resolve) => setImmediate(resolve));
 }
 
-function isC(path: string) {
+function isContractsPath(path: string) {
   return path.endsWith('.contracts.json');
 }
 
@@ -43,7 +43,7 @@ async function within(event: Promise<void>, what: string) {
   }
 }
 
-function rng(seed: number) {
+function seededRandom(seed: number) {
   let state = seed >>> 0;
 
   return () => {
@@ -73,7 +73,7 @@ const seen = {
 };
 
 async function walk(seed: number) {
-  const rand = rng(seed);
+  const random = seededRandom(seed);
   const storage = new ScriptedStorage(new MemoryStorage());
   const created = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }, { now }));
   const first = unwrap(
@@ -102,10 +102,13 @@ async function walk(seed: number) {
       e1: [1, 2, 3].map((i) => ({ id: `c${i}`, form: 'http', method: 'GET', path: `/${i}` })),
     },
   } as unknown as ContractsFile);
-  const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
+  const contractsPath = storage.join(
+    project.dir,
+    contractsFileOf(project.manifest.schemas[0]!.file),
+  );
 
-  await storage.writeText(cPath, good);
-  const auto = rand() < 0.5;
+  await storage.writeText(contractsPath, good);
+  const auto = random() < 0.5;
   const ctl = createProjectSession({
     storage,
     initial: project,
@@ -120,7 +123,7 @@ async function walk(seed: number) {
   }
 
   const { store, contracts, persistence } = ctl.getSnapshot().session!;
-  const st = () => store.getState();
+  const stateOf = () => store.getState();
   let pending = false;
   // resolves when the latest wait of a reversal is over
   let waitOver: Promise<void> = Promise.resolve();
@@ -129,7 +132,7 @@ async function walk(seed: number) {
   let names = 0;
   const trace: string[] = [];
   const check = () => {
-    const state = st();
+    const state = stateOf();
     const where = `seed ${seed}: ${trace.join(' ')}`;
 
     if (pending) {
@@ -149,24 +152,24 @@ async function walk(seed: number) {
 
   // undo everything, redo everything: a step of the contracts under any other step throws without the document
   const drain = () => {
-    if (st().contracts.kind === 'ready') {
+    if (stateOf().contracts.kind === 'ready') {
       return;
     }
 
     seen.drains += 1;
     let back = 0;
 
-    while (st().canRedo) {
-      st().redo();
+    while (stateOf().canRedo) {
+      stateOf().redo();
     }
 
-    while (st().canUndo) {
-      st().undo();
+    while (stateOf().canUndo) {
+      stateOf().undo();
       back += 1;
     }
 
     while (back-- > 0) {
-      st().redo();
+      stateOf().redo();
     }
   };
 
@@ -185,7 +188,7 @@ async function walk(seed: number) {
           return;
         }
 
-        const state = st();
+        const state = stateOf();
 
         if (
           state.contracts.kind === 'ready' &&
@@ -197,7 +200,7 @@ async function walk(seed: number) {
         inView = false;
         contracts.leave();
 
-        if (state.contracts.kind === 'ready' && st().contracts.kind === 'unloaded') {
+        if (state.contracts.kind === 'ready' && stateOf().contracts.kind === 'unloaded') {
           seen.released += 1;
         }
       },
@@ -213,7 +216,7 @@ async function walk(seed: number) {
     [
       'startOver',
       () => {
-        if (st().contracts.kind !== 'blocked') {
+        if (stateOf().contracts.kind !== 'blocked') {
           return;
         }
 
@@ -224,14 +227,18 @@ async function walk(seed: number) {
     [
       'remove',
       () => {
-        const phase = st().contracts;
+        const phase = stateOf().contracts;
         const contractsFile =
           phase.kind === 'ready'
             ? (phase.doc.edges['e1']?.[0] as { id: string } | undefined)
             : undefined;
 
         if (inView && contractsFile) {
-          st().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: contractsFile.id });
+          stateOf().dispatch({
+            type: 'removeContract',
+            edgeId: 'e1',
+            contractId: contractsFile.id,
+          });
         }
       },
     ],
@@ -240,24 +247,24 @@ async function walk(seed: number) {
       () => {
         names += 1;
 
-        return st().dispatch({ type: 'updateNode', id: 'a', patch: { name: `n${names}` } });
+        return stateOf().dispatch({ type: 'updateNode', id: 'a', patch: { name: `n${names}` } });
       },
     ],
     [
       'del',
       () => {
-        if (!inView && rand() < 0.3) {
-          st().dispatch({ type: 'removeEdges', ids: ['e1'] });
+        if (!inView && random() < 0.3) {
+          stateOf().dispatch({ type: 'removeEdges', ids: ['e1'] });
         }
       },
     ],
     [
       'undo',
       () => {
-        if (!pending && st().canUndo) {
-          st().undo();
+        if (!pending && stateOf().canUndo) {
+          stateOf().undo();
 
-          if (st().redoScope?.kind !== 'schema') {
+          if (stateOf().redoScope?.kind !== 'schema') {
             seen.redoSteps += 1;
           }
         }
@@ -266,15 +273,15 @@ async function walk(seed: number) {
     [
       'redo',
       () => {
-        if (!pending && st().canRedo) {
-          st().redo();
+        if (!pending && stateOf().canRedo) {
+          stateOf().redo();
         }
       },
     ],
     [
       'save',
       () => {
-        if (st().undoScope?.kind === 'contracts') {
+        if (stateOf().undoScope?.kind === 'contracts') {
           seen.savedWithSteps += 1;
         }
 
@@ -284,13 +291,13 @@ async function walk(seed: number) {
     [
       'hold',
       () => {
-        held ??= storage.hold('readText', isC);
+        held ??= storage.hold('readText', isContractsPath);
       },
     ],
     [
       'free',
       () => {
-        if (rand() < 0.3) {
+        if (random() < 0.3) {
           held?.fail();
         } else {
           held?.release();
@@ -303,11 +310,11 @@ async function walk(seed: number) {
       'failC',
       () => {
         seen.writeFails += 1;
-        storage.failOn('writeText', { match: isC });
+        storage.failOn('writeText', { match: isContractsPath });
       },
     ],
-    ['bad', () => storage.inner.writeText(cPath, '{ bad')],
-    ['good', () => storage.inner.writeText(cPath, good)],
+    ['bad', () => storage.inner.writeText(contractsPath, '{ bad')],
+    ['good', () => storage.inner.writeText(contractsPath, good)],
     [
       'reverse',
       () => {
@@ -322,19 +329,19 @@ async function walk(seed: number) {
             return true;
           }
 
-          st().dispatch({ type: 'reverseEdge', id: rand() < 0.7 ? 'e1' : 'e4' });
+          stateOf().dispatch({ type: 'reverseEdge', id: random() < 0.7 ? 'e1' : 'e4' });
 
           return true;
         };
 
-        if (st().contracts.kind === 'ready') {
-          return void step(st().contracts);
+        if (stateOf().contracts.kind === 'ready') {
+          return void step(stateOf().contracts);
         }
 
         pending = true;
         seen.waits += 1;
 
-        if (st().canUndo || st().canRedo) {
+        if (stateOf().canUndo || stateOf().canRedo) {
           seen.waitsWithHistory += 1;
         }
 
@@ -356,18 +363,18 @@ async function walk(seed: number) {
   ];
 
   for (let i = 0; i < 60; i += 1) {
-    const [name, run] = ops[Math.floor(rand() * ops.length)]!;
+    const [name, run] = ops[Math.floor(random() * ops.length)]!;
 
     trace.push(name);
     await run();
 
-    if (rand() < 0.6) {
+    if (random() < 0.6) {
       await tick();
     } else {
       await Promise.resolve();
     }
 
-    if (rand() < 0.6) {
+    if (random() < 0.6) {
       await tick();
       await tick();
     }
@@ -376,7 +383,7 @@ async function walk(seed: number) {
     await tick();
     check();
 
-    if (rand() < 0.1 && !pending) {
+    if (random() < 0.1 && !pending) {
       drain();
     }
   }

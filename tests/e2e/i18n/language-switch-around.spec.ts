@@ -8,14 +8,14 @@ import {
   openWorld,
   selectEdge,
 } from '@tests/e2e/contracts/support/world';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import { asText, writtenFiles } from '@tests/e2e/export/support';
 import {
   backButton,
   closeSettings,
   complaints,
   contractsText,
-  expectLang,
+  expectLanguage,
   gate,
   mainText,
   mixedFrames,
@@ -53,20 +53,20 @@ test('ушли из вида и открыли другую схему, пока
   await pick(page, 'uk');
   await closeSettings(page);
   await backButton(page).click();
-  await tid(page, 'create-schema').click();
+  await byTestId(page, 'create-schema').click();
   await page.keyboard.press('Enter');
-  await expect(tid(page, 'schema-item')).toHaveCount(2);
-  await expect(tid(page, 'canvas-node')).toHaveCount(0);
+  await expect(byTestId(page, 'schema-item')).toHaveCount(2);
+  await expect(byTestId(page, 'canvas-node')).toHaveCount(0);
   await expect.poll(uk.reads).toBe(1);
   await settle(page);
-  expect((await watched(page)).langs).toEqual([]);
+  expect((await watched(page)).languages).toEqual([]);
   uk.release();
-  await expectLang(page, 'uk');
+  await expectLanguage(page, 'uk');
   await settle(page);
   expect(await mixedFrames(page)).toEqual([]);
-  expect((await watched(page)).langs).toEqual(['uk']);
-  await tid(page, 'schema-item').first().click();
-  await expect(tid(page, 'canvas-node')).toHaveCount(3);
+  expect((await watched(page)).languages).toEqual(['uk']);
+  await byTestId(page, 'schema-item').first().click();
+  await expect(byTestId(page, 'canvas-node')).toHaveCount(3);
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await expect(page.locator('[data-row-key]')).toHaveCount(2);
@@ -89,11 +89,11 @@ test('uk, пока файл стоит, и сразу обратно en: фай�
   uk.release();
   await (await came).finished();
   await settle(page);
-  await expectLang(page, 'en');
-  expect((await watched(page)).langs.filter((lang) => lang !== 'en')).toEqual([]);
+  await expectLanguage(page, 'en');
+  expect((await watched(page)).languages.filter((language) => language !== 'en')).toEqual([]);
   expect(await mixedFrames(page)).toEqual([]);
   await pick(page, 'uk');
-  await expectLang(page, 'uk');
+  await expectLanguage(page, 'uk');
   expect(uk.reads()).toBe(1);
 });
 
@@ -107,12 +107,14 @@ test('«Отменить» на экране: язык убирает объяв
   await openSettings(page, 'en');
   await watch(page);
   await pick(page, 'uk');
-  await expectLang(page, 'uk');
+  await expectLanguage(page, 'uk');
   await settle(page);
   const { frames, focused } = await watched(page);
 
   expect(frames[0]!.said).toBe('Contract deletedUndo'); // контроль: срок объявления ещё не вышел
-  expect(frames.filter((frame) => frame.lang === 'uk' && (frame.said ?? '') !== '')).toEqual([]);
+  expect(frames.filter((frame) => frame.language === 'uk' && (frame.said ?? '') !== '')).toEqual(
+    [],
+  );
   expect(focused.filter((place) => place.startsWith('view'))).toEqual([]);
   await closeSettings(page);
   await expect(settingsButton(page, 'uk')).toBeFocused();
@@ -138,7 +140,7 @@ test('язык сменился, пока печатают в поле: набр
   await page.keyboard.type('XY');
   await page.keyboard.press('ArrowLeft');
   uk.release();
-  await expectLang(page, 'uk');
+  await expectLanguage(page, 'uk');
   await settle(page);
   await expect(title(page)).toBeFocused();
   await expect(title(page)).toHaveValue('LoginXY');
@@ -156,11 +158,11 @@ test('файл отказывает дважды: на каждый выбор �
 
   for (const times of [1, 2]) {
     await pick(page, 'uk');
-    await expectLang(page, 'uk');
+    await expectLanguage(page, 'uk');
     await settle(page);
     expect([uk.reads(), heard.told.length]).toEqual([times, times]);
     await pick(page, 'en');
-    await expectLang(page, 'en');
+    await expectLanguage(page, 'en');
   }
 
   expect(heard.unhandled).toEqual([]);
@@ -182,7 +184,7 @@ test('выгрузка, пока смена языка ждёт файл: вес
   expect(headings).toContain(contractsText('en', 'export.section'));
   expect(text).not.toMatch(/[а-яіїє]/i);
   uk.release();
-  await expectLang(page, 'uk');
+  await expectLanguage(page, 'uk');
 });
 
 test.describe('экран на русском', () => {
@@ -197,27 +199,27 @@ test.describe('экран на русском', () => {
     files.forEach((file) => file.set('abort'));
     await openWorld(page, AUTH_WORLD);
     await selectEdge(page, 'Web App', 'Auth Service');
-    await tid(page, 'contracts-entry').click();
+    await byTestId(page, 'contracts-entry').click();
     // не «одна»: в режиме разработки StrictMode входит в вид дважды и пишет причину два раза
     await expect.poll(() => heard.told.length).toBeGreaterThan(0);
     await settle(page);
     expect(await rawKeys(page)).toEqual([]);
-    await expect(tid(page, 'contracts-pending')).toBeVisible();
-    await expect(tid(page, 'contracts-pending')).toBeEmpty();
+    await expect(byTestId(page, 'contracts-pending')).toBeVisible();
+    await expect(byTestId(page, 'contracts-pending')).toBeEmpty();
     await expect(view(page)).toHaveCount(0);
     expect(files.map((file) => file.reads())).toEqual([1, 1]);
     expect(heard.unhandled).toEqual([]);
 
     // кнопки вида нет вместе со строками; выход - «К проектам» в шапке, как и до SSD-900
     await page.getByRole('button', { name: mainText('ru', 'common.backToProjects') }).click();
-    await expect(tid(page, 'project-row').first()).toBeVisible();
+    await expect(byTestId(page, 'project-row').first()).toBeVisible();
     files.forEach((file) => file.set('pass'));
-    await tid(page, 'project-row').first().click();
+    await byTestId(page, 'project-row').first().click();
     await selectEdge(page, 'Web App', 'Auth Service');
     await enterContracts(page);
     await expect(backButton(page)).toContainText(contractsText('ru', 'backToSchema'));
     await expect(page.locator('[data-row-key]')).toHaveCount(2);
-    await expectLang(page, 'ru');
+    await expectLanguage(page, 'ru');
     expect(heard.unhandled).toEqual([]);
   });
 });

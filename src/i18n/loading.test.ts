@@ -2,10 +2,10 @@
 // берёт свежую копию модуля, а она при импорте собирает хранилище i18next заново, только с en.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-type Mod = typeof import('./index');
+type IndexModule = typeof import('./index');
 
 /** Файл перевода, который приходит, отказывает или молчит по команде теста. */
-function file(lang: 'ru' | 'uk', save: string) {
+function file(language: 'ru' | 'uk', save: string) {
   let arrive!: () => void;
   let refuse!: () => void;
   const gate = new Promise<void>((resolve, reject) => {
@@ -16,7 +16,7 @@ function file(lang: 'ru' | 'uk', save: string) {
   gate.catch(() => {}); // отказать можно раньше, чем файл успели запросить
   const requested = vi.fn();
 
-  vi.doMock(`./locales/${lang}.json`, async () => {
+  vi.doMock(`./locales/${language}.json`, async () => {
     requested();
     await gate;
 
@@ -28,10 +28,10 @@ function file(lang: 'ru' | 'uk', save: string) {
 
 let ru: ReturnType<typeof file>;
 let uk: ReturnType<typeof file>;
-let mod: Mod;
+let i18nModule: IndexModule;
 
 function screen() {
-  return [mod.i18n.t('common.save'), document.documentElement.lang];
+  return [i18nModule.i18n.t('common.save'), document.documentElement.lang];
 }
 
 // Дать `import()` и его продолжениям дойти до конца.
@@ -44,7 +44,7 @@ beforeEach(async () => {
   vi.resetModules();
   ru = file('ru', 'Сохранить');
   uk = file('uk', 'Зберегти');
-  mod = await import('./index');
+  i18nModule = await import('./index');
 });
 
 afterEach(() => {
@@ -56,15 +56,15 @@ afterEach(() => {
 
 describe('загрузка перевода', () => {
   it('при импорте на экране en, файлы ru и uk не запрошены', () => {
-    expect(mod.i18n.hasResourceBundle('ru', 'translation')).toBe(false);
-    expect(mod.i18n.hasResourceBundle('uk', 'translation')).toBe(false);
+    expect(i18nModule.i18n.hasResourceBundle('ru', 'translation')).toBe(false);
+    expect(i18nModule.i18n.hasResourceBundle('uk', 'translation')).toBe(false);
     expect(screen()).toEqual(['Save', 'en']);
     expect(ru.requested).not.toHaveBeenCalled();
     expect(uk.requested).not.toHaveBeenCalled();
   });
 
   it('до прихода файла прежние строки и lang, потом новые', async () => {
-    const chosen = mod.setLanguage('ru');
+    const chosen = i18nModule.setLanguage('ru');
 
     await vi.waitFor(() => expect(ru.requested).toHaveBeenCalled());
     expect(screen()).toEqual(['Save', 'en']);
@@ -74,8 +74,8 @@ describe('загрузка перевода', () => {
   });
 
   it('последний выбор побеждает, даже если его файл пришёл раньше', async () => {
-    const first = mod.setLanguage('ru');
-    const second = mod.setLanguage('uk');
+    const first = i18nModule.setLanguage('ru');
+    const second = i18nModule.setLanguage('uk');
 
     uk.arrive();
     await second;
@@ -87,33 +87,33 @@ describe('загрузка перевода', () => {
   });
 
   it('загруженный язык после нового выбора не перебивает его', async () => {
-    const first = mod.setLanguage('ru');
+    const first = i18nModule.setLanguage('ru');
 
-    await mod.setLanguage('en');
+    await i18nModule.setLanguage('en');
     ru.arrive();
     await first;
     expect(screen()).toEqual(['Save', 'en']);
   });
 
   it('уже загруженный язык включается в том же вызове и без файла', async () => {
-    const loaded = mod.setLanguage('ru');
+    const loaded = i18nModule.setLanguage('ru');
 
     ru.arrive();
     await loaded;
-    void mod.setLanguage('en');
+    void i18nModule.setLanguage('en');
     expect(screen()).toEqual(['Save', 'en']);
-    void mod.setLanguage('ru');
+    void i18nModule.setLanguage('ru');
     expect(screen()).toEqual(['Сохранить', 'ru']);
     expect(ru.requested).toHaveBeenCalledTimes(1);
   });
 
   it('отказ не выходит наружу, на экране прежний язык, причина в консоли', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const loaded = mod.setLanguage('uk');
+    const loaded = i18nModule.setLanguage('uk');
 
     uk.arrive();
     await loaded;
-    const failed = mod.setLanguage('ru');
+    const failed = i18nModule.setLanguage('ru');
 
     ru.refuse();
     await expect(failed).resolves.toBeUndefined();
@@ -127,7 +127,7 @@ describe('загрузка перевода', () => {
     vi.useFakeTimers();
     let done = false;
 
-    void mod.setLanguage('ru', mod.STARTUP_LIMIT_MS).then(() => {
+    void i18nModule.setLanguage('ru', i18nModule.STARTUP_LIMIT_MS).then(() => {
       done = true;
     });
     await vi.advanceTimersByTimeAsync(2999);
@@ -142,11 +142,11 @@ describe('загрузка перевода', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     vi.useFakeTimers();
-    void mod.setLanguage('ru', mod.STARTUP_LIMIT_MS);
+    void i18nModule.setLanguage('ru', i18nModule.STARTUP_LIMIT_MS);
     await vi.advanceTimersByTimeAsync(3000);
     let done = false;
 
-    void mod.setLanguage('ru', mod.STARTUP_LIMIT_MS).then(() => {
+    void i18nModule.setLanguage('ru', i18nModule.STARTUP_LIMIT_MS).then(() => {
       done = true;
     });
     await vi.advanceTimersByTimeAsync(0);
@@ -157,15 +157,17 @@ describe('загрузка перевода', () => {
   it('опоздавший файл экран не меняет, а следующий выбор мгновенный', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.useFakeTimers();
-    const late = mod.setLanguage('ru', mod.STARTUP_LIMIT_MS);
+    const late = i18nModule.setLanguage('ru', i18nModule.STARTUP_LIMIT_MS);
 
     await vi.advanceTimersByTimeAsync(3000);
     await late;
     vi.useRealTimers();
     ru.arrive();
-    await vi.waitFor(() => expect(mod.i18n.hasResourceBundle('ru', 'translation')).toBe(true));
+    await vi.waitFor(() =>
+      expect(i18nModule.i18n.hasResourceBundle('ru', 'translation')).toBe(true),
+    );
     expect(screen()).toEqual(['Save', 'en']);
-    void mod.setLanguage('ru');
+    void i18nModule.setLanguage('ru');
     expect(screen()).toEqual(['Сохранить', 'ru']);
     expect(ru.requested).toHaveBeenCalledTimes(1);
   });
@@ -174,7 +176,7 @@ describe('загрузка перевода', () => {
     vi.useFakeTimers();
     let done = false;
 
-    void mod.setLanguage('ru').then(() => {
+    void i18nModule.setLanguage('ru').then(() => {
       done = true;
     });
     await vi.advanceTimersByTimeAsync(60_000);
@@ -182,7 +184,7 @@ describe('загрузка перевода', () => {
   });
 
   it('initI18n не называет язык, строк которого нет', () => {
-    mod.initI18n('ru');
+    i18nModule.initI18n('ru');
     expect(screen()).toEqual(['Save', 'en']);
   });
 });

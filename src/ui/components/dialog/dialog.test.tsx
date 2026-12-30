@@ -322,19 +322,19 @@ describe('Dialog size', () => {
 
   it('по умолчанию окно прежней ширины 384px (w-96)', () => {
     render(<Dialog {...inlineProps} />);
-    const cls = screen.getByRole('dialog').className;
+    const className = screen.getByRole('dialog').className;
 
-    expect(cls).toContain('w-96');
-    expect(cls).not.toContain('w-150');
+    expect(className).toContain('w-96');
+    expect(className).not.toContain('w-150');
   });
 
   it('size="lg" даёт 600px (w-150) и сохраняет max-w-full', () => {
     render(<Dialog {...inlineProps} size="lg" />);
-    const cls = screen.getByRole('dialog').className;
+    const className = screen.getByRole('dialog').className;
 
-    expect(cls).toContain('w-150');
-    expect(cls).toContain('max-w-full');
-    expect(cls).not.toContain('w-96');
+    expect(className).toContain('w-150');
+    expect(className).toContain('max-w-full');
+    expect(className).not.toContain('w-96');
   });
 
   it('size="lg" действует и у окна в портале', async () => {
@@ -368,22 +368,22 @@ describe('Dialog: длинное слово и высокое окно', () => {
 
   it.each(panels)('%s: панель переносит слово, которое не помещается', (_name, inline) => {
     render(<Dialog isInline={inline} open title="T" />);
-    const cls = screen.getByRole('dialog').className.split(' ');
+    const className = screen.getByRole('dialog').className.split(' ');
 
-    expect(cls).toContain('break-words');
+    expect(className).toContain('break-words');
     // Обычные слова не рвутся
-    expect(cls).not.toContain('break-all');
-    expect(cls).not.toContain('wrap-anywhere');
+    expect(className).not.toContain('break-all');
+    expect(className).not.toContain('wrap-anywhere');
   });
 
   it.each(panels)('%s: панель не выше экрана и прокручивается целиком', (_name, inline) => {
     render(<Dialog isInline={inline} open title="T" />);
-    const cls = screen.getByRole('dialog').className.split(' ');
+    const className = screen.getByRole('dialog').className.split(' ');
 
-    expect(cls).toContain('max-h-full');
-    expect(cls).toContain('overflow-y-auto');
+    expect(className).toContain('max-h-full');
+    expect(className).toContain('overflow-y-auto');
     // Колонка не сжимает содержимое, когда окно упирается в высоту экрана
-    expect(cls).toContain('*:shrink-0');
+    expect(className).toContain('*:shrink-0');
   });
 });
 
@@ -394,7 +394,7 @@ describe('Dialog: прокручивается только тело', () => {
     description: 'D',
     actions: <button type="button">OK</button>,
   } as const;
-  const classes = (el: Element) => el.className.split(' ');
+  const classes = (element: Element) => element.className.split(' ');
 
   it.each([false, true])('без признака тело лежит прямо в панели (inline=%s)', (inline) => {
     render(

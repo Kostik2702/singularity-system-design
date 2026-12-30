@@ -3,7 +3,7 @@
 // press gives the middle button and the menu back to the sheet, whatever pointer it is of.
 // The mouse is real; the pen and the finger come through CDP, where a pen always has the same id.
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
-import { blank, connect, edges, nodeByName, openEmptySheet, place, tid } from './support';
+import { blank, connect, edges, nodeByName, openEmptySheet, place, byTestId } from './support';
 
 type Point = { x: number; y: number };
 type Act = (page: Page) => Promise<void>;
@@ -12,12 +12,14 @@ type Act = (page: Page) => Promise<void>;
 const EMPTY: Point = { x: 1000, y: 200 };
 
 function handles(page: Page) {
-  return tid(page, 'canvas-waypoint');
+  return byTestId(page, 'canvas-waypoint');
 }
 
 /** The line: where each handle stands, in order. */
 function line(page: Page): Promise<string[]> {
-  return handles(page).evaluateAll((els) => els.map((el) => el.getAttribute('transform') ?? ''));
+  return handles(page).evaluateAll((elements) =>
+    elements.map((element) => element.getAttribute('transform') ?? ''),
+  );
 }
 
 /** The line as it is drawn: also there when the link is not selected. */
@@ -47,7 +49,7 @@ async function centre(page: Page, index: number): Promise<Point> {
 async function follows(page: Page, index: number, to: Point, label: string): Promise<void> {
   const scale = await handles(page)
     .nth(index)
-    .evaluate((el) => (el as unknown as SVGGElement).getScreenCTM()!.a);
+    .evaluate((element) => (element as unknown as SVGGElement).getScreenCTM()!.a);
 
   await expect
     .poll(
@@ -94,8 +96,8 @@ async function sheet(page: Page): Promise<string[]> {
       .first()
       .locator('.react-flow__edge-path')
       .first()
-      .evaluate((el, fraction) => {
-        const path = el as unknown as SVGPathElement;
+      .evaluate((element, fraction) => {
+        const path = element as unknown as SVGPathElement;
         const matrix = path.getScreenCTM()!;
         const point = path.getPointAtLength(path.getTotalLength() * fraction);
 
@@ -210,7 +212,7 @@ test('S-2 the drag and the removal are undone one at a time, and redone', async 
   expect(await changed(page, undo)).toEqual(start);
   expect(await changed(page, redo)).toEqual(moved);
   expect(await changed(page, redo)).toEqual(removed);
-  await expect(tid(page, 'btn-redo')).toBeDisabled();
+  await expect(byTestId(page, 'btn-redo')).toBeDisabled();
 });
 
 test('S-5 undo in the middle of a drag keeps the redo', async ({ page }) => {
@@ -390,8 +392,8 @@ async function menuOpens(page: Page): Promise<void> {
 function menuKey(page: Page): Promise<void> {
   return page
     .locator('.react-flow__pane')
-    .evaluate((el) =>
-      el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })),
+    .evaluate((element) =>
+      element.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })),
     )
     .then(() => undefined);
 }
@@ -551,7 +553,7 @@ test('S-4 a pen and a finger pull a bend as the mouse does: one step each', asyn
 // ---- What else can happen to the link in the middle of a drag
 
 function click(page: Page, id: string) {
-  return tid(page, id).evaluate((el) => (el as HTMLElement).click());
+  return byTestId(page, id).evaluate((element) => (element as HTMLElement).click());
 }
 
 /** The mouse is busy with the drag, so the node is selected from the keyboard. */
@@ -570,7 +572,7 @@ test('the type of the link is changed in the middle of a drag: the bends are the
   const typeOf = () => edges(page).first().getAttribute('data-edge-type');
   const was = await typeOf();
 
-  await tid(page, 'inspector-type').focus();
+  await byTestId(page, 'inspector-type').focus();
   await page.keyboard.press('Enter');
   await page.getByRole('option', { name: 'gRPC', exact: true }).press('Enter');
   await expect(page.getByRole('listbox')).toHaveCount(0);
@@ -641,7 +643,7 @@ test('the bends are reset in the inspector in the middle of a drag: none comes b
   await expect(handles(page)).toHaveCount(0);
   await expect(edges(page)).toHaveCount(1);
   await undo(page);
-  await expect(tid(page, 'btn-redo')).toBeEnabled();
+  await expect(byTestId(page, 'btn-redo')).toBeEnabled();
   expect(await line(page)).toEqual(moved);
   expect(await changed(page, undo)).toEqual(start);
 });
@@ -668,10 +670,10 @@ test('another diagram is opened in the middle of a drag: its sheet is not touche
   await sheet(page);
   // SSD-958: a creation waits for the button now, so another diagram comes under a drag by the deletion of the open one
   await click(page, 'create-schema');
-  await tid(page, 'schema-name-editor').locator('input').fill('Another');
+  await byTestId(page, 'schema-name-editor').locator('input').fill('Another');
   await page.keyboard.press('Enter');
-  await expect(tid(page, 'title-block-schema')).toHaveText('Another');
-  const row = (name: string) => tid(page, 'schema-item').filter({ hasText: name });
+  await expect(byTestId(page, 'title-block-schema')).toHaveText('Another');
+  const row = (name: string) => byTestId(page, 'schema-item').filter({ hasText: name });
 
   await row('Diagram 1').getByText('Diagram 1', { exact: true }).click();
   // the handles of the bends come with the selection of the link
@@ -679,8 +681,8 @@ test('another diagram is opened in the middle of a drag: its sheet is not touche
     .first()
     .locator('.react-flow__edge-path')
     .first()
-    .evaluate((el) => {
-      const path = el as unknown as SVGPathElement;
+    .evaluate((element) => {
+      const path = element as unknown as SVGPathElement;
       const matrix = path.getScreenCTM()!;
       const point = path.getPointAtLength(path.getTotalLength() * 0.1);
 
@@ -693,18 +695,18 @@ test('another diagram is opened in the middle of a drag: its sheet is not touche
   await page.mouse.click(on.x, on.y);
   await expect(handles(page)).toHaveCount(2);
   const at = await hold(page, 0);
-  const press = (el: Element) => (el as HTMLElement).click();
+  const press = (element: Element) => (element as HTMLElement).click();
 
   await row('Diagram 1').getByRole('button', { name: 'Delete diagram' }).evaluate(press);
   await page
     .getByRole('dialog')
     .getByRole('button', { name: 'Delete', exact: true })
     .evaluate(press);
-  await expect(tid(page, 'title-block-schema')).toHaveText('Another');
-  await expect(tid(page, 'node-count')).toContainText('0');
+  await expect(byTestId(page, 'title-block-schema')).toHaveText('Another');
+  await expect(byTestId(page, 'node-count')).toContainText('0');
   await twoMovesAndRelease(page, at);
   await expect(edges(page)).toHaveCount(0);
-  await expect(tid(page, 'btn-undo')).toBeDisabled();
+  await expect(byTestId(page, 'btn-undo')).toBeDisabled();
   await middlePans(page);
   await menuOpens(page);
 });

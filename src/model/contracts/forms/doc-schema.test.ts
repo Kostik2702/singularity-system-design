@@ -13,7 +13,7 @@ import { readContract } from '@/model/contracts/read';
 import { ContractDocSchema } from './doc-schema';
 
 // A small deterministic generator (mulberry32): the same seed gives the same documents on every run.
-function rng(seed: number) {
+function seededRandom(seed: number) {
   let state = seed >>> 0;
   const next = () => {
     state = (state + 0x6d2b79f5) >>> 0;
@@ -25,31 +25,31 @@ function rng(seed: number) {
     return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 
-  const int = (limit: number) => Math.floor(next() * limit);
-  const pick = <Item>(xs: readonly Item[]): Item => xs[int(xs.length)]!;
+  const nextInteger = (limit: number) => Math.floor(next() * limit);
+  const pick = <Item>(xs: readonly Item[]): Item => xs[nextInteger(xs.length)]!;
   const chance = (probability: number) => next() < probability;
 
-  return { next, int, pick, chance };
+  return { next, nextInteger, pick, chance };
 }
 
-type Rng = ReturnType<typeof rng>;
+type RandomSource = ReturnType<typeof seededRandom>;
 type Json = Record<string, unknown>;
 
 const WORDS = ['id', 'login', 'order', 'пользователь', 'a.b', 'items[].sku', '', ' x ', 'ключ'];
 const TEXTS = ['', 'text', '{"a": 1}', 'не JSON', 'line\nbreak ', '[1, 2'];
 
-function gen(random: Rng) {
+function generate(random: RandomSource) {
   let counter = 0;
   const id = (prefix: string) => `${prefix}_${(counter++).toString(36)}`;
   const text = () => random.pick(TEXTS);
   const opt = <Value>(make: () => Value): Value | undefined =>
     random.chance(0.7) ? make() : undefined;
-  const put = (obj: Json, key: string, value: unknown) => {
+  const put = (target: Json, key: string, value: unknown) => {
     if (value !== undefined) {
-      obj[key] = value;
+      target[key] = value;
     }
 
-    return obj;
+    return target;
   };
 
   const field = (): Json =>
@@ -66,7 +66,7 @@ function gen(random: Rng) {
       'description',
       opt(text),
     );
-  const fields = () => opt(() => Array.from({ length: random.int(4) }, field));
+  const fields = () => opt(() => Array.from({ length: random.nextInteger(4) }, field));
   const code = (): Json =>
     put(
       put(
@@ -77,7 +77,7 @@ function gen(random: Rng) {
       'description',
       opt(text),
     );
-  const codes = () => opt(() => Array.from({ length: random.int(3) }, code));
+  const codes = () => opt(() => Array.from({ length: random.nextInteger(3) }, code));
   const dir = () => random.pick(['forward', 'backward'] as const);
   const base = (form: string): Json => {
     const contract: Json = { id: id('c'), form };
@@ -111,20 +111,20 @@ function gen(random: Rng) {
         contract,
         'responses',
         opt(() =>
-          Array.from({ length: random.int(5) }, () => {
-            const res: Json = { id: id('p') };
+          Array.from({ length: random.nextInteger(5) }, () => {
+            const result: Json = { id: id('p') };
 
             put(
-              res,
+              result,
               'status',
               opt(() => random.pick([100, 200, 204, 302, 400, 404, 500, 99, 200.5])),
             );
-            put(res, 'description', opt(text));
-            put(res, 'headers', fields());
-            put(res, 'body', fields());
-            put(res, 'example', opt(text));
+            put(result, 'description', opt(text));
+            put(result, 'headers', fields());
+            put(result, 'body', fields());
+            put(result, 'example', opt(text));
 
-            return res;
+            return result;
           }),
         ),
       );
@@ -156,7 +156,7 @@ function gen(random: Rng) {
         contract,
         'errors',
         opt(() =>
-          Array.from({ length: random.int(3) }, () =>
+          Array.from({ length: random.nextInteger(3) }, () =>
             put({ id: id('p'), status: random.pick(GRPC_STATUSES) }, 'description', opt(text)),
           ),
         ),
@@ -179,7 +179,7 @@ function gen(random: Rng) {
         contract,
         'replies',
         opt(() =>
-          Array.from({ length: random.int(3) }, () => {
+          Array.from({ length: random.nextInteger(3) }, () => {
             const reply: Json = {
               id: id('p'),
               name: random.pick(['ack', 'event']),
@@ -248,7 +248,7 @@ function gen(random: Rng) {
     const keys = Object.keys(contract).filter((keyName) => keyName !== 'form');
     const copy = { ...contract };
 
-    switch (random.int(4)) {
+    switch (random.nextInteger(4)) {
       case 0:
         delete copy[random.pick(keys)];
 
@@ -269,10 +269,10 @@ function gen(random: Rng) {
   const doc = (damaged: boolean): Json => {
     const edges: Record<string, unknown[]> = {};
     // 1 to 4 edges, never none; most edges hold a few contracts, some up to 20
-    const edgeCount = 1 + random.int(4);
+    const edgeCount = 1 + random.nextInteger(4);
 
     for (let index = 0; index < edgeCount; index++) {
-      const size = random.chance(0.3) ? 6 + random.int(15) : 1 + random.int(5);
+      const size = random.chance(0.3) ? 6 + random.nextInteger(15) : 1 + random.nextInteger(5);
 
       edges[id('e')] = Array.from({ length: size }, () => {
         const contract = createContract();
@@ -294,8 +294,8 @@ function gen(random: Rng) {
 }
 
 describe('ContractDocSchema and ContractsFileSchema', () => {
-  const random = rng(460);
-  const generated = gen(random);
+  const random = seededRandom(460);
+  const generated = generate(random);
   const docs = Array.from({ length: 400 }, (_, i) => generated.doc(i % 2 === 1));
 
   it('whatever passes the full schema passes the envelope (property over 400 random documents)', () => {
@@ -372,12 +372,12 @@ describe('ContractDocSchema and ContractsFileSchema', () => {
       seen.set(keyName, set);
     };
 
-    const arr = (diagonals: unknown): Json[] =>
+    const listOf = (diagonals: unknown): Json[] =>
       Array.isArray(diagonals) ? (diagonals as Json[]) : [];
     const one = (value: unknown): Json[] =>
       value && typeof value === 'object' && !Array.isArray(value) ? [value as Json] : [];
     const fieldsIn = (value: unknown) =>
-      arr(value).forEach((field) => mark(seenPart, 'field', field));
+      listOf(value).forEach((field) => mark(seenPart, 'field', field));
     const FIELD_BLOCKS = [
       'pathParams',
       'query',
@@ -406,10 +406,10 @@ describe('ContractDocSchema and ContractsFileSchema', () => {
           FIELD_BLOCKS.forEach((fieldBlock) => fieldsIn(contract[fieldBlock]));
 
           if (contract.form === 'http') {
-            for (const res of arr(contract.responses)) {
-              mark(seenPart, 'httpResponse', res);
-              fieldsIn(res.headers);
-              fieldsIn(res.body);
+            for (const result of listOf(contract.responses)) {
+              mark(seenPart, 'httpResponse', result);
+              fieldsIn(result.headers);
+              fieldsIn(result.body);
             }
           }
 
@@ -419,9 +419,9 @@ describe('ContractDocSchema and ContractsFileSchema', () => {
               fieldsIn(part.fields);
             }
 
-            arr(contract.errors).forEach((grpcError) => mark(seenPart, 'grpcError', grpcError));
+            listOf(contract.errors).forEach((grpcError) => mark(seenPart, 'grpcError', grpcError));
           } else {
-            arr(contract.errors).forEach((grpcError) => mark(seenPart, 'code', grpcError));
+            listOf(contract.errors).forEach((grpcError) => mark(seenPart, 'code', grpcError));
           }
 
           if (contract.form === 'websocket') {
@@ -430,7 +430,7 @@ describe('ContractDocSchema and ContractsFileSchema', () => {
               fieldsIn(message.fields);
             });
 
-            for (const reply of arr(contract.replies)) {
+            for (const reply of listOf(contract.replies)) {
               mark(seenPart, 'wsReply', reply);
               fieldsIn(reply.fields);
             }

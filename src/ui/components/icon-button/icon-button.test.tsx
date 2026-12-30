@@ -18,11 +18,11 @@ describe('IconButton', () => {
     const ref = createRef<HTMLButtonElement>();
 
     render(<IconButton ref={ref} icon="plus" aria-label="Add node" data-testid="ib" />);
-    const el = screen.getByRole('button', { name: 'Add node' });
+    const element = screen.getByRole('button', { name: 'Add node' });
 
-    expect(el).toBe(screen.getByTestId('ib'));
-    expect(ref.current).toBe(el);
-    expect(el.getAttribute('type')).toBe('button');
+    expect(element).toBe(screen.getByTestId('ib'));
+    expect(ref.current).toBe(element);
+    expect(element.getAttribute('type')).toBe('button');
   });
 
   it('размеры 30 и 24 (jsdom не считает вёрстку: размер закреплён именем токена)', () => {
@@ -59,13 +59,13 @@ describe('IconButton', () => {
       </>,
     );
     await userEvent.tab();
-    const el = screen.getByRole('button', { name: 'on' });
+    const element = screen.getByRole('button', { name: 'on' });
 
-    expect(document.activeElement).toBe(el);
-    expect(el.matches(':focus-visible')).toBe(true);
+    expect(document.activeElement).toBe(element);
+    expect(element.matches(':focus-visible')).toBe(true);
 
     for (const token of focusRing.split(' ')) {
-      expect(el.classList.contains(token), token).toBe(true);
+      expect(element.classList.contains(token), token).toBe(true);
     }
   });
 

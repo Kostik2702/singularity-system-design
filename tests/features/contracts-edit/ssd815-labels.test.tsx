@@ -28,7 +28,7 @@ import uk from '@/i18n/locales/contracts/uk.json';
 import { usageCount } from '@/model/contracts';
 
 type Raw = Record<string, unknown>;
-type Lang = 'en' | 'ru' | 'uk';
+type Language = 'en' | 'ru' | 'uk';
 type User = ReturnType<typeof userEvent.setup>;
 const WORDS = { en, ru, uk };
 
@@ -60,8 +60,8 @@ function Live({ store, first }: { store: EditorStore; first: ContractSelection }
   );
 }
 
-function show(store: EditorStore, first: ContractSelection | string, lang: Lang = 'ru') {
-  initI18n(lang);
+function show(store: EditorStore, first: ContractSelection | string, language: Language = 'ru') {
+  initI18n(language);
   const selection = typeof first === 'string' ? { kind: 'edge' as const, edgeId: first } : first;
 
   return render(<Live store={store} first={selection} />);
@@ -99,13 +99,13 @@ function rowsNow() {
   return screen.findAllByTestId('contract-row');
 }
 
-async function openEditor(user: User, contractId: string, lang: Lang = 'ru') {
+async function openEditor(user: User, contractId: string, language: Language = 'ru') {
   const row = (await rowsNow()).find((element) =>
     rowButton(element).dataset['rowKey']!.endsWith(`/${contractId}`),
   )!;
 
   await user.click(rowButton(row));
-  await user.click(await screen.findByRole('button', { name: WORDS[lang].edit }));
+  await user.click(await screen.findByRole('button', { name: WORDS[language].edit }));
 }
 
 /** Поле «Имя» или «Канал»: живёт в черновике до ухода с поля. */
@@ -123,8 +123,8 @@ async function rename(user: User, key: 'name' | 'channel', text: string) {
   await user.tab();
 }
 
-async function markdown(store: EditorStore, lang: Lang = 'ru') {
-  initI18n(lang);
+async function markdown(store: EditorStore, language: Language = 'ru') {
+  initI18n(language);
   await ensureContractsNamespace();
   const { schema } = store.getState();
   const shown = new Map(schema.nodes.map((node) => [node.id, node.name]));
@@ -166,7 +166,7 @@ function queueStore(contracts: Record<string, Raw[]>, edges: SchemaEdge[] = queu
 }
 
 /** Связь, где очередь на конце «Куда» (e1, e4): forward - публикует; «Откуда» (e2, e3): forward - читает. */
-function msg(id: string, name: string, direction = 'forward', extra: Raw = {}): Raw {
+function message(id: string, name: string, direction = 'forward', extra: Raw = {}): Raw {
   return {
     id,
     form: 'async',
@@ -178,12 +178,12 @@ function msg(id: string, name: string, direction = 'forward', extra: Raw = {}): 
   };
 }
 
-const PUB = 'forward';
+const PUBLISH_EDGE = 'forward';
 const READ = 'backward';
 
 /** То же имя, другое описание: совпадёт, когда в описание «d» допишут 2. */
 function other(id: string, direction = READ) {
-  return msg(id, 'Paid', direction, { description: 'd2' });
+  return message(id, 'Paid', direction, { description: 'd2' });
 }
 
 function used() {
@@ -199,12 +199,12 @@ const MERGED_ONE = 'Сообщение совпало с сообщением н
 describe('S-1, S-2: операция Data как в файле', () => {
   const OPERATIONS = ['read', 'create', 'update', 'upsert', 'delete'];
 
-  it.each(['ru', 'uk', 'en'] as const)('S-1 %s', async (lang) => {
+  it.each(['ru', 'uk', 'en'] as const)('S-1 %s', async (language) => {
     const user = userEvent.setup();
     const store = pair('data', [{ id: 'd', form: 'data', operation: 'read', object: 'orders' }]);
 
-    show(store, 'e1', lang);
-    await openEditor(user, 'd', lang);
+    show(store, 'e1', language);
+    await openEditor(user, 'd', language);
     const radios = screen.getAllByRole('radio');
 
     expect(radios.map((radio) => radio.textContent)).toEqual(OPERATIONS);
@@ -215,7 +215,7 @@ describe('S-1, S-2: операция Data как в файле', () => {
 
     await user.click(screen.getByRole('radio', { name: 'upsert' }));
     expect(on(store)).toEqual([{ id: 'd', form: 'data', operation: 'upsert', object: 'orders' }]);
-    await user.click(screen.getByRole('button', { name: WORDS[lang].backToList }));
+    await user.click(screen.getByRole('button', { name: WORDS[language].backToList }));
     expect(rowButton((await rowsNow())[0]!).textContent).toMatch(/^upsert orders/);
   });
 
@@ -253,21 +253,21 @@ describe('S-3, S-4: кнопки цепочки', () => {
   const chain: ContractSelection = { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] };
   const conflict = () =>
     queueStore({
-      e1: [msg('m1', 'Paid', PUB, { description: 'one' })],
-      e2: [msg('m2', 'Paid', PUB, { description: 'two' })],
+      e1: [message('m1', 'Paid', PUBLISH_EDGE, { description: 'one' })],
+      e2: [message('m2', 'Paid', PUBLISH_EDGE, { description: 'two' })],
     });
 
-  it.each<[Lang, string, string]>([
+  it.each<[Language, string, string]>([
     ['ru', 'Открыть на связи Order Service — Orders Queue', 'Order Service → Orders Queue'],
     ['ru', 'Открыть на связи Orders Queue — Billing', 'Orders Queue → Billing'],
     ['uk', "Відкрити на зв'язку Order Service — Orders Queue", 'Order Service → Orders Queue'],
     ['uk', "Відкрити на зв'язку Orders Queue — Billing", 'Orders Queue → Billing'],
     ['en', 'Open on connection Order Service — Orders Queue', 'Order Service → Orders Queue'],
     ['en', 'Open on connection Orders Queue — Billing', 'Orders Queue → Billing'],
-  ])('S-3 %s «%s»', async (lang, name, path) => {
+  ])('S-3 %s «%s»', async (language, name, path) => {
     const user = userEvent.setup();
 
-    show(conflict(), chain, lang);
+    show(conflict(), chain, language);
     const note = await screen.findByTestId('contracts-chain-conflicts');
 
     expect(within(note).getAllByRole('button').length).toBe(2);
@@ -276,14 +276,14 @@ describe('S-3, S-4: кнопки цепочки', () => {
     expect((await rowsNow()).length).toBe(1);
   });
 
-  it.each<[Lang, string, RegExp]>([
+  it.each<[Language, string, RegExp]>([
     ['ru', 'Контракты', /Открыть на связи/],
     ['uk', 'Контракти', /Відкрити на/],
     ['en', 'Contracts', /Open on connection/],
-  ])('S-4 пустая цепочка, %s', async (lang, word, other) => {
+  ])('S-4 пустая цепочка, %s', async (language, word, other) => {
     const user = userEvent.setup();
 
-    show(queueStore({ e1: [msg('m1', 'New')], e2: [msg('m2', 'Paid')] }), chain, lang);
+    show(queueStore({ e1: [message('m1', 'New')], e2: [message('m2', 'Paid')] }), chain, language);
     await screen.findByRole('button', { name: `${word} Order Service — Orders Queue` });
     expect(screen.queryByRole('button', { name: other })).toBeNull();
     await user.click(screen.getByRole('button', { name: `${word} Orders Queue — Billing` }));
@@ -334,7 +334,7 @@ describe('S-5, S-6: стрелка пути', () => {
   });
 
   it('S-6 цепочка, в том числе через связи WebSocket', async () => {
-    const both = { e1: [msg('m1', 'Paid')], e2: [msg('m2', 'Paid')] };
+    const both = { e1: [message('m1', 'Paid')], e2: [message('m2', 'Paid')] };
 
     for (const kind of ['async', 'websocket']) {
       const edges = [
@@ -365,19 +365,19 @@ describe('S-7, S-8: роли сторон в экспорте', () => {
     data: { id: 'c', form: 'data', operation: 'read', object: 'users', ...sides },
   };
 
-  it.each<[Lang, string, string]>([
+  it.each<[Language, string, string]>([
     ['ru', 'инициатор', 'хранилище'],
     ['uk', 'ініціатор', 'сховище'],
     ['en', 'initiator', 'storage'],
-  ])('S-7 %s: %s и %s', async (lang, from, to) => {
-    const text = await markdown(pair('data', [FORMS['data']!], 'Orders', 'Users DB'), lang);
+  ])('S-7 %s: %s и %s', async (language, from, to) => {
+    const text = await markdown(pair('data', [FORMS['data']!], 'Orders', 'Users DB'), language);
 
     expect(text).toContain(`- Orders (${from})\n- Users DB (${to})`);
-    const word = WORDS[lang].export.responsibility;
+    const word = WORDS[language].export.responsibility;
 
     expect(text).toContain(`**${word}: Orders (${from})**`);
     expect(text).toContain(`**${word}: Users DB (${to})**`);
-    expect(to).toBe(WORDS[lang].role.storage); // то же слово, что в интерфейсе
+    expect(to).toBe(WORDS[language].role.storage); // то же слово, что в интерфейсе
   });
 
   it.each([
@@ -397,7 +397,7 @@ describe('S-7, S-8: роли сторон в экспорте', () => {
 });
 
 describe('S-9, S-10: число связей, а не записей', () => {
-  const paid = (id: string, direction = PUB) => msg(id, 'Paid', direction);
+  const paid = (id: string, direction = PUBLISH_EDGE) => message(id, 'Paid', direction);
 
   it.each<[string, Record<string, Raw[]>, number]>([
     ['связь 1 публикует и читает', { e1: [paid('t'), paid('b', READ)] }, 1],
@@ -429,14 +429,14 @@ describe('S-9, S-10: число связей, а не записей', () => {
     }
   });
 
-  it.each<[Lang, number, string]>([
+  it.each<[Language, number, string]>([
     ['ru', 2, 'на 2 связях '],
     ['ru', 5, 'на 5 связях '],
     ['ru', 21, 'на 21 связи '],
     ['uk', 5, "на 5 зв'язках "],
     ['uk', 21, "на 21 зв'язку "],
     ['en', 21, 'on 21 connections '],
-  ])('S-10 %s, связей %i: «%s»', async (lang, links, text) => {
+  ])('S-10 %s, связей %i: «%s»', async (language, links, text) => {
     const user = userEvent.setup();
     const ids = Array.from({ length: links }, (_, i) => `e${i + 1}`);
     const store = queueStore(
@@ -446,8 +446,8 @@ describe('S-9, S-10: число связей, а не записей', () => {
       ids.map((id) => createEdge({ id, type: 'async', from: 's1', to: 'q' })),
     );
 
-    show(store, 'e1', lang);
-    await openEditor(user, 't', lang);
+    show(store, 'e1', language);
+    await openEditor(user, 't', language);
     expect(screen.getByTestId('contract-editor').textContent).toContain(text);
   });
 });
@@ -456,8 +456,8 @@ describe('S-11…S-14: слияние, удаление, переименова�
   it('S-11 слияние с сообщением в двух ролях на одной связи', async () => {
     const user = userEvent.setup();
     const store = queueStore({
-      e1: [msg('t', 'New')],
-      e2: [msg('p', 'Paid', PUB), msg('r', 'Paid', READ)],
+      e1: [message('t', 'New')],
+      e2: [message('p', 'Paid', PUBLISH_EDGE), message('r', 'Paid', READ)],
     });
     const before = structuredClone(docOf(store));
 
@@ -477,8 +477,8 @@ describe('S-11…S-14: слияние, удаление, переименова�
   it('S-12 число уменьшается, когда ушла последняя запись связи', async () => {
     const user = userEvent.setup();
     const store = queueStore({
-      e1: [msg('t', 'Paid')],
-      e2: [msg('p', 'Paid', PUB), msg('r', 'Paid', READ)],
+      e1: [message('t', 'Paid')],
+      e2: [message('p', 'Paid', PUBLISH_EDGE), message('r', 'Paid', READ)],
     });
     const shown = async () => {
       cleanup();
@@ -513,7 +513,9 @@ describe('S-11…S-14: слияние, удаление, переименова�
     ['channel', 'billing'],
   ] as const)('S-13 одна связь, две записи: %s меняется у обеих сразу', async (key, value) => {
     const user = userEvent.setup();
-    const store = queueStore({ e1: [msg('t', 'Paid', PUB), msg('b', 'Paid', READ)] });
+    const store = queueStore({
+      e1: [message('t', 'Paid', PUBLISH_EDGE), message('b', 'Paid', READ)],
+    });
     const before = structuredClone(docOf(store));
 
     show(store, 'e1');
@@ -533,8 +535,8 @@ describe('S-11…S-14: слияние, удаление, переименова�
   it('S-13 две связи, на первой две роли: вопрос о двух', async () => {
     const user = userEvent.setup();
     const store = queueStore({
-      e1: [msg('t', 'Paid', PUB), msg('b', 'Paid', READ)],
-      e2: [msg('c', 'Paid')],
+      e1: [message('t', 'Paid', PUBLISH_EDGE), message('b', 'Paid', READ)],
+      e2: [message('c', 'Paid')],
     });
     const before = structuredClone(docOf(store));
 
@@ -552,7 +554,9 @@ describe('S-11…S-14: слияние, удаление, переименова�
 
   it('S-14 слияние внутри одной связи объявлено', async () => {
     const user = userEvent.setup();
-    const store = queueStore({ e1: [msg('t', 'New', PUB), msg('b', 'Paid', READ)] });
+    const store = queueStore({
+      e1: [message('t', 'New', PUBLISH_EDGE), message('b', 'Paid', READ)],
+    });
     const before = structuredClone(docOf(store));
 
     show(store, 'e1');
@@ -567,15 +571,19 @@ describe('S-11…S-14: слияние, удаление, переименова�
 
 describe('S-14, другие пути к слиянию', () => {
   it.each<[string, Record<string, Raw[]>, string]>([
-    ['на одной связи', { e1: [msg('t', 'Paid', PUB), other('b')] }, 'на 1 связи '],
+    ['на одной связи', { e1: [message('t', 'Paid', PUBLISH_EDGE), other('b')] }, 'на 1 связи '],
     [
       'с двумя ролями на другой связи',
-      { e1: [msg('t', 'Paid', PUB)], e2: [other('c'), other('r', PUB)] },
+      { e1: [message('t', 'Paid', PUBLISH_EDGE)], e2: [other('c'), other('r', PUBLISH_EDGE)] },
       'на 1 связи ',
     ],
     [
       'с двумя связями, на одной две роли',
-      { e1: [msg('t', 'Paid', PUB)], e2: [other('c'), other('r', PUB)], e3: [other('s')] },
+      {
+        e1: [message('t', 'Paid', PUBLISH_EDGE)],
+        e2: [other('c'), other('r', PUBLISH_EDGE)],
+        e3: [other('s')],
+      },
       'на 2 связях ',
     ],
   ])('правка описания %s', async (_name, contracts, text) => {
@@ -594,7 +602,8 @@ describe('S-14, другие пути к слиянию', () => {
 });
 
 describe('рядом: черновик, Ctrl+S, Enter, присоединение при одной связи с двумя записями', () => {
-  const twins = () => queueStore({ e1: [msg('t', 'Paid', PUB), msg('b', 'Paid', READ)] });
+  const twins = () =>
+    queueStore({ e1: [message('t', 'Paid', PUBLISH_EDGE), message('b', 'Paid', READ)] });
   const start = async (store: EditorStore) => {
     const user = userEvent.setup();
     const view = show(store, 'e1');
@@ -643,8 +652,8 @@ describe('рядом: черновик, Ctrl+S, Enter, присоединени�
     cleanup();
     flushContractDrafts('release');
     const two = queueStore({
-      e1: [msg('t', 'Paid', PUB), msg('b', 'Paid', READ)],
-      e2: [msg('c', 'Paid')],
+      e1: [message('t', 'Paid', PUBLISH_EDGE), message('b', 'Paid', READ)],
+      e2: [message('c', 'Paid')],
     });
     const next = await start(two);
 
@@ -670,8 +679,8 @@ describe('рядом: черновик, Ctrl+S, Enter, присоединени�
     oneStep(store, ['Settled', 'Settled']);
     cleanup();
     const two = queueStore({
-      e1: [msg('t', 'Paid', PUB), msg('b', 'Paid', READ)],
-      e2: [msg('c', 'Paid')],
+      e1: [message('t', 'Paid', PUBLISH_EDGE), message('b', 'Paid', READ)],
+      e2: [message('c', 'Paid')],
     });
     const next = await start(two);
 
@@ -686,15 +695,15 @@ describe('рядом: черновик, Ctrl+S, Enter, присоединени�
   });
 
   it('пустое сообщение присоединяется к записи той же связи: одно объявление, один шаг (SSD-813)', async () => {
-    const empty = msg('t', 'New');
+    const empty = message('t', 'New');
 
     delete empty['description'];
-    const store = queueStore({ e1: [empty, msg('b', 'Paid', READ)] });
+    const store = queueStore({ e1: [empty, message('b', 'Paid', READ)] });
     const before = structuredClone(docOf(store));
     const { user } = await start(store);
 
     await rename(user, 'name', 'Paid');
-    expect(on(store)[0]).toEqual(msg('t', 'Paid'));
+    expect(on(store)[0]).toEqual(message('t', 'Paid'));
     expect(status().textContent).toContain('описание подставлено');
     expect(screen.queryByText(/Сообщение совпало/)).toBeNull();
     expect(used()).toBeNull();
@@ -704,7 +713,9 @@ describe('рядом: черновик, Ctrl+S, Enter, присоединени�
   });
 
   it('объявление «Отменить» уходит, когда шаг уже не последний (SSD-808)', async () => {
-    const store = queueStore({ e1: [msg('t', 'New', PUB), msg('b', 'Paid', READ)] });
+    const store = queueStore({
+      e1: [message('t', 'New', PUBLISH_EDGE), message('b', 'Paid', READ)],
+    });
     const { user } = await start(store);
 
     await rename(user, 'name', 'Paid');
@@ -776,39 +787,45 @@ function linksIn(group: readonly Place[]) {
   return new Set(group.map((place) => place.edgeId));
 }
 
-function randomFile(rnd: () => number): Record<string, unknown[]> {
-  const pick = <Item,>(list: readonly Item[]): Item => list[Math.floor(rnd() * list.length)]!;
+function randomFile(nextRandom: () => number): Record<string, unknown[]> {
+  const pick = <Item,>(list: readonly Item[]): Item =>
+    list[Math.floor(nextRandom() * list.length)]!;
   const record = (): unknown => {
-    if (rnd() < 0.08) {
+    if (nextRandom() < 0.08) {
       return pick([null, 7, 'text', { form: 'async', name: 'A' }]);
     }
 
-    const raw = msg(pick(['x', 'y', 'z', 't']), pick(['A', 'A', 'B']), pick([PUB, READ]), {
-      description: pick(['d', 'd', 'd', 'other']),
-    });
+    const raw = message(
+      pick(['x', 'y', 'z', 't']),
+      pick(['A', 'A', 'B']),
+      pick([PUBLISH_EDGE, READ]),
+      {
+        description: pick(['d', 'd', 'd', 'other']),
+      },
+    );
 
-    if (rnd() < 0.15) {
+    if (nextRandom() < 0.15) {
       delete raw['channel'];
     }
 
     // запись не читается, а ключ свой и в сравнение содержимого не входит: она копия того же сообщения
-    if (rnd() < 0.12) {
+    if (nextRandom() < 0.12) {
       raw['responsibility'] = 5;
     }
 
-    if (rnd() < 0.08) {
+    if (nextRandom() < 0.08) {
       raw['payload'] = 'broken';
     }
 
-    if (rnd() < 0.06) {
+    if (nextRandom() < 0.06) {
       raw['direction'] = 'sideways';
     }
 
-    if (rnd() < 0.06) {
+    if (nextRandom() < 0.06) {
       raw['id'] = '';
     }
 
-    if (rnd() < 0.06) {
+    if (nextRandom() < 0.06) {
       raw['form'] = 'soap';
     }
 
@@ -816,10 +833,10 @@ function randomFile(rnd: () => number): Record<string, unknown[]> {
   };
 
   const edges = Object.fromEntries(
-    EDGES.map((edge) => [edge.id, Array.from({ length: Math.floor(rnd() * 4) }, record)]),
+    EDGES.map((edge) => [edge.id, Array.from({ length: Math.floor(nextRandom() * 4) }, record)]),
   );
 
-  edges['e1'] = [msg('t', 'A', pick([PUB, READ])), ...edges['e1']!];
+  edges['e1'] = [message('t', 'A', pick([PUBLISH_EDGE, READ])), ...edges['e1']!];
 
   return edges;
 }
@@ -885,8 +902,8 @@ describe('случайная сверка числа связей', () => {
       await rowsNow();
       fireEvent.click(document.querySelector('[data-row-key="e1/t"]')!);
       fireEvent.click(screen.getByRole('button', { name: 'Изменить' }));
-      const number = (el: Element | null) =>
-        Number(/на(?: всех)? (\d+) /.exec(el?.textContent ?? '')?.[1] ?? 1);
+      const number = (element: Element | null) =>
+        Number(/на(?: всех)? (\d+) /.exec(element?.textContent ?? '')?.[1] ?? 1);
 
       expect(number(used()), label).toBe(links);
       const hints = screen.queryAllByText(/^Изменится на всех/);

@@ -4,7 +4,7 @@
 // элемент (`Highlight` полупрозрачный и внутри листа иной). Что под буквами заливка, а не подложка цвета окна, видно
 // только по точкам снимка: вычисленный стиль подложку не показывает.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { openEmptySheet, place, selectNode, tid } from '@tests/e2e/editor/support';
+import { openEmptySheet, place, selectNode, byTestId } from '@tests/e2e/editor/support';
 import { THEMES, item, openGallery, tabTo, type Theme } from './support';
 
 const SCALE = 2;
@@ -34,13 +34,13 @@ function sys(near: Locator, name: System): Promise<string> {
   }, name);
 }
 
-function styleOf(el: Locator, pseudo?: string) {
-  return el.evaluate((node, pseudoElement) => {
+function styleOf(element: Locator, pseudo?: string) {
+  return element.evaluate((node, pseudoElement) => {
     const style = getComputedStyle(node, pseudoElement);
 
     return {
       color: style.color,
-      bg: style.backgroundColor,
+      background: style.backgroundColor,
       border: style.borderTopColor,
       borderWidth: style.borderTopWidth,
       outline:
@@ -60,13 +60,13 @@ interface Rect {
   height: number;
 }
 
-async function boxOf(el: Locator): Promise<Rect> {
-  return (await el.boundingBox())!;
+async function boxOf(element: Locator): Promise<Rect> {
+  return (await element.boundingBox())!;
 }
 
 /** Прямоугольник самих букв (не коробки элемента). */
-function textBox(el: Locator): Promise<Rect> {
-  return el.evaluate((node) => {
+function textBox(element: Locator): Promise<Rect> {
+  return element.evaluate((node) => {
     const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
     let text = walker.nextNode();
 
@@ -103,12 +103,12 @@ async function shoot(page: Page): Promise<Shot> {
 
         canvas.width = image.width;
         canvas.height = image.height;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+        const context = canvas.getContext('2d', { willReadFrequently: true })!;
 
-        ctx.drawImage(image, 0, 0);
+        context.drawImage(image, 0, 0);
         const width = Math.max(1, Math.floor(box.width * scale));
         const height = Math.max(1, Math.floor(box.height * scale));
-        const px = ctx.getImageData(
+        const px = context.getImageData(
           Math.floor(box.x * scale),
           Math.floor(box.y * scale),
           width,
@@ -157,7 +157,7 @@ async function expectFilled(page: Page, box: Locator, texts: Locator[]) {
     sys(box, 'Canvas'),
   ]);
 
-  await expect.poll(async () => (await styleOf(box)).bg).toBe(fill);
+  await expect.poll(async () => (await styleOf(box)).background).toBe(fill);
 
   for (const text of texts) {
     await expect.poll(async () => (await styleOf(text)).color).toBe(ink);
@@ -201,16 +201,16 @@ function wrapperOf(page: Page, node: Locator) {
 async function openExport(page: Page, theme: Theme) {
   await openEmptySheet(page);
   await forceColors(page, theme);
-  await tid(page, 'btn-export').click();
-  await expect(tid(page, 'export-folder')).not.toBeEmpty();
+  await byTestId(page, 'btn-export').click();
+  await expect(byTestId(page, 'export-folder')).not.toBeEmpty();
 }
 
 function chosenSegment(page: Page) {
-  return tid(page, 'export-scope').locator('[aria-checked=true]');
+  return byTestId(page, 'export-scope').locator('[aria-checked=true]');
 }
 
 function otherSegment(page: Page) {
-  return tid(page, 'export-scope').locator('[aria-checked=false]');
+  return byTestId(page, 'export-scope').locator('[aria-checked=false]');
 }
 
 function circleOf(control: Locator) {
@@ -224,7 +224,7 @@ function dotOf(control: Locator) {
 async function openRow(page: Page, theme: Theme) {
   await openEmptySheet(page);
   await forceColors(page, theme);
-  const wrap = tid(page, 'schema-item').and(page.locator('[data-active=true]'));
+  const wrap = byTestId(page, 'schema-item').and(page.locator('[data-active=true]'));
   const row = wrap.locator('button[aria-current=true]');
 
   return {
@@ -285,7 +285,7 @@ async function expectNode(page: Page, node: Locator, note: boolean) {
   const tile = node.locator(':scope > span').first();
 
   expect((await styleOf(tile)).color, 'значок типа').toBe(ink);
-  expect((await styleOf(tile)).bg, 'плитка типа без своего фона').toBe('rgba(0, 0, 0, 0)');
+  expect((await styleOf(tile)).background, 'плитка типа без своего фона').toBe('rgba(0, 0, 0, 0)');
   expect((await styleOf(tile.locator('svg'))).color).toBe(ink);
 }
 
@@ -305,22 +305,22 @@ for (const theme of THEMES) {
     for (const state of ['без мыши и фокуса', 'под мышью', 'в фокусе'] as const) {
       test(`S-1 отрезок переключателя, ${state}: залит, название читается`, async ({ page }) => {
         await openExport(page, theme);
-        const seg = chosenSegment(page);
+        const segment = chosenSegment(page);
 
         await away(page);
 
         if (state === 'под мышью') {
-          await seg.hover();
+          await segment.hover();
         }
 
         if (state === 'в фокусе') {
-          await tabTo(page, seg);
+          await tabTo(page, segment);
         }
 
-        await expectFilled(page, seg, [seg]);
+        await expectFilled(page, segment, [segment]);
 
         if (state === 'в фокусе') {
-          await expectRing(seg, 'Highlight');
+          await expectRing(segment, 'Highlight');
         }
       });
 
@@ -428,10 +428,10 @@ for (const theme of THEMES) {
         page,
       }) => {
         await openExport(page, theme);
-        const selected = tid(page, 'export-dialog').locator(
+        const selected = byTestId(page, 'export-dialog').locator(
           '[role=radio][aria-checked=true][data-testid^=export-format]',
         );
-        const others = tid(page, 'export-dialog').locator(
+        const others = byTestId(page, 'export-dialog').locator(
           '[role=radio][aria-checked=false][data-testid^=export-format]',
         );
         const target = chosen ? selected : others.first();
@@ -452,7 +452,7 @@ for (const theme of THEMES) {
           await expect.poll(async () => (await styleOf(target)).border).toBe(fill);
           expect((await styleOf(target)).borderWidth).toBe('2px');
           expect((await styleOf(circleOf(target))).border, 'кружок').toBe(fill);
-          expect((await styleOf(dotOf(target))).bg, 'точка').toBe(fill);
+          expect((await styleOf(dotOf(target))).background, 'точка').toBe(fill);
           const dotBox = await boxOf(dotOf(target));
           const shot = await shoot(page);
 
@@ -463,7 +463,7 @@ for (const theme of THEMES) {
           const plain = await styleOf(others.first());
           const own = await styleOf(target);
 
-          expect([own.bg, own.color]).toEqual([plain.bg, plain.color]);
+          expect([own.background, own.color]).toEqual([plain.background, plain.color]);
         } else {
           expect((await styleOf(target)).borderWidth).toBe('1px');
           expect((await styleOf(target)).border).not.toBe(await sys(target, 'Highlight'));
@@ -490,7 +490,7 @@ for (const theme of THEMES) {
 
         const pickTarget = () => {
           if (isCard) {
-            return tid(page, 'export-dialog')
+            return byTestId(page, 'export-dialog')
               .locator(`[role=radio][aria-checked=${checked}][data-testid^=export-format]`)
               .first();
           }
@@ -508,7 +508,7 @@ for (const theme of THEMES) {
         const before = await styleOf(target);
 
         await page.evaluate(() => window.__SSD_TEST__!.setDelay(60_000));
-        await tid(page, 'export-run').click();
+        await byTestId(page, 'export-run').click();
         await page.mouse.move(0, 0);
         await expect(target).toBeDisabled();
         const gray = await sys(target, 'GrayText');
@@ -520,7 +520,7 @@ for (const theme of THEMES) {
 
           expect([style.border, style.borderWidth]).toEqual([gray, '2px']);
           expect((await styleOf(circleOf(target))).border).toBe(gray);
-          expect((await styleOf(dotOf(target))).bg).toBe(gray);
+          expect((await styleOf(dotOf(target))).background).toBe(gray);
         } else if (isCard) {
           await expect(dotOf(target)).toHaveCount(0);
           await expect.poll(async () => (await styleOf(target)).opacity).toBe('0.5');
@@ -534,7 +534,7 @@ for (const theme of THEMES) {
 
           expect([style.outline, style.outlineColor]).toEqual(['solid 1px', gray]);
           expect(style.outlineOffset).toBe('-1px');
-          expect(style.bg).not.toBe(fill);
+          expect(style.background).not.toBe(fill);
           const box = await boxOf(target);
           const shot = await shoot(page);
 
@@ -570,7 +570,7 @@ for (const theme of THEMES) {
         const node = await openNode(page, theme, 'service');
 
         await selectNode(page, node);
-        await tid(page, 'inspector-type').focus();
+        await byTestId(page, 'inspector-type').focus();
         await page.keyboard.press('Enter');
         const options = page.getByRole('option');
         const current = options.filter({ hasText: /^Service$/ });
@@ -593,11 +593,11 @@ for (const theme of THEMES) {
         await expect(lit).toHaveAttribute('data-highlighted', '');
         await expectFilled(page, lit, [lit.locator('span').first()]);
         const fill = await sys(lit, 'Highlight');
-        const bgs = await options.evaluateAll((els) =>
-          els.map((element) => getComputedStyle(element).backgroundColor),
+        const backgrounds = await options.evaluateAll((elements) =>
+          elements.map((element) => getComputedStyle(element).backgroundColor),
         );
 
-        expect(bgs.filter((bg) => bg === fill)).toHaveLength(1);
+        expect(backgrounds.filter((background) => background === fill)).toHaveLength(1);
         await expect(page.locator('[role=option] svg')).toHaveCount(1);
         const mark = (await styleOf(current.locator('svg'))).color;
 
@@ -659,7 +659,7 @@ for (const theme of THEMES) {
       const x = goalBox.x + goalBox.width / 4;
       const y = goalBox.y + goalBox.height / 4;
 
-      for (const [side, ax, ay, dx, dy] of [
+      for (const [side, fromX, fromY, dx, dy] of [
         ['сверху', x, goalBox.y, 0, 1],
         ['снизу', x, goalBox.y + goalBox.height - 0.5, 0, -1],
         ['слева', goalBox.x, y, 1, 0],
@@ -667,17 +667,17 @@ for (const theme of THEMES) {
       ] as const) {
         for (const offset of [1, 2.5]) {
           expect(
-            near(await shot.at(ax + dx * offset, ay + dy * offset), lit),
-            `${side}: рамка на ${offset} px внутрь: ${await shot.at(ax + dx * offset, ay + dy * offset)} против ${lit}; узел ${JSON.stringify(goalBox)}`,
+            near(await shot.at(fromX + dx * offset, fromY + dy * offset), lit),
+            `${side}: рамка на ${offset} px внутрь: ${await shot.at(fromX + dx * offset, fromY + dy * offset)} против ${lit}; узел ${JSON.stringify(goalBox)}`,
           ).toBe(true);
         }
 
         expect(
-          near(await shot.at(ax + dx * 6, ay + dy * 6), window),
+          near(await shot.at(fromX + dx * 6, fromY + dy * 6), window),
           `${side}: дальше 4 px окно`,
         ).toBe(true);
         expect(
-          near(await shot.at(ax - dx * 2, ay - dy * 2), lit),
+          near(await shot.at(fromX - dx * 2, fromY - dy * 2), lit),
           `${side}: снаружи рамки нет`,
         ).toBe(false);
       }
@@ -686,9 +686,9 @@ for (const theme of THEMES) {
 
       expect(near(name, window), 'под текстом цвет окна').toBe(true);
 
-      for (const pos of ['top', 'right', 'bottom', 'left']) {
-        const box = await boxOf(goal.locator(`.react-flow__handle-${pos}`));
-        const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
+      for (const side of ['top', 'right', 'bottom', 'left']) {
+        const box = await boxOf(goal.locator(`.react-flow__handle-${side}`));
+        const [centerX, centerY] = [box.x + box.width / 2, box.y + box.height / 2];
 
         for (const [dx, dy] of [
           [1, 0],
@@ -697,12 +697,12 @@ for (const theme of THEMES) {
           [0, -1],
         ] as const) {
           expect(
-            near(await shot.at(cx + dx * 5, cy + dy * 5), line),
-            `${pos}: обводка ${dx},${dy}`,
+            near(await shot.at(centerX + dx * 5, centerY + dy * 5), line),
+            `${side}: обводка ${dx},${dy}`,
           ).toBe(true);
           expect(
-            near(await shot.at(cx + dx * 2, cy + dy * 2), window),
-            `${pos}: внутри ${dx},${dy}`,
+            near(await shot.at(centerX + dx * 2, centerY + dy * 2), window),
+            `${side}: внутри ${dx},${dy}`,
           ).toBe(true);
         }
       }
@@ -715,7 +715,9 @@ for (const theme of THEMES) {
       await expect(page.locator('[data-connect-target=true]')).toHaveCount(0);
       const frames = await page
         .getByTestId('canvas-node')
-        .evaluateAll((els) => els.map((element) => getComputedStyle(element, '::before').content));
+        .evaluateAll((elements) =>
+          elements.map((element) => getComputedStyle(element, '::before').content),
+        );
 
       expect(frames).toEqual(['none', 'none', 'none', 'none']);
     });
@@ -725,11 +727,11 @@ for (const theme of THEMES) {
         page,
       }) => {
         await openEmptySheet(page);
-        await tid(page, 'btn-settings').click();
-        await tid(page, 'settings-theme')
+        await byTestId(page, 'btn-settings').click();
+        await byTestId(page, 'settings-theme')
           .getByRole('radio', { name: app === 'dark' ? 'Dark' : 'Light' })
           .click();
-        await tid(page, 'settings-done').click();
+        await byTestId(page, 'settings-done').click();
         await expect(page.locator('html')).toHaveAttribute('data-theme', app);
         const picked = await place(page, 'service', 200, 200, 'Picked');
         const hovered = await place(page, 'cache', 550, 200, 'Hovered');
@@ -751,7 +753,7 @@ for (const theme of THEMES) {
               .poll(async () => {
                 const style = await styleOf(locator);
 
-                return [style.bg, style.border, style.opacity];
+                return [style.background, style.border, style.opacity];
               })
               .toEqual([window, line, '1']);
           }
@@ -765,11 +767,11 @@ for (const theme of THEMES) {
 
 /** Прямоугольники элементов и их букв. */
 function rects(page: Page, selector: string) {
-  return page.locator(selector).evaluateAll((els) =>
-    els.map((el) => {
+  return page.locator(selector).evaluateAll((elements) =>
+    elements.map((element) => {
       const of = (rect: DOMRect) =>
         [rect.x, rect.y, rect.width, rect.height].map((value) => Math.round(value * 100) / 100);
-      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
       const texts: number[][] = [];
 
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -779,7 +781,7 @@ function rects(page: Page, selector: string) {
         texts.push(of(range.getBoundingClientRect()));
       }
 
-      return { box: of(el.getBoundingClientRect()), texts };
+      return { box: of(element.getBoundingClientRect()), texts };
     }),
   );
 }
@@ -809,8 +811,8 @@ test('S-7 галерея: прямоугольники в режиме и вне
 
 test('S-7 окно экспорта: прямоугольники в режиме и вне его равны', async ({ page }) => {
   await openEmptySheet(page);
-  await tid(page, 'btn-export').click();
-  await expect(tid(page, 'export-folder')).not.toBeEmpty();
+  await byTestId(page, 'btn-export').click();
+  await expect(byTestId(page, 'export-folder')).not.toBeEmpty();
   await away(page);
   await expectSamePlaces(
     page,
@@ -852,7 +854,7 @@ test('S-7 открытый список типов: прямоугольники
   const node = await place(page, 'service', 400, 250, 'Alpha');
 
   await selectNode(page, node);
-  await tid(page, 'inspector-type').click();
+  await byTestId(page, 'inspector-type').click();
   await expect(page.getByRole('option').first()).toBeVisible();
   await expectSamePlaces(page, '[role=option], [role=listbox]', 4);
 });

@@ -14,7 +14,7 @@ import {
   selectEdge,
 } from '@tests/e2e/contracts/support/world';
 import { canvasOf, dropNode, nodeByName, nodes, openEmptySheet } from '@tests/e2e/editor/support';
-import { place, selectNode, tid } from '@tests/e2e/editor/support';
+import { place, selectNode, byTestId } from '@tests/e2e/editor/support';
 import { alerts, expectState, saveButton, setAutosave } from '@tests/e2e/save/support';
 import {
   APP_URL,
@@ -266,11 +266,11 @@ function paletteItem(page: Page, type: string) {
 }
 
 function nameField(page: Page) {
-  return tid(page, 'inspector-name');
+  return byTestId(page, 'inspector-name');
 }
 
 function descriptionField(page: Page) {
-  return tid(page, 'inspector').locator('textarea').first();
+  return byTestId(page, 'inspector').locator('textarea').first();
 }
 
 /** Places on the editor screen; the node "Service" is selected and stands away from all of them. */
@@ -312,8 +312,8 @@ async function openService(page: Page, url = '/'): Promise<void> {
 }
 
 async function openExport(page: Page): Promise<void> {
-  await tid(page, 'btn-export').click();
-  await expect(tid(page, 'export-dialog')).toBeVisible();
+  await byTestId(page, 'btn-export').click();
+  await expect(byTestId(page, 'export-dialog')).toBeVisible();
 }
 
 async function openContracts(page: Page): Promise<void> {
@@ -347,7 +347,7 @@ async function expectFieldTakes(page: Page, cargo: Cargo): Promise<void> {
   expect(seen.map((drag) => drag.type)).toContain('dragover');
   expect(seen.filter((drag) => drag.refused)).toEqual([]);
   await expect(specimen).toHaveValue(cargo.items[0]!.data);
-  await field.evaluate((el) => el.remove());
+  await field.evaluate((element) => element.remove());
 }
 
 /** Lifts a palette node with the mouse and carries it to `to`, the button still held. */
@@ -400,14 +400,14 @@ test.describe('S-4 a dropped file opens nothing and changes nothing', () => {
     await openExport(page);
     await expectNothing(page, await inDialog(page), file('a.txt'));
     await expectNothing(page, await besideDialog(page), file('a.txt'));
-    await expect(tid(page, 'export-dialog')).toBeVisible();
+    await expect(byTestId(page, 'export-dialog')).toBeVisible();
     await expectOpensElsewhere(page, file('a.txt'));
   });
 
   test('the filter of the contracts', async ({ page }) => {
     await openContracts(page);
     await expectNothing(page, await centre(filterField(page)), file('a.txt'));
-    await expect(tid(page, 'contracts-view')).toBeVisible();
+    await expect(byTestId(page, 'contracts-view')).toBeVisible();
     await expectOpensElsewhere(page, file('a.txt'));
   });
 
@@ -524,7 +524,7 @@ test.describe('S-6 a text dropped into an editable field is inserted', () => {
 
   test('the name of a new project', async ({ page }) => {
     await page.goto('/');
-    await tid(page, 'create-project').click();
+    await byTestId(page, 'create-project').click();
     await expectInserted(page, page.getByRole('dialog').locator('input'), WORDS);
   });
 });
@@ -587,7 +587,7 @@ test.describe('S-9 a node let go past the sheet is not added', () => {
 
   test('the sheet under the view of the contracts', async ({ page }) => {
     await openContracts(page);
-    const box = (await tid(page, 'contracts-view').boundingBox())!;
+    const box = (await byTestId(page, 'contracts-view').boundingBox())!;
 
     for (const share of [0.2, 0.5, 0.8]) {
       await expectNothing(
@@ -597,7 +597,7 @@ test.describe('S-9 a node let go past the sheet is not added', () => {
       );
     }
 
-    await expect(tid(page, 'contracts-view')).toBeVisible();
+    await expect(byTestId(page, 'contracts-view')).toBeVisible();
   });
 
   test('the sheet that waits for a write before it is left', async ({ page }) => {
@@ -609,12 +609,12 @@ test.describe('S-9 a node let go past the sheet is not added', () => {
     await holdWrites(page);
     await saveButton(page).click();
     await expectState(page, 'saving');
-    await tid(page, 'btn-back').click();
+    await byTestId(page, 'btn-back').click();
     await expect(page.locator('[inert]').filter({ has: canvasOf(page) })).toHaveCount(1);
     await expectNothing(page, at, NODE);
     await expectNothing(page, at, file('a.txt'));
     await releaseWrites(page);
-    await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
+    await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
     await expect(nodes(page)).toHaveCount(1);
     await expectSheetTakes(page);
     await expectFakeComplete(page);
@@ -696,9 +696,9 @@ test('S-12 a word dragged from field to field inside the app moves', async ({ pa
   await description.fill('d');
   await description.blur();
   await name.fill('one two');
-  await name.evaluate((el: HTMLInputElement) => el.setSelectionRange(0, 3));
-  const from = await name.evaluate((el) => {
-    const [rect, style] = [el.getBoundingClientRect(), getComputedStyle(el)];
+  await name.evaluate((element: HTMLInputElement) => element.setSelectionRange(0, 3));
+  const from = await name.evaluate((element) => {
+    const [rect, style] = [element.getBoundingClientRect(), getComputedStyle(element)];
 
     // inside the first letters of the selected word
     return { x: rect.x + parseFloat(style.paddingLeft) + 10, y: rect.y + rect.height / 2 };
@@ -739,7 +739,7 @@ test.describe('S-13 the guard is there on every start and every screen', () => {
 
   test('a browser, development: the list of projects', async ({ page }) => {
     await page.goto('/');
-    await expect(tid(page, 'create-project')).toBeVisible();
+    await expect(byTestId(page, 'create-project')).toBeVisible();
     await expectGuarded(page);
   });
 
@@ -752,7 +752,7 @@ test.describe('S-13 the guard is there on every start and every screen', () => {
   test('a browser, the built page: the list of projects', async ({ page }) => {
     await serveBuilt(page, built);
     await page.goto(APP_URL);
-    await expect(tid(page, 'create-project')).toBeVisible();
+    await expect(byTestId(page, 'create-project')).toBeVisible();
     await expectGuarded(page);
   });
 
@@ -769,7 +769,7 @@ test.describe('S-13 the guard is there on every start and every screen', () => {
     await fakeTauri(page, { settings: 'hold' });
     await page.goto(APP_URL);
     await expect(page.locator('#root > *').first()).toBeAttached();
-    await expect(tid(page, 'create-project')).toHaveCount(0);
+    await expect(byTestId(page, 'create-project')).toHaveCount(0);
     await expectGuarded(page);
   });
 
@@ -777,7 +777,7 @@ test.describe('S-13 the guard is there on every start and every screen', () => {
     await serveBuilt(page, built);
     await fakeTauri(page);
     await page.goto(APP_URL);
-    await expect(tid(page, 'create-project')).toBeVisible();
+    await expect(byTestId(page, 'create-project')).toBeVisible();
     // the sheet needs a ResizeObserver: without it the editor screen fails and nothing else does
     await page.evaluate(() => {
       window.ResizeObserver = class {
@@ -786,10 +786,10 @@ test.describe('S-13 the guard is there on every start and every screen', () => {
         }
       } as unknown as typeof ResizeObserver;
     });
-    await tid(page, 'create-project').click();
+    await byTestId(page, 'create-project').click();
     await page.getByRole('dialog').locator('input').fill('Chat');
     await page.keyboard.press('Enter');
-    await tid(page, 'create-first-schema').click();
+    await byTestId(page, 'create-first-schema').click();
     await expect(alerts(page)).toHaveCount(1);
     await expect(canvasOf(page)).toHaveCount(0);
     await expectGuarded(page);
@@ -800,13 +800,13 @@ test.describe('S-13 the guard is there on every start and every screen', () => {
     await fakeTauri(page);
     await openService(page, APP_URL);
     await requestClose(page);
-    const question = tid(page, 'close-guard-dialog');
+    const question = byTestId(page, 'close-guard-dialog');
 
     await expect(question).toBeVisible();
     await expectNothing(page, await inDialog(page), file('a.txt'));
     await expectNothing(page, await besideDialog(page), file('a.txt'));
     await expect(question).toBeVisible();
-    await tid(page, 'close-guard-cancel').click();
+    await byTestId(page, 'close-guard-cancel').click();
     await expect(question).toHaveCount(0);
     await expect(nodeByName(page, 'Service')).toHaveCount(1);
     await expectState(page, 'dirty');
@@ -847,13 +847,13 @@ test.describe('S-13 the guard is there on every start and every screen', () => {
     ).toEqual([]);
     expect(held, 'the code of the page is held').toBeGreaterThan(0);
     start();
-    await expect(tid(page, 'create-project')).toBeVisible();
+    await expect(byTestId(page, 'create-project')).toBeVisible();
     const opened = await tabsOpenedBy(page, () =>
       sendDrag(page, MIDDLE, cargo, ['dragOver', 'drop']),
     );
 
     expect(opened).toBe(0);
     expect((await drags(page))[0]).toEqual({ type: 'dragover', refused: true, effect: 'none' });
-    await expect(tid(page, 'create-project')).toBeVisible();
+    await expect(byTestId(page, 'create-project')).toBeVisible();
   });
 });

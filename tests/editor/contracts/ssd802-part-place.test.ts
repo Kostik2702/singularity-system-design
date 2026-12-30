@@ -5,7 +5,7 @@ import type { EditorCommand } from '@/common/types/editor/editor-command';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import type { ContractPath } from '@/common/types/model/contracts/contract-path';
-import { msg, readyDoc, readyStore, written } from '@/editor/core/test-support';
+import { messageContract, readyDoc, readyStore, written } from '@/editor/core/test-support';
 import { emptyContractsFile, partAddresses, partStep } from '@/model/contracts';
 import { readContract } from '@/model/contracts/forms';
 import { ModelError } from '@/model/ops';
@@ -152,36 +152,40 @@ it('SSD-802 S-5, сверх сценария: две строки-повтора
 });
 
 describe('SSD-802 S-6: место занял сосед', () => {
-  const [rowA, rowB, rowC] = [row('p', 'A'), row('p', 'B'), row('p', 'C')];
-  const typed = { ...rowB, name: 'B1' };
+  const [firstRow, secondRow, thirdRow] = [row('p', 'A'), row('p', 'B'), row('p', 'C')];
+  const typed = { ...secondRow, name: 'B1' };
 
   it.each<[string, EditorCommand, Raw[], Raw[]]>([
     [
       'удаляют B',
       { type: 'removeContractPart', ...web, path: ['query'], partId: 1 },
-      [rowA, rowC],
-      [rowA, { ...rowC, name: 'C2' }],
+      [firstRow, thirdRow],
+      [firstRow, { ...thirdRow, name: 'C2' }],
     ],
     [
       'удаляют A',
       { type: 'removeContractPart', ...web, path: ['query'], partId: 'p' },
-      [typed, rowC],
-      [typed, { ...rowC, name: 'C2' }],
+      [typed, thirdRow],
+      [typed, { ...thirdRow, name: 'C2' }],
     ],
     [
       '«Ниже» на B',
       { type: 'moveContractPart', ...web, path: ['query'], partId: 1, to: 2 },
-      [rowA, rowC, typed],
-      [rowA, { ...rowC, name: 'C2' }, typed],
+      [firstRow, thirdRow, typed],
+      [firstRow, { ...thirdRow, name: 'C2' }, typed],
     ],
   ])('%s', (_name, shift, shifted, end) => {
-    const { store } = webStore({ query: [rowA, rowB, rowC] });
+    const { store } = webStore({ query: [firstRow, secondRow, thirdRow] });
 
     type(store, 1, '1');
     send(store, shift);
     type(store, 1, '2');
     expect(query(store)).toEqual(end);
-    expect(unwind(store)).toEqual([shifted, [rowA, typed, rowC], [rowA, rowB, rowC]]);
+    expect(unwind(store)).toEqual([
+      shifted,
+      [firstRow, typed, thirdRow],
+      [firstRow, secondRow, thirdRow],
+    ]);
   });
 });
 
@@ -202,8 +206,8 @@ describe('SSD-802 S-21: места нет в списке', () => {
   const payload = [row('p', 'A'), row('p', 'B')];
   const start = () =>
     storeOf({
-      out: [msg({ id: 'm1', name: 'Order', direction: 'forward', extra: { payload } })],
-      in: [msg({ id: 'm2', name: 'Order', direction: 'forward', extra: { payload } })],
+      out: [messageContract({ id: 'm1', name: 'Order', direction: 'forward', extra: { payload } })],
+      in: [messageContract({ id: 'm2', name: 'Order', direction: 'forward', extra: { payload } })],
     }).store;
   const address = { edgeId: 'in', contractId: 'm2' };
   const path: ContractPath = ['payload'];

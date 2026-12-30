@@ -7,9 +7,14 @@ import {
   nodes,
   openEmptySheet,
   replaceEmptySheet,
-  tid,
+  byTestId,
 } from '@tests/e2e/editor/support';
-import { chooseTheme, closeSettings, openSettings, themeAttr } from '@tests/e2e/projects/support';
+import {
+  chooseTheme,
+  closeSettings,
+  openSettings,
+  themeAttribute,
+} from '@tests/e2e/projects/support';
 import { PERSIST_URL, expectState, failNextWrite, recordDialogs, setAutosave } from './support';
 
 // SSD-186: the bar of the removed `layout` entries in a real browser: languages, themes, its place among the other
@@ -77,7 +82,7 @@ function rewrite(page: Page, text: string) {
 
 async function enter(page: Page): Promise<void> {
   await page.reload();
-  await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
+  await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
   await expect(nodes(page)).toHaveCount(3);
 }
 
@@ -89,7 +94,7 @@ async function prepare(page: Page, extra: Extra): Promise<void> {
 }
 
 function area(page: Page) {
-  return tid(page, 'warning-bars');
+  return byTestId(page, 'warning-bars');
 }
 
 function yellow(page: Page) {
@@ -108,13 +113,13 @@ const WORDS = {
 };
 const CLOSE = { ru: 'Закрыть', uk: 'Закрити', en: 'Dismiss' };
 
-for (const [lang, locale] of [
+for (const [language, locale] of [
   ['ru', 'ru-RU'],
   ['uk', 'uk-UA'],
   ['en', 'en-US'],
 ] as const) {
   for (const colorScheme of ['light', 'dark'] as const) {
-    test.describe(`${lang} ${colorScheme}`, () => {
+    test.describe(`${language} ${colorScheme}`, () => {
       test.use({ locale, colorScheme });
 
       test('one yellow bar with 1, 2, 5 and 21', async ({ page }, info) => {
@@ -122,22 +127,22 @@ for (const [lang, locale] of [
         await prepare(page, { orphans: 1 });
         await enter(page);
         // the theme of the app is a setting of its own, `colorScheme` does not choose it
-        await openSettings(page, lang);
-        await chooseTheme(page, lang, colorScheme);
+        await openSettings(page, language);
+        await chooseTheme(page, language, colorScheme);
         await closeSettings(page);
 
         for (const [at, count] of [1, 2, 5, 21].entries()) {
           await rewrite(page, sheet({ orphans: count }));
           await enter(page);
-          expect(await themeAttr(page)).toBe(colorScheme);
+          expect(await themeAttribute(page)).toBe(colorScheme);
           await expect(yellow(page)).toHaveCount(1);
-          await expect(yellow(page)).toContainText(WORDS[lang][at]!);
+          await expect(yellow(page)).toContainText(WORDS[language][at]!);
           await expect(yellow(page)).toHaveClass(/border-warning/);
           await expect(yellow(page).locator('svg')).toHaveCount(2);
         }
 
-        await page.screenshot({ path: info.outputPath(`bar-${lang}-${colorScheme}.png`) });
-        await yellow(page).getByRole('button', { name: CLOSE[lang] }).click();
+        await page.screenshot({ path: info.outputPath(`bar-${language}-${colorScheme}.png`) });
+        await yellow(page).getByRole('button', { name: CLOSE[language] }).click();
         await expect(yellow(page)).toHaveCount(0);
       });
     });
@@ -205,13 +210,13 @@ test.describe('the place of the bars', () => {
     await enter(page);
     await expect(yellow(page)).toHaveCount(4);
     // there from the start: the area is not scrolled
-    expect(await area(page).evaluate((el) => el.scrollTop)).toBe(0);
+    expect(await area(page).evaluate((element) => element.scrollTop)).toBe(0);
 
     // the edits are made in a wide window, where the properties panel has room
     await page.setViewportSize({ width: 1280, height: 800 });
     // the refusal of a creation first, while nothing is unsaved: afterwards a question would come
     await failNextWrite(page);
-    await tid(page, 'create-schema').click();
+    await byTestId(page, 'create-schema').click();
     await page.getByRole('textbox', { name: 'Diagram name' }).fill('Refused');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('alert')).toHaveCount(1);
@@ -240,7 +245,7 @@ test.describe('the place of the bars', () => {
         }
       }
     }, SNAPSHOT_KEY);
-    const row = tid(page, 'schema-item').filter({ hasText: 'Delivery' });
+    const row = byTestId(page, 'schema-item').filter({ hasText: 'Delivery' });
 
     await row.hover();
     await row.getByRole('button', { name: 'Rename' }).click();
@@ -271,7 +276,7 @@ test.describe('the place of the bars', () => {
       description: JSON.stringify({
         all,
         area: bottom,
-        canvas: await tid(page, 'canvas').boundingBox(),
+        canvas: await byTestId(page, 'canvas').boundingBox(),
       }),
     });
     console.log('MEASURE-ALL', info.annotations.at(-1)!.description);
@@ -305,11 +310,11 @@ test.describe('the place of the bars', () => {
     await page.setViewportSize({ width: 960, height: 600 });
     await enter(page);
     await expect(yellow(page)).toHaveCount(3);
-    const measure = await area(page).evaluate((el) => ({
-      top: el.scrollTop,
-      scroll: el.scrollHeight,
-      client: el.clientHeight,
-      bars: [...el.querySelectorAll('[role=status]')].map(
+    const measure = await area(page).evaluate((areaElement) => ({
+      top: areaElement.scrollTop,
+      scroll: areaElement.scrollHeight,
+      client: areaElement.clientHeight,
+      bars: [...areaElement.querySelectorAll('[role=status]')].map(
         (element) => element.getBoundingClientRect().height,
       ),
     }));
@@ -326,10 +331,10 @@ test.describe('the place of the bars', () => {
     await page.setViewportSize({ width: 960, height: 600 });
     await enter(page);
     await expect(yellow(page)).toHaveCount(2);
-    const measure = await area(page).evaluate((el) => ({
-      top: el.scrollTop,
-      scroll: el.scrollHeight,
-      client: el.clientHeight,
+    const measure = await area(page).evaluate((element) => ({
+      top: element.scrollTop,
+      scroll: element.scrollHeight,
+      client: element.clientHeight,
     }));
 
     console.log('MEASURE-TWO', JSON.stringify(measure));
@@ -337,21 +342,22 @@ test.describe('the place of the bars', () => {
     expect(measure.top).toBe(0);
     // The look is told by the geometry and by what lies on top, not by the pixels: with subpixel antialiasing the
     // same text is painted differently in a box that scrolls and in one that does not (SSD-957).
-    const view = await area(page).evaluate((el) => ({
-      overflow: getComputedStyle(el).overflowY,
-      scrollbar: (el as HTMLElement).offsetWidth - el.clientWidth,
-      bottom: el.getBoundingClientRect().bottom,
-      lastBar: [...el.querySelectorAll('[role=status]')].at(-1)!.getBoundingClientRect().bottom,
+    const view = await area(page).evaluate((element) => ({
+      overflow: getComputedStyle(element).overflowY,
+      scrollbar: (element as HTMLElement).offsetWidth - element.clientWidth,
+      bottom: element.getBoundingClientRect().bottom,
+      lastBar: [...element.querySelectorAll('[role=status]')].at(-1)!.getBoundingClientRect()
+        .bottom,
     }));
 
     // a headless browser hides the scroll bars: `scroll` shows only in the style
     expect(view.overflow).not.toBe('scroll');
     expect(view.scrollbar).toBe(0);
     expect(view.lastBar).toBeCloseTo(view.bottom, 1);
-    expect((await tid(page, 'canvas').boundingBox())!.y).toBeCloseTo(view.bottom, 1);
+    expect((await byTestId(page, 'canvas').boundingBox())!.y).toBeCloseTo(view.bottom, 1);
 
     // on top of every text and button of the two bars there is the bar itself
-    const hits = await area(page).evaluate((el) => {
+    const hits = await area(page).evaluate((element) => {
       // an overlay that lets the clicks through still hides the bar
       const style = document.createElement('style');
 
@@ -360,7 +366,7 @@ test.describe('the place of the bars', () => {
       const targets: [Element, DOMRect][] = [];
       let [texts, buttons] = [0, 0];
 
-      for (const bar of el.querySelectorAll('[role=status]')) {
+      for (const bar of element.querySelectorAll('[role=status]')) {
         const walker = document.createTreeWalker(bar, NodeFilter.SHOW_TEXT);
 
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -431,9 +437,9 @@ test.describe('the place of the bars', () => {
     expect(before.bars).toBe(2);
     await area(page).hover();
     await page.mouse.wheel(0, 500);
-    expect(await area(page).evaluate((el) => el.scrollTop)).toBe(0);
-    await area(page).evaluate((el) => {
-      el.style.overflow = 'visible';
+    expect(await area(page).evaluate((element) => element.scrollTop)).toBe(0);
+    await area(page).evaluate((element) => {
+      element.style.overflow = 'visible';
     });
     expect(await geometry()).toEqual(before);
   });

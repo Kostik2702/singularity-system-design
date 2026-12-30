@@ -17,7 +17,7 @@ import {
   setAutosave,
   setDelay,
 } from '@tests/e2e/save/support';
-import { canvasOf, edges, nodeByName, nodes, tid } from './support';
+import { canvasOf, edges, nodeByName, nodes, byTestId } from './support';
 
 test.use({ locale: 'en-US' });
 
@@ -78,8 +78,8 @@ async function sheetState(page: Page) {
           .sort(),
       ),
     edges: await edges(page).count(),
-    undo: await tid(page, 'btn-undo').isEnabled(),
-    redo: await tid(page, 'btn-redo').isEnabled(),
+    undo: await byTestId(page, 'btn-undo').isEnabled(),
+    redo: await byTestId(page, 'btn-redo').isEnabled(),
     selected: await selectedItems(page).count(),
   };
 }
@@ -104,11 +104,13 @@ async function select(page: Page, what: What): Promise<void> {
   await page.mouse.move(sheet.x + sheet.width - 5, sheet.y + sheet.height - 5, { steps: 5 });
   await page.mouse.up();
   await page.keyboard.up('Shift');
-  await expect(tid(page, 'canvas-node').and(page.locator('[data-selected=true]'))).toHaveCount(3);
+  await expect(byTestId(page, 'canvas-node').and(page.locator('[data-selected=true]'))).toHaveCount(
+    3,
+  );
 }
 
 async function typeNewName(page: Page): Promise<void> {
-  const row = tid(page, 'schema-item').first();
+  const row = byTestId(page, 'schema-item').first();
 
   await row.hover();
   await row.getByRole('button', { name: 'Rename' }).click();
@@ -140,7 +142,7 @@ async function endBusy(page: Page): Promise<void> {
 async function openSchema(page: Page, name: string): Promise<void> {
   await schemaItem(page, name).click();
   await expect(schemaItem(page, name)).toHaveAttribute('data-active', 'true');
-  await expect(tid(page, 'title-block')).toBeVisible();
+  await expect(byTestId(page, 'title-block')).toBeVisible();
 }
 
 /** Имена узлов и id связей файла той схемы, где лежит узел Charlie (его ни один сценарий не выделяет). */
@@ -207,7 +209,7 @@ const ROWS: Row[] = [
     what: 'node',
     key: 'Delete',
     act: async (page) => {
-      await tid(page, 'create-schema').click();
+      await byTestId(page, 'create-schema').click();
       await page.getByRole('textbox', { name: 'Diagram name' }).fill('Third');
       await page.keyboard.press('Enter');
     },
@@ -228,10 +230,10 @@ const ROWS: Row[] = [
     dirty: true,
     act: (page) => page.getByRole('button', { name: /Back to projects/ }).click(),
     back: async (page) => {
-      await expect(tid(page, 'project-row')).toHaveCount(1, { timeout: LONG });
+      await expect(byTestId(page, 'project-row')).toHaveCount(1, { timeout: LONG });
       await setDelay(page, 0);
-      await tid(page, 'project-row').click();
-      await expect(tid(page, 'title-block')).toBeVisible();
+      await byTestId(page, 'project-row').click();
+      await expect(byTestId(page, 'title-block')).toBeVisible();
     },
   },
   {
@@ -314,9 +316,9 @@ test.describe('SSD-837 S-2: операция не удалась, лист ве�
 
       await page.keyboard.press('Delete');
       await expect(nodes(page)).toHaveCount(2);
-      await tid(page, 'btn-undo').click();
+      await byTestId(page, 'btn-undo').click();
       await expect(nodes(page)).toHaveCount(3);
-      await expect(tid(page, 'btn-undo')).toBeDisabled();
+      await expect(byTestId(page, 'btn-undo')).toBeDisabled();
     });
   }
 });
@@ -339,10 +341,10 @@ test.describe('SSD-837 S-3: после занятости одно нажати�
       await page.keyboard.press(key);
       await expect(nodes(page)).toHaveCount(left);
       await expect(edges(page)).toHaveCount(0);
-      await tid(page, 'btn-undo').click();
+      await byTestId(page, 'btn-undo').click();
       await expect(nodes(page)).toHaveCount(3);
       await expect(edges(page)).toHaveCount(1);
-      await expect(tid(page, 'btn-undo')).toBeDisabled();
+      await expect(byTestId(page, 'btn-undo')).toBeDisabled();
     });
   }
 });
@@ -367,9 +369,9 @@ test('SSD-837 S-4: клавишу держат дольше, чем занят �
   expect(await sheetState(page)).toEqual(before);
   await page.keyboard.press('Delete');
   await expect(nodes(page)).toHaveCount(2);
-  await tid(page, 'btn-undo').click();
+  await byTestId(page, 'btn-undo').click();
   await expect(nodes(page)).toHaveCount(3);
-  await expect(tid(page, 'btn-undo')).toBeDisabled();
+  await expect(byTestId(page, 'btn-undo')).toBeDisabled();
 });
 
 test('SSD-837 S-5: клавишу нажали до занятости, а отпустили во время неё', async ({ page }) => {
@@ -403,7 +405,7 @@ test.describe('SSD-837 S-6: сочетания и кнопка истории н
         await page.keyboard.press('ArrowRight');
       }
 
-      await tid(page, 'btn-undo').click();
+      await byTestId(page, 'btn-undo').click();
       await nodeByName(page, 'Alpha').click();
       const before = await sheetState(page);
 
@@ -411,7 +413,7 @@ test.describe('SSD-837 S-6: сочетания и кнопка истории н
       const button = what.startsWith('Enter');
       const go = async () => {
         if (button) {
-          await tid(page, 'btn-undo').focus();
+          await byTestId(page, 'btn-undo').focus();
         }
 
         await page.keyboard.press(button ? 'Enter' : what);
@@ -500,9 +502,9 @@ test.describe('SSD-837 S-9: палитра на занятом экране не
       // то же действие после занятости добавляет ровно один узел; фокус с пункта не уходил
       await go();
       await expect(nodes(page)).toHaveCount(4);
-      await tid(page, 'btn-undo').click();
+      await byTestId(page, 'btn-undo').click();
       await expect(nodes(page)).toHaveCount(3);
-      await expect(tid(page, 'btn-undo')).toBeDisabled();
+      await expect(byTestId(page, 'btn-undo')).toBeDisabled();
     });
   }
 });
@@ -530,11 +532,11 @@ test('SSD-837 S-10: вход в контракты не отдаёт Delete сп
   await enterContracts(page);
   await expect(page.locator('html')).toHaveAttribute('data-sent', 'true');
   await expect(canvasOf(page)).toHaveCount(0);
-  await expect(tid(page, 'contract-row')).toHaveCount(1);
+  await expect(byTestId(page, 'contract-row')).toHaveCount(1);
   await page.keyboard.press('Escape');
-  await expect(tid(page, 'contracts-view')).toHaveCount(0);
+  await expect(byTestId(page, 'contracts-view')).toHaveCount(0);
   await expect(edges(page)).toHaveCount(1);
-  await expect(tid(page, 'btn-undo')).toBeDisabled();
+  await expect(byTestId(page, 'btn-undo')).toBeDisabled();
   // лист вернулся доступным: та же клавиша удаляет выделенную связь
   await page.keyboard.press('Delete');
   await expect(edges(page)).toHaveCount(0);
@@ -545,7 +547,7 @@ test('SSD-837: кнопка удаления в панели свойств на
   await openWorld(page, WORLD);
   await select(page, 'node');
   const before = await sheetState(page);
-  const remove = tid(page, 'inspector').getByRole('button', { name: /^Delete/ });
+  const remove = byTestId(page, 'inspector').getByRole('button', { name: /^Delete/ });
 
   await startRename(page);
   await remove.focus();

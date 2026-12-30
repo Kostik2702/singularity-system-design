@@ -84,16 +84,16 @@ const SAMPLES: [string, number[]][] = [
 ];
 
 interface W {
-  b: Backend;
+  backend: Backend;
   inner: StorageAdapter;
-  st: ScriptedStorage;
-  p: Project;
+  storage: ScriptedStorage;
+  project: Project;
   id: string;
-  cPath: string;
+  contractsPath: string;
   schemasDir: string;
   raw(path: string): Promise<number[] | null>;
   put(path: string, bytes: number[]): Promise<void>;
-  baks(): Promise<string[]>;
+  backups(): Promise<string[]>;
 }
 
 const worlds: Backend[] = [];
@@ -109,14 +109,14 @@ async function createWorld(kind: 'memory' | 'disk'): Promise<W> {
 
   worlds.push(backend);
   const inner = backend.adapter;
-  const st = new ScriptedStorage(inner);
-  let project = ok(await createProject(st, { root: backend.root, name: 'Proj' }, at(T0)));
+  const storage = new ScriptedStorage(inner);
+  let project = ok(await createProject(storage, { root: backend.root, name: 'Proj' }, at(T0)));
 
-  project = ok(await createSchema({ adapter: st, project }, 'A', at(T0))).project;
+  project = ok(await createSchema({ adapter: storage, project }, 'A', at(T0))).project;
   const id = project.manifest.schemas[0]!.id;
   const schemasDir = inner.join(project.dir, 'schemas');
   const file = project.manifest.schemas[0]!.file;
-  const cPath = inner.join(project.dir, file.replace(/\.json$/, '.contracts.json'));
+  const contractsPath = inner.join(project.dir, file.replace(/\.json$/, '.contracts.json'));
   // reading and placing past the product: node:fs on disk; on memory, the adapter's writeBytes and its raw node
   const raw = async (path: string): Promise<number[] | null> => {
     if (kind === 'disk') {
@@ -142,16 +142,16 @@ async function createWorld(kind: 'memory' | 'disk'): Promise<W> {
     }
   };
 
-  const baks = async () =>
+  const backups = async () =>
     (await inner.list(schemasDir))
       .map((entry) => entry.name)
       .filter((name) => name.endsWith('.bak.json'));
 
-  return { b: backend, inner, st, p: project, id, cPath, schemasDir, raw, put, baks };
+  return { backend, inner, storage, project, id, contractsPath, schemasDir, raw, put, backups };
 }
 
-function bakName(world: W, suffix = '') {
-  return world.p.manifest.schemas[0]!.file.split('/')
+function backupName(world: W, suffix = '') {
+  return world.project.manifest.schemas[0]!.file.split('/')
     .pop()!
     .replace(/\.json$/, `.contracts.${STAMP}${suffix}.bak.json`);
 }
@@ -166,98 +166,112 @@ function doc(id: string) {
 
 describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind) => {
   describe('«Start over» (setAsideContracts, FR-132)', () => {
-    it.each(SAMPLES)('B1 copy equals the bytes on disk, C empty: %s', async (_n, bytes) => {
+    it.each(SAMPLES)('B1 copy equals the bytes on disk, C empty: %s', async (_, bytes) => {
       const world = await createWorld(kind);
 
-      await world.put(world.cPath, bytes);
+      await world.put(world.contractsPath, bytes);
       const setAside = ok(
-        await setAsideContracts({ adapter: world.st, project: world.p }, world.id, at(T1)),
+        await setAsideContracts(
+          { adapter: world.storage, project: world.project },
+          world.id,
+          at(T1),
+        ),
       );
 
-      expect(setAside.aside).toBe(world.inner.join(world.schemasDir, bakName(world)));
+      expect(setAside.aside).toBe(world.inner.join(world.schemasDir, backupName(world)));
       const copy = await world.raw(setAside.aside!);
 
       expect(hex(copy)).toBe(hex(bytes));
       const contractsFile = JSON.parse(
-        new TextDecoder().decode(new Uint8Array((await world.raw(world.cPath))!)),
+        new TextDecoder().decode(new Uint8Array((await world.raw(world.contractsPath))!)),
       );
 
       expect(contractsFile).toEqual({ formatVersion: 1, schemaId: world.id, edges: {} });
-      expect(await world.baks()).toEqual([bakName(world)]);
+      expect(await world.backups()).toEqual([backupName(world)]);
     });
 
     it('B2 a failed copy: error, C byte for byte the same, no copy, C never written', async () => {
       const world = await createWorld(kind);
 
-      await world.put(world.cPath, CP1251);
-      world.st.failOn('writeBytes', { match: (path) => path.endsWith('.bak.json') });
-      world.st.failOn('writeText', { match: (path) => path.endsWith('.bak.json') });
+      await world.put(world.contractsPath, CP1251);
+      world.storage.failOn('writeBytes', { match: (path) => path.endsWith('.bak.json') });
+      world.storage.failOn('writeText', { match: (path) => path.endsWith('.bak.json') });
       const result = await setAsideContracts(
-        { adapter: world.st, project: world.p },
+        { adapter: world.storage, project: world.project },
         world.id,
         at(T1),
       );
 
       expect(result.ok).toBe(false);
-      expect(await world.raw(world.cPath)).toEqual(CP1251);
-      expect(await world.baks()).toEqual([]);
+      expect(await world.raw(world.contractsPath)).toEqual(CP1251);
+      expect(await world.backups()).toEqual([]);
     });
 
     it('B3 a failed read of the bytes: error, nothing copied, C the same', async () => {
       const world = await createWorld(kind);
 
-      await world.put(world.cPath, BINARY);
-      world.st.failOn('readBytes', { match: (path) => path === world.cPath });
-      world.st.failOn('readText', { match: (path) => path === world.cPath });
+      await world.put(world.contractsPath, BINARY);
+      world.storage.failOn('readBytes', { match: (path) => path === world.contractsPath });
+      world.storage.failOn('readText', { match: (path) => path === world.contractsPath });
       const result = await setAsideContracts(
-        { adapter: world.st, project: world.p },
+        { adapter: world.storage, project: world.project },
         world.id,
         at(T1),
       );
 
       expect(result.ok).toBe(false);
-      expect(await world.raw(world.cPath)).toEqual(BINARY);
-      expect(await world.baks()).toEqual([]);
+      expect(await world.raw(world.contractsPath)).toEqual(BINARY);
+      expect(await world.backups()).toEqual([]);
     });
 
     it('B4 a repeated «Start over» keeps the first copy and makes a second name -2 (architecture.md:179), not an overwrite', async () => {
       const world = await createWorld(kind);
 
-      await world.put(world.cPath, CP1251);
+      await world.put(world.contractsPath, CP1251);
       const first = ok(
-        await setAsideContracts({ adapter: world.st, project: world.p }, world.id, at(T1)),
+        await setAsideContracts(
+          { adapter: world.storage, project: world.project },
+          world.id,
+          at(T1),
+        ),
       );
-      const emptyC = await world.raw(world.cPath);
+      const emptyContracts = await world.raw(world.contractsPath);
       const second = ok(
-        await setAsideContracts({ adapter: world.st, project: first.project }, world.id, at(T1)),
+        await setAsideContracts(
+          { adapter: world.storage, project: first.project },
+          world.id,
+          at(T1),
+        ),
       );
 
-      expect(second.aside).toBe(world.inner.join(world.schemasDir, bakName(world, '-2')));
+      expect(second.aside).toBe(world.inner.join(world.schemasDir, backupName(world, '-2')));
       expect(await world.raw(first.aside!)).toEqual(CP1251);
-      expect(await world.raw(second.aside!)).toEqual(emptyC);
-      expect((await world.baks()).sort()).toEqual([bakName(world), bakName(world, '-2')].sort());
+      expect(await world.raw(second.aside!)).toEqual(emptyContracts);
+      expect((await world.backups()).sort()).toEqual(
+        [backupName(world), backupName(world, '-2')].sort(),
+      );
     });
   });
 
   describe('С-21 (saveContracts with a base that is not ours)', () => {
     it.each(SAMPLES)(
       'B5 absent base, file appeared: copy equals its bytes, C from the app: %s',
-      async (_n, bytes) => {
+      async (_, bytes) => {
         const world = await createWorld(kind);
 
-        await world.put(world.cPath, bytes);
+        await world.put(world.contractsPath, bytes);
         const written = ok(
           await saveContracts(
-            { adapter: world.st, project: world.p },
+            { adapter: world.storage, project: world.project },
             { schemaId: world.id, doc: doc(world.id), base: { kind: 'absent' } },
             at(T1),
           ),
         );
 
-        expect(written.aside).toBe(world.inner.join(world.schemasDir, bakName(world)));
+        expect(written.aside).toBe(world.inner.join(world.schemasDir, backupName(world)));
         expect(hex(await world.raw(written.aside!))).toBe(hex(bytes));
         const contractsFile = JSON.parse(
-          new TextDecoder().decode(new Uint8Array((await world.raw(world.cPath))!)),
+          new TextDecoder().decode(new Uint8Array((await world.raw(world.contractsPath))!)),
         );
 
         expect(contractsFile.edges).toEqual(doc(world.id).edges);
@@ -275,10 +289,10 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
         ),
       ];
 
-      await world.put(world.cPath, bytes);
+      await world.put(world.contractsPath, bytes);
       const written = ok(
         await saveContracts(
-          { adapter: world.st, project: world.p },
+          { adapter: world.storage, project: world.project },
           { schemaId: world.id, doc: doc(world.id), base: { kind: 'absent' } },
           at(T1),
         ),
@@ -290,44 +304,44 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
     it('B7 a failed copy: error, C byte for byte the same, no copy', async () => {
       const world = await createWorld(kind);
 
-      await world.put(world.cPath, BOM_BROKEN);
-      world.st.failOn('writeBytes', { match: (path) => path.endsWith('.bak.json') });
-      world.st.failOn('writeText', { match: (path) => path.endsWith('.bak.json') });
+      await world.put(world.contractsPath, BOM_BROKEN);
+      world.storage.failOn('writeBytes', { match: (path) => path.endsWith('.bak.json') });
+      world.storage.failOn('writeText', { match: (path) => path.endsWith('.bak.json') });
       const result = await saveContracts(
-        { adapter: world.st, project: world.p },
+        { adapter: world.storage, project: world.project },
         { schemaId: world.id, doc: doc(world.id), base: { kind: 'absent' } },
         at(T1),
       );
 
       expect(result.ok).toBe(false);
-      expect(await world.raw(world.cPath)).toEqual(BOM_BROKEN);
-      expect(await world.baks()).toEqual([]);
+      expect(await world.raw(world.contractsPath)).toEqual(BOM_BROKEN);
+      expect(await world.backups()).toEqual([]);
     });
 
     it('B8 leftover of the same owner with a BOM: the copy holds the BOM (SSD-804), C replaced', async () => {
       const world = await createWorld(kind);
       // a second schema B, deleted: its id is the owner of a leftover file put on A's place
       let project = ok(
-        await createSchema({ adapter: world.st, project: world.p }, 'B', at(T0)),
+        await createSchema({ adapter: world.storage, project: world.project }, 'B', at(T0)),
       ).project;
       const ownerId = project.manifest.schemas[1]!.id;
 
-      project = ok(await deleteSchema({ adapter: world.st, project }, ownerId, at(T0)));
+      project = ok(await deleteSchema({ adapter: world.storage, project }, ownerId, at(T0)));
       const text = JSON.stringify({ formatVersion: 1, schemaId: ownerId, edges: {} });
       const bytes = [0xef, 0xbb, 0xbf, ...new TextEncoder().encode(text)];
 
-      await world.put(world.cPath, bytes);
+      await world.put(world.contractsPath, bytes);
       const written = ok(
         await saveContracts(
-          { adapter: world.st, project },
+          { adapter: world.storage, project },
           { schemaId: world.id, doc: doc(world.id), base: { kind: 'leftover', ownerId } },
           at(T1),
         ),
       );
 
-      expect(await world.baks()).toHaveLength(1);
+      expect(await world.backups()).toHaveLength(1);
       expect(await world.raw(written.aside!)).toEqual(bytes);
-      expect(await world.raw(world.cPath)).not.toEqual(bytes);
+      expect(await world.raw(world.contractsPath)).not.toEqual(bytes);
     });
 
     it('B9 regression С-09: a newer-version file with a BOM is refused, no copy, C the same', async () => {
@@ -341,23 +355,23 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
         ),
       ];
 
-      await world.put(world.cPath, bytes);
+      await world.put(world.contractsPath, bytes);
       const result = await saveContracts(
-        { adapter: world.st, project: world.p },
+        { adapter: world.storage, project: world.project },
         { schemaId: world.id, doc: doc(world.id), base: { kind: 'absent' } },
         at(T1),
       );
 
       expect(result.ok ? 'ok' : (result.error as { code: string }).code).toBe('newer_version');
       const outcome = await setAsideContracts(
-        { adapter: world.st, project: world.p },
+        { adapter: world.storage, project: world.project },
         world.id,
         at(T1),
       );
 
       expect(outcome.ok ? 'ok' : (outcome.error as { code: string }).code).toBe('newer_version');
-      expect(await world.raw(world.cPath)).toEqual(bytes);
-      expect(await world.baks()).toEqual([]);
+      expect(await world.raw(world.contractsPath)).toEqual(bytes);
+      expect(await world.backups()).toEqual([]);
     });
   });
 });
@@ -372,27 +386,27 @@ describe('R1-1 order: the copy is written before C is touched (disk)', () => {
         return 'BAK';
       }
 
-      return path === world.cPath ? 'C' : 'other';
+      return path === world.contractsPath ? 'C' : 'other';
     };
 
-    const rec = new Proxy(world.st, {
-      get(target, prop, recv) {
-        const value = Reflect.get(target, prop, recv);
+    const recorder = new Proxy(world.storage, {
+      get(target, property, recv) {
+        const value = Reflect.get(target, property, recv);
 
-        if (typeof value !== 'function' || !/^(write|remove)/.test(String(prop))) {
+        if (typeof value !== 'function' || !/^(write|remove)/.test(String(property))) {
           return value;
         }
 
         return (...args: unknown[]) => {
-          ops.push(`${String(prop)} ${targetOf(args[0])}`);
+          ops.push(`${String(property)} ${targetOf(args[0])}`);
 
           return (value as (...args: unknown[]) => unknown).apply(target, args);
         };
       },
     }) as unknown as StorageAdapter;
 
-    await world.put(world.cPath, CP1251);
-    ok(await setAsideContracts({ adapter: rec, project: world.p }, world.id, at(T1)));
+    await world.put(world.contractsPath, CP1251);
+    ok(await setAsideContracts({ adapter: recorder, project: world.project }, world.id, at(T1)));
     const touches = ops.filter((op) => / (BAK|C)$/.test(op));
 
     expect(touches[0]).toMatch(/ BAK$/);

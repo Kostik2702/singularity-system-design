@@ -16,7 +16,7 @@ import {
 } from './support';
 import type { Window, World } from './support';
 
-const XC = 'schemas/x.contracts.json';
+const CONTRACTS_PATH_X = 'schemas/x.contracts.json';
 const TWO = 'schemas/x-2.json';
 
 type Arrange = (world: World, one: Window) => Promise<unknown>;
@@ -63,9 +63,9 @@ const FILES: Record<Row, Record<string, Arrange>> = {
     'a format of the far future': put('{"formatVersion":99,"id":"sch_x"}'),
   },
   unread: {
-    'a failed reading': async (_w, one) => {
-      one.st.break('readBytes', SCHEMA_X.file);
-      one.st.break('readText', SCHEMA_X.file);
+    'a failed reading': async (_, one) => {
+      one.storage.break('readBytes', SCHEMA_X.file);
+      one.storage.break('readText', SCHEMA_X.file);
     },
     'a folder of that name': async (world) => {
       await world.remove(SCHEMA_X.file);
@@ -97,7 +97,7 @@ const MANIFESTS: Record<Column | 'future', Record<string, Arrange>> = {
   absent: { 'no project.json': (world) => world.remove('project.json') },
   broken: {
     'not JSON': (world) => world.put('project.json', '{oops'),
-    'a failed reading': async (_w, one) => one.st.break('readText', 'project.json'),
+    'a failed reading': async (_, one) => one.storage.break('readText', 'project.json'),
   },
   // SSD-796: put right by the id inside the file; when that is of neither, the same as `broken`
   shared: {
@@ -287,7 +287,7 @@ interface Op {
 }
 
 function contractsOp(table: Table, act: Op['act']): Op {
-  return { table, act, target: () => XC };
+  return { table, act, target: () => CONTRACTS_PATH_X };
 }
 
 const OPS: Record<string, Op> = {
@@ -305,7 +305,7 @@ const OPS: Record<string, Op> = {
   'start over': contractsOp(STARTED_OVER, (one) => one.startOver(SCHEMA_X.id) as never),
 };
 
-function isBak(name: string) {
+function isBackup(name: string) {
   return name.endsWith('.bak.json');
 }
 
@@ -319,7 +319,7 @@ async function cell(op: string, row: Row, file: string, column: Column | 'future
   await MANIFESTS[column][way]!(world, one);
   const [before, folders] = [await world.snap(), await world.inner.list(world.dir)];
 
-  one.st.log = [];
+  one.storage.log = [];
   const result = await act(one);
   const after = await world.snap();
   const wrong: string[] = [];
@@ -369,7 +369,7 @@ async function cell(op: string, row: Row, file: string, column: Column | 'future
       wrong.push('folders');
     }
 
-    const writes = one.st.log.filter((call) => !/^(read|exists|list)/.test(call.op));
+    const writes = one.storage.log.filter((call) => !/^(read|exists|list)/.test(call.op));
 
     if (writes.length > 0) {
       wrong.push(`asked for ${writes.map((write) => write.op).join()}`);
@@ -377,7 +377,7 @@ async function cell(op: string, row: Row, file: string, column: Column | 'future
   } else {
     const schema = want === 'free' ? TWO : SCHEMA_X.file;
     const to = target(schema);
-    const files = changed.filter((name) => !isBak(name));
+    const files = changed.filter((name) => !isBackup(name));
     const expected = want === 'half' || want === 'beside' ? [to] : ['project.json', to].sort();
 
     if (JSON.stringify(files) !== JSON.stringify(expected)) {
@@ -425,7 +425,7 @@ async function cell(op: string, row: Row, file: string, column: Column | 'future
         wrong.push('not empty');
       }
 
-      const copies = changed.filter(isBak);
+      const copies = changed.filter(isBackup);
 
       if (copies.length !== 1 || after[copies[0]!] !== before[to]) {
         wrong.push('no copy');
@@ -481,13 +481,13 @@ it.each<[string, string, string]>([
   ['the contracts of a schema that is gone', toJsonText(contractsOf('sch_gone')), TWO],
   ['contracts that do not say whose they are', '{oops', TWO],
   ['the contracts of X', toJsonText(contractsOf(SCHEMA_X.id)), SCHEMA_X.file],
-])('the entry and the file are gone, next to it are %s', async (_l, contracts, file) => {
+])('the entry and the file are gone, next to it are %s', async (_, contracts, file) => {
   const world = await memoryWorld();
   const one = await world.open();
 
   await lose(world);
   await world.remove(SCHEMA_X.file);
-  await world.put(XC, contracts);
+  await world.put(CONTRACTS_PATH_X, contracts);
   const before = await world.snap();
 
   expect((await one.save(SCHEMA_X.id, 'edit')).ok).toBe(true);
@@ -507,7 +507,7 @@ it.each(['save', 'rename', 'contracts', 'start over'])(
     await world.put(SCHEMA_X.file, toJsonText(schemaOf(SCHEMA_Z.id, 'z')));
     const before = await world.snap();
 
-    one.st.log = [];
+    one.storage.log = [];
     const result =
       op === 'contracts'
         ? await one.contracts(SCHEMA_X.id, '/edit', { kind: 'absent' })
@@ -529,5 +529,5 @@ it('no project.json and no folders: the save makes none (FR-11)', async () => {
   await world.inner.removeEmptyDir(world.path('schemas'));
   await world.inner.removeEmptyDir(world.dir);
   await one.save(SCHEMA_X.id, 'edit').catch(() => null);
-  expect(one.st.log.map((call) => call.op)).not.toContain('mkdir');
+  expect(one.storage.log.map((call) => call.op)).not.toContain('mkdir');
 });

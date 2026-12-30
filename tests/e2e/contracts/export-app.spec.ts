@@ -6,7 +6,7 @@
 // tests/export/contracts/spec.test.ts; здесь — путь из окна экспорта обоих видов. Ожидания — из сценариев
 // requirements.md US-17 и эталона 0.1.0 tests/fixtures/export/chat.expected.md.txt (не менялся с 13c748f).
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { setType, tid } from '@tests/e2e/editor/support';
+import { setType, byTestId } from '@tests/e2e/editor/support';
 import {
   asText,
   fixture,
@@ -34,7 +34,7 @@ import {
   box,
   editor,
   rows,
-  sPathOf,
+  schemaPathOf,
   TOKEN,
   tokenWorld,
 } from '@tests/fixtures/contracts/two-files';
@@ -44,7 +44,7 @@ function base(path: string) {
   return path.split('/').pop()!;
 }
 
-async function mdOf(page: Page): Promise<Written[]> {
+async function markdownOf(page: Page): Promise<Written[]> {
   return writtenFiles(page, '.md');
 }
 
@@ -56,16 +56,16 @@ test.describe('ru', () => {
   test('S-17.1 / S-17.7 ru: из вида схемы, C не открывался — «Контракты» после «Связи», поля, коды; фаза прежняя', async ({
     page,
   }) => {
-    const { cPath } = await openWorld(page, tokenWorld());
+    const { contractsPath } = await openWorld(page, tokenWorld());
 
     await startLog(page);
     const out = await exportVia(page, 'currentDiagram', 'markdown', 'ru');
 
     expect(out.error).toBeNull();
-    const md = await mdOf(page);
+    const markdownFile = await markdownOf(page);
 
-    expect(md).toHaveLength(1);
-    const text = asText(md[0]!);
+    expect(markdownFile).toHaveLength(1);
+    const text = asText(markdownFile[0]!);
     const links = text.search(/^#+ Связи$/m);
     const contracts = text.search(/^#+ Контракты$/m);
 
@@ -79,7 +79,7 @@ test.describe('ru', () => {
     expect(tail).toContain('| Поле | Тип | Обязательное | Описание |');
     expect(tail).toContain('username');
     expect(tail).toMatch(/\b401\b/);
-    expect(writesTo(await takeLog(page), cPath)).toEqual([]);
+    expect(writesTo(await takeLog(page), contractsPath)).toEqual([]);
   });
 
   test('S-17.2 без контрактов: спека «чата» байт в байт равна эталону 0.1.0', async ({ page }) => {
@@ -100,17 +100,17 @@ test.describe('ru', () => {
     ]);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/?storage=session');
-    await tid(page, 'project-row').filter({ hasText: 'Chat App' }).click();
-    await tid(page, 'schema-item').filter({ hasText: 'Обзор системы' }).click();
-    await expect(tid(page, 'title-block')).toContainText('Обзор системы');
+    await byTestId(page, 'project-row').filter({ hasText: 'Chat App' }).click();
+    await byTestId(page, 'schema-item').filter({ hasText: 'Обзор системы' }).click();
+    await expect(byTestId(page, 'title-block')).toContainText('Обзор системы');
     const out = await exportVia(page, 'currentDiagram', 'markdown', 'ru');
 
     expect(out.error).toBeNull();
-    const md = await mdOf(page);
+    const markdownFile = await markdownOf(page);
 
-    expect(md).toHaveLength(1);
-    expect(asText(md[0]!)).toBe(fixture('chat.expected.md.txt'));
-    expect(asText(md[0]!)).not.toContain('Контракты');
+    expect(markdownFile).toHaveLength(1);
+    expect(asText(markdownFile[0]!)).toBe(fixture('chat.expected.md.txt'));
+    expect(asText(markdownFile[0]!)).not.toContain('Контракты');
   });
 
   test('S-15.4 тип связи сменён на gRPC: «POST /oauth/token» в спеке с отметкой «(форма HTTP)»', async ({
@@ -122,7 +122,7 @@ test.describe('ru', () => {
     const out = await exportVia(page, 'currentDiagram', 'markdown', 'ru');
 
     expect(out.error).toBeNull();
-    const text = asText((await mdOf(page))[0]!);
+    const text = asText((await markdownOf(page))[0]!);
     const at = text.indexOf('POST /oauth/token');
 
     expect(at).toBeGreaterThan(-1);
@@ -131,19 +131,19 @@ test.describe('ru', () => {
 });
 
 for (const key of [
-  { lng: 'uk', locale: 'uk-UA', section: 'Контракти' },
-  { lng: 'en', locale: 'en-US', section: 'Contracts' },
+  { language: 'uk', locale: 'uk-UA', section: 'Контракти' },
+  { language: 'en', locale: 'en-US', section: 'Contracts' },
 ] as const) {
-  test.describe(key.lng, () => {
+  test.describe(key.language, () => {
     test.use({ locale: key.locale });
-    test(`S-17.7 ${key.lng}: раздел «${key.section}», «POST» и «401» не переведены (перенос SSD-564: не en по умолчанию)`, async ({
+    test(`S-17.7 ${key.language}: раздел «${key.section}», «POST» и «401» не переведены (перенос SSD-564: не en по умолчанию)`, async ({
       page,
     }) => {
       await openWorld(page, tokenWorld());
-      const out = await exportVia(page, 'currentDiagram', 'markdown', key.lng);
+      const out = await exportVia(page, 'currentDiagram', 'markdown', key.language);
 
       expect(out.error).toBeNull();
-      const text = asText((await mdOf(page))[0]!);
+      const text = asText((await markdownOf(page))[0]!);
 
       expect(text).toMatch(new RegExp(`^#+ ${key.section}$`, 'm'));
       expect(text).toContain('POST /oauth/token');
@@ -159,17 +159,17 @@ test.describe('en', () => {
   test('S-17.1 / перенос SSD-564 «смена фазы»: экспорт из вида схемы читает C, но запись листа после него C не пишет; вход — тот же список', async ({
     page,
   }) => {
-    const { cPath } = await openWorld(page, tokenWorld());
+    const { contractsPath } = await openWorld(page, tokenWorld());
     const out = await exportVia(page, 'currentDiagram');
 
     expect(out.error).toBeNull();
-    expect(asText((await mdOf(page))[0]!)).toContain('Issue token');
+    expect(asText((await markdownOf(page))[0]!)).toContain('Issue token');
     await startLog(page);
-    await moveAndSaveSchema(page, sPathOf(cPath));
+    await moveAndSaveSchema(page, schemaPathOf(contractsPath));
     const log = await takeLog(page);
 
-    expect(writesTo(log, sPathOf(cPath)).length).toBeGreaterThan(0);
-    expect(writesTo(log, cPath)).toEqual([]);
+    expect(writesTo(log, schemaPathOf(contractsPath)).length).toBeGreaterThan(0);
+    expect(writesTo(log, contractsPath)).toEqual([]);
     await enterAuth(page);
     await expect(rows(page)).toHaveCount(1);
   });
@@ -177,7 +177,7 @@ test.describe('en', () => {
   test('S-17.13 несохранённое описание попадает в спеку из вида контрактов и из вида схемы; C на диске прежний', async ({
     page,
   }) => {
-    const { cPath } = await openWorld(page, tokenWorld(), { schemaName: 'Overview' });
+    const { contractsPath } = await openWorld(page, tokenWorld(), { schemaName: 'Overview' });
 
     await setAutosave(page, false);
     await enterAuth(page);
@@ -185,22 +185,22 @@ test.describe('en', () => {
     await page.getByRole('button', { name: 'Edit' }).click();
     await box(editor(page), 'Behavior').fill('Fresh unsaved text');
     await blurField(page);
-    const before = await fileText(page, cPath);
+    const before = await fileText(page, contractsPath);
     const fromContracts = await exportVia(page, 'currentDiagram');
 
     expect(fromContracts.error).toBeNull();
-    expect(asText((await mdOf(page))[0]!)).toContain('Fresh unsaved text');
+    expect(asText((await markdownOf(page))[0]!)).toContain('Fresh unsaved text');
     // в правке контракта путь к листу — крошка схемы «Overview»
     await page.getByRole('button', { name: 'Overview', exact: true }).click();
-    await expect(tid(page, 'canvas-node')).toHaveCount(3);
+    await expect(byTestId(page, 'canvas-node')).toHaveCount(3);
     const fromSchema = await exportVia(page, 'currentDiagram');
 
     expect(fromSchema.error).toBeNull();
-    const text = asText((await mdOf(page))[0]!);
+    const text = asText((await markdownOf(page))[0]!);
 
     expect(text).toContain('Fresh unsaved text');
     expect(text).not.toContain('| abc');
-    expect(await fileText(page, cPath)).toBe(before);
+    expect(await fileText(page, contractsPath)).toBe(before);
   });
 
   const blocked: {
@@ -209,68 +209,72 @@ test.describe('en', () => {
   }[] = [
     {
       state: 'не найден, а по индексу у связи есть контракты',
-      setup: async (page) => (await openWorld(page, promised())).cPath,
+      setup: async (page) => (await openWorld(page, promised())).contractsPath,
     },
     {
       state: 'повреждён',
       setup: async (page) => {
-        const { cPath } = await openWorld(page, promised());
+        const { contractsPath } = await openWorld(page, promised());
 
-        await put(page, cPath, CORRUPT);
+        await put(page, contractsPath, CORRUPT);
 
-        return cPath;
+        return contractsPath;
       },
     },
     {
       state: 'принадлежит другой схеме проекта',
       setup: async (page) => {
-        const { cPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
+        const { contractsPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
 
-        await moveAndSaveSchema(page, sPathOf(cPath));
+        await moveAndSaveSchema(page, schemaPathOf(contractsPath));
         await addPayments(page, 'schemas/payments.json');
         await reopenChat(page);
         await put(
           page,
-          cPath,
+          contractsPath,
           JSON.stringify({ formatVersion: 1, schemaId: 'sch_payments', edges: {} }),
         );
 
-        return cPath;
+        return contractsPath;
       },
     },
     {
       state: 'записан более новой версией',
       setup: async (page) => {
-        const { cPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
+        const { contractsPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
 
-        await moveAndSaveSchema(page, sPathOf(cPath));
-        const sid = await schemaIdOf(page, cPath);
+        await moveAndSaveSchema(page, schemaPathOf(contractsPath));
+        const sid = await schemaIdOf(page, contractsPath);
 
-        await put(page, cPath, JSON.stringify({ formatVersion: 2, schemaId: sid, edges: {} }));
+        await put(
+          page,
+          contractsPath,
+          JSON.stringify({ formatVersion: 2, schemaId: sid, edges: {} }),
+        );
 
-        return cPath;
+        return contractsPath;
       },
     },
     {
       state: 'ошибка чтения',
       setup: async (page) => {
-        const { cPath } = await openWorld(page, tokenWorld());
+        const { contractsPath } = await openWorld(page, tokenWorld());
 
         await page.route('**/src/storage/projects/contracts.ts*', (route) => route.abort());
 
-        return cPath;
+        return contractsPath;
       },
     },
     {
       state: 'путь файла контрактов занят другой схемой (S-16.17, вторая половина)',
       setup: async (page) => {
-        const { cPath } = await openWorld(page, tokenWorld());
+        const { contractsPath } = await openWorld(page, tokenWorld());
 
-        await moveAndSaveSchema(page, sPathOf(cPath));
-        await addPayments(page, `schemas/${base(cPath)}`);
+        await moveAndSaveSchema(page, schemaPathOf(contractsPath));
+        await addPayments(page, `schemas/${base(contractsPath)}`);
         await reopenChat(page);
 
-        return cPath;
+        return contractsPath;
       },
     },
   ];
@@ -279,56 +283,60 @@ test.describe('en', () => {
     test(`S-17.11 ${key.state}: ошибка экспорта с путём C, спеки нет, C не тронут`, async ({
       page,
     }) => {
-      const cPath = await key.setup(page);
-      const held = await fileText(page, cPath);
+      const contractsPath = await key.setup(page);
+      const held = await fileText(page, contractsPath);
 
       await startLog(page);
       const out = await exportVia(page, 'currentDiagram');
 
       expect(out.error).not.toBeNull();
-      expect(out.error).toContain(cPath);
+      expect(out.error).toContain(contractsPath);
       expect(out.error).toContain('Diagram 1');
       expect(out.success).toBe(0);
-      expect(await mdOf(page)).toEqual([]);
-      expect(writesTo(await takeLog(page), cPath)).toEqual([]);
-      expect(await fileText(page, cPath)).toBe(held);
+      expect(await markdownOf(page)).toEqual([]);
+      expect(writesTo(await takeLog(page), contractsPath)).toEqual([]);
+      expect(await fileText(page, contractsPath)).toBe(held);
 
       if (key.state.startsWith('путь')) {
         // S-16.17: схема при этом сохраняется
         await startLog(page);
-        await moveAndSaveSchema(page, sPathOf(cPath));
-        expect(writesTo(await takeLog(page), cPath)).toEqual([]);
-        expect(await fileText(page, cPath)).toBe(held);
+        await moveAndSaveSchema(page, schemaPathOf(contractsPath));
+        expect(writesTo(await takeLog(page), contractsPath)).toEqual([]);
+        expect(await fileText(page, contractsPath)).toBe(held);
       }
     });
   }
 
-  /** Проект «Chat»: Overview (TOKEN) и копия Payments со своим C; `withC=false` — те же схемы без файлов C. */
-  async function twoSchemas(page: Page, withC: boolean, paymentsC?: string): Promise<string> {
-    const world = withC ? tokenWorld() : { ...tokenWorld(), contracts: null };
-    const { cPath } = await openWorld(page, world);
+  /** Проект «Chat»: Overview (TOKEN) и копия Payments со своим C; `withContracts=false` — те же схемы без файлов C. */
+  async function twoSchemas(
+    page: Page,
+    withContracts: boolean,
+    paymentsContracts?: string,
+  ): Promise<string> {
+    const world = withContracts ? tokenWorld() : { ...tokenWorld(), contracts: null };
+    const { contractsPath } = await openWorld(page, world);
 
-    await moveAndSaveSchema(page, sPathOf(cPath));
+    await moveAndSaveSchema(page, schemaPathOf(contractsPath));
     await addPayments(page, 'schemas/payments.json', true);
     await reopenChat(page);
 
-    if (withC) {
+    if (withContracts) {
       // reload теряет файлы, положенные ручкой до первой записи приложением: C обеих схем — после открытия
       await put(
         page,
-        cPath,
+        contractsPath,
         JSON.stringify({
           formatVersion: 1,
-          schemaId: await schemaIdOf(page, cPath),
+          schemaId: await schemaIdOf(page, contractsPath),
           edges: { e_web_auth: [TOKEN] },
         }),
       );
-      const payC = cPath.replace(/[^/]+$/, 'payments.contracts.json');
+      const paymentsContractsPath = contractsPath.replace(/[^/]+$/, 'payments.contracts.json');
 
       await put(
         page,
-        payC,
-        paymentsC ??
+        paymentsContractsPath,
+        paymentsContracts ??
           JSON.stringify({
             formatVersion: 1,
             schemaId: 'sch_payments',
@@ -337,13 +345,13 @@ test.describe('en', () => {
       );
     }
 
-    return cPath;
+    return contractsPath;
   }
 
   async function freshPage(browser: Browser): Promise<Page> {
-    const ctx = await browser.newContext({ locale: 'en-US' });
+    const context = await browser.newContext({ locale: 'en-US' });
 
-    return ctx.newPage();
+    return context.newPage();
   }
 
   test('S-17.6 весь проект: у каждой схемы свои контракты (без накопления чужих), оглавление байт в байт как без контрактов', async ({
@@ -354,12 +362,12 @@ test.describe('en', () => {
     const out = await exportVia(page, 'wholeProject');
 
     expect(out.error).toBeNull();
-    const md = await mdOf(page);
-    const byName = (name: string) => md.find((written) => base(written.path) === name);
+    const markdownFile = await markdownOf(page);
+    const byName = (name: string) => markdownFile.find((written) => base(written.path) === name);
     const index = byName('index.md');
 
     expect(index).toBeDefined();
-    const others = md.filter((written) => base(written.path) !== 'index.md').map(asText);
+    const others = markdownFile.filter((written) => base(written.path) !== 'index.md').map(asText);
 
     expect(others).toHaveLength(2);
     const overview = others.find((text) => text.includes('Issue token'))!;
@@ -380,12 +388,12 @@ test.describe('en', () => {
     const plainOut = await exportVia(plain, 'wholeProject');
 
     expect(plainOut.error).toBeNull();
-    const plainMd = await mdOf(plain);
-    const plainIndex = plainMd.find((written) => base(written.path) === 'index.md');
+    const plainMarkdown = await markdownOf(plain);
+    const plainIndex = plainMarkdown.find((written) => base(written.path) === 'index.md');
 
     expect(plainIndex).toBeDefined();
     expect(
-      plainMd
+      plainMarkdown
         .filter((written) => base(written.path) !== 'index.md')
         .map(asText)
         .join('\n'),
@@ -397,15 +405,15 @@ test.describe('en', () => {
   test('S-17.12 весь проект, C второй схемы повреждён: ошибка с путём C второй схемы, успеха и файлов нет', async ({
     page,
   }) => {
-    const cPath = await twoSchemas(page, true, CORRUPT);
+    const contractsPath = await twoSchemas(page, true, CORRUPT);
     const out = await exportVia(page, 'wholeProject');
 
     expect(out.error).not.toBeNull();
     expect(out.error).toContain('payments.contracts.json');
-    expect(out.error).not.toContain(base(cPath));
+    expect(out.error).not.toContain(base(contractsPath));
     expect(out.success).toBe(0);
     expect(out.names).toEqual([]);
-    expect(await mdOf(page)).toEqual([]);
+    expect(await markdownOf(page)).toEqual([]);
   });
 
   /** PNG и SVG открытой схемы: без ошибки, по одному файлу. */
@@ -428,14 +436,14 @@ test.describe('en', () => {
   test('S-17.10 / S-17.14 PNG и SVG: с повреждённым C — те же байты, что с контрактами, без ошибки', async ({
     page,
   }) => {
-    const { cPath } = await openWorld(page, tokenWorld());
-    const withC = await shots(page);
+    const { contractsPath } = await openWorld(page, tokenWorld());
+    const withContracts = await shots(page);
 
-    await put(page, cPath, CORRUPT);
+    await put(page, contractsPath, CORRUPT);
     const corrupt = await shots(page);
 
-    expect(corrupt.svg).toEqual(withC.svg);
-    expect(corrupt.png).toEqual(withC.png);
+    expect(corrupt.svg).toEqual(withContracts.svg);
+    expect(corrupt.png).toEqual(withContracts.png);
   });
 
   test('S-17.10 / S-17.14 PNG и SVG: без контрактов — те же байты, что с контрактами, без ошибки', async ({
@@ -443,14 +451,14 @@ test.describe('en', () => {
     browser,
   }) => {
     await openWorld(page, tokenWorld());
-    const withC = await shots(page);
+    const withContracts = await shots(page);
     const plain = await freshPage(browser);
 
     await openWorld(plain, { ...tokenWorld(), contracts: null });
     const none = await shots(plain);
 
-    expect(none.svg).toEqual(withC.svg);
-    expect(none.png).toEqual(withC.png);
+    expect(none.svg).toEqual(withContracts.svg);
+    expect(none.png).toEqual(withContracts.png);
     await plain.context().close();
   });
 });

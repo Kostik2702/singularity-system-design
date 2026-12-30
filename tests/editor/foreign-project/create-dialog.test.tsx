@@ -18,11 +18,11 @@ afterEach(cleanup);
 
 it('the dialog stays with the name and the usual text; the second try creates the project', async () => {
   const inner = new MemoryStorage();
-  const st = new Tap(inner);
+  const storage = new Tap(inner);
   const onCreated = vi.fn();
 
   render(
-    <AppContextProvider value={fakeAppContext({ storage: st, projectsRoot: '/projects' })}>
+    <AppContextProvider value={fakeAppContext({ storage, projectsRoot: '/projects' })}>
       <CreateProjectDialog existingNames={[]} onCreated={onCreated} />
     </AppContextProvider>,
   );
@@ -30,7 +30,9 @@ it('the dialog stays with the name and the usual text; the second try creates th
   const field = screen.getByLabelText<HTMLInputElement>('Название проекта');
 
   fireEvent.change(field, { target: { value: 'Chat' } });
-  st.before('readText', 'chat/project.json', 1, () => lay(inner, '/projects/chat', theirTree()));
+  storage.before('readText', 'chat/project.json', 1, () =>
+    lay(inner, '/projects/chat', theirTree()),
+  );
   const create = () => fireEvent.click(screen.getByRole('button', { name: 'Создать' }));
 
   create();

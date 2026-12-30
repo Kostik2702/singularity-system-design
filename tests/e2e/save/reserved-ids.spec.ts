@@ -5,7 +5,7 @@ import {
   openEmptySheet,
   replaceEmptySheet,
   SNAPSHOT_KEY,
-  tid,
+  byTestId,
 } from '@tests/e2e/editor/support';
 import { alerts, expectState, FIRST_SCHEMA, PERSIST_URL, recordDialogs } from './support';
 
@@ -71,8 +71,8 @@ async function prepare(page: Page, spec: Spec): Promise<string> {
   const written = await seed(page, spec);
 
   await page.reload();
-  await expect(tid(page, 'project-row').filter({ hasText: 'Chat' })).toHaveCount(1);
-  await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
+  await expect(byTestId(page, 'project-row').filter({ hasText: 'Chat' })).toHaveCount(1);
+  await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
 
   return written;
 }
@@ -165,12 +165,12 @@ test('Object.prototype keys as ids: open, drag, delete + undo + redo, reload kee
   expect(Math.round(b1.y - b0.y)).toBeGreaterThan(0);
 
   // undo the drag, redo it
-  await tid(page, 'btn-undo').click();
+  await byTestId(page, 'btn-undo').click();
   const b2 = (await target.boundingBox())!;
 
   expect(Math.round(b2.x - b0.x)).toBe(0);
   expect(Math.round(b2.y - b0.y)).toBe(0);
-  await tid(page, 'btn-redo').click();
+  await byTestId(page, 'btn-redo').click();
   const b3 = (await target.boundingBox())!;
 
   expect(Math.round(b3.x - b0.x)).toBe(60);
@@ -180,22 +180,22 @@ test('Object.prototype keys as ids: open, drag, delete + undo + redo, reload kee
   await target.click();
   await page.keyboard.press('Delete');
   await expect(nodes(page)).toHaveCount(3);
-  await tid(page, 'btn-undo').click();
+  await byTestId(page, 'btn-undo').click();
   await expect(nodes(page)).toHaveCount(4);
   await expect(edges(page)).toHaveCount(2);
   const b4 = (await byId('hasOwnProperty').boundingBox())!;
 
   expect(Math.round(b4.x - b0.x)).toBe(60);
-  await tid(page, 'btn-redo').click();
+  await byTestId(page, 'btn-redo').click();
   await expect(nodes(page)).toHaveCount(3);
-  await tid(page, 'btn-undo').click();
+  await byTestId(page, 'btn-undo').click();
   await expect(nodes(page)).toHaveCount(4);
   await expectState(page, 'saved', 8000);
   expect(errors).toEqual([]);
 
   // the file written by the app is valid and reopens with the same ids
   await page.reload();
-  await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
+  await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
   await expect(nodes(page)).toHaveCount(4);
 
   for (const id of ids) {

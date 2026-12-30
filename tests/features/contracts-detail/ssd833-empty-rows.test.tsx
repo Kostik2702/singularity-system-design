@@ -101,7 +101,7 @@ async function openDetail(contract: Raw) {
     { e1: [contract as unknown as Contract] },
   );
 
-  mount(store, { kind: 'edge', edgeId: 'e1' }, { lang: 'ru' });
+  mount(store, { kind: 'edge', edgeId: 'e1' }, { language: 'ru' });
   await user.click(rowButton(await screen.findByTestId('contract-row')));
 
   return { user, store, detail: await screen.findByTestId('contract-detail') };
@@ -113,8 +113,8 @@ function sectionOf(detail: HTMLElement, key: string) {
 
 /** Строки таблицы ошибок: ячейки «код, описание». */
 function errorCells(detail: HTMLElement): string[][] {
-  return [...(sectionOf(detail, 'errors')?.querySelectorAll('tbody tr') ?? [])].map((tr) =>
-    [...tr.children].map((td) => td.textContent ?? ''),
+  return [...(sectionOf(detail, 'errors')?.querySelectorAll('tbody tr') ?? [])].map((row) =>
+    [...row.children].map((cell) => cell.textContent ?? ''),
   );
 }
 
@@ -431,10 +431,14 @@ describe('SSD-833 S-6: деталь и экспорт показывают од�
             }
 
             const block = (label: string) =>
-              item.items.flatMap((i) =>
-                i.kind === 'fields' && i.label === label ? i.fields.map((field) => field.name) : [],
+              item.items.flatMap((entry) =>
+                entry.kind === 'fields' && entry.label === label
+                  ? entry.fields.map((field) => field.name)
+                  : [],
               );
-            const example = item.items.flatMap((i) => (i.kind === 'example' ? [i.text] : []));
+            const example = item.items.flatMap((entry) =>
+              entry.kind === 'example' ? [entry.text] : [],
+            );
 
             return [
               [
@@ -563,12 +567,12 @@ describe('SSD-833 S-10: у строки без кода нет пустой ме
   ])('%s, код %j', async (form, code) => {
     const errors = [createRow(form, 'e1', code, 'сбой'), createRow(form, 'e2', 'E2', 'отказ')];
     const { detail } = await openDetail({ ...BASES[form], errors });
-    const trs = [...sectionOf(detail, 'errors')!.querySelectorAll('tbody tr')];
-    const tags = trs.map((tr) =>
-      [...tr.querySelectorAll('[data-tone]')].map((tag) => tag.textContent),
+    const rows = [...sectionOf(detail, 'errors')!.querySelectorAll('tbody tr')];
+    const tags = rows.map((row) =>
+      [...row.querySelectorAll('[data-tone]')].map((tag) => tag.textContent),
     );
 
-    expect(trs.map((tr) => tr.lastElementChild!.textContent)).toEqual(['сбой', 'отказ']);
+    expect(rows.map((row) => row.lastElementChild!.textContent)).toEqual(['сбой', 'отказ']);
     expect(tags).toEqual([[], ['E2']]);
   });
 

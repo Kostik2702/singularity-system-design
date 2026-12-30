@@ -42,7 +42,7 @@ const CUSTOM: Settings = {
 };
 
 describe.each(BACKENDS)('настройки, $name', ({ name }) => {
-  async function open(): Promise<{ b: Backend; file: string; faulty: ScriptedStorage }> {
+  async function open(): Promise<{ backend: Backend; file: string; faulty: ScriptedStorage }> {
     let faulty: ScriptedStorage | undefined;
     const backend = await createBackend(name, (inner) => {
       faulty = new ScriptedStorage(inner);
@@ -56,24 +56,24 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
       throw new Error('wrapper was not installed');
     }
 
-    return { b: backend, file: backend.adapter.join(backend.root, 'settings.json'), faulty };
+    return { backend, file: backend.adapter.join(backend.root, 'settings.json'), faulty };
   }
 
   it('сохранённые настройки читаются теми же, без предупреждений', async () => {
-    const { b, file } = await open();
+    const { backend, file } = await open();
 
-    await saveSettings(b.adapter, file, CUSTOM);
-    const loaded = await loadSettings(b.adapter, file);
+    await saveSettings(backend.adapter, file, CUSTOM);
+    const loaded = await loadSettings(backend.adapter, file);
 
     expect(loaded.settings).toEqual(CUSTOM);
     expect(loaded.warnings).toEqual([]);
   });
 
   it('файл на диске: JSON с известными ключами в порядке контракта, 2 пробела, LF, перевод строки в конце', async () => {
-    const { b, file } = await open();
+    const { backend, file } = await open();
 
-    await saveSettings(b.adapter, file, CUSTOM);
-    expect(await b.readRaw(file)).toBe(
+    await saveSettings(backend.adapter, file, CUSTOM);
+    expect(await backend.readRaw(file)).toBe(
       '{\n' +
         '  "formatVersion": 1,\n' +
         '  "language": "uk",\n' +
@@ -85,64 +85,66 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
   });
 
   it('повторное сохранение заменяет файл целиком', async () => {
-    const { b, file } = await open();
+    const { backend, file } = await open();
 
-    await saveSettings(b.adapter, file, {
+    await saveSettings(backend.adapter, file, {
       ...CUSTOM,
       projectsRoot: '/a/very/long/path/that/goes/on/and/on',
     });
-    await saveSettings(b.adapter, file, { ...CUSTOM, projectsRoot: null });
-    expect(json(await b.readRaw(file))).toEqual({ ...CUSTOM, projectsRoot: null });
-    expect((await b.adapter.list(b.root)).map((entry) => entry.name)).toEqual(['settings.json']);
+    await saveSettings(backend.adapter, file, { ...CUSTOM, projectsRoot: null });
+    expect(json(await backend.readRaw(file))).toEqual({ ...CUSTOM, projectsRoot: null });
+    expect((await backend.adapter.list(backend.root)).map((entry) => entry.name)).toEqual([
+      'settings.json',
+    ]);
   });
 
   it('нет файла: значения по умолчанию, предупреждений нет, файл не создаётся', async () => {
-    const { b, file } = await open();
-    const loaded = await loadSettings(b.adapter, file);
+    const { backend, file } = await open();
+    const loaded = await loadSettings(backend.adapter, file);
 
     expect(loaded.settings).toEqual(DEFAULTS);
     expect(loaded.warnings).toEqual([]);
-    expect(await b.adapter.exists(file)).toBe(false);
-    expect(await b.adapter.list(b.root)).toEqual([]);
+    expect(await backend.adapter.exists(file)).toBe(false);
+    expect(await backend.adapter.list(backend.root)).toEqual([]);
   });
 
   it('значения по умолчанию — свежая копия: правка результата не портит следующую загрузку', async () => {
-    const { b, file } = await open();
-    const first = await loadSettings(b.adapter, file);
+    const { backend, file } = await open();
+    const first = await loadSettings(backend.adapter, file);
 
     first.settings.theme = 'light';
     first.settings['extra'] = 1;
     first.warnings.push({ code: 'unreadable', message: 'x' });
-    const second = await loadSettings(b.adapter, file);
+    const second = await loadSettings(backend.adapter, file);
 
     expect(second.settings).toEqual(DEFAULTS);
     expect(second.warnings).toEqual([]);
   });
 
   it('частичный файл: недостающие ключи по умолчанию, без предупреждений', async () => {
-    const { b, file } = await open();
+    const { backend, file } = await open();
 
-    await b.adapter.writeText(file, '{"formatVersion":1,"theme":"system"}');
-    const loaded = await loadSettings(b.adapter, file);
+    await backend.adapter.writeText(file, '{"formatVersion":1,"theme":"system"}');
+    const loaded = await loadSettings(backend.adapter, file);
 
     expect(loaded.settings).toEqual({ ...DEFAULTS, theme: 'system' });
     expect(loaded.warnings).toEqual([]);
   });
 
   it('неизвестные ключи переживают чтение и запись', async () => {
-    const { b, file } = await open();
+    const { backend, file } = await open();
 
-    await b.adapter.writeText(
+    await backend.adapter.writeText(
       file,
       '{"formatVersion":1,"zeta":{"deep":[1,2]},"theme":"light","alpha":"keep","7":true}',
     );
-    const loaded = await loadSettings(b.adapter, file);
+    const loaded = await loadSettings(backend.adapter, file);
 
     expect(loaded.settings['zeta']).toEqual({ deep: [1, 2] });
     expect(loaded.settings['alpha']).toBe('keep');
     expect(loaded.settings['7']).toBe(true);
-    await saveSettings(b.adapter, file, loaded.settings);
-    const written = json(await b.readRaw(file));
+    await saveSettings(backend.adapter, file, loaded.settings);
+    const written = json(await backend.readRaw(file));
 
     expect(written).toEqual({
       formatVersion: 1,
@@ -155,7 +157,7 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
       '7': true,
     });
     // Известные ключи идут первыми, неизвестные по порядку кодовых единиц.
-    const rawKeys = [...(await b.readRaw(file)).matchAll(/^ {2}"([^"]+)":/gm)].map(
+    const rawKeys = [...(await backend.readRaw(file)).matchAll(/^ {2}"([^"]+)":/gm)].map(
       (match) => match[1],
     );
 
@@ -181,36 +183,36 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
       ['null', 'null', 'invalid_shape'],
       ['строка', '"dark"', 'invalid_shape'],
     ])('%s: настройки по умолчанию и предупреждение %s', async (_label, text, code) => {
-      const { b, file } = await open();
+      const { backend, file } = await open();
 
-      await b.adapter.writeText(file, text);
-      const loaded = await loadSettings(b.adapter, file);
+      await backend.adapter.writeText(file, text);
+      const loaded = await loadSettings(backend.adapter, file);
 
       expect(loaded.settings).toEqual(DEFAULTS);
       expect(loaded.warnings.map((warning) => warning.code)).toEqual([code]);
       expect(loaded.warnings[0]?.message.length).toBeGreaterThan(0);
       // Чтение ничего не записывает: битый файл остаётся как был, для разбора.
-      expect(await b.readRaw(file)).toBe(text);
+      expect(await backend.readRaw(file)).toBe(text);
     });
 
     it('formatVersion новее поддерживаемой: настройки по умолчанию и newer_version', async () => {
-      const { b, file } = await open();
+      const { backend, file } = await open();
 
-      await b.adapter.writeText(file, '{"formatVersion":2,"theme":"light"}');
-      const loaded = await loadSettings(b.adapter, file);
+      await backend.adapter.writeText(file, '{"formatVersion":2,"theme":"light"}');
+      const loaded = await loadSettings(backend.adapter, file);
 
       expect(loaded.settings).toEqual(DEFAULTS);
       expect(loaded.warnings.map((warning) => warning.code)).toEqual(['newer_version']);
     });
 
     it('неверное значение одного ключа: он по умолчанию, остальные сохранены, invalid_value с путём', async () => {
-      const { b, file } = await open();
+      const { backend, file } = await open();
 
-      await b.adapter.writeText(
+      await backend.adapter.writeText(
         file,
         '{"formatVersion":1,"language":"fr","theme":"neon","autosave":"yes","projectsRoot":5}',
       );
-      const loaded = await loadSettings(b.adapter, file);
+      const loaded = await loadSettings(backend.adapter, file);
 
       expect(loaded.settings).toEqual(DEFAULTS);
       expect(loaded.warnings.map((warning) => [warning.code, warning.path])).toEqual([
@@ -220,11 +222,11 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
         ['invalid_value', 'projectsRoot'],
       ]);
 
-      await b.adapter.writeText(
+      await backend.adapter.writeText(
         file,
         '{"formatVersion":1,"language":"ru","theme":"neon","autosave":false}',
       );
-      const mixed = await loadSettings(b.adapter, file);
+      const mixed = await loadSettings(backend.adapter, file);
 
       expect(mixed.settings).toEqual({ ...DEFAULTS, language: 'ru', autosave: false });
       expect(mixed.warnings.map((warning) => [warning.code, warning.path])).toEqual([
@@ -233,10 +235,10 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
     });
 
     it('на месте файла настроек папка: не бросает, настройки по умолчанию, предупреждение unreadable', async () => {
-      const { b, file } = await open();
+      const { backend, file } = await open();
 
-      await b.adapter.mkdir(file);
-      const loaded = await loadSettings(b.adapter, file);
+      await backend.adapter.mkdir(file);
+      const loaded = await loadSettings(backend.adapter, file);
 
       expect(loaded.settings).toEqual(DEFAULTS);
       expect(loaded.warnings.map((warning) => warning.code)).toEqual(['unreadable']);
@@ -245,10 +247,10 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
 
   describe('атомарность записи настроек', () => {
     it('отказ записи: ошибка наружу, прежний файл цел и читается без предупреждений', async () => {
-      const { b, file, faulty } = await open();
+      const { backend, file, faulty } = await open();
 
       await saveSettings(faulty, file, CUSTOM);
-      const before = await b.readRaw(file);
+      const before = await backend.readRaw(file);
 
       failWriteAt(faulty, 1);
       let caught: unknown;
@@ -261,39 +263,43 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
 
       expect(caught).toBeInstanceOf(StorageError);
       expect((caught as StorageError).code).toBe('io');
-      expect(await b.readRaw(file)).toBe(before);
-      const loaded = await loadSettings(b.adapter, file);
+      expect(await backend.readRaw(file)).toBe(before);
+      const loaded = await loadSettings(backend.adapter, file);
 
       expect(loaded.settings).toEqual(CUSTOM);
       expect(loaded.warnings).toEqual([]);
-      expect((await b.adapter.list(b.root)).map((entry) => entry.name)).toEqual(['settings.json']);
+      expect((await backend.adapter.list(backend.root)).map((entry) => entry.name)).toEqual([
+        'settings.json',
+      ]);
     });
 
     it('отказ первой записи: файла нет, загрузка даёт умолчания', async () => {
-      const { b, file, faulty } = await open();
+      const { backend, file, faulty } = await open();
 
       failWriteAt(faulty, 1);
       await expect(saveSettings(faulty, file, CUSTOM)).rejects.toBeInstanceOf(StorageError);
-      expect(await b.adapter.exists(file)).toBe(false);
-      expect((await loadSettings(b.adapter, file)).settings).toEqual(DEFAULTS);
+      expect(await backend.adapter.exists(file)).toBe(false);
+      expect((await loadSettings(backend.adapter, file)).settings).toEqual(DEFAULTS);
     });
   });
 
   describe('отрицательные случаи записи', () => {
     it('папка для файла настроек отсутствует: StorageError not_found, папка не создана', async () => {
-      const { b } = await open();
-      const file = b.adapter.join(b.root, 'missing-dir', 'settings.json');
+      const { backend } = await open();
+      const file = backend.adapter.join(backend.root, 'missing-dir', 'settings.json');
       let caught: unknown;
 
       try {
-        await saveSettings(b.adapter, file, CUSTOM);
+        await saveSettings(backend.adapter, file, CUSTOM);
       } catch (error) {
         caught = error;
       }
 
       expect(caught).toBeInstanceOf(StorageError);
       expect((caught as StorageError).code).toBe('not_found');
-      expect(await b.adapter.exists(b.adapter.join(b.root, 'missing-dir'))).toBe(false);
+      expect(await backend.adapter.exists(backend.adapter.join(backend.root, 'missing-dir'))).toBe(
+        false,
+      );
     });
   });
 });

@@ -32,7 +32,7 @@ import {
   watch,
   writesOf,
 } from './held-support';
-import { tid } from './support';
+import { byTestId } from './support';
 
 test.use({ locale: 'en-US' });
 const FLOW_THREE = 'Flow 3';
@@ -54,7 +54,7 @@ function alert(page: Page) {
 }
 
 function pressExport(page: Page) {
-  return tid(page, 'btn-export').click();
+  return byTestId(page, 'btn-export').click();
 }
 
 async function confirmTrash(page: Page, name: string) {
@@ -145,11 +145,11 @@ async function refusedDeletion(
 
 /** Что «Текущая схема» кладёт в файл. */
 async function exported(page: Page): Promise<string> {
-  await expect(tid(page, 'export-folder')).not.toBeEmpty();
-  await tid(page, 'export-scope').getByText('Current diagram', { exact: true }).click();
-  await tid(page, 'export-format-markdown').click();
-  await tid(page, 'export-run').click();
-  await expect(tid(page, 'export-result')).toBeVisible({ timeout: 15_000 });
+  await expect(byTestId(page, 'export-folder')).not.toBeEmpty();
+  await byTestId(page, 'export-scope').getByText('Current diagram', { exact: true }).click();
+  await byTestId(page, 'export-format-markdown').click();
+  await byTestId(page, 'export-run').click();
+  await expect(byTestId(page, 'export-result')).toBeVisible({ timeout: 15_000 });
 
   return page.evaluate(() => {
     const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
@@ -208,7 +208,7 @@ test('S-1: запись X отказала, на вопрос ответили �
   const mend = await refuseXAlways(page);
 
   await toName(page);
-  await expect(tid(page, 'leave-cancel')).toBeVisible();
+  await expect(byTestId(page, 'leave-cancel')).toBeVisible();
   await answer(page, 'cancel');
   await expect(dialogs(page)).toHaveCount(0);
   await mend();
@@ -274,7 +274,7 @@ test('S-2: удаление X ждёт, «К проектам», затем «Э
   await confirmTrash(page, FLOW_FOUR);
   await waitParked(page);
   await confirmTrash(page, DIAGRAM_ONE);
-  await tid(page, 'btn-back').click();
+  await byTestId(page, 'btn-back').click();
   const windows = await countDialogs(page);
   const frames = await watch(page);
 
@@ -292,7 +292,7 @@ test('S-2: удаление X ждёт, «К проектам», затем «Э
   expect(during.map((frame) => frame.window)).toContain('export');
   expect(new Set(during.map((frame) => frame.open))).toEqual(new Set([DIAGRAM_TWO]));
   // «Экспорт» отменил уход: проект открыт
-  await expect(tid(page, 'project-row')).toHaveCount(0);
+  await expect(byTestId(page, 'project-row')).toHaveCount(0);
   const text = await exported(page);
 
   expect(text).toContain(DIAGRAM_TWO);
@@ -312,7 +312,7 @@ test('F-3: Y читается, «К проектам», затем «Экспо�
   await hold(page);
   await choose(page, DIAGRAM_TWO);
   await waitParked(page);
-  await tid(page, 'btn-back').click();
+  await byTestId(page, 'btn-back').click();
   const frames = await watch(page);
 
   await pressExport(page);
@@ -328,7 +328,7 @@ test('F-3: Y читается, «К проектам», затем «Экспо�
     new Set([DIAGRAM_TWO]),
   );
   // «Экспорт» отменил уход: проект открыт
-  await expect(tid(page, 'project-row')).toHaveCount(0);
+  await expect(byTestId(page, 'project-row')).toHaveCount(0);
 });
 
 test('Y читается, «Экспорт», затем «К проектам»: окна не было', async ({ page }) => {
@@ -340,10 +340,10 @@ test('Y читается, «Экспорт», затем «К проектам»
 
   await pressExport(page);
   await pause(page, 300);
-  await tid(page, 'btn-back').click();
+  await byTestId(page, 'btn-back').click();
   await pause(page, 300);
   await release(page);
-  await expect(tid(page, 'project-row')).not.toHaveCount(0, { timeout: 10_000 });
+  await expect(byTestId(page, 'project-row')).not.toHaveCount(0, { timeout: 10_000 });
   await pause(page, 700);
   expect(await windows()).toBe(0);
 });

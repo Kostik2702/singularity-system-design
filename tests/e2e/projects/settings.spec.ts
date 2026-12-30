@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  LANGS,
+  LANGUAGES,
   PERSIST_URL,
   TEXT,
   THEMES,
@@ -14,27 +14,27 @@ import {
   drawPair,
   expectTheme,
   gotoProjects,
-  langBox,
+  languageBox,
   nodeByName,
   openProject,
   openSettings,
   row,
   settingsDialog,
-  themeAttr,
+  themeAttribute,
   themeGroup,
-  tid,
-  type Lang,
+  byTestId,
+  type Language,
 } from './support';
 
-/** Видны надписи языка `lang` на экране проектов и нет заглавия экрана на двух других. */
-async function expectProjectsIn(page: Page, lang: Lang): Promise<void> {
+/** Видны надписи языка `pageLanguage` на экране проектов и нет заглавия экрана на двух других. */
+async function expectProjectsIn(page: Page, pageLanguage: Language): Promise<void> {
   // Под открытым модальным окном содержимое страницы скрыто от дерева доступности, поэтому не getByRole.
-  await expect(page.locator('h1')).toHaveText(TEXT[lang].projectsTitle);
-  await expect(tid(page, 'create-project')).toContainText(TEXT[lang].newProject);
+  await expect(page.locator('h1')).toHaveText(TEXT[pageLanguage].projectsTitle);
+  await expect(byTestId(page, 'create-project')).toContainText(TEXT[pageLanguage].newProject);
 
-  for (const other of LANGS.filter((language) => language !== lang)) {
+  for (const other of LANGUAGES.filter((language) => language !== pageLanguage)) {
     await expect(page.locator('h1')).not.toHaveText(TEXT[other].projectsTitle);
-    await expect(tid(page, 'create-project')).not.toContainText(TEXT[other].newProject);
+    await expect(byTestId(page, 'create-project')).not.toContainText(TEXT[other].newProject);
   }
 }
 
@@ -44,16 +44,16 @@ test.describe('язык по умолчанию и язык системы', () 
     await expectProjectsIn(page, 'en');
   });
 
-  for (const [locale, lang] of [
+  for (const [locale, language] of [
     ['ru-RU', 'ru'],
     ['uk-UA', 'uk'],
     ['fr-FR', 'en'],
   ] as const) {
     test.describe(`системный язык ${locale}`, () => {
       test.use({ locale });
-      test(`P9: интерфейс на «${lang}»`, async ({ page }) => {
+      test(`P9: интерфейс на «${language}»`, async ({ page }) => {
         await gotoProjects(page);
-        await expectProjectsIn(page, lang);
+        await expectProjectsIn(page, language);
       });
     });
   }
@@ -81,20 +81,20 @@ test.describe('окно настроек', () => {
     const dialog = page.getByRole('dialog', { name: 'Settings' });
 
     await expect(dialog).toBeVisible();
-    await expect(langBox(page)).toHaveRole('combobox');
+    await expect(languageBox(page)).toHaveRole('combobox');
     await expect(themeGroup(page).getByRole('radio')).toHaveCount(3);
     await expect(autosaveSwitch(page)).toHaveRole('switch');
-    const folder = tid(page, 'settings-projects-folder');
+    const folder = byTestId(page, 'settings-projects-folder');
 
     await expect(folder).toHaveText(/\S/);
     // тот же путь показан и на экране проектов
     const shown = (await folder.textContent())!.trim();
 
     await closeSettings(page);
-    await expect(tid(page, 'projects-root')).toHaveText(shown);
+    await expect(byTestId(page, 'projects-root')).toHaveText(shown);
     await openSettings(page);
-    await expect(tid(page, 'settings-change-folder')).toBeVisible();
-    await expect(tid(page, 'settings-error')).toHaveCount(0);
+    await expect(byTestId(page, 'settings-change-folder')).toBeVisible();
+    await expect(byTestId(page, 'settings-error')).toHaveCount(0);
   });
 
   test('P25: Escape закрывает окно, фокус возвращается на кнопку настроек', async ({ page }) => {
@@ -117,42 +117,42 @@ test('P25b контроль: окно создания проекта возвр
   page,
 }) => {
   await gotoProjects(page);
-  await tid(page, 'create-project').click();
+  await byTestId(page, 'create-project').click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
-  await expect(tid(page, 'create-project')).toBeFocused();
+  await expect(byTestId(page, 'create-project')).toBeFocused();
 });
 
 test.describe('язык: применяется сразу и сохраняется', () => {
-  for (const lang of LANGS) {
-    test(`P10, P11: смена на «${lang}» видна сразу, окно открыто; после перезагрузки сохранилась`, async ({
+  for (const language of LANGUAGES) {
+    test(`P10, P11: смена на «${language}» видна сразу, окно открыто; после перезагрузки сохранилась`, async ({
       page,
     }) => {
       await gotoProjects(page);
       // сначала уходим на другой язык, чтобы выбор «en» тоже был сменой, а не значением по умолчанию
-      const start: Lang = lang === 'ru' ? 'uk' : 'ru';
+      const start: Language = language === 'ru' ? 'uk' : 'ru';
 
       await openSettings(page);
       await chooseLanguage(page, start);
       await expectProjectsIn(page, start);
 
-      await chooseLanguage(page, lang);
+      await chooseLanguage(page, language);
       // применилось сразу: окно всё ещё открыто и само переведено
       await expect(settingsDialog(page)).toBeVisible();
-      await expect(page.getByRole('dialog', { name: TEXT[lang].settings })).toBeVisible();
-      await expect(settingsDialog(page)).toContainText(TEXT[lang].language);
-      await expect(settingsDialog(page)).toContainText(TEXT[lang].autosave);
-      await expect(settingsDialog(page)).toContainText(TEXT[lang].theme);
-      await expect(tid(page, 'settings-done')).toHaveText(TEXT[lang].done);
+      await expect(page.getByRole('dialog', { name: TEXT[language].settings })).toBeVisible();
+      await expect(settingsDialog(page)).toContainText(TEXT[language].language);
+      await expect(settingsDialog(page)).toContainText(TEXT[language].autosave);
+      await expect(settingsDialog(page)).toContainText(TEXT[language].theme);
+      await expect(byTestId(page, 'settings-done')).toHaveText(TEXT[language].done);
       await closeSettings(page);
-      await expectProjectsIn(page, lang);
+      await expectProjectsIn(page, language);
 
       await page.reload();
-      await expectProjectsIn(page, lang);
-      await openSettings(page, lang);
-      await expect(langBox(page)).toContainText(TEXT[lang].langName);
-      await expect(settingsDialog(page)).toContainText(TEXT[lang].autosave);
+      await expectProjectsIn(page, language);
+      await openSettings(page, language);
+      await expect(languageBox(page)).toContainText(TEXT[language].languageName);
+      await expect(settingsDialog(page)).toContainText(TEXT[language].autosave);
     });
   }
 
@@ -197,7 +197,7 @@ test.describe('язык: применяется сразу и сохраняет
 
       await fresh.goto(PERSIST_URL);
       await expectProjectsIn(fresh, 'en');
-      expect(await themeAttr(fresh)).toBe('dark');
+      expect(await themeAttribute(fresh)).toBe('dark');
     } finally {
       await other.close();
     }
@@ -221,20 +221,20 @@ test.describe('тема: применяется сразу и сохраняет
       await openSettings(page);
       await chooseTheme(page, 'en', other);
       await expectTheme(page, other);
-      const otherBg = await appBackground(page);
+      const otherBackground = await appBackground(page);
 
       await chooseTheme(page, 'en', theme);
       await expectTheme(page, theme);
       await expect(settingsDialog(page)).toBeVisible(); // окно ещё открыто: применилось сразу
-      await expect.poll(() => appBackground(page)).not.toBe(otherBg);
-      const bg = await appBackground(page);
+      await expect.poll(() => appBackground(page)).not.toBe(otherBackground);
+      const background = await appBackground(page);
 
       await closeSettings(page);
       await expectTheme(page, theme);
 
       await page.reload();
       await expectTheme(page, theme);
-      expect(await appBackground(page)).toBe(bg);
+      expect(await appBackground(page)).toBe(background);
       await openSettings(page);
       await expect(
         themeGroup(page).getByRole('radio', { name: theme === 'dark' ? 'Dark' : 'Light' }),
@@ -261,7 +261,7 @@ test.describe('тема: применяется сразу и сохраняет
     await closeSettings(page);
     await openProject(page, row(page, 'Chat'));
     await expectTheme(page, 'light');
-    const lightBg = await appBackground(page);
+    const lightBackground = await appBackground(page);
 
     await backToProjects(page);
     await openSettings(page);
@@ -269,7 +269,7 @@ test.describe('тема: применяется сразу и сохраняет
     await closeSettings(page);
     await openProject(page, row(page, 'Chat'));
     await expectTheme(page, 'dark');
-    expect(await appBackground(page)).not.toBe(lightBg);
+    expect(await appBackground(page)).not.toBe(lightBackground);
   });
 
   test('P17: язык и тема сохраняются независимо', async ({ page }) => {
@@ -308,7 +308,7 @@ test.describe('автосохранение и отрицательные слу
     await expect(autosaveSwitch(page)).toHaveAttribute('aria-checked', 'false');
     await closeSettings(page);
     await openProject(page, row(page, 'Chat'));
-    await expect(tid(page, 'autosave-switch')).toHaveAttribute('aria-checked', 'false');
+    await expect(byTestId(page, 'autosave-switch')).toHaveAttribute('aria-checked', 'false');
   });
 
   test('P19: закрытие окна (кнопка и Escape) ничего не сбрасывает', async ({ page }) => {
@@ -336,13 +336,13 @@ test.describe('автосохранение и отрицательные слу
   }) => {
     await gotoProjects(page);
     await openSettings(page);
-    await expect(langBox(page)).toContainText('English');
+    await expect(languageBox(page)).toContainText('English');
     await expect(themeGroup(page).getByRole('radio', { name: 'Dark' })).toBeChecked();
     await chooseLanguage(page, 'uk');
     await chooseTheme(page, 'uk', 'light');
     await closeSettings(page);
     await openSettings(page, 'uk');
-    await expect(langBox(page)).toContainText(TEXT.uk.langName);
+    await expect(languageBox(page)).toContainText(TEXT.uk.languageName);
     await expect(themeGroup(page).getByRole('radio', { name: TEXT.uk.themeLight })).toBeChecked();
     await expect(
       themeGroup(page).getByRole('radio', { name: TEXT.uk.themeDark }),

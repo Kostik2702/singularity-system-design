@@ -36,9 +36,9 @@ async function sit(kind: Kind = 'memory', seeds: Seed[] = [SCHEMA_X, SCHEMA_Y, S
     await world.put(one.file, toJsonText({ ...sheet, edges }));
   }
 
-  const { st, project } = await world.open();
+  const { storage, project } = await world.open();
   const session = createProjectSession({
-    storage: st,
+    storage,
     initial: project,
     isAutosaveOn: () => false,
     onLeave: () => undefined,
@@ -52,8 +52,8 @@ async function sit(kind: Kind = 'memory', seeds: Seed[] = [SCHEMA_X, SCHEMA_Y, S
   let place = 40;
 
   return {
-    w: world,
-    st,
+    world,
+    storage,
     session,
     snap,
     list: () => snap().project.manifest.schemas.map((listedEntry) => listedEntry.id),
@@ -78,36 +78,37 @@ async function sit(kind: Kind = 'memory', seeds: Seed[] = [SCHEMA_X, SCHEMA_Y, S
 
       return place;
     },
-    calls: () => st.log.map((call) => `${call.op} ${call.path.slice(world.dir.length + 1)}`),
+    calls: () => storage.log.map((call) => `${call.op} ${call.path.slice(world.dir.length + 1)}`),
   };
 }
 
 type Seat = Awaited<ReturnType<typeof sit>>;
 
-async function placeIn(world: World, rel: string) {
-  return (JSON.parse(await world.get(rel)) as { layout: { nodes: { n_1: { x: number } } } }).layout
-    .nodes.n_1.x;
+async function placeIn(world: World, relativePath: string) {
+  return (
+    JSON.parse(await world.get(relativePath)) as { layout: { nodes: { n_1: { x: number } } } }
+  ).layout.nodes.n_1.x;
 }
 
 describe.each(KINDS)('SSD-796 and a loss: the entry of Y names x.json: %s', (kind) => {
   /** Y opened, then its entry put to the file of X; `there`: its own file stays. */
   const point = async (seat: Seat, there: boolean) => {
-    await seat.w.edit((all) =>
+    await seat.world.edit((all) =>
       all.map((listedEntry) =>
         listedEntry.id === SCHEMA_Y.id ? { ...listedEntry, file: SCHEMA_X.file } : listedEntry,
       ),
     );
 
     if (!there) {
-      await seat.w.remove(SCHEMA_Y.file);
+      await seat.world.remove(SCHEMA_Y.file);
     }
 
-    return seat.w.get(SCHEMA_X.file);
+    return seat.world.get(SCHEMA_X.file);
   };
 
   it.each([true, false])('Y is closed (y.json there: %s)', async (there) => {
     const seat = await sit(kind);
-    const x = await point(seat, there);
+    const textX = await point(seat, there);
 
     expect(await seat.session.rename(SCHEMA_Z.id, 'Новая')).toEqual({ ok: true });
     expect([...seat.list()].sort()).toEqual(
@@ -120,40 +121,40 @@ describe.each(KINDS)('SSD-796 and a loss: the entry of Y names x.json: %s', (kin
       expect(seat.open()).toBe(SCHEMA_Y.id);
     }
 
-    expect(await seat.w.get(SCHEMA_X.file)).toBe(x);
-    await seat.w.healthy();
+    expect(await seat.world.get(SCHEMA_X.file)).toBe(textX);
+    await seat.world.healthy();
   });
   it.each([true, false])('Y is open without edits (y.json there: %s)', async (there) => {
     const seat = await sit(kind);
 
     await seat.select(SCHEMA_Y.id);
-    const x = await point(seat, there);
+    const textX = await point(seat, there);
 
     expect(await seat.session.rename(SCHEMA_Z.id, 'Новая')).toEqual({ ok: true });
     expect(seat.open()).toBe(SCHEMA_Y.id);
     expect(seat.list()).toContain(SCHEMA_Y.id);
     await seat.select(SCHEMA_X.id);
     expect(seat.list().includes(SCHEMA_Y.id)).toBe(there);
-    expect(await seat.w.get(SCHEMA_X.file)).toBe(x);
-    await seat.w.healthy();
+    expect(await seat.world.get(SCHEMA_X.file)).toBe(textX);
+    await seat.world.healthy();
   });
   it.each([true, false])('Y is open with edits (y.json there: %s)', async (there) => {
     const seat = await sit(kind);
 
     await seat.select(SCHEMA_Y.id);
-    const x = await point(seat, there);
+    const textX = await point(seat, there);
     const place = await seat.edit();
 
     expect(seat.snap().session!.persistence.status).toBe('saved');
-    const file = (await seat.w.fileOf(SCHEMA_Y.id))!;
+    const file = (await seat.world.fileOf(SCHEMA_Y.id))!;
 
     expect(file).not.toBe(SCHEMA_X.file);
-    expect(await placeIn(seat.w, file)).toBe(place);
-    expect(await seat.w.get(SCHEMA_X.file)).toBe(x);
+    expect(await placeIn(seat.world, file)).toBe(place);
+    expect(await seat.world.get(SCHEMA_X.file)).toBe(textX);
     expect(seat.list().filter((id) => id === SCHEMA_Y.id)).toEqual([SCHEMA_Y.id]);
     await seat.select(SCHEMA_X.id);
     expect([...seat.list()].sort()).toEqual([SCHEMA_X.id, SCHEMA_Y.id, SCHEMA_Z.id].sort());
-    await seat.w.healthy();
+    await seat.world.healthy();
   });
 });
 
@@ -175,11 +176,11 @@ describe('a walk of two programs: after every write the list is that of project.
     const next = random(seed);
     const one = <Item>(list: readonly Item[]): Item => list[Math.floor(next() * list.length)]!;
     const seat = await sit('memory', [SCHEMA_X, SCHEMA_Y, SCHEMA_Z, SCHEMA_V]);
-    const { w, session } = seat;
+    const { world, session } = seat;
     const whole = new Map<string, { file: string; name: string; sheet: string }>();
     const steps: string[] = [];
     const outside = async () => {
-      const entries = await w.entries();
+      const entries = await world.entries();
       const entry = entries.length > 0 ? one(entries) : null;
       const kind = one(['take', 'take', 'erase', 'entry', 'damage', 'occupy', 'back']);
 
@@ -188,7 +189,7 @@ describe('a walk of two programs: after every write the list is that of project.
       if (kind === 'back') {
         const [id, was] = whole.size > 0 ? one([...whole]) : [null, null];
 
-        if (id === null || (await idsOnDisk(w)).includes(id)) {
+        if (id === null || (await idsOnDisk(world)).includes(id)) {
           return;
         }
 
@@ -196,20 +197,20 @@ describe('a walk of two programs: after every write the list is that of project.
           return;
         }
 
-        await w.put(was!.file, was!.sheet);
-        await w.edit((all) => [{ id, file: was!.file, name: was!.name }, ...all]);
+        await world.put(was!.file, was!.sheet);
+        await world.edit((all) => [{ id, file: was!.file, name: was!.name }, ...all]);
 
         return;
       }
 
-      if (entry === null || !(await w.has(entry.file))) {
+      if (entry === null || !(await world.has(entry.file))) {
         return;
       }
 
       const seedOf: Seed = { id: entry.id, name: entry.name, file: entry.file };
 
       if (kind !== 'damage') {
-        whole.set(entry.id, { ...entry, sheet: await w.get(entry.file) });
+        whole.set(entry.id, { ...entry, sheet: await world.get(entry.file) });
 
         if (whole.get(entry.id)!.sheet === 'not json') {
           whole.delete(entry.id);
@@ -217,15 +218,15 @@ describe('a walk of two programs: after every write the list is that of project.
       }
 
       if (kind === 'take') {
-        await take(w, seedOf);
+        await take(world, seedOf);
       } else if (kind === 'erase') {
-        await w.remove(entry.file);
+        await world.remove(entry.file);
       } else if (kind === 'entry') {
-        await dropEntry(w, seedOf);
+        await dropEntry(world, seedOf);
       } else if (kind === 'damage') {
-        await w.put(entry.file, 'not json');
+        await world.put(entry.file, 'not json');
       } else {
-        await occupy(w, seedOf, { id: `sch_q${steps.length}`, name: 'Q', file: entry.file });
+        await occupy(world, seedOf, { id: `sch_q${steps.length}`, name: 'Q', file: entry.file });
       }
     };
 
@@ -282,7 +283,7 @@ describe('a walk of two programs: after every write the list is that of project.
 
       await until(() => expect(seat.snap().isBusy).toBe(false));
       const why = steps.join(' | ');
-      const disk = await idsOnDisk(w);
+      const disk = await idsOnDisk(world);
       const open = seat.open();
 
       if (wrote) {
@@ -308,14 +309,14 @@ describe('a walk of two programs: after every write the list is that of project.
 });
 
 describe('S-34 nothing is lost: the calls are those made before the ticket (taken on 176db14)', () => {
-  const XC = contractsAt(SCHEMA_X);
+  const CONTRACTS_PATH_X = contractsAt(SCHEMA_X);
   const requested = (seat: Seat) => ({
-    storage: seat.st,
+    storage: seat.storage,
     project: seat.snap().project,
     schema: seat.snap().session!.store.getState().schema,
     scope: 'wholeProject' as const,
     format: 'svg' as const,
-    folder: `${seat.w.dir}/export`,
+    folder: `${seat.world.dir}/export`,
     labels: { nodes: 'n', edges: 'e', notes: 'o', schemas: 's', fields: {} },
     renderer: { png: async () => new Uint8Array(1), svg: async () => '<svg/>' },
     readContracts: () => seat.snap().session!.contracts.readForExport(),
@@ -325,7 +326,7 @@ describe('S-34 nothing is lost: the calls are those made before the ticket (take
 
     await contracts.enter();
     expect(store.getState().contracts.kind).toBe('blocked');
-    seat.st.log = [];
+    seat.storage.log = [];
     expect(await contracts.startOver()).not.toBeNull();
   };
 
@@ -341,9 +342,12 @@ describe('S-34 nothing is lost: the calls are those made before the ticket (take
       expect(seat.open()).toBe(SCHEMA_Y.id);
     },
     'opens Z': (seat) => seat.select(SCHEMA_Z.id),
-    'starts over, no file': async (seat) => (await seat.w.remove(XC), await over(seat)),
+    'starts over, no file': async (seat) => (
+      await seat.world.remove(CONTRACTS_PATH_X),
+      await over(seat)
+    ),
     'starts over, a damaged file': async (seat) => (
-      await seat.w.put(XC, 'not json'),
+      await seat.world.put(CONTRACTS_PATH_X, 'not json'),
       await over(seat)
     ),
     'exports the project': (seat) => runExport(requested(seat)),
@@ -422,7 +426,7 @@ describe('S-34 nothing is lost: the calls are those made before the ticket (take
   it.each(Object.keys(ACTS))('%s', async (label) => {
     const seat = await sit();
 
-    seat.st.log = [];
+    seat.storage.log = [];
     await ACTS[label]!(seat);
     const calls = seat.calls().map((call) => call.replace(/\d{8}T\d{6}Z/, '<stamp>'));
 

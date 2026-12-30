@@ -45,7 +45,7 @@ async function copies(world: World) {
 }
 
 /** Past `readText`, which drops a BOM. */
-async function disk(world: World, path = world.cPath) {
+async function disk(world: World, path = world.contractsPath) {
   return new TextDecoder('utf-8', { ignoreBOM: true }).decode(
     await world.storage.inner.readBytes(path),
   );
@@ -72,8 +72,8 @@ async function idsOnDisk(world: World): Promise<string[]> {
 }
 
 /** Alpha with the file of F in the place of its contracts, the view entered and empty. */
-async function overF(options: Parameters<typeof createWorld>[0] = {}): Promise<World> {
-  const world = await createWorld({ index: {}, c: FILE_F, ...options });
+async function overFileF(options: Parameters<typeof createWorld>[0] = {}): Promise<World> {
+  const world = await createWorld({ index: {}, contracts: FILE_F, ...options });
 
   await world.open().contracts.enter();
   const phase = world.phase();
@@ -86,7 +86,7 @@ async function overF(options: Parameters<typeof createWorld>[0] = {}): Promise<W
 
 describe('S-8, S-9: a failure of the copy or of the file after it', () => {
   it('S-8 the copy is not written: F is whole, a common error, the edit stays; then one copy', async () => {
-    const world = await overF();
+    const world = await overFileF();
 
     world.storage.failOn('writeBytes', { match: (path) => path.endsWith('.bak.json') });
     add(world);
@@ -112,10 +112,10 @@ describe('S-8, S-9: a failure of the copy or of the file after it', () => {
     ['the contracts of a third schema lie there', branch('third'), 2],
   ])(
     'S-9 the copy is there, the file is not written; before the repeat %s',
-    async (_l, now, count) => {
-      const world = await overF();
+    async (_, now, count) => {
+      const world = await overFileF();
 
-      world.storage.failOn('writeText', { match: world.cPath });
+      world.storage.failOn('writeText', { match: world.contractsPath });
       add(world);
       await save(world);
       expect(status(world)).toBe('error');
@@ -146,13 +146,13 @@ describe('S-8, S-9: a failure of the copy or of the file after it', () => {
 });
 
 it('S-11 the contracts and the copy are written, project.json is not: the repeat makes no copy', async () => {
-  const world = await overF();
+  const world = await overFileF();
   const manifest = world.storage.join(world.project.dir, 'project.json');
   let written = false;
 
   world.storage.failOn('writeText', {
     match: (path) => {
-      if (path === world.cPath) {
+      if (path === world.contractsPath) {
         written = true;
       }
 
@@ -174,7 +174,7 @@ it('S-11 the contracts and the copy are written, project.json is not: the repeat
 });
 
 it('the message comes once: the next writes make neither a copy nor a message', async () => {
-  const world = await overF();
+  const world = await overFileF();
 
   add(world);
   await save(world);
@@ -193,7 +193,7 @@ it('the message comes once: the next writes make neither a copy nor a message', 
 });
 
 it('S-16 the user has left for the projects before the copy is written', async () => {
-  const world = await overF();
+  const world = await overFileF();
   const held = world.storage.hold('writeBytes', (path: string) => path.endsWith('.bak.json'));
 
   add(world);
@@ -248,7 +248,7 @@ describe('S-18 what writes no contracts does not touch the file of F', () => {
     ],
     ['the contracts are read for an export', (world) => world.open().contracts.readForExport()],
   ])('%s', async (label, act) => {
-    const world = await createWorld({ index: {}, c: FILE_F });
+    const world = await createWorld({ index: {}, contracts: FILE_F });
     const before = (await world.names()).sort();
 
     await act(world);
@@ -272,12 +272,12 @@ describe('S-18 what writes no contracts does not touch the file of F', () => {
 });
 
 it('S-19 «Start over» over the file of F: one copy, and none by the write after it', async () => {
-  const world = await createWorld({ index: { e1: 1 }, c: FILE_F });
+  const world = await createWorld({ index: { e1: 1 }, contracts: FILE_F });
 
   await world.open().contracts.enter();
   expect(world.phase()).toMatchObject({
     kind: 'blocked',
-    block: { code: 'missing', path: world.cPath },
+    block: { code: 'missing', path: world.contractsPath },
   });
   await world.open().contracts.startOver();
   expect(await copies(world)).toEqual([FILE_F]);

@@ -26,7 +26,7 @@ const ACTIONS: Record<string, (stage: Stage) => Promise<unknown>> = {
   'reverses the edge': (stage) => pressed(stage, () => stage.reverse()),
   'undoes a saved reversal': async (stage) => {
     await pressed(stage, () => stage.reverse());
-    stage.st.log = [];
+    stage.storage.log = [];
     await pressed(stage, () => stage.editor().undo());
   },
   'creates a schema': async (stage) =>
@@ -126,7 +126,7 @@ async function run(name: string): Promise<string[]> {
 
   await ACTIONS[name]!(stage);
   await until(() => expect(stage.session.getSnapshot().isBusy).toBe(false));
-  expect((await stage.w.places()).map(([id]) => id)).toContain(SCHEMA_X.id);
+  expect((await stage.world.places()).map(([id]) => id)).toContain(SCHEMA_X.id);
 
   return stage.calls();
 }

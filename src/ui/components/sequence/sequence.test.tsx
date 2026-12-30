@@ -67,8 +67,8 @@ describe('Sequence', () => {
   it('направление справа налево рисует наконечник слева, пунктир только у dashed', () => {
     render(<Sequence label="Flow" lanes={lanes} steps={steps} />);
     const [one, two] = screen.getAllByRole('listitem');
-    const arrow = (li: HTMLElement | undefined) =>
-      li?.querySelector<HTMLElement>('span[aria-hidden="true"]')?.className ?? '';
+    const arrow = (item: HTMLElement | undefined) =>
+      item?.querySelector<HTMLElement>('span[aria-hidden="true"]')?.className ?? '';
 
     expect(arrow(one)).toContain('after:right-[-1px]');
     expect(arrow(one)).not.toContain('border-dashed');
@@ -80,7 +80,7 @@ describe('Sequence', () => {
     render(<Sequence label="Flow" lanes={lanes} steps={steps} />);
     const [right, left] = screen
       .getAllByRole('listitem')
-      .map((li) => li.querySelector<HTMLElement>('span[aria-hidden="true"]')?.className ?? '');
+      .map((item) => item.querySelector<HTMLElement>('span[aria-hidden="true"]')?.className ?? '');
     const toRight = 'forced-colors:after:[clip-path:polygon(0_0,100%_50%,0_100%)]';
     const toLeft = 'forced-colors:after:[clip-path:polygon(100%_0,0_50%,100%_100%)]';
 

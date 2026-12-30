@@ -11,22 +11,22 @@ import { createWriter } from '@/editor/persistence/writer';
 function setup() {
   const { store } = readyStore();
   const calls: string[] = [];
-  let sFail: Error | null = null;
-  let cFail: Error | null = null;
+  let schemaFailure: Error | null = null;
+  let contractsFailure: Error | null = null;
   const writer = createWriter({
     store,
     saveSchema: vi.fn(async () => {
       calls.push('schema');
 
-      if (sFail) {
-        throw sFail;
+      if (schemaFailure) {
+        throw schemaFailure;
       }
     }),
     saveContracts: vi.fn(async () => {
       calls.push('contracts');
 
-      if (cFail) {
-        throw cFail;
+      if (contractsFailure) {
+        throw contractsFailure;
       }
     }),
   });
@@ -47,15 +47,15 @@ function setup() {
     half,
     save,
     reverse,
-    failS: (on: boolean) => {
-      sFail = on ? new Error('S fails') : null;
+    failSchema: (on: boolean) => {
+      schemaFailure = on ? new Error('S fails') : null;
 
-      return sFail;
+      return schemaFailure;
     },
-    failC: (on: boolean) => {
-      cFail = on ? new Error('C fails') : null;
+    failContracts: (on: boolean) => {
+      contractsFailure = on ? new Error('C fails') : null;
 
-      return cFail;
+      return contractsFailure;
     },
   };
 }
@@ -68,10 +68,10 @@ describe('SSD-749 symmetric linkedHalfSaved', () => {
     expect(await stage.save()).toEqual(['contracts', 'schema']);
     expect(stage.half()).toBe(false);
     stage.store.getState().undo();
-    stage.failS(true);
+    stage.failSchema(true);
     expect(await stage.save()).toEqual(['contracts', 'schema']);
     expect(stage.half()).toBe(true);
-    stage.failS(false);
+    stage.failSchema(false);
     expect(await stage.save()).toEqual(['schema']);
     expect({
       half: stage.half(),
@@ -123,15 +123,15 @@ describe('SSD-749 symmetric linkedHalfSaved', () => {
     const stage = setup();
 
     stage.reverse('plain');
-    stage.failS(true);
-    stage.failC(true);
+    stage.failSchema(true);
+    stage.failContracts(true);
     await stage.save();
     expect(stage.half()).toBe(false);
-    stage.failS(false);
-    stage.failC(false);
+    stage.failSchema(false);
+    stage.failContracts(false);
     await stage.save();
     stage.store.getState().undo();
-    stage.failS(true);
+    stage.failSchema(true);
     await stage.save();
     expect({ half: stage.half(), linked: stage.store.getState().hasUnsavedLink }).toEqual({
       half: false,
@@ -150,7 +150,7 @@ describe('SSD-749 symmetric linkedHalfSaved', () => {
         stage.store.getState().undo();
       }
 
-      stage.failS(true);
+      stage.failSchema(true);
       await stage.save();
       expect(stage.half()).toBe(true);
       const fresh: SchemaFile = { ...contractsSchema(), name: 'Other' };
@@ -167,10 +167,10 @@ describe('SSD-749 symmetric linkedHalfSaved', () => {
     await stage.save();
     stage.store.getState().undo();
     stage.reverse('elsewhere');
-    stage.failS(true);
+    stage.failSchema(true);
     expect(await stage.save()).toEqual(['contracts', 'schema']);
     expect(stage.half()).toBe(true);
-    stage.failS(false);
+    stage.failSchema(false);
     await stage.save();
     expect({ half: stage.half(), dirty: stage.store.getState().isDirty }).toEqual({
       half: false,
@@ -182,13 +182,13 @@ describe('SSD-749 symmetric linkedHalfSaved', () => {
     const stage = setup();
 
     stage.reverse('in');
-    stage.failS(true);
+    stage.failSchema(true);
     await stage.save();
     expect(stage.half()).toBe(true);
     stage.reverse('elsewhere');
     await stage.save();
     expect(stage.half()).toBe(true);
-    stage.failS(false);
+    stage.failSchema(false);
     await stage.save();
     expect(stage.half()).toBe(false);
   });

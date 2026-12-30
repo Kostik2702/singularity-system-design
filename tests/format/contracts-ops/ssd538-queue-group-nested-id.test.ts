@@ -25,7 +25,7 @@ function field(id: string, extra: Raw = {}): Raw {
   return { id, name: 'id', type: 'string', ...extra };
 }
 
-function msg(id: string, direction: string, payload: Raw[]): Raw {
+function message(id: string, direction: string, payload: Raw[]): Raw {
   return {
     id,
     form: 'async',
@@ -43,9 +43,9 @@ function three(extra: (path: string) => Raw): ContractsFile {
     version: 1,
     schema: 'sch',
     edges: {
-      ea: [msg('ma', 'forward', [field('A1', extra('A'))])],
-      eb: [msg('mb', 'backward', [field('B1', extra('B'))])],
-      ec: [msg('mc', 'forward', [field('C1', extra('C'))])],
+      ea: [message('ma', 'forward', [field('A1', extra('A'))])],
+      eb: [message('mb', 'backward', [field('B1', extra('B'))])],
+      ec: [message('mc', 'forward', [field('C1', extra('C'))])],
     },
   } as unknown as ContractsFile;
 }

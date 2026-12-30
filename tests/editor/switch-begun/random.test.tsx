@@ -36,7 +36,7 @@ async function run(seed: number) {
   const said: string[] = [`seed ${seed}`, `disk ${top}`];
   const tell = () => said.join(' | ');
   /** What the user has begun and not ended. */
-  let field: { el: HTMLInputElement; text: string } | null = null;
+  let field: { element: HTMLInputElement; text: string } | null = null;
   let asked: string | null = null;
   let typed = 0;
   const written: string[] = [];
@@ -59,9 +59,9 @@ async function run(seed: number) {
 
   const look = () => {
     if (field !== null) {
-      expect(at.field(), `the field is the same: ${tell()}`).toBe(field.el);
-      expect(field.el.value, tell()).toBe(field.text);
-      expect(document.activeElement, `the focus is in the field: ${tell()}`).toBe(field.el);
+      expect(at.field(), `the field is the same: ${tell()}`).toBe(field.element);
+      expect(field.element.value, tell()).toBe(field.text);
+      expect(document.activeElement, `the focus is in the field: ${tell()}`).toBe(field.element);
     }
 
     if (asked !== null) {
@@ -80,7 +80,7 @@ async function run(seed: number) {
   const steps = 5 + dice.upTo(5);
 
   for (let i = 0; i < steps; i += 1) {
-    const ids = at.rows().map((el) => el.dataset.schemaId!);
+    const ids = at.rows().map((element) => element.dataset.schemaId!);
     const act = dice.pick([
       'select',
       'select',
@@ -166,11 +166,11 @@ async function run(seed: number) {
         if (over === 'pencil' || over === 'plus') {
           await world.user.click(over === 'plus' ? at.plus() : at.tool(dice.pick(others), 1)!);
           typed += 1;
-          const el = at.field()!;
+          const element = at.field()!;
 
-          await world.user.clear(el);
+          await world.user.clear(element);
           await world.user.keyboard(`n${typed}`);
-          field = { el, text: `n${typed}` };
+          field = { element, text: `n${typed}` };
 
           if (switching) {
             stat.begunOver += 1;
@@ -238,23 +238,23 @@ async function run(seed: number) {
       said.push(`${act} ${id.slice(-3)}`);
       await world.user.click(act === 'plus' ? at.plus() : at.tool(id, 1)!);
       // "+" during a creation opens its field later
-      const el = at.field();
+      const element = at.field();
 
-      if (el === null) {
+      if (element === null) {
         await drain();
         await world.user.keyboard('{Escape}');
         continue;
       }
 
-      if (act === 'plus' && el.disabled) {
+      if (act === 'plus' && element.disabled) {
         continue;
       }
 
       typed += 1;
-      await world.user.clear(el);
+      await world.user.clear(element);
       await world.user.keyboard(`n${typed}`);
 
-      if (at.field() !== el || el.value !== `n${typed}`) {
+      if (at.field() !== element || element.value !== `n${typed}`) {
         // the field of a creation that is being written, not one begun here
         await drain();
 
@@ -265,7 +265,7 @@ async function run(seed: number) {
         continue;
       }
 
-      field = { el, text: `n${typed}` };
+      field = { element, text: `n${typed}` };
     } else if (act === 'trash') {
       asked = dice.pick(ids);
       said.push(`trash ${asked.slice(-3)}`);
@@ -292,11 +292,11 @@ async function run(seed: number) {
         if (at.dialog() === null) {
           await world.user.click(at.plus());
           typed += 1;
-          const el = at.field()!;
+          const element = at.field()!;
 
-          await world.user.clear(el);
+          await world.user.clear(element);
           await world.user.keyboard(`n${typed}`);
-          field = { el, text: `n${typed}` };
+          field = { element, text: `n${typed}` };
           stat.begunOver += 1;
           look();
           await drain();

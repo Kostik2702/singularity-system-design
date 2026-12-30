@@ -37,7 +37,7 @@ async function createStage() {
     await storage.inner.writeText(at, JSON.stringify(json));
   };
 
-  return { storage, project, a: first, b: second, path, text, put, manifest };
+  return { storage, project, firstId: first, secondId: second, path, text, put, manifest };
 }
 
 type Entry = { id: string; file: string; name: string };
@@ -95,8 +95,8 @@ describe('the file of a schema holds something else (SSD-790)', () => {
       async (stage) => outsider(await stage.text('payments.json'), '  '),
       NOT_THIS,
     ],
-    ['contracts of another', async (stage) => contractsOf(stage.b), NOT_THIS],
-    ['its own contracts', async (stage) => contractsOf(stage.a), NOT_THIS],
+    ['contracts of another', async (stage) => contractsOf(stage.secondId), NOT_THIS],
+    ['its own contracts', async (stage) => contractsOf(stage.firstId), NOT_THIS],
     [
       'a copy of project.json',
       async (stage) => stage.storage.inner.readText(`${stage.project.dir}/project.json`),
@@ -109,7 +109,7 @@ describe('the file of a schema holds something else (SSD-790)', () => {
 
     await stage.put('orders.json', await content(stage));
 
-    const result = await loadSchema(stage.storage, stage.project, stage.a);
+    const result = await loadSchema(stage.storage, stage.project, stage.firstId);
 
     if (result.ok) {
       throw new Error('opened');
@@ -129,7 +129,7 @@ describe('the file of a schema holds something else (SSD-790)', () => {
 
     await stage.put('orders.json', content);
 
-    const result = await loadSchema(stage.storage, stage.project, stage.a);
+    const result = await loadSchema(stage.storage, stage.project, stage.firstId);
 
     if (result.ok) {
       throw new Error('opened');
@@ -146,7 +146,7 @@ describe('the file of a schema holds something else (SSD-790)', () => {
 
     await stage.put('orders.json', broken(await stage.text('orders.json')));
 
-    const result = await loadSchema(stage.storage, stage.project, stage.a);
+    const result = await loadSchema(stage.storage, stage.project, stage.firstId);
 
     expect(result).toMatchObject({ ok: false, error: { code: 'corrupt' } });
     expect(result).not.toHaveProperty('error.holds');
@@ -160,7 +160,7 @@ describe('the file of a schema holds something else (SSD-790)', () => {
     );
     await stage.put('orders.json', outsider(await stage.text('payments.json'), 'Чужая'));
 
-    const result = await loadSchema(stage.storage, stage.project, stage.a);
+    const result = await loadSchema(stage.storage, stage.project, stage.firstId);
 
     expect(result).toHaveProperty('error.holds', { name: 'Из git', isListed: true });
   });
@@ -171,7 +171,7 @@ describe('the file of a schema holds something else (SSD-790)', () => {
       async (stage: Stage) => broken(await stage.text('payments.json')),
       FOREIGN,
     ],
-    ['contracts of another', async (stage: Stage) => contractsOf(stage.b), NOT_THIS],
+    ['contracts of another', async (stage: Stage) => contractsOf(stage.secondId), NOT_THIS],
   ])('a refused renaming tells of %s', async (_, content, expected) => {
     const stage = await createStage();
     const lying = await content(stage);
@@ -180,7 +180,7 @@ describe('the file of a schema holds something else (SSD-790)', () => {
 
     const result = await renameSchema(
       { adapter: stage.storage, project: stage.project },
-      { schemaId: stage.a, name: 'New' },
+      { schemaId: stage.firstId, name: 'New' },
     );
 
     if (result.ok) {
@@ -197,7 +197,7 @@ describe('a file of a deleted schema that was kept (SSD-790)', () => {
     const kept: KeptFile[] = [];
 
     unwrap(
-      await deleteSchema({ adapter: stage.storage, project: stage.project }, stage.a, {
+      await deleteSchema({ adapter: stage.storage, project: stage.project }, stage.firstId, {
         onKept: (file) => kept.push(file),
       }),
     );
@@ -215,7 +215,7 @@ describe('a file of a deleted schema that was kept (SSD-790)', () => {
 
     expect(await remove(stage)).toEqual([
       {
-        ownerId: stage.b,
+        ownerId: stage.secondId,
         owner: 'Payments',
         path: stage.path('orders.json'),
         file: 'payments.json',
@@ -260,7 +260,7 @@ describe('a file of a deleted schema that was kept (SSD-790)', () => {
       'a stranger',
       async (stage) => stage.put('orders.json', outsider(await stage.text('orders.json'), 'Чужая')),
     ],
-    ['contracts of another', (stage) => stage.put('orders.json', contractsOf(stage.b))],
+    ['contracts of another', (stage) => stage.put('orders.json', contractsOf(stage.secondId))],
     [
       'a schema whose record was taken out of project.json',
       async (stage) => {

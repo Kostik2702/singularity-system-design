@@ -34,7 +34,7 @@ import {
   waitParked,
   writesOf,
 } from './held-support';
-import { expectState, nodeByName, reloadAndReopen, schemaItem, tid } from './support';
+import { expectState, nodeByName, reloadAndReopen, schemaItem, byTestId } from './support';
 
 test.use({ locale: 'en-US' });
 const FLOW_THREE = 'Flow 3';
@@ -53,7 +53,7 @@ test.afterEach(() => expect(errors).toEqual([]));
 type Thing = 'node' | 'two' | 'bend' | 'link';
 
 function bend(page: Page) {
-  return tid(page, 'canvas-waypoint');
+  return byTestId(page, 'canvas-waypoint');
 }
 
 function row(page: Page, name: string) {
@@ -99,8 +99,8 @@ async function createWorld(page: Page, autosave: boolean, what: Thing = 'node'):
     const at = await edges(page)
       .locator('.react-flow__edge-path')
       .first()
-      .evaluate((el) => {
-        const path = el as SVGPathElement;
+      .evaluate((element) => {
+        const path = element as SVGPathElement;
         const matrix = path.getScreenCTM()!;
         const point = path.getPointAtLength(path.getTotalLength() * 0.2);
 
@@ -157,7 +157,7 @@ async function grab(page: Page, what: Thing = 'node', first = 40) {
 
 /** Фокус на строке и Enter: мышь занята. */
 async function choose(page: Page, to: string): Promise<void> {
-  const at = to === PROJECTS ? tid(page, 'btn-back') : row(page, to);
+  const at = to === PROJECTS ? byTestId(page, 'btn-back') : row(page, to);
 
   // первые 400 мс после открытия экрана Enter на кнопке проекта не действует (SSD-347)
   if (to === PROJECTS) {
@@ -171,18 +171,18 @@ async function choose(page: Page, to: string): Promise<void> {
 }
 
 async function pressKey(page: Page, id: string): Promise<void> {
-  await tid(page, id).focus();
+  await byTestId(page, id).focus();
   await page.keyboard.press('Enter');
 }
 
 async function stays(page: Page) {
-  await expect(tid(page, 'btn-back')).toBeVisible();
+  await expect(byTestId(page, 'btn-back')).toBeVisible();
   expect(await openName(page)).toBe(DIAGRAM_ONE);
 }
 
 async function arrived(page: Page, to: string): Promise<void> {
   if (to === PROJECTS) {
-    await expect(tid(page, 'project-row')).toBeVisible();
+    await expect(byTestId(page, 'project-row')).toBeVisible();
   } else {
     await expect.poll(() => openName(page)).toBe(to);
     await expect(page.locator('main [inert]')).toHaveCount(0);
@@ -302,8 +302,8 @@ test.describe('S-2: автосохранение выключено, вопро�
       await stays(page);
       expect(await asked()).toBe(0);
       await page.mouse.up();
-      await expect(tid(page, 'leave-dialog')).toBeVisible();
-      await expect(tid(page, 'leave-dialog')).toContainText(DIAGRAM_ONE);
+      await expect(byTestId(page, 'leave-dialog')).toBeVisible();
+      await expect(byTestId(page, 'leave-dialog')).toContainText(DIAGRAM_ONE);
       expect((await disk(page)).texts[DIAGRAM_ONE]).toBe(text);
       const seen = await centre(page, nodeByName(page, 'Alpha') as never);
 
@@ -362,8 +362,8 @@ test('S-3: каждая запись X после отпускания отка�
   const before = await place();
 
   await page.mouse.up();
-  await expect(tid(page, 'leave-dialog')).toBeVisible();
-  await expect(tid(page, 'leave-dialog').getByRole('alert')).toBeVisible();
+  await expect(byTestId(page, 'leave-dialog')).toBeVisible();
+  await expect(byTestId(page, 'leave-dialog').getByRole('alert')).toBeVisible();
   await stays(page);
   const { zoom } = await viewOf(page);
   const now = await place();
@@ -567,15 +567,15 @@ test.describe('S-6: X уже изменена, вопрос встал, узел
       const grip = await grab(page);
 
       await choose(page, DIAGRAM_TWO);
-      await expect(tid(page, 'leave-dialog')).toBeVisible();
+      await expect(byTestId(page, 'leave-dialog')).toBeVisible();
 
       if (reply === 'над кнопкой') {
-        const over = await centre(page, tid(page, 'leave-discard') as never);
+        const over = await centre(page, byTestId(page, 'leave-discard') as never);
 
         await page.mouse.move(over.x, over.y, { steps: 6 });
         await page.mouse.up();
         await pause(page, 400);
-        await expect(tid(page, 'leave-dialog')).toBeVisible();
+        await expect(byTestId(page, 'leave-dialog')).toBeVisible();
         await stays(page);
         await answer(page, 'save');
       } else {
@@ -619,8 +619,8 @@ test.describe('S-6: X уже изменена, вопрос встал, узел
 test.describe('S-7: пока держат узел, делают ещё что-то с клавиатуры', () => {
   type Act = [name: string, to: string, act: (page: Page) => Promise<void>];
   const onSheet = async (page: Page, node: string, keys: string) => {
-    await nodeByName(page, node).evaluate((el) =>
-      el.closest<HTMLElement>('.react-flow__node')!.focus(),
+    await nodeByName(page, node).evaluate((element) =>
+      element.closest<HTMLElement>('.react-flow__node')!.focus(),
     );
     await page.keyboard.press(keys);
   };
@@ -650,7 +650,7 @@ test.describe('S-7: пока держат узел, делают ещё что-�
       'правят название в колонке справа',
       DIAGRAM_TWO,
       async (page) => {
-        await tid(page, 'inspector-name').focus();
+        await byTestId(page, 'inspector-name').focus();
         await page.keyboard.press('End');
         await page.keyboard.type(' 7');
       },
@@ -743,7 +743,7 @@ test.describe('рядом со сценариями', () => {
       const at =
         place === 'строка списка'
           ? row(page, FLOW_THREE)
-          : tid(page, place === 'кнопка шапки' ? 'btn-back' : 'inspector-name');
+          : byTestId(page, place === 'кнопка шапки' ? 'btn-back' : 'inspector-name');
       const point = await centre(page, at as never);
 
       await page.mouse.move(point.x, point.y);
@@ -761,8 +761,8 @@ test.describe('рядом со сценариями', () => {
     test(`нажали на листе, отпустили в «Контрактах», ${first}`, async ({ page }) => {
       await createWorld(page, true);
       await nodeByName(page, 'Alpha').click();
-      await tid(page, 'inspector-edge-row').first().click();
-      await expect(tid(page, 'contracts-entry')).toBeVisible();
+      await byTestId(page, 'inspector-edge-row').first().click();
+      await expect(byTestId(page, 'contracts-entry')).toBeVisible();
       const at = await emptySpot(page);
 
       await page.mouse.move(at.x, at.y);
@@ -773,14 +773,14 @@ test.describe('рядом со сценариями', () => {
       }
 
       await pressKey(page, 'contracts-entry');
-      await expect(tid(page, 'contracts-view')).toBeVisible();
+      await expect(byTestId(page, 'contracts-view')).toBeVisible();
 
       // левой колонки в этом виде нет, выход один
       if (first !== 'сначала Y') {
         await choose(page, PROJECTS);
       }
 
-      await expect(tid(page, 'contracts-view')).toBeVisible();
+      await expect(byTestId(page, 'contracts-view')).toBeVisible();
       await page.mouse.up();
       await arrived(page, first === 'сначала Y' ? DIAGRAM_TWO : PROJECTS);
       await quiet(page);
@@ -804,8 +804,8 @@ test.describe('рядом со сценариями', () => {
     await grab(page);
     await choose(page, DIAGRAM_TWO);
     await page.keyboard.press('ControlOrMeta+a');
-    await nodeByName(page, 'Beta').evaluate((el) =>
-      el.closest<HTMLElement>('.react-flow__node')!.focus(),
+    await nodeByName(page, 'Beta').evaluate((element) =>
+      element.closest<HTMLElement>('.react-flow__node')!.focus(),
     );
     await page.keyboard.press('Delete');
     await expectState(page, 'dirty');
@@ -831,8 +831,8 @@ test.describe('начатое клавишей во время ожидания:
     const asked = await countDialogs(page);
 
     await held(page);
-    await nodeByName(page, 'Beta').evaluate((el) =>
-      el.closest<HTMLElement>('.react-flow__node')!.focus(),
+    await nodeByName(page, 'Beta').evaluate((element) =>
+      element.closest<HTMLElement>('.react-flow__node')!.focus(),
     );
     await page.keyboard.press('Enter');
     await page.keyboard.press('ArrowRight');
@@ -863,7 +863,7 @@ test.describe('начатое клавишей во время ожидания:
     await hold(page, '^read\\w+ .*\\.contracts\\.json$');
     await pressKey(page, 'inspector-reverse');
     await waitParked(page);
-    await expect(tid(page, 'inspector-reverse')).toHaveAttribute('aria-busy', 'true');
+    await expect(byTestId(page, 'inspector-reverse')).toHaveAttribute('aria-busy', 'true');
     await page.mouse.up();
     await pause(page, 400);
     await stays(page);

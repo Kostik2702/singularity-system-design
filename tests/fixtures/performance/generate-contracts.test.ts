@@ -50,11 +50,11 @@ const EXPECTED: Record<
   HEAVY1: { edges: 1, perEdge: 500, total: 500 },
 };
 
-type AnyContract = Record<string, unknown> & { id: string; form: string };
+type IdentifiedContract = Record<string, unknown> & { id: string; form: string };
 type List = Array<{ id: string; name: string; type: string }>;
 
 /** Главный список полей и пример формы — своя таблица теста, по типам src/common/types/model/contracts, независимо от генератора. */
-function mainOf(contract: AnyContract): { list: List; example: string } {
+function mainOf(contract: IdentifiedContract): { list: List; example: string } {
   const at = (value: unknown, key: string) => (value as Record<string, unknown>)[key];
 
   switch (contract.form) {
@@ -105,12 +105,12 @@ async function loadThroughProduct(name: FixtureName) {
     (listedEntry) => listedEntry.id === id,
   )!;
   const pair = buildFixture(name, id);
-  const sPath = storage.join(created.value.dir, entry.file);
+  const schemaPath = storage.join(created.value.dir, entry.file);
 
-  await storage.writeText(sPath, pair.schema);
+  await storage.writeText(schemaPath, pair.schema);
 
   if (pair.contracts !== null) {
-    await storage.writeText(sPath.replace(/\.json$/, '.contracts.json'), pair.contracts);
+    await storage.writeText(schemaPath.replace(/\.json$/, '.contracts.json'), pair.contracts);
   }
 
   const project = await openProject(storage, created.value.dir);
@@ -241,7 +241,7 @@ describe('SSD-608: генератор пар S+C', () => {
             result.isKnown,
             `${edge.id}[${index}] ${JSON.stringify(!result.isKnown && result.reason)}`,
           ).toBe(true);
-          const contract = (result as unknown as { contract: AnyContract }).contract;
+          const contract = (result as unknown as { contract: IdentifiedContract }).contract;
 
           expect(contract.form, `${edge.id} типа ${edge.type}`).toBe(formOfEdgeType(edge.type));
           formsSeen.add(contract.form);
@@ -389,8 +389,8 @@ describe('SSD-608: генератор пар S+C', () => {
 
     expect(chain.items).toHaveLength(5);
     expect(chain.conflicts).toBe(0);
-    expect(new Set(chain.items.map((i) => i.key.name)).size).toBe(5);
-    expect(chain.items.map((i) => [i.publisher.edgeId, i.reader.edgeId])).toEqual(
+    expect(new Set(chain.items.map((item) => item.key.name)).size).toBe(5);
+    expect(chain.items.map((item) => [item.publisher.edgeId, item.reader.edgeId])).toEqual(
       Array(5).fill(['e_501', 'e_045']),
     );
     expect(contractsOf(doc, 'e_045')).toHaveLength(5);

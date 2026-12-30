@@ -14,7 +14,7 @@ import {
   selectNode,
   setType,
   takeSnapshot,
-  tid,
+  byTestId,
 } from './support';
 
 const SHOTS = process.env.LANES_SHOTS;
@@ -31,10 +31,10 @@ async function newEdge(page: Page, before: string[]): Promise<string> {
 async function selectEdge(page: Page, node: Locator, id: string): Promise<void> {
   await blank(page);
   await selectNode(page, node);
-  await tid(page, 'inspector-edge-row')
+  await byTestId(page, 'inspector-edge-row')
     .and(page.locator(`[data-edge-id="${id}"]`))
     .click();
-  await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
+  await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
 }
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -50,7 +50,7 @@ async function twoNodes(page: Page) {
   const first = await place(page, 'client', 300, 300, 'Alpha');
   const second = await place(page, 'service', 750, 300, 'Beta');
 
-  return { a: first, b: second };
+  return { first, second };
 }
 
 test.use({ locale: 'ru-RU' });
@@ -63,34 +63,34 @@ const N3 =
 
 type Spec = { dir: 'ab' | 'ba'; name: string; type?: string };
 
-type Built = { ids: string[]; a: Locator; b: Locator };
+type Built = { ids: string[]; first: Locator; second: Locator };
 
 async function build(page: Page, specs: Spec[]): Promise<Built> {
-  const { a, b } = await twoNodes(page);
+  const { first, second } = await twoNodes(page);
   const ids_: string[] = [];
 
-  for (const sp of specs) {
-    if (sp.dir === 'ab') {
-      await connect(page, a, 'right', b, 'left');
+  for (const spec of specs) {
+    if (spec.dir === 'ab') {
+      await connect(page, first, 'right', second, 'left');
     } else {
-      await connect(page, b, 'left', a, 'right');
+      await connect(page, second, 'left', first, 'right');
     }
 
     await expect(edges(page)).toHaveCount(ids_.length + 1);
     const id = await newEdge(page, ids_);
 
     ids_.push(id);
-    await selectEdge(page, a, id);
+    await selectEdge(page, first, id);
 
-    if (sp.type) {
-      await setType(page, sp.type);
+    if (spec.type) {
+      await setType(page, spec.type);
     }
 
-    await tid(page, 'inspector-name').fill(sp.name);
+    await byTestId(page, 'inspector-name').fill(spec.name);
     await blank(page);
   }
 
-  return { ids: ids_, a, b };
+  return { ids: ids_, first, second };
 }
 
 /** Минимальный зазор между bbox подписей по всем парам (px); > 0 = не пересекаются. */
@@ -128,17 +128,24 @@ async function labelBoxes(page: Page, list: string[]): Promise<Box[]> {
 
 async function check(page: Page, tag: string, list: string[]): Promise<void> {
   let smallestGap = -Infinity;
-  let hs = '';
+  let heights = '';
 
   // измерение высот и перекладка полос оседают за несколько кадров: ждём итоговое состояние
   await expect(async () => {
     const boxes = await labelBoxes(page, list);
 
     smallestGap = minGap(boxes);
-    hs = JSON.stringify(boxes.map((x) => Math.round(x.height)));
+    heights = JSON.stringify(boxes.map((box) => Math.round(box.height)));
     expect(smallestGap, `${tag}: подписи не пересекаются`).toBeGreaterThan(0);
   }).toPass({ timeout: 5000 });
-  console.log('D1GAP', tag, 'min gap px =', Math.round(smallestGap * 100) / 100, 'heights', hs);
+  console.log(
+    'D1GAP',
+    tag,
+    'min gap px =',
+    Math.round(smallestGap * 100) / 100,
+    'heights',
+    heights,
+  );
   const first = (await labelBoxes(page, list))[0]!;
 
   expect(
@@ -147,24 +154,24 @@ async function check(page: Page, tag: string, list: string[]): Promise<void> {
   ).toBeLessThanOrEqual(0);
 }
 
-async function dragB(page: Page, node: Locator): Promise<void> {
-  const bb = (await node.boundingBox())!;
+async function dragNodeB(page: Page, node: Locator): Promise<void> {
+  const bounds = (await node.boundingBox())!;
 
-  await page.mouse.move(bb.x + bb.width / 2, bb.y + 10);
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 10);
   await page.mouse.down();
-  await page.mouse.move(bb.x + bb.width / 2, bb.y + 130, { steps: 8 });
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 130, { steps: 8 });
   await page.mouse.up();
   await blank(page);
 }
 
-const CASES: { tag: string; specs: Spec[]; z: boolean }[] = [
+const CASES: { tag: string; specs: Spec[]; isZoomed: boolean }[] = [
   {
     tag: 'v1 2 связи 3стр+2стр',
     specs: [
       { dir: 'ab', name: N3, type: 'HTTP' },
       { dir: 'ab', name: N2 },
     ],
-    z: true,
+    isZoomed: true,
   },
   {
     tag: 'v2 2 связи 1стр+3стр',
@@ -172,7 +179,7 @@ const CASES: { tag: string; specs: Spec[]; z: boolean }[] = [
       { dir: 'ab', name: N1, type: 'HTTP' },
       { dir: 'ab', name: N3 },
     ],
-    z: false,
+    isZoomed: false,
   },
   {
     tag: 'v3 2 связи 3стр+1стр',
@@ -180,7 +187,7 @@ const CASES: { tag: string; specs: Spec[]; z: boolean }[] = [
       { dir: 'ab', name: N3, type: 'HTTP' },
       { dir: 'ab', name: N1 },
     ],
-    z: true,
+    isZoomed: true,
   },
   {
     tag: 'v4 3 связи 3стр,1стр,2стр + встречная',
@@ -189,7 +196,7 @@ const CASES: { tag: string; specs: Spec[]; z: boolean }[] = [
       { dir: 'ab', name: N1 },
       { dir: 'ba', name: N2 },
     ],
-    z: true,
+    isZoomed: true,
   },
   {
     tag: 'v5 3 связи 2стр,3стр,3стр встречные',
@@ -198,7 +205,7 @@ const CASES: { tag: string; specs: Spec[]; z: boolean }[] = [
       { dir: 'ba', name: N3 },
       { dir: 'ab', name: N3 + ' bis' },
     ],
-    z: true,
+    isZoomed: true,
   },
   {
     tag: 'v6 3 связи 1стр,1стр,3стр',
@@ -207,19 +214,19 @@ const CASES: { tag: string; specs: Spec[]; z: boolean }[] = [
       { dir: 'ba', name: 'Ответ' },
       { dir: 'ab', name: N3 },
     ],
-    z: true,
+    isZoomed: true,
   },
 ];
 
 for (const testCase of CASES) {
   test(`D1 ${testCase.tag}`, async ({ page }) => {
-    const { ids: list, b } = await build(page, testCase.specs);
+    const { ids: list, second } = await build(page, testCase.specs);
 
     await shot(page, `sheet-${testCase.tag.split(' ')[0]}-straight.png`);
     await check(page, `${testCase.tag} прямая`, list);
 
-    if (testCase.z) {
-      await dragB(page, b);
+    if (testCase.isZoomed) {
+      await dragNodeB(page, second);
       await shot(page, `sheet-${testCase.tag.split(' ')[0]}-Z.png`);
       await check(page, `${testCase.tag} Z`, list);
     }
@@ -227,9 +234,9 @@ for (const testCase of CASES) {
 }
 
 test('D1 экспорт SVG и PNG: длинные подписи пары не перекрываются', async ({ page }) => {
-  const { ids: list, b } = await build(page, CASES[3]!.specs);
+  const { ids: list, second } = await build(page, CASES[3]!.specs);
 
-  await dragB(page, b);
+  await dragNodeB(page, second);
   await check(page, 'export-sheet Z', list);
   await runExport(page, 'Текущая схема', 'svg');
   await runExport(page, 'Текущая схема', 'png');
@@ -240,14 +247,15 @@ test('D1 экспорт SVG и PNG: длинные подписи пары не 
   expect(png).toHaveLength(1);
   const text = asText(svg[0]!);
   // подписи в SVG: div с transform: matrix(1, 0, 0, 1, x, y) и размером width/height в стиле
-  const re = /<div data-testid="canvas-edge-label" data-edge-id="([^"]+)"[^>]*?style="([^"]*)"/g;
+  const pattern =
+    /<div data-testid="canvas-edge-label" data-edge-id="([^"]+)"[^>]*?style="([^"]*)"/g;
   const inSvg: Box[] = [];
 
-  for (const match of text.matchAll(re)) {
-    const st = match[2]!;
-    const title = /matrix\(1, 0, 0, 1, ([\d.-]+), ([\d.-]+)\)/.exec(st);
-    const widthMatch = /(?<![-\w])width: ([\d.]+)px/.exec(st);
-    const heightMatch = /(?<![-\w])height: ([\d.]+)px/.exec(st);
+  for (const match of text.matchAll(pattern)) {
+    const styleText = match[2]!;
+    const title = /matrix\(1, 0, 0, 1, ([\d.-]+), ([\d.-]+)\)/.exec(styleText);
+    const widthMatch = /(?<![-\w])width: ([\d.]+)px/.exec(styleText);
+    const heightMatch = /(?<![-\w])height: ([\d.]+)px/.exec(styleText);
 
     expect(
       title && widthMatch && heightMatch,

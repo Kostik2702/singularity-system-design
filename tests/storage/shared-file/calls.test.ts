@@ -26,11 +26,11 @@ type Act = (world: World, tap: Tap, one: Window) => Promise<unknown>;
 const ACTS: Record<string, Act> = {
   open: async (world, tap) => ok(await openProject(tap, world.dir)),
   list: async (world, tap) => ok(await listProjects(tap, world.root)),
-  'save Y': async (_w, _t, one) => ok(await one.save(SCHEMA_Y.id, 'edit')),
-  'rename Y': async (_w, _t, one) => ok(await one.rename(SCHEMA_Y.id, 'New')),
-  create: async (_w, _t, one) => ok(await one.create('N')),
-  'write contracts of Y': async (_w, _t, one) => ok(await one.contracts(SCHEMA_Y.id, '/n')),
-  'delete Z': async (_w, _t, one) => ok(await one.drop(SCHEMA_Z.id)),
+  'save Y': async (_world, _tap, one) => ok(await one.save(SCHEMA_Y.id, 'edit')),
+  'rename Y': async (_world, _tap, one) => ok(await one.rename(SCHEMA_Y.id, 'New')),
+  create: async (_world, _tap, one) => ok(await one.create('N')),
+  'write contracts of Y': async (_world, _tap, one) => ok(await one.contracts(SCHEMA_Y.id, '/n')),
+  'delete Z': async (_world, _tap, one) => ok(await one.drop(SCHEMA_Z.id)),
 };
 
 async function callsOf(project: string, act: string): Promise<string[]> {
@@ -45,10 +45,11 @@ async function callsOf(project: string, act: string): Promise<string[]> {
 
   await ACTS[act]!(world, tap, one);
 
-  return [...tap.log, ...one.st.log].map((call) => {
-    const rel = call.path === world.root ? '/' : call.path.slice(world.dir.length + 1) || '.';
+  return [...tap.log, ...one.storage.log].map((call) => {
+    const relativePath =
+      call.path === world.root ? '/' : call.path.slice(world.dir.length + 1) || '.';
 
-    return `${call.op} ${rel}`;
+    return `${call.op} ${relativePath}`;
   });
 }
 

@@ -24,7 +24,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 function setup(over: Partial<Pick<TopBarProps, 'canUndo' | 'canRedo'>> = {}) {
-  const fns = {
+  const handlers = {
     onUndo: vi.fn(),
     onRedo: vi.fn(),
     onSave: vi.fn(),
@@ -37,13 +37,13 @@ function setup(over: Partial<Pick<TopBarProps, 'canUndo' | 'canRedo'>> = {}) {
     schemaName: 'Обзор системы',
     canUndo: true,
     canRedo: true,
-    ...fns,
+    ...handlers,
     ...over,
   };
 
   render(<TopBar {...props} />);
 
-  return fns;
+  return handlers;
 }
 
 describe('TopBar', () => {
@@ -406,7 +406,7 @@ describe('TopBar: путь вида контрактов (FR-05, FR-06)', () => 
   it('подсказка: кнопка остаётся доступной для фокуса, говорит почему, и не вызывает шаг', () => {
     const { onUndo, onRedo } = view({ undoHint: 'Шаг на схеме', redoHint: 'Шаг на схеме' });
 
-    for (const [id, fn] of [
+    for (const [id, mocks] of [
       ['btn-undo', onUndo],
       ['btn-redo', onRedo],
     ] as const) {
@@ -416,7 +416,7 @@ describe('TopBar: путь вида контрактов (FR-05, FR-06)', () => 
       expect(button.getAttribute('aria-disabled')).toBe('true');
       expect(button.getAttribute('aria-description')).toBe('Шаг на схеме');
       fireEvent.click(button);
-      expect(fn).not.toHaveBeenCalled();
+      expect(mocks).not.toHaveBeenCalled();
     }
   });
 
@@ -439,7 +439,7 @@ describe('TopBar: путь вида контрактов (FR-05, FR-06)', () => 
 });
 
 describe('TopBar: пока разворот ждёт чтения контрактов (SSD-770)', () => {
-  const fns = () => ({ onUndo: vi.fn(), onRedo: vi.fn() });
+  const handlers = () => ({ onUndo: vi.fn(), onRedo: vi.fn() });
   const bar = (extra: Record<string, unknown> = {}) => (
     <TopBar
       projectName="Чат"
@@ -459,7 +459,7 @@ describe('TopBar: пока разворот ждёт чтения контрак
     ['btn-undo', 'btn-redo'].map((id) => screen.getByTestId(id).outerHTML).join('');
 
   it('кнопка с шагом приглушена, остаётся в фокусе и не вызывает шаг; подписи прежние', () => {
-    const { onUndo, onRedo } = fns();
+    const { onUndo, onRedo } = handlers();
     const view = render(bar({ onUndo, onRedo }));
     const undo = screen.getByTestId('btn-undo') as HTMLButtonElement;
     const names = ['aria-label', 'aria-keyshortcuts'].map((attribute) =>
@@ -495,7 +495,7 @@ describe('TopBar: пока разворот ждёт чтения контрак
   });
 
   it('кнопка без шага при ожидании - aria-disabled без disabled и без вызова шага', () => {
-    const { onUndo, onRedo } = fns();
+    const { onUndo, onRedo } = handlers();
 
     render(bar({ canUndo: false, canRedo: false, isHistoryHeld: true, onUndo, onRedo }));
 

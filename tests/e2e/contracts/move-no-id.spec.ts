@@ -1,13 +1,13 @@
 // SSD-672 (перенос проверки SSD-671 для SSD-659): живой путь - Up/Down строки с id через соседа без id; экран,
 // файл C после сохранения, Undo (экран и файл после повторного сохранения).
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import { AUTH_WORLD, enterContracts, fileText, http, openWorld, selectEdge } from './support/world';
 
 test.use({ locale: 'en-US' });
 
 function rows(page: Page) {
-  return tid(page, 'contract-row');
+  return byTestId(page, 'contract-row');
 }
 
 function rowTarget(page: Page, i: number) {
@@ -46,7 +46,7 @@ function shapeOf(text: string | null) {
 }
 
 async function open(page: Page, records: unknown[]): Promise<string> {
-  const { cPath } = await openWorld(page, {
+  const { contractsPath } = await openWorld(page, {
     ...AUTH_WORLD,
     contracts: { e_web_auth: records as Record<string, unknown>[] },
   });
@@ -55,7 +55,7 @@ async function open(page: Page, records: unknown[]): Promise<string> {
   await enterContracts(page);
   await expect(rows(page)).toHaveCount(records.length);
 
-  return cPath;
+  return contractsPath;
 }
 
 function save(page: Page) {
@@ -66,49 +66,51 @@ const CASES: {
   name: string;
   records: unknown[];
   at: number;
-  btn: { name: string; exact: boolean };
-  perm: number[];
+  button: { name: string; exact: boolean };
+  permutation: number[];
   file: unknown[];
 }[] = [
   {
     name: 'E1 [null,c1,c2] Up c1 -> [c1,null,c2]',
     records: [null, http('c1', { title: 'One' }), http('c2', { title: 'Two' })],
     at: 1,
-    btn: UP,
-    perm: [1, 0, 2],
+    button: UP,
+    permutation: [1, 0, 2],
     file: ['c1', null, 'c2'],
   },
   {
     name: 'E2 [c1,0,c2] Down c1 -> [0,c1,c2]',
     records: [http('c1', { title: 'One' }), 0, http('c2', { title: 'Two' })],
     at: 0,
-    btn: DOWN,
-    perm: [1, 0, 2],
+    button: DOWN,
+    permutation: [1, 0, 2],
     file: [0, 'c1', 'c2'],
   },
   {
     name: 'E3 [c1,0,c2] Up c2 -> [c1,c2,0]',
     records: [http('c1', { title: 'One' }), 0, http('c2', { title: 'Two' })],
     at: 2,
-    btn: UP,
-    perm: [0, 2, 1],
+    button: UP,
+    permutation: [0, 2, 1],
     file: ['c1', 'c2', 0],
   },
 ];
 
 for (const testCase of CASES) {
   test(`${testCase.name}: экран, файл после сохранения, Undo`, async ({ page }) => {
-    const cPath = await open(page, testCase.records);
+    const contractsPath = await open(page, testCase.records);
     const before = await names(page);
     const fileBefore = shapeOf(JSON.stringify({ edges: { e_web_auth: testCase.records } }));
 
-    await rows(page).nth(testCase.at).getByRole('button', testCase.btn).click();
-    await expect.poll(() => names(page)).toEqual(testCase.perm.map((i) => before[i]));
+    await rows(page).nth(testCase.at).getByRole('button', testCase.button).click();
+    await expect.poll(() => names(page)).toEqual(testCase.permutation.map((i) => before[i]));
     await save(page);
-    await expect.poll(async () => shapeOf(await fileText(page, cPath))).toEqual(testCase.file);
-    await tid(page, 'btn-undo').click();
+    await expect
+      .poll(async () => shapeOf(await fileText(page, contractsPath)))
+      .toEqual(testCase.file);
+    await byTestId(page, 'btn-undo').click();
     await expect.poll(() => names(page)).toEqual(before);
     await save(page);
-    await expect.poll(async () => shapeOf(await fileText(page, cPath))).toEqual(fileBefore);
+    await expect.poll(async () => shapeOf(await fileText(page, contractsPath))).toEqual(fileBefore);
   });
 }

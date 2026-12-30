@@ -13,9 +13,9 @@ import {
   failStampOnce,
   flags,
   half,
-  leaveQ,
+  leaveQuestionOf,
   ok,
-  rel,
+  relativePaths,
   reverse,
   settle,
   snap,
@@ -24,18 +24,18 @@ import {
   type World,
 } from './support';
 
-function failS(world: World) {
-  world.a.failWrite = (path) => path === world.sAbs;
+function failSchema(world: World) {
+  world.adapter.failWrite = (path) => path === world.schemaAbsolutePath;
 }
 
 /** The real chain: reversal, Save; C lands, S fails (autosave off). */
 async function makeHalf(world: World) {
   reverse(world);
-  failS(world);
+  failSchema(world);
   await world.open().persistence.save();
   expect(half(world)).toBe(true);
   expect(await direction(world)).toEqual({ from: 'orders', dir: 'backward', agree: false });
-  world.a.writes.length = 0;
+  world.adapter.writes.length = 0;
 }
 
 /** F1 of SSD-742c: reversal, save; C written, the stamp of C fails once. */
@@ -45,9 +45,9 @@ async function f1(world: World) {
   await world.open().persistence.save();
   expect(flags(world).hasHalfSavedLink).toBe(true);
   expect(await direction(world)).toEqual({ from: 'orders', dir: 'backward', agree: false });
-  world.a.afterWrite = null;
-  world.a.failWrite = null;
-  world.a.writes.length = 0;
+  world.adapter.afterWrite = null;
+  world.adapter.failWrite = null;
+  world.adapter.writes.length = 0;
 }
 
 describe('D: C written, S failed — the flag, the leave question without "Don\'t save", Save completes the pair', () => {
@@ -55,23 +55,23 @@ describe('D: C written, S failed — the flag, the leave question without "Don\'
     const world = await createWorld();
 
     await makeHalf(world);
-    const b0 = await bytes(world);
+    const bytesBefore = await bytes(world);
 
     world.session.leave();
-    await until(() => expect(leaveQ(world)).not.toBeNull());
-    expect(leaveQ(world)).toEqual({ name: 'Orders', error: null, hasHalfSavedLink: true });
+    await until(() => expect(leaveQuestionOf(world)).not.toBeNull());
+    expect(leaveQuestionOf(world)).toEqual({ name: 'Orders', error: null, hasHalfSavedLink: true });
     world.session.answerLeave('discard');
     await settle();
     await settle();
-    expect(leaveQ(world)).toEqual({ name: 'Orders', error: null, hasHalfSavedLink: true });
+    expect(leaveQuestionOf(world)).toEqual({ name: 'Orders', error: null, hasHalfSavedLink: true });
     expect(world.onLeave).not.toHaveBeenCalled();
-    expect(world.a.writes).toEqual([]);
+    expect(world.adapter.writes).toEqual([]);
     world.session.answerLeave('cancel');
     await settle();
-    expect(leaveQ(world)).toBeNull();
+    expect(leaveQuestionOf(world)).toBeNull();
     expect(world.onLeave).not.toHaveBeenCalled();
     expect(half(world)).toBe(true);
-    expect(await bytes(world)).toEqual(b0);
+    expect(await bytes(world)).toEqual(bytesBefore);
   });
 
   it('L2 leave: Save fails again -> same question with the error; Save works -> S written, leaves, pair agrees, flag off', async () => {
@@ -79,20 +79,20 @@ describe('D: C written, S failed — the flag, the leave question without "Don\'
 
     await makeHalf(world);
     world.session.leave();
-    await until(() => expect(leaveQ(world)).not.toBeNull());
+    await until(() => expect(leaveQuestionOf(world)).not.toBeNull());
     world.session.answerLeave('save');
-    await until(() => expect(leaveQ(world)?.error ?? null).not.toBeNull());
-    expect(leaveQ(world)).toMatchObject({ name: 'Orders', hasHalfSavedLink: true });
+    await until(() => expect(leaveQuestionOf(world)?.error ?? null).not.toBeNull());
+    expect(leaveQuestionOf(world)).toMatchObject({ name: 'Orders', hasHalfSavedLink: true });
     world.session.answerLeave('discard');
     await settle();
     await settle();
-    expect(leaveQ(world)).not.toBeNull();
+    expect(leaveQuestionOf(world)).not.toBeNull();
     expect(world.onLeave).not.toHaveBeenCalled();
-    world.a.failWrite = null;
-    world.a.writes.length = 0;
+    world.adapter.failWrite = null;
+    world.adapter.writes.length = 0;
     world.session.answerLeave('save');
     await until(() => expect(world.onLeave).toHaveBeenCalledTimes(1));
-    expect(rel(world, world.a.writes)).toContain('S');
+    expect(relativePaths(world, world.adapter.writes)).toContain('S');
     expect(await direction(world)).toEqual({ from: 'billing', dir: 'backward', agree: true });
   });
 
@@ -103,18 +103,18 @@ describe('D: C written, S failed — the flag, the leave question without "Don\'
     await world.open().persistence.save();
     expect(await direction(world)).toEqual({ from: 'billing', dir: 'backward', agree: true });
     world.open().store.getState().undo();
-    failS(world);
+    failSchema(world);
     await world.open().persistence.save();
     expect(await direction(world)).toEqual({ from: 'billing', dir: 'forward', agree: false });
     world.session.leave();
-    await until(() => expect(leaveQ(world)).not.toBeNull());
-    expect(leaveQ(world)).toEqual({ name: 'Orders', error: null, hasHalfSavedLink: true });
+    await until(() => expect(leaveQuestionOf(world)).not.toBeNull());
+    expect(leaveQuestionOf(world)).toEqual({ name: 'Orders', error: null, hasHalfSavedLink: true });
     world.session.answerLeave('discard');
     await settle();
     await settle();
-    expect(leaveQ(world)).not.toBeNull();
+    expect(leaveQuestionOf(world)).not.toBeNull();
     expect(world.onLeave).not.toHaveBeenCalled();
-    world.a.failWrite = null;
+    world.adapter.failWrite = null;
     world.session.answerLeave('save');
     await until(() => expect(world.onLeave).toHaveBeenCalledTimes(1));
     expect(await direction(world)).toEqual({ from: 'orders', dir: 'forward', agree: true });
@@ -125,13 +125,13 @@ describe('D: C written, S failed — the flag, the leave question without "Don\'
 
     await makeHalf(world);
     world.session.select(world.otherId!);
-    await until(() => expect(leaveQ(world)).not.toBeNull());
-    expect(leaveQ(world)).toEqual({ name: 'Orders', error: null, hasHalfSavedLink: true });
+    await until(() => expect(leaveQuestionOf(world)).not.toBeNull());
+    expect(leaveQuestionOf(world)).toEqual({ name: 'Orders', error: null, hasHalfSavedLink: true });
     world.session.answerLeave('discard');
     await settle();
     await settle();
     expect(world.open().schemaId).toBe(world.id);
-    world.a.failWrite = null;
+    world.adapter.failWrite = null;
     world.session.answerLeave('save');
     await until(() => expect(world.open().schemaId).toBe(world.otherId));
     expect(await direction(world)).toEqual({ from: 'billing', dir: 'backward', agree: true });
@@ -141,12 +141,12 @@ describe('D: C written, S failed — the flag, the leave question without "Don\'
     const world = await createWorld();
 
     world.open().store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
-    failS(world);
+    failSchema(world);
     await world.open().persistence.save();
     expect(half(world)).toBe(false);
     world.session.leave();
-    await until(() => expect(leaveQ(world)).not.toBeNull());
-    expect(leaveQ(world)).toEqual({ name: 'Orders', error: null });
+    await until(() => expect(leaveQuestionOf(world)).not.toBeNull());
+    expect(leaveQuestionOf(world)).toEqual({ name: 'Orders', error: null });
     world.session.answerLeave('discard');
     await until(() => expect(world.onLeave).toHaveBeenCalledTimes(1));
   });
@@ -157,7 +157,7 @@ describe('E: SSD-748 C4 — the close guard over the real unsaved work', () => {
     const world = await createWorld();
 
     reverse(world);
-    failS(world);
+    failSchema(world);
     const guard = createCloseGuard({
       getWork: () => world.session.unsavedWork,
       isAutosaveOn: () => false,
@@ -194,9 +194,9 @@ describe('E: SSD-749 symmetric half flag on the real disk', () => {
       isDirty: false,
       disk: { from: 'billing', dir: 'backward', agree: true },
     });
-    world.a.writes.length = 0;
+    world.adapter.writes.length = 0;
     world.open().store.getState().undo();
-    world.a.failWrite = (path) => path === world.sAbs;
+    world.adapter.failWrite = (path) => path === world.schemaAbsolutePath;
     await world.open().persistence.save();
     expect(await snap(world)).toMatchObject({
       hasHalfSavedLink: true,
@@ -204,8 +204,8 @@ describe('E: SSD-749 symmetric half flag on the real disk', () => {
       writes: ['C', 'project.json', 'FAIL S'],
       disk: { from: 'billing', dir: 'forward', agree: false },
     });
-    world.a.failWrite = null;
-    world.a.writes.length = 0;
+    world.adapter.failWrite = null;
+    world.adapter.writes.length = 0;
     await world.open().persistence.save();
     expect(await snap(world)).toMatchObject({
       hasHalfSavedLink: false,
@@ -216,7 +216,7 @@ describe('E: SSD-749 symmetric half flag on the real disk', () => {
       writes: ['S', 'project.json'],
       disk: { from: 'orders', dir: 'forward', agree: true },
     });
-    const reopened = ok(await openProject(world.a, world.dir));
+    const reopened = ok(await openProject(world.adapter, world.dir));
 
     expect(reopened.manifest.schemas.length).toBe(1);
     expect(await direction(world)).toEqual({ from: 'orders', dir: 'forward', agree: true });
@@ -245,7 +245,7 @@ describe('E: SSD-749 symmetric half flag on the real disk', () => {
 describe('E: SSD-742c F5 on the real disk through the session', () => {
   it('D1 (F5 +): F1 -> undo -> Save: writes [C, project.json], S bytes untouched, clean, saved; a second Save writes nothing', async () => {
     const world = await createWorld();
-    const s0 = await fs.readFile(world.sAbs, 'utf8');
+    const schemaBefore = await fs.readFile(world.schemaAbsolutePath, 'utf8');
 
     await f1(world);
     world.open().store.getState().undo();
@@ -267,19 +267,19 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
       writes: ['C', 'project.json'],
       disk: { from: 'orders', dir: 'forward', agree: true },
     });
-    expect(await fs.readFile(world.sAbs, 'utf8')).toBe(s0);
-    world.a.writes.length = 0;
-    const c1 = await fs.readFile(world.cAbs, 'utf8');
+    expect(await fs.readFile(world.schemaAbsolutePath, 'utf8')).toBe(schemaBefore);
+    world.adapter.writes.length = 0;
+    const c1 = await fs.readFile(world.contractsAbsolutePath, 'utf8');
 
     await world.open().persistence.save();
-    expect(rel(world, world.a.writes).filter((x) => x === 'C')).toEqual([]);
-    expect(await fs.readFile(world.cAbs, 'utf8')).toBe(c1);
-    expect(await fs.readFile(world.sAbs, 'utf8')).toBe(s0);
+    expect(relativePaths(world, world.adapter.writes).filter((entry) => entry === 'C')).toEqual([]);
+    expect(await fs.readFile(world.contractsAbsolutePath, 'utf8')).toBe(c1);
+    expect(await fs.readFile(world.schemaAbsolutePath, 'utf8')).toBe(schemaBefore);
   });
 
   it('D2 (F5, repeated stamp failure): F1 -> undo -> Save with the stamp failing again -> pair agrees, half off, C still dirty; next Save records it', async () => {
     const world = await createWorld();
-    const s0 = await fs.readFile(world.sAbs, 'utf8');
+    const schemaBefore = await fs.readFile(world.schemaAbsolutePath, 'utf8');
 
     await f1(world);
     world.open().store.getState().undo();
@@ -295,9 +295,9 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
       disk: { from: 'orders', dir: 'forward', agree: true },
     });
     expect((await snap(world)).lastError).not.toBeNull();
-    world.a.afterWrite = null;
-    world.a.failWrite = null;
-    world.a.writes.length = 0;
+    world.adapter.afterWrite = null;
+    world.adapter.failWrite = null;
+    world.adapter.writes.length = 0;
     await world.open().persistence.save();
     expect(await snap(world)).toEqual({
       hasHalfSavedLink: false,
@@ -310,7 +310,7 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
       writes: ['C', 'project.json'],
       disk: { from: 'orders', dir: 'forward', agree: true },
     });
-    expect(await fs.readFile(world.sAbs, 'utf8')).toBe(s0);
+    expect(await fs.readFile(world.schemaAbsolutePath, 'utf8')).toBe(schemaBefore);
   });
 
   it('D3 (F5 series): F1 -> undo -> redo -> Save: C first, then S; reversed pair agrees; clean', async () => {
@@ -344,14 +344,14 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
 
   it('D4 (negative): the C FILE write fails (nothing on disk) -> undo leaves everything clean, no flag, disk untouched', async () => {
     const world = await createWorld();
-    const s0 = await fs.readFile(world.sAbs, 'utf8');
-    const c0 = await fs.readFile(world.cAbs, 'utf8');
+    const schemaBefore = await fs.readFile(world.schemaAbsolutePath, 'utf8');
+    const contractsBefore = await fs.readFile(world.contractsAbsolutePath, 'utf8');
 
     reverse(world);
     let once = false;
 
-    world.a.failWrite = (path) => {
-      if (path === world.cAbs && !once) {
+    world.adapter.failWrite = (path) => {
+      if (path === world.contractsAbsolutePath && !once) {
         once = true;
 
         return once;
@@ -361,9 +361,9 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     };
 
     await world.open().persistence.save();
-    expect(rel(world, world.a.writes)).toEqual(['FAIL C']);
+    expect(relativePaths(world, world.adapter.writes)).toEqual(['FAIL C']);
     expect(flags(world).hasHalfSavedLink).toBe(false);
-    world.a.failWrite = null;
+    world.adapter.failWrite = null;
     world.open().store.getState().undo();
     expect({ ...flags(world), isDirty: world.open().store.getState().isDirty }).toEqual({
       hasHalfSavedLink: false,
@@ -372,24 +372,24 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
       hasUnsavedContracts: false,
       isDirty: false,
     });
-    expect(await fs.readFile(world.sAbs, 'utf8')).toBe(s0);
-    expect(await fs.readFile(world.cAbs, 'utf8')).toBe(c0);
+    expect(await fs.readFile(world.schemaAbsolutePath, 'utf8')).toBe(schemaBefore);
+    expect(await fs.readFile(world.contractsAbsolutePath, 'utf8')).toBe(contractsBefore);
   });
 
   it('D5 (F5, autosave on): F1 -> undo -> the autosave by itself writes C back; S untouched; clean', async () => {
     const world = await createWorld({ autosave: true });
-    const s0 = await fs.readFile(world.sAbs, 'utf8');
+    const schemaBefore = await fs.readFile(world.schemaAbsolutePath, 'utf8');
 
     reverse(world);
     failStampOnce(world);
     // the undo comes the moment the half flag appears (F1 recorded), before any retry can run
     let undone = false;
-    const unsub = world.open().store.subscribe((st) => {
-      if (st.hasHalfSavedLink && !undone) {
+    const unsub = world.open().store.subscribe((state) => {
+      if (state.hasHalfSavedLink && !undone) {
         undone = true;
-        world.a.failWrite = null;
-        world.a.afterWrite = null;
-        st.undo();
+        world.adapter.failWrite = null;
+        world.adapter.afterWrite = null;
+        state.undo();
       }
     });
 
@@ -411,22 +411,22 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
       },
       { timeout: AUTOSAVE_DELAY_MS * 8, interval: 50 },
     );
-    expect(await fs.readFile(world.sAbs, 'utf8')).toBe(s0);
+    expect(await fs.readFile(world.schemaAbsolutePath, 'utf8')).toBe(schemaBefore);
   });
 
   it('X1: undo DURING a good C write (F2 path, no stamp failure) -> after a second Save the pair agrees', async () => {
     const world = await createWorld();
 
     reverse(world);
-    world.a.afterWrite = (path) => {
-      if (path === world.cAbs) {
-        world.a.afterWrite = null;
+    world.adapter.afterWrite = (path) => {
+      if (path === world.contractsAbsolutePath) {
+        world.adapter.afterWrite = null;
         world.open().store.getState().undo();
       }
     };
 
     await world.open().persistence.save();
-    world.a.writes.length = 0;
+    world.adapter.writes.length = 0;
     await world.open().persistence.save();
     expect((await snap(world)).disk.agree).toBe(true);
   });
@@ -435,15 +435,15 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     const world = await createWorld();
 
     await f1(world);
-    const st = () => world.open().store.getState();
+    const stateOf = () => world.open().store.getState();
 
-    st().undo();
-    st().redo();
-    st().undo();
+    stateOf().undo();
+    stateOf().redo();
+    stateOf().undo();
     let once = false;
 
-    world.a.failWrite = (path) => {
-      if (path === world.cAbs && !once) {
+    world.adapter.failWrite = (path) => {
+      if (path === world.contractsAbsolutePath && !once) {
         once = true;
 
         return once;
@@ -453,8 +453,8 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     };
 
     await world.open().persistence.save();
-    world.a.failWrite = null;
-    world.a.writes.length = 0;
+    world.adapter.failWrite = null;
+    world.adapter.writes.length = 0;
     await world.open().persistence.save();
     expect(await snap(world)).toMatchObject({
       hasHalfSavedLink: false,
@@ -468,10 +468,10 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     const world = await createWorld();
 
     await f1(world);
-    const st = () => world.open().store.getState();
+    const stateOf = () => world.open().store.getState();
 
     expect(
-      st().dispatch({
+      stateOf().dispatch({
         type: 'setContractValue',
         edgeId: 'in',
         contractId: 'b',
@@ -479,8 +479,8 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
         value: 'T1',
       } as never),
     ).toMatchObject({ ok: true });
-    st().undo();
-    st().undo();
+    stateOf().undo();
+    stateOf().undo();
     await world.open().persistence.save();
     expect(await snap(world)).toMatchObject({
       hasHalfSavedLink: false,

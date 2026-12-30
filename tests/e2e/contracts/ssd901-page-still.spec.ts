@@ -1,7 +1,7 @@
 // SSD-901 (тестер): в виде контрактов прокручивается только он сам, страница стоит на месте. S-1 (кроме левой колонки
 // и правой панели: editor/page-still.spec.ts), S-2, S-3, S-4 и липкая строка из S-5. Ожидания из FR-1 и FR-2, не из кода.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import {
   areaToEnd,
   expectAreaScrolls,
@@ -42,7 +42,7 @@ function fields(options: { required?: boolean; long?: boolean } = {}) {
 }
 
 function view(page: Page): Locator {
-  return tid(page, 'contracts-view');
+  return byTestId(page, 'contracts-view');
 }
 
 async function openList(page: Page, contracts: Record<string, unknown>[], size: Size) {
@@ -53,12 +53,12 @@ async function openList(page: Page, contracts: Record<string, unknown>[], size: 
   );
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
-  await expect(tid(page, 'contract-row').first()).toBeVisible();
+  await expect(byTestId(page, 'contract-row').first()).toBeVisible();
 }
 
 async function openRead(page: Page, size: Size, body = fields()) {
   await openList(page, [http('c1', { method: 'POST', path: '/one', title: 'One', body })], size);
-  await tid(page, 'contract-row').first().locator('[data-row-key]').click();
+  await byTestId(page, 'contract-row').first().locator('[data-row-key]').click();
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
 }
 
@@ -69,7 +69,7 @@ async function openEdit(page: Page, size: Size) {
 }
 
 function names(page: Page): Locator {
-  return tid(page, 'contract-editor').getByRole('textbox', { name: 'Field', exact: true });
+  return byTestId(page, 'contract-editor').getByRole('textbox', { name: 'Field', exact: true });
 }
 
 function lastRow(page: Page): Locator {
@@ -118,7 +118,7 @@ const PLACES: { title: string; size: Size; open: (page: Page) => Promise<Locator
       await clickEdge(page, 'e_oq');
       await clickEdge(page, 'e_qb', 'Shift');
       await enterContracts(page);
-      await tid(page, 'contract-row').first().locator('[data-row-key]').click();
+      await byTestId(page, 'contract-row').first().locator('[data-row-key]').click();
       await expect(view(page)).toHaveAttribute('data-level', 'detail');
 
       return lastRow(page);
@@ -132,7 +132,7 @@ const PLACES: { title: string; size: Size; open: (page: Page) => Promise<Locator
 
       await openList(page, many, WIDE);
 
-      return tid(page, 'contract-row').last();
+      return byTestId(page, 'contract-row').last();
     },
   },
 ];
@@ -166,10 +166,10 @@ test('S-2 длинные имена полей прокручивают вбок
       .getByRole('region')
       .filter({ has: page.locator('tbody') })
       .first();
-    const moved = await table.evaluate((el) => {
-      el.scrollLeft = el.scrollWidth;
+    const moved = await table.evaluate((element) => {
+      element.scrollLeft = element.scrollWidth;
 
-      return el.scrollLeft;
+      return element.scrollLeft;
     });
 
     expect(moved, 'таблица прокрутилась вбок').toBeGreaterThan(100);
@@ -227,7 +227,7 @@ test('S-4 Tab от первого поля до нижнего: страница
   await names(page).first().click();
   const start = await placeOf(view(page));
   const last = names(page).last();
-  const focused = () => last.evaluate((el) => el === document.activeElement);
+  const focused = () => last.evaluate((element) => element === document.activeElement);
 
   for (let i = 0; i < 600 && !(await focused()); i++) {
     await page.keyboard.press('Tab');
@@ -271,8 +271,8 @@ test('S-5 строка действий прижата к верху прокр�
   const back = page.getByRole('button', { name: /^Back to / });
   // SSD-911: строка липнет к самому краю области, её поле над строкой не остаётся.
   const gap = () =>
-    back.evaluate((el) => {
-      let bar: Element = el;
+    back.evaluate((element) => {
+      let bar: Element = element;
 
       while (getComputedStyle(bar).position !== 'sticky') {
         bar = bar.parentElement!;

@@ -201,7 +201,7 @@ describe('ProjectsScreen: список', () => {
     await seedCounts(storage);
     setup({ storage });
     await waitFor(() => expect(rows()).toHaveLength(3));
-    const classes = (el: Element | null | undefined) => (el?.className ?? '').split(' ');
+    const classes = (element: Element | null | undefined) => (element?.className ?? '').split(' ');
     const heading = screen.getByRole('heading', { level: 1 });
 
     expect(classes(heading)).toContain('text-display');
@@ -528,7 +528,7 @@ describe('ProjectsScreen: одноимённые проекты', () => {
   const folders = (row: HTMLElement) =>
     within(row)
       .queryAllByTestId('project-folder')
-      .map((el) => el.textContent);
+      .map((element) => element.textContent);
 
   it('два проекта с одним названием показывают разные имена папок, уникальный — нет', async () => {
     const storage = new MemoryStorage();
@@ -602,21 +602,21 @@ describe('ProjectsScreen: одноимённые проекты', () => {
 
     setup({ storage });
     await waitFor(() => expect(rows()).toHaveLength(2));
-    const folderEls = rows().map((row) => within(row).getByTestId('project-folder'));
-    const texts = folderEls.map((el) => el.textContent ?? '');
+    const folderElements = rows().map((row) => within(row).getByTestId('project-folder'));
+    const texts = folderElements.map((element) => element.textContent ?? '');
 
     expect(new Set(texts).size).toBe(2);
 
-    for (const el of folderEls) {
-      expect(el.getAttribute('title')).toBe(el.textContent);
-      const [head, tail] = Array.from(el.children);
+    for (const element of folderElements) {
+      expect(element.getAttribute('title')).toBe(element.textContent);
+      const [head, tail] = Array.from(element.children);
 
       expect(head!.className.split(' ')).toEqual(
         expect.arrayContaining(['min-w-0', 'overflow-hidden', 'text-ellipsis']),
       );
       expect(tail!.className.split(' ')).toContain('shrink-0');
-      expect(tail!.textContent).toBe(el.textContent!.slice(-8));
-      expect(head!.textContent! + tail!.textContent!).toBe(el.textContent);
+      expect(tail!.textContent).toBe(element.textContent!.slice(-8));
+      expect(head!.textContent! + tail!.textContent!).toBe(element.textContent);
     }
   });
 
@@ -631,10 +631,10 @@ describe('ProjectsScreen: одноимённые проекты', () => {
     await waitFor(() => expect(rows()).toHaveLength(2));
 
     for (const row of rows()) {
-      const el = within(row).getByTestId('project-folder');
+      const element = within(row).getByTestId('project-folder');
 
-      expect(el.children).toHaveLength(1);
-      expect(el.getAttribute('title')).toBe(el.textContent);
+      expect(element.children).toHaveLength(1);
+      expect(element.getAttribute('title')).toBe(element.textContent);
     }
   });
 
@@ -649,13 +649,13 @@ describe('ProjectsScreen: одноимённые проекты', () => {
     await storage.writeText(storage.join(seam, 'project.json'), manifest);
     setup({ storage });
     await waitFor(() => expect(rows()).toHaveLength(2));
-    const el = rows()
+    const folderElement = rows()
       .map((row) => within(row).getByTestId('project-folder'))
       .find((element) => element.textContent === 'project backup01')!;
 
-    expect(el.children).toHaveLength(2);
+    expect(folderElement.children).toHaveLength(2);
 
-    for (const part of Array.from(el.children)) {
+    for (const part of Array.from(folderElement.children)) {
       expect(part.className.split(' ')).toContain('whitespace-pre');
     }
   });

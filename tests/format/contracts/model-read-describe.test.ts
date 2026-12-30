@@ -223,7 +223,7 @@ describe('F: contracts file', () => {
     ['edge value string', { formatVersion: 1, schemaId: 's', edges: { e: 'x' } }],
     ['not an object', [1]],
     ['null', null],
-  ])('F3 %s is refused', (_n, input) => {
+  ])('F3 %s is refused', (_, input) => {
     expect(parseContractsFile(input).ok).toBe(false);
   });
 
@@ -374,7 +374,7 @@ describe('R: readContract', () => {
     ],
     ['form missing', { id: 'c' }],
     ['form number', { id: 'c', form: 1 }],
-  ])('R1 damaged (%s) comes back as the same object, reason invalid', (_n, raw) => {
+  ])('R1 damaged (%s) comes back as the same object, reason invalid', (_, raw) => {
     deepFreeze(raw);
     const result = readContract(raw);
 
@@ -725,7 +725,7 @@ describe('D / FL: describeContract', () => {
 
 // ---------- E1: light entry does not pull forms/** (criterion 9) ----------
 describe('E1: import graph', () => {
-  const SRC = resolve(__dirname, '..', '..', '..', 'src');
+  const SOURCE = resolve(__dirname, '..', '..', '..', 'src');
   const reach = (entry: string): Set<string> => {
     const seen = new Set<string>();
     const stack = [entry];
@@ -745,7 +745,7 @@ describe('E1: import graph', () => {
       )) {
         const spec = match[2] ?? match[3]!;
         const base = spec.startsWith('@/')
-          ? join(SRC, spec.slice(2))
+          ? join(SOURCE, spec.slice(2))
           : resolve(dirname(file), spec);
         const cand = [`${base}.ts`, `${base}.tsx`, join(base, 'index.ts')].find((path) => {
           try {
@@ -770,24 +770,24 @@ describe('E1: import graph', () => {
     const bad = (path: string) => /contracts[/\\](forms[/\\]|read\.ts|describe\.ts)/.test(path);
 
     for (const entry of ['model/contracts/index.ts', 'model/index.ts']) {
-      const reached = [...reach(join(SRC, entry))];
+      const reached = [...reach(join(SOURCE, entry))];
 
       expect(reached.length).toBeGreaterThan(3);
       expect(reached.filter(bad), entry).toEqual([]);
     }
 
     expect(
-      [...reach(join(SRC, 'model/contracts/forms/index.ts'))].filter(bad).length,
+      [...reach(join(SOURCE, 'model/contracts/forms/index.ts'))].filter(bad).length,
     ).toBeGreaterThan(5);
   });
   it('the contract types import nothing at run time, zod included', () => {
-    const dir = join(SRC, 'common/types/model/contracts');
+    const dir = join(SOURCE, 'common/types/model/contracts');
     const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((file) =>
       file.endsWith('.ts'),
     );
     const sources = files.map((file) => [file, readFileSync(join(dir, file), 'utf8')] as const);
     const imported = (code: string) =>
-      ts.preProcessFile(code, true, true).importedFiles.map((i) => i.fileName);
+      ts.preProcessFile(code, true, true).importedFiles.map((reference) => reference.fileName);
     // what stays after the types are erased, as the build of the app erases them
     const compiled = (code: string) =>
       ts.transpileModule(code, {
@@ -811,13 +811,13 @@ describe('E1: import graph', () => {
 describe('P: ContractDocSchema implies ContractsFileSchema', () => {
   it('300 documents built from full contracts of all six forms, edge keys of any shape, up to 12 contracts per edge', () => {
     let seed = 487;
-    const rnd = () => {
+    const nextRandom = () => {
       seed = (seed * 1103515245 + 12345) % 2147483648;
 
       return seed / 2147483648;
     };
 
-    const pick = <Item>(xs: readonly Item[]) => xs[Math.floor(rnd() * xs.length)]!;
+    const pick = <Item>(xs: readonly Item[]) => xs[Math.floor(nextRandom() * xs.length)]!;
     const forms = Object.keys(FULL);
     let full = 0;
     let contracts = 0;
@@ -825,7 +825,7 @@ describe('P: ContractDocSchema implies ContractsFileSchema', () => {
 
     for (let i = 0; i < 300; i++) {
       const edges: Record<string, unknown[]> = {};
-      const count = 1 + Math.floor(rnd() * 4);
+      const count = 1 + Math.floor(nextRandom() * 4);
 
       for (let position = 0; position < count; position++) {
         const key = pick([
@@ -839,13 +839,13 @@ describe('P: ContractDocSchema implies ContractsFileSchema', () => {
           `e${i}_${position}`,
         ]);
 
-        edges[key] = Array.from({ length: 1 + Math.floor(rnd() * 12) }, (_, index) => {
+        edges[key] = Array.from({ length: 1 + Math.floor(nextRandom() * 12) }, (_, index) => {
           const form = pick(forms);
 
           return {
             ...structuredClone(FULL[form]!),
             id: `c${index}`,
-            ...(rnd() < 0.3 ? { futureKey: [1] } : {}),
+            ...(nextRandom() < 0.3 ? { futureKey: [1] } : {}),
           };
         });
       }
@@ -856,7 +856,7 @@ describe('P: ContractDocSchema implies ContractsFileSchema', () => {
         edges,
       };
 
-      if (rnd() < 0.3) {
+      if (nextRandom() < 0.3) {
         doc.future = { a: 1 };
       }
 

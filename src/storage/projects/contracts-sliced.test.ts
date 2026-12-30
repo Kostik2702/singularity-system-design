@@ -31,7 +31,12 @@ async function setup() {
 
   storage.log.length = 0;
 
-  return { storage, project, schema, cPath: '/projects/chat-app/schemas/orders.contracts.json' };
+  return {
+    storage,
+    project,
+    schema,
+    contractsPath: '/projects/chat-app/schemas/orders.contracts.json',
+  };
 }
 
 function docOf(schemaId: string, edgeCount: number): ContractsFile {
@@ -61,7 +66,7 @@ function slowClock(): void {
 describe('saveContracts in slices', () => {
   it('gives the thread back between the entries of edges before the file is written', async () => {
     slowClock();
-    const { storage, project, schema, cPath } = await setup();
+    const { storage, project, schema, contractsPath } = await setup();
     const yielded = vi.fn(() => Promise.resolve());
 
     (globalThis as { scheduler?: unknown }).scheduler = { yield: yielded };
@@ -76,17 +81,17 @@ describe('saveContracts in slices', () => {
     );
 
     expect(yielded).toHaveBeenCalledTimes(5);
-    expect(await storage.readText(cPath)).toBe(serializeContracts(doc));
+    expect(await storage.readText(contractsPath)).toBe(serializeContracts(doc));
   });
 
   it('a task of the page runs before the write: the write waits for the slices, not the other way round', async () => {
     slowClock();
-    const { storage, project, schema, cPath } = await setup();
+    const { storage, project, schema, contractsPath } = await setup();
     const order: string[] = [];
     const write = storage.writeText.bind(storage);
 
     vi.spyOn(storage, 'writeText').mockImplementation((path, text) => {
-      if (path === cPath) {
+      if (path === contractsPath) {
         order.push('write');
       }
 
@@ -112,7 +117,7 @@ describe('saveContracts in slices', () => {
 
   it('writes are still one after the other under the queue of the project', async () => {
     slowClock();
-    const { storage, project, schema, cPath } = await setup();
+    const { storage, project, schema, contractsPath } = await setup();
     const first = docOf(schema.id, 6);
     const second = docOf(schema.id, 2);
 
@@ -131,15 +136,17 @@ describe('saveContracts in slices', () => {
       unwrap(result);
     }
 
-    const writes = storage.log.filter((call) => call.op === 'writeText' && call.path === cPath);
+    const writes = storage.log.filter(
+      (call) => call.op === 'writeText' && call.path === contractsPath,
+    );
 
     expect(writes).toHaveLength(2);
-    expect(await storage.readText(cPath)).toBe(serializeContracts(second));
+    expect(await storage.readText(contractsPath)).toBe(serializeContracts(second));
   });
 
   it('a document that cannot be serialized is an io error and nothing is written', async () => {
     slowClock();
-    const { storage, project, schema, cPath } = await setup();
+    const { storage, project, schema, contractsPath } = await setup();
     const doc = docOf(schema.id, 3);
 
     Object.defineProperty(doc.edges['e_2']![0], 'path', {
@@ -154,7 +161,7 @@ describe('saveContracts in slices', () => {
       { schemaId: schema.id, doc, base: { kind: 'ours' } },
     );
 
-    expect(result).toMatchObject({ ok: false, error: { code: 'io', path: cPath } });
+    expect(result).toMatchObject({ ok: false, error: { code: 'io', path: contractsPath } });
     expect(storage.log.filter((call) => call.op === 'writeText')).toEqual([]);
   });
 });

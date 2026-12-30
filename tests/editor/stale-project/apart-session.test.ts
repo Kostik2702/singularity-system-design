@@ -16,19 +16,19 @@ import {
   toJsonText,
 } from '@tests/storage/stale-project/support';
 import type { World } from '@tests/storage/stale-project/support';
-import { XC, createStage, until } from './stage';
+import { CONTRACTS_PATH_X, createStage, until } from './stage';
 
 async function out(world: World) {
   const [sheet, contracts] = [
     await world.get(SCHEMA_X.file),
-    (await world.has(XC)) ? await world.get(XC) : null,
+    (await world.has(CONTRACTS_PATH_X)) ? await world.get(CONTRACTS_PATH_X) : null,
   ];
 
   await world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
   await world.remove(SCHEMA_X.file);
 
   if (contracts !== null) {
-    await world.remove(XC);
+    await world.remove(CONTRACTS_PATH_X);
   }
 
   return { sheet, contracts };
@@ -39,20 +39,20 @@ describe('S-12: loaded contracts, no edit: «Сохранить схему» wri
     const stage = await createStage({ autosave });
 
     await stage.open().contracts.enter();
-    const { contracts } = await out(stage.w);
+    const { contracts } = await out(stage.world);
 
     expect((await stage.session.rename(SCHEMA_Z.id, 'zed')).ok).toBe(true);
     expect(isLostBarShown(stage.session.getSnapshot(), autosave)).toBe(true);
     stage.session.saveLost();
     await until(() => expect(stage.status()).toBe('saved'));
-    await until(async () => expect(await stage.w.has(XC)).toBe(true));
-    expect(JSON.parse(await stage.w.get(XC))).toEqual(JSON.parse(contracts!));
-    expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+    await until(async () => expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(true));
+    expect(JSON.parse(await stage.world.get(CONTRACTS_PATH_X))).toEqual(JSON.parse(contracts!));
+    expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
     const { returned, removed } = stage.session.getSnapshot();
 
     expect([returned, [...removed]]).toEqual([[], []]);
     // the next loss, with an edit, is told
-    await out(stage.w);
+    await out(stage.world);
     stage.move(77);
     await stage.save();
     expect(stage.session.getSnapshot().returned).toEqual([SCHEMA_X.id]);
@@ -64,18 +64,18 @@ describe('G-44: `onlyGone`', () => {
   const theirs = toJsonText(schemaOf(SCHEMA_X.id, SCHEMA_X.name, 'of the disk'));
   const call = async (prepare: (world: World) => Promise<unknown>, onlyGone = true) => {
     const world = await memoryWorld();
-    const { st, project } = await world.open();
+    const { storage, project } = await world.open();
 
     await prepare(world);
     const before = await world.snap();
 
     return {
-      w: world,
-      st,
+      world,
+      storage,
       project,
       before,
       run: (otherProject: Project = project) =>
-        saveSchema({ adapter: st, project: otherProject }, mine, {
+        saveSchema({ adapter: storage, project: otherProject }, mine, {
           ...at,
           shouldWriteOnlyMissing: onlyGone,
         }),
@@ -89,12 +89,12 @@ describe('G-44: `onlyGone`', () => {
     const stage = await call((world) => world.put(SCHEMA_X.file, theirs));
 
     expect((await stage.run()).ok).toBe(true);
-    expect(await stage.w.snap()).toEqual(stage.before);
+    expect(await stage.world.snap()).toEqual(stage.before);
     // the control: without the option the same call writes
     const otherStage = await call((world) => world.put(SCHEMA_X.file, theirs), false);
 
     expect((await otherStage.run()).ok).toBe(true);
-    expect(await otherStage.w.snap()).not.toEqual(otherStage.before);
+    expect(await otherStage.world.snap()).not.toEqual(otherStage.before);
   });
   it('X came back under another file name: that file stays, one entry', async () => {
     const stage = await call(async (world) => {
@@ -108,7 +108,7 @@ describe('G-44: `onlyGone`', () => {
     });
 
     expect((await stage.run()).ok).toBe(true);
-    expect(await stage.w.snap()).toEqual(stage.before);
+    expect(await stage.world.snap()).toEqual(stage.before);
   });
   it('X comes back under another file name between the two reads of project.json: that file stays', async () => {
     const stage = await call(async (world) => {
@@ -116,21 +116,21 @@ describe('G-44: `onlyGone`', () => {
       await world.remove(SCHEMA_X.file);
     });
 
-    stage.st.before('readText', 'project.json', 2, async () => {
-      await stage.w.put('schemas/x-9.json', theirs);
-      await stage.w.edit((all) => [
+    stage.storage.before('readText', 'project.json', 2, async () => {
+      await stage.world.put('schemas/x-9.json', theirs);
+      await stage.world.edit((all) => [
         { id: SCHEMA_X.id, name: SCHEMA_X.name, file: 'schemas/x-9.json' },
         ...all,
       ]);
     });
     expect((await stage.run()).ok).toBe(true);
-    expect(await stage.w.get('schemas/x-9.json')).toBe(theirs);
+    expect(await stage.world.get('schemas/x-9.json')).toBe(theirs);
     expect(
-      (await stage.w.entries())
+      (await stage.world.entries())
         .filter((entry) => entry.id === SCHEMA_X.id)
         .map((entry) => entry.file),
     ).toEqual(['schemas/x-9.json']);
-    await stage.w.healthy();
+    await stage.world.healthy();
   });
   it('X comes back under its own name after the write of the sheet: that file stays', async () => {
     const stage = await call(async (world) => {
@@ -138,16 +138,16 @@ describe('G-44: `onlyGone`', () => {
       await world.remove(SCHEMA_X.file);
     });
 
-    stage.st.before('readText', 'project.json', 2, async () => {
-      await stage.w.put(SCHEMA_X.file, theirs);
-      await stage.w.edit((all) => [
+    stage.storage.before('readText', 'project.json', 2, async () => {
+      await stage.world.put(SCHEMA_X.file, theirs);
+      await stage.world.edit((all) => [
         { id: SCHEMA_X.id, name: SCHEMA_X.name, file: SCHEMA_X.file },
         ...all,
       ]);
     });
     expect((await stage.run()).ok).toBe(true);
-    expect(await stage.w.get(SCHEMA_X.file)).toBe(theirs);
-    await stage.w.healthy();
+    expect(await stage.world.get(SCHEMA_X.file)).toBe(theirs);
+    await stage.world.healthy();
   });
   it.each(['gone with its entry', 'the entry is there'])(
     'the file is not: %s: it is written',
@@ -164,8 +164,8 @@ describe('G-44: `onlyGone`', () => {
         ok: true,
         ...(what.startsWith('gone') ? { isLost: true } : {}),
       });
-      expect(await stage.w.markIn(SCHEMA_X.id)).toBe('of the window');
-      await stage.w.healthy();
+      expect(await stage.world.markIn(SCHEMA_X.id)).toBe('of the window');
+      await stage.world.healthy();
     },
   );
   it('project.json cannot be read: a refusal; an own file stays', async () => {
@@ -175,7 +175,7 @@ describe('G-44: `onlyGone`', () => {
     });
 
     expect(await stage.run()).toMatchObject({ ok: false, error: { code: 'manifest_unreadable' } });
-    expect(await stage.w.snap()).toEqual(stage.before);
+    expect(await stage.world.snap()).toEqual(stage.before);
   });
   it('another schema lies at the path of X: it stays, X goes beside', async () => {
     const other = toJsonText(schemaOf('sch_w', 'W', 'of W'));
@@ -189,8 +189,8 @@ describe('G-44: `onlyGone`', () => {
     });
 
     expect(await stage.run()).toMatchObject({ ok: true, isLost: true });
-    expect(await stage.w.get(SCHEMA_X.file)).toBe(other);
-    expect(await stage.w.fileOf(SCHEMA_X.id)).toBe('schemas/x-2.json');
-    await stage.w.healthy();
+    expect(await stage.world.get(SCHEMA_X.file)).toBe(other);
+    expect(await stage.world.fileOf(SCHEMA_X.id)).toBe('schemas/x-2.json');
+    await stage.world.healthy();
   });
 });

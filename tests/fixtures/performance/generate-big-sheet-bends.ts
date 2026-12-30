@@ -6,14 +6,14 @@
 // Ничего не импортирует из src: эталон описывает формат проекта (docs/format), а не вывод кода продукта.
 import { writeFileSync } from 'node:fs';
 
-const COLS = 25;
+const COLUMNS = 25;
 const ROWS = 20;
-const NODES = COLS * ROWS;
+const NODES = COLUMNS * ROWS;
 const EDGES = 700;
 const STEP_X = 216;
 const STEP_Y = 172;
-const NODE_W = 184;
-const NODE_H = 64;
+const NODE_WIDTH = 184;
+const NODE_HEIGHT = 64;
 const ORIGIN_X = 72;
 const ORIGIN_Y = 96;
 /** Отступ излома от прямой между ручками узлов, чередуется по знаку: ломаная идёт зигзагом. */
@@ -28,8 +28,8 @@ function pad(index: number): string {
 
 function corner(i: number) {
   return {
-    x: ORIGIN_X + (i % COLS) * STEP_X,
-    y: ORIGIN_Y + Math.floor(i / COLS) * STEP_Y,
+    x: ORIGIN_X + (i % COLUMNS) * STEP_X,
+    y: ORIGIN_Y + Math.floor(i / COLUMNS) * STEP_Y,
   };
 }
 
@@ -43,13 +43,13 @@ const nodes = Array.from({ length: NODES }, (_, i) => ({
 const pairs: Array<[number, number]> = [];
 
 for (let i = 0; i < NODES; i++) {
-  if (i % COLS !== COLS - 1) {
+  if (i % COLUMNS !== COLUMNS - 1) {
     pairs.push([i, i + 1]);
   }
 }
 
-for (let i = 0; i + COLS < NODES && pairs.length < EDGES; i++) {
-  pairs.push([i, i + COLS]);
+for (let i = 0; i + COLUMNS < NODES && pairs.length < EDGES; i++) {
+  pairs.push([i, i + COLUMNS]);
 }
 
 const edges = pairs.map(([from, to], position) => ({
@@ -80,12 +80,12 @@ function bends(position: number): Array<{ x: number; y: number }> {
     points.push(
       horizontal
         ? {
-            x: Math.round(from.x + NODE_W + (to.x - from.x - NODE_W) * ratio),
-            y: from.y + NODE_H / 2 + swing,
+            x: Math.round(from.x + NODE_WIDTH + (to.x - from.x - NODE_WIDTH) * ratio),
+            y: from.y + NODE_HEIGHT / 2 + swing,
           }
         : {
-            x: from.x + NODE_W / 2 + swing,
-            y: Math.round(from.y + NODE_H + (to.y - from.y - NODE_H) * ratio),
+            x: from.x + NODE_WIDTH / 2 + swing,
+            y: Math.round(from.y + NODE_HEIGHT + (to.y - from.y - NODE_HEIGHT) * ratio),
           },
     );
   }

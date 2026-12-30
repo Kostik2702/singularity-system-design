@@ -123,21 +123,21 @@ function button(name: string) {
 
 /** Что под фокусом - словами, чтобы провал читался. */
 function focused(): string {
-  const el = document.activeElement as HTMLElement;
+  const element = document.activeElement as HTMLElement;
 
-  if (el === document.body) {
+  if (element === document.body) {
     return 'BODY';
   }
 
-  if (el.matches('[data-row-key]')) {
-    return `row ${el.getAttribute('aria-label')!.split(',')[0]}`;
+  if (element.matches('[data-row-key]')) {
+    return `row ${element.getAttribute('aria-label')!.split(',')[0]}`;
   }
 
-  if (el.matches('input, textarea')) {
-    return `field ${(el as HTMLInputElement).labels![0]!.textContent}`;
+  if (element.matches('input, textarea')) {
+    return `field ${(element as HTMLInputElement).labels![0]!.textContent}`;
   }
 
-  return `${el.tagName} ${el.textContent}`;
+  return `${element.tagName} ${element.textContent}`;
 }
 
 async function start(store: EditorStore, filter = ''): Promise<User> {

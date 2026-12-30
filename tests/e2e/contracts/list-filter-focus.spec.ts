@@ -1,7 +1,7 @@
 // SSD-800: фокус списка контрактов под фильтром и удержание клавиши в настоящем браузере. Сценарии S-2, S-6 (строка 1),
 // S-8, S-10 тикета; остальные - tests/editor/contracts/list-filter-focus.test.tsx. Ожидания - из правил FR-1…FR-5.
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import { AUTH_WORLD, enterContracts, http, openWorld, selectEdge } from './support/world';
 
 function filter(page: Page) {
@@ -13,7 +13,7 @@ function row(page: Page, id: string) {
 }
 
 function rows(page: Page) {
-  return tid(page, 'contract-row');
+  return byTestId(page, 'contract-row');
 }
 
 /** Связь с контрактами `titles` (id - само название), открыт их список. */
@@ -34,8 +34,8 @@ async function openList(page: Page, titles: string[], text = ''): Promise<void> 
 
 async function expectRows(page: Page, ids: string[]) {
   await expect(rows(page)).toHaveCount(ids.length);
-  const got = await rows(page).evaluateAll((els) =>
-    els.map((el) => (el as HTMLElement).dataset['contractId']),
+  const got = await rows(page).evaluateAll((elements) =>
+    elements.map((element) => (element as HTMLElement).dataset['contractId']),
   );
 
   expect(got).toEqual(ids);
@@ -123,7 +123,7 @@ for (const key of ['Backspace', 'Delete']) {
     await hold(page, key, 5);
     await expectRows(page, ['A', 'C', 'D']);
     await expect(row(page, 'C')).toBeFocused();
-    await expect(tid(page, 'contracts-announcement')).toHaveCount(1);
+    await expect(byTestId(page, 'contracts-announcement')).toHaveCount(1);
     await page.keyboard.press(key);
     await expectRows(page, ['A', 'D']);
     await expect(row(page, 'D')).toBeFocused();

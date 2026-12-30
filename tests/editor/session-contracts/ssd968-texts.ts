@@ -1,6 +1,6 @@
 // SSD-968: the texts of the requirement (refine/texts-790.json), typed there; not read from the locales of the product.
-export const LANGS = ['ru', 'en', 'uk'] as const;
-export type Lang = (typeof LANGS)[number];
+export const LANGUAGES = ['ru', 'en', 'uk'] as const;
+export type Language = (typeof LANGUAGES)[number];
 export const TEXTS = {
   'editor.screen.alerts.contractsAsideOwner': {
     ru: 'В файле контрактов лежали контракты другой схемы, «{{owner}}». Они сохранены рядом как {{path}}; записаны контракты из приложения. Чтобы вернуть их схеме «{{owner}}», дайте копии имя {{file}}, если такого файла ещё нет.',
@@ -44,6 +44,10 @@ export const TEXTS = {
   },
 } as const;
 
-export function say(key: keyof typeof TEXTS, lang: Lang, params: Record<string, string> = {}) {
-  return TEXTS[key][lang].replace(/\{\{(\w+)\}\}/g, (_, name: string) => params[name]!);
+export function say(
+  key: keyof typeof TEXTS,
+  language: Language,
+  params: Record<string, string> = {},
+) {
+  return TEXTS[key][language].replace(/\{\{(\w+)\}\}/g, (_, name: string) => params[name]!);
 }

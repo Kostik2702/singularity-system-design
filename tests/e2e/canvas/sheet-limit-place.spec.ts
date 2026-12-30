@@ -1,8 +1,8 @@
 /// <reference lib="dom" />
 // SSD-198, S-8: место нового узла у границы листа со всех сторон, в углах, в трёх масштабах и много раз подряд.
 import { expect, test, type Page } from '@playwright/test';
-import { canvasOf, nodes, tid } from '@tests/e2e/editor/support';
-import { openSheet, panTo, save, type Pt } from './sheet-limit-support';
+import { canvasOf, nodes, byTestId } from '@tests/e2e/editor/support';
+import { openSheet, panTo, save, type Point } from './sheet-limit-support';
 
 test.use({ locale: 'en-US' });
 
@@ -29,7 +29,7 @@ const SIDES: [string, -1 | 0 | 1, -1 | 0 | 1][] = [
   ['справа снизу', 1, 1],
 ];
 
-async function add(page: Page, how: How, at: Pt, kind: Kind = 'service'): Promise<void> {
+async function add(page: Page, how: How, at: Point, kind: Kind = 'service'): Promise<void> {
   const before = await nodes(page).count();
 
   if (how === 'щелчок') {
@@ -45,7 +45,7 @@ async function add(page: Page, how: How, at: Pt, kind: Kind = 'service'): Promis
 
 async function zoomTo(page: Page, target: 50 | 100 | 200): Promise<void> {
   const level = async () =>
-    Number(((await tid(page, 'zoom-level').textContent()) ?? '').replace(/\D/g, ''));
+    Number(((await byTestId(page, 'zoom-level').textContent()) ?? '').replace(/\D/g, ''));
   const name = target < 100 ? 'Zoom out' : 'Zoom in';
   const there = async () => (target < 100 ? (await level()) <= target : (await level()) >= target);
 
@@ -59,7 +59,7 @@ async function zoomTo(page: Page, target: 50 | 100 | 200): Promise<void> {
 /** Последний узел целиком на виду, и штамп его не закрывает. */
 async function expectInSight(page: Page, label: string): Promise<void> {
   const canvasBox = (await canvasOf(page).boundingBox())!;
-  const box = (await tid(page, 'title-block').boundingBox())!;
+  const box = (await byTestId(page, 'title-block').boundingBox())!;
   const bounds = (await nodes(page).last().boundingBox())!;
 
   expect(bounds.x, `${label}: слева`).toBeGreaterThanOrEqual(canvasBox.x - 0.5);
@@ -80,7 +80,7 @@ async function expectInSight(page: Page, label: string): Promise<void> {
 }
 
 /** Места узлов, кроме исходного: внутри границы и все разные. */
-async function placesOf(page: Page, count: number): Promise<Pt[]> {
+async function placesOf(page: Page, count: number): Promise<Point[]> {
   const all = Object.entries((await save(page)).nodes);
   const places = all.filter(([id]) => id !== 'A').map(([, place]) => place);
 
@@ -102,24 +102,27 @@ function start(page: Page) {
 }
 
 for (const zoom of [50, 100, 200] as const) {
-  for (const [side, sx, sy] of SIDES) {
+  for (const [side, stepX, stepY] of SIDES) {
     test(`граница ${side} на виду, ${zoom} %: узел на виду, мимо штампа, внутри границы`, async ({
       page,
     }) => {
       await start(page);
       await zoomTo(page, zoom);
       const canvasBox = (await canvasOf(page).boundingBox())!;
-      const box = (await tid(page, 'title-block').boundingBox())!;
+      const box = (await byTestId(page, 'title-block').boundingBox())!;
       // крайнее место - на трети вида: за границей видно пустое, внутри есть место для узла
       const third = {
         x: Math.round(canvasBox.width * 0.35),
         y: Math.round(canvasBox.height * 0.35),
       };
 
-      await panTo(page, { x: sx * LAST, y: sy * LAST }, third);
-      const targets: Record<string, Pt> = {
+      await panTo(page, { x: stepX * LAST, y: stepY * LAST }, third);
+      const targets: Record<string, Point> = {
         'на штамп': { x: box.x - canvasBox.x + box.width / 2, y: box.y - canvasBox.y - 6 },
-        'за границу': { x: sx < 0 ? 4 : canvasBox.width - 4, y: sy > 0 ? canvasBox.height - 4 : 4 },
+        'за границу': {
+          x: stepX < 0 ? 4 : canvasBox.width - 4,
+          y: stepY > 0 ? canvasBox.height - 4 : 4,
+        },
       };
 
       await add(page, 'щелчок', third);
@@ -137,7 +140,7 @@ for (const zoom of [50, 100, 200] as const) {
   }
 }
 
-for (const [side, sx, sy] of SIDES) {
+for (const [side, stepX, stepY] of SIDES) {
   for (const how of HOW) {
     test(`вид целиком за границей ${side}, ${how}: на границе или внутрь от неё`, async ({
       page,
@@ -146,13 +149,13 @@ for (const [side, sx, sy] of SIDES) {
       const canvasBox = (await canvasOf(page).boundingBox())!;
       const middle = { x: Math.round(canvasBox.width / 2), y: Math.round(canvasBox.height / 2) };
 
-      await panTo(page, { x: sx * 12000, y: sy * 12000 }, middle);
+      await panTo(page, { x: stepX * 12000, y: stepY * 12000 }, middle);
       await add(page, how, middle);
       await add(page, how, middle);
       const places = await placesOf(page, 2);
-      const [first, second] = await nodes(page).evaluateAll((els) =>
-        els.slice(-2).map((el) => {
-          const { x, y, width, height } = el.getBoundingClientRect();
+      const [first, second] = await nodes(page).evaluateAll((elements) =>
+        elements.slice(-2).map((element) => {
+          const { x, y, width, height } = element.getBoundingClientRect();
 
           return { x, y, width, height };
         }),
@@ -167,21 +170,21 @@ for (const [side, sx, sy] of SIDES) {
       const outermost = (axis: 'x' | 'y') =>
         Math.max(...places.map((point) => Math.abs(point[axis])));
 
-      if (sx !== 0) {
+      if (stepX !== 0) {
         expect(outermost('x')).toBe(LAST);
       }
 
-      if (sy !== 0) {
+      if (stepY !== 0) {
         expect(outermost('y')).toBe(LAST);
       }
 
       for (const point of places) {
-        if (sx !== 0) {
-          expect(Math.sign(point.x), 'с той же стороны листа').toBe(sx);
+        if (stepX !== 0) {
+          expect(Math.sign(point.x), 'с той же стороны листа').toBe(stepX);
         }
 
-        if (sy !== 0) {
-          expect(Math.sign(point.y), 'с той же стороны листа').toBe(sy);
+        if (stepY !== 0) {
+          expect(Math.sign(point.y), 'с той же стороны листа').toBe(stepY);
         }
       }
     });
@@ -193,7 +196,7 @@ for (const how of HOW) {
     ['у левой границы', { x: -LAST, y: 0 }],
     ['в углу справа снизу', { x: LAST, y: LAST }],
     ['внутри листа', { x: 0, y: 0 }],
-  ] as [string, Pt][]) {
+  ] as [string, Point][]) {
     test(`60 узлов подряд, ${how}, ${name}: 60 разных мест`, async ({ page }) => {
       test.slow();
       await start(page);
@@ -226,7 +229,7 @@ for (const [name, from, zoom, size, how, spot, count, kind] of [
   ['внутри листа', { x: -3000, y: -3000 }, 200, WIDE, 'бросок', 'слева снизу', 12, 'service'],
   ['внутри листа', { x: -3000, y: -3000 }, 200, SMALL, 'бросок', 'над штампом', 26, 'service'],
   ['внутри листа', { x: -3000, y: -3000 }, 200, SMALL, 'Enter', 'справа снизу', 26, 'service'],
-] as [string, Pt, 100 | 200, typeof WIDE, How, Spot, number, Kind][]) {
+] as [string, Point, 100 | 200, typeof WIDE, How, Spot, number, Kind][]) {
   test(`${count} x ${kind} в одно место, ${name}, окно ${size.width}, ${zoom} %, ${how}${how === 'бросок' ? ` ${spot}` : ''}: все на виду`, async ({
     page,
   }) => {
@@ -240,7 +243,7 @@ for (const [name, from, zoom, size, how, spot, count, kind] of [
 
     await panTo(page, from, { x: 0, y: 0 });
     const canvasBox = (await canvasOf(page).boundingBox())!;
-    const box = (await tid(page, 'title-block').boundingBox())!;
+    const box = (await byTestId(page, 'title-block').boundingBox())!;
     const at = {
       'справа снизу': { x: canvasBox.width - 5, y: canvasBox.height - 5 },
       'справа сверху': { x: canvasBox.width - 5, y: 5 },

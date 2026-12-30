@@ -35,7 +35,7 @@ for (const { kind, name, chars, reads } of CASES) {
           };
           const file = (list: string) =>
             `{"formatVersion":1,"schemaId":"s","edges":{"e":[${list}]}}`;
-          const soap = (x: string) => file(`{"form":"soap","id":"s","x":${x}}`);
+          const soap = (literal: string) => file(`{"form":"soap","id":"s","x":${literal}}`);
           const contract = (i: number) =>
             `{"id":"c${i}","form":"http","title":"Contract ${i}","description":"${'text \\"q\\" '.repeat(20)}",` +
             `"method":"GET","path":"/a/${i}","responses":[{"id":"r","status":200}],"future":{"a":[1,2.5,3]}}`;

@@ -13,7 +13,7 @@ import {
   saveButton,
   selectNode,
   startPersistent,
-  tid,
+  byTestId,
 } from '@tests/e2e/save/support';
 import { blank, connect, dropNode, edgeLabel, selectEdgeVia } from './support';
 
@@ -28,11 +28,11 @@ const REDO = 'ControlOrMeta+Shift+z';
 const NAME = 'Named';
 
 function name(page: Page) {
-  return tid(page, 'inspector-name');
+  return byTestId(page, 'inspector-name');
 }
 
-function desc(page: Page) {
-  return tid(page, 'inspector-description');
+function description(page: Page) {
+  return byTestId(page, 'inspector-description');
 }
 
 /** Сохранить, перезагрузить, открыть схему и выделить узел NAME: поля инспектора — с диска. */
@@ -40,7 +40,7 @@ async function saveReloadSelect(page: Page, nodeName: string): Promise<void> {
   await saveButton(page).click();
   await expectState(page, 'saved');
   await reloadAndReopen(page);
-  await expect(tid(page, 'canvas-node')).toHaveCount(1);
+  await expect(byTestId(page, 'canvas-node')).toHaveCount(1);
   await selectNode(page, nodeByName(page, nodeName));
 }
 
@@ -62,7 +62,7 @@ test('AC1 Undo в нетронутом Description: имя в поле, на л�
   page,
 }) => {
   await namedNode(page);
-  await desc(page).focus();
+  await description(page).focus();
 
   // повтор — тоже без эффекта
   for (let i = 0; i < 3; i++) {
@@ -70,9 +70,9 @@ test('AC1 Undo в нетронутом Description: имя в поле, на л�
   }
 
   await expect(name(page)).toHaveValue(NAME);
-  await expect(desc(page)).toHaveValue('');
-  await expect(desc(page)).toBeFocused();
-  await expect(tid(page, 'canvas-node')).toHaveCount(1);
+  await expect(description(page)).toHaveValue('');
+  await expect(description(page)).toBeFocused();
+  await expect(byTestId(page, 'canvas-node')).toHaveCount(1);
   await expect(nodeByName(page, NAME)).toHaveCount(1);
   await saveReloadSelect(page, NAME);
   await expect(name(page)).toHaveValue(NAME);
@@ -88,10 +88,10 @@ test('AC1 имя набрано с клавиатуры, Description выбра�
   await name(page).pressSequentially(NAME);
   await expect(node).toHaveCount(0); // имя на листе сменилось с 'X'
   await expect(nodeByName(page, NAME)).toHaveCount(1);
-  await desc(page).click();
+  await description(page).click();
   await page.keyboard.press(UNDO);
   await expect(name(page)).toHaveValue(NAME);
-  await expect(desc(page)).toBeFocused();
+  await expect(description(page)).toBeFocused();
   await expect(nodeByName(page, NAME)).toHaveCount(1);
 });
 
@@ -99,21 +99,21 @@ test('AC2 Undo/Redo в Description трогают только Description; мо
   page,
 }) => {
   await namedNode(page);
-  await desc(page).fill('About');
+  await description(page).fill('About');
   await page.keyboard.press(UNDO);
-  await expect(desc(page)).toHaveValue('');
+  await expect(description(page)).toHaveValue('');
   await expect(name(page)).toHaveValue(NAME);
   await page.keyboard.press(UNDO); // своего шага больше нет: имя всё равно прежнее
   await expect(name(page)).toHaveValue(NAME);
-  await expect(desc(page)).toBeFocused();
+  await expect(description(page)).toBeFocused();
   await expect(nodeByName(page, NAME)).toHaveCount(1);
   await page.keyboard.press(REDO);
-  await expect(desc(page)).toHaveValue('About');
+  await expect(description(page)).toHaveValue('About');
   await expect(name(page)).toHaveValue(NAME);
-  await expect(desc(page)).toBeFocused();
+  await expect(description(page)).toBeFocused();
   await saveReloadSelect(page, NAME);
   await expect(name(page)).toHaveValue(NAME);
-  await expect(desc(page)).toHaveValue('About');
+  await expect(description(page)).toHaveValue('About');
 });
 
 test('AC3 после захода в Description Undo в Name откатывает имя (своя история поля цела)', async ({
@@ -123,12 +123,12 @@ test('AC3 после захода в Description Undo в Name откатывае
 
   expect(before).not.toBe(NAME);
   expect(before).not.toBe('');
-  await desc(page).focus();
+  await description(page).focus();
   await name(page).focus();
   await page.keyboard.press(UNDO);
   await expect(name(page)).toHaveValue(before);
   await expect(name(page)).toBeFocused();
-  await expect(desc(page)).toHaveValue('');
+  await expect(description(page)).toHaveValue('');
   await expect(nodeByName(page, NAME)).toHaveCount(0);
   await expect(nodeByName(page, before)).toHaveCount(1);
   await saveReloadSelect(page, before);
@@ -142,10 +142,10 @@ test('Redo в Description не возвращает откаченное имя;
 
   await page.keyboard.press(UNDO); // фокус в Name: своё имя откатилось
   await expect(name(page)).toHaveValue(before);
-  await desc(page).focus();
+  await description(page).focus();
   await page.keyboard.press(REDO); // шаг redo — имени, фокус — в Description
   await expect(name(page)).toHaveValue(before);
-  await expect(desc(page)).toBeFocused();
+  await expect(description(page)).toBeFocused();
   await expect(nodeByName(page, before)).toHaveCount(1);
   await name(page).focus();
   await page.keyboard.press(REDO);
@@ -159,9 +159,9 @@ test('AC4 Undo и Redo вне поля — по-прежнему история 
   await expect(name(page)).toHaveCount(0);
   await page.keyboard.press(UNDO); // последний шаг листа — имя
   await expect(nodeByName(page, NAME)).toHaveCount(0);
-  await expect(tid(page, 'canvas-node')).toHaveCount(1);
+  await expect(byTestId(page, 'canvas-node')).toHaveCount(1);
   await page.keyboard.press(UNDO); // узел убран
-  await expect(tid(page, 'canvas-node')).toHaveCount(0);
+  await expect(byTestId(page, 'canvas-node')).toHaveCount(0);
   await page.keyboard.press(REDO);
   await page.keyboard.press(REDO);
   await expect(nodeByName(page, NAME)).toHaveCount(1);
@@ -173,18 +173,18 @@ test('связь: Undo в описании связи не откатывает 
 
   await addSelectedNode(page, 'Beta', 520, 160);
   await connect(page, first, 'right', nodeByName(page, 'Beta'), 'left');
-  await expect(tid(page, 'canvas-edge')).toHaveCount(1);
+  await expect(byTestId(page, 'canvas-edge')).toHaveCount(1);
   await selectEdgeVia(page, first, 'Beta');
-  const edgeId = await tid(page, 'canvas-edge').getAttribute('data-edge-id');
+  const edgeId = await byTestId(page, 'canvas-edge').getAttribute('data-edge-id');
 
   expect(edgeId).not.toBeNull();
   await name(page).fill('Calls');
-  await expect(tid(page, 'canvas-edge-label').filter({ hasText: 'Calls' })).toHaveCount(1);
-  await desc(page).focus();
+  await expect(byTestId(page, 'canvas-edge-label').filter({ hasText: 'Calls' })).toHaveCount(1);
+  await description(page).focus();
   await page.keyboard.press(UNDO);
   await expect(name(page)).toHaveValue('Calls');
-  await expect(desc(page)).toBeFocused();
-  await expect(tid(page, 'canvas-edge-label').filter({ hasText: 'Calls' })).toHaveCount(1);
+  await expect(description(page)).toBeFocused();
+  await expect(byTestId(page, 'canvas-edge-label').filter({ hasText: 'Calls' })).toHaveCount(1);
   await expect(edgeLabel(page, edgeId!)).toHaveText('Calls');
 });
 
@@ -192,7 +192,7 @@ test('переименование схемы: Undo в его поле не от
   page,
 }) => {
   await namedNode(page);
-  const row = tid(page, 'schema-item').filter({
+  const row = byTestId(page, 'schema-item').filter({
     has: page.getByText('Diagram 1', { exact: true }),
   });
 
@@ -217,17 +217,17 @@ test('ввод не гасится: набор, IME-композиция и вс
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await namedNode(page);
-  await desc(page).click();
+  await description(page).click();
   await page.keyboard.type('ab');
   const cdp = await context.newCDPSession(page);
 
   await cdp.send('Input.imeSetComposition', { text: 'に', selectionStart: 1, selectionEnd: 1 });
   await cdp.send('Input.insertText', { text: '日' });
-  await expect(desc(page)).toHaveValue('ab日');
+  await expect(description(page)).toHaveValue('ab日');
   await page.evaluate(() => navigator.clipboard.writeText('P'));
   await page.keyboard.press('ControlOrMeta+v');
-  await expect(desc(page)).toHaveValue('ab日P');
+  await expect(description(page)).toHaveValue('ab日P');
   await expect(name(page)).toHaveValue(NAME);
   await saveReloadSelect(page, NAME);
-  await expect(desc(page)).toHaveValue('ab日P');
+  await expect(description(page)).toHaveValue('ab日P');
 });

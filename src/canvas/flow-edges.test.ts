@@ -457,8 +457,8 @@ describe('selfLoopGeometry', () => {
 });
 
 /** The spoken names in one language, as the sheet makes them. */
-function spokenIn(lng: 'en' | 'ru' | 'uk'): SpokenNames {
-  const t = i18n.getFixedT(lng);
+function spokenIn(language: 'en' | 'ru' | 'uk'): SpokenNames {
+  const t = i18n.getFixedT(language);
 
   return {
     node: (name) => t('editor.canvas.node', { name }),
@@ -487,10 +487,10 @@ describe('the spoken name of an edge', () => {
 
   it('is in the language it is made in', () => {
     const schema = schemaWithEdge({ type: 'http', name: 'Orders' });
-    const named = (lng: 'ru' | 'uk', edgeName?: string) => {
+    const named = (language: 'ru' | 'uk', edgeName?: string) => {
       const edge = schemaWithEdge({ type: 'http', name: edgeName });
 
-      return createFlowEdges(spokenIn(lng))(edge, none)[0]?.ariaLabel;
+      return createFlowEdges(spokenIn(language))(edge, none)[0]?.ariaLabel;
     };
 
     expect(createFlowEdges(spokenIn('ru'))(schema, none)[0]?.ariaLabel).toBe(

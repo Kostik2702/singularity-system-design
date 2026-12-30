@@ -61,11 +61,11 @@ function ends(pathData: string): {
   source: { x: number; y: number };
   target: { x: number; y: number };
 } {
-  const nums = pathData.match(/-?\d+(\.\d+)?/g)!.map(Number);
+  const numbers = pathData.match(/-?\d+(\.\d+)?/g)!.map(Number);
 
   return {
-    source: { x: nums[0]!, y: nums[1]! },
-    target: { x: nums[nums.length - 2]!, y: nums[nums.length - 1]! },
+    source: { x: numbers[0]!, y: numbers[1]! },
+    target: { x: numbers[numbers.length - 2]!, y: numbers[numbers.length - 1]! },
   };
 }
 

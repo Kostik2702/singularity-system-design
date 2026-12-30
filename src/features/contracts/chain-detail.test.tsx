@@ -27,7 +27,7 @@ function status() {
   return within(screen.getByRole('status'));
 }
 
-const chainSel: ContractSelection = { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] };
+const chainSelection: ContractSelection = { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] };
 
 function message(id: string, direction: 'forward' | 'backward', extra = {}): Contract {
   return {
@@ -62,7 +62,7 @@ function chainStore(
 
 describe('цепочка: список и «Открыть на связи» (FR-77…FR-81)', () => {
   it('строка цепочки, шапка из трёх карточек с ролями, метка «только чтение», только общие', async () => {
-    mount(chainStore(), chainSel);
+    mount(chainStore(), chainSelection);
     expect(await screen.findByText('1 message')).toBeTruthy();
     expect(screen.getByText('Shared only: one publishes, the other reads')).toBeTruthy();
     expect(screen.getByText('read only')).toBeTruthy();
@@ -99,7 +99,7 @@ describe('цепочка: список и «Открыть на связи» (FR
     const user = userEvent.setup();
     const onSelectionChange = vi.fn();
     const store = chainStore();
-    const view = mount(store, chainSel, { onSelectionChange });
+    const view = mount(store, chainSelection, { onSelectionChange });
 
     await user.click(await screen.findByRole('button', { name: /^Order created/ }));
     const detail = screen.getByTestId('contract-detail');
@@ -144,7 +144,7 @@ describe('цепочка: список и «Открыть на связи» (FR
     const user = userEvent.setup();
     const onSelectionChange = vi.fn();
 
-    mount(chainStore([], []), chainSel, { onSelectionChange });
+    mount(chainStore([], []), chainSelection, { onSelectionChange });
     expect(
       await screen.findByText('These participants share no messages through the queue'),
     ).toBeTruthy();
@@ -162,7 +162,7 @@ describe('цепочка: список и «Открыть на связи» (FR
         [message('m1', 'forward', payload('a'))],
         [message('m2', 'forward', payload('b'))],
       ),
-      chainSel,
+      chainSelection,
       { onSelectionChange },
     );
     const note = await screen.findByTestId('contracts-chain-conflicts');
@@ -184,7 +184,7 @@ describe('chain: a repeated id on the reading connection (SSD-820)', () => {
       [named('p1', 'F1', 'forward'), named('p2', 'F2', 'forward')],
       [named('x', 'F1', 'forward'), named('x', 'F2', 'forward')],
     );
-    const view = mount(store, chainSel);
+    const view = mount(store, chainSelection);
 
     await user.click(await screen.findByRole('button', { name: /^F2/ }));
     await user.click(screen.getByRole('button', { name: /^Open on connection Orders Queue/ }));
@@ -378,7 +378,7 @@ describe('деталь: незнакомая форма - только чтен�
 describe('загрузка и блокировка: «Повторить» и «Начать заново»', () => {
   const io: ContractsBlock = { code: 'io', path: 'schemas/a.contracts.json' };
   const [nodes, edges] = webApi();
-  const sel = { kind: 'edge', edgeId: 'e1' } as const;
+  const selection = { kind: 'edge', edgeId: 'e1' } as const;
 
   it('Retry: blocked → loading → blocked той же причиной; «по-прежнему не прочитан», фокус на «Повторить»', async () => {
     const user = userEvent.setup();
@@ -393,7 +393,7 @@ describe('загрузка и блокировка: «Повторить» и «
         });
     });
 
-    mount(store, sel, { onRetry });
+    mount(store, selection, { onRetry });
     await user.click(await screen.findByRole('button', { name: 'Try again' }));
     expect(screen.getByRole('button', { name: 'Reading…' }).getAttribute('aria-disabled')).toBe(
       'true',
@@ -431,7 +431,7 @@ describe('загрузка и блокировка: «Повторить» и «
         });
     });
 
-    mount(store, sel, { onRetry });
+    mount(store, selection, { onRetry });
     await user.click(await screen.findByRole('button', { name: 'Try again' }));
     expect(screen.getByTestId('contracts-view').dataset['phase']).toBe('loading');
     settle();
@@ -455,7 +455,7 @@ describe('загрузка и блокировка: «Повторить» и «
     };
     const store = newStore([...nodes], [...edges], missing);
 
-    mount(store, sel, { onStartOver });
+    mount(store, selection, { onStartOver });
     await user.click(await screen.findByRole('button', { name: 'Start over' }));
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Start over' }),
@@ -470,7 +470,7 @@ describe('загрузка и блокировка: «Повторить» и «
       reason: { kind: 'json', line: 3 },
     };
 
-    mount(newStore([...nodes], [...edges], corrupt), sel, { onStartOver });
+    mount(newStore([...nodes], [...edges], corrupt), selection, { onStartOver });
     await user.click(await screen.findByRole('button', { name: 'Start over' }));
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Start over' }),
@@ -486,7 +486,7 @@ describe('загрузка и блокировка: «Повторить» и «
     async (code, name, shown) => {
       const block: ContractsBlock = { code, path: 'schemas/a.contracts.json', ownerId: 'sch_2' };
 
-      mount(newStore([...nodes], [...edges], block), sel, {
+      mount(newStore([...nodes], [...edges], block), selection, {
         schemaNameOf: (id) => (id === 'sch_2' ? name : undefined),
       });
       const text = await screen.findByTestId('contracts-block-text');

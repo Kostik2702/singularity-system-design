@@ -6,9 +6,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Locator, type Page } from '@playwright/test';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 
-export { tid };
+export { byTestId };
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -130,16 +130,16 @@ export async function seedProjects(page: Page, projects: SeedProject[]): Promise
 export async function openSeeded(page: Page, projectName: string, schemaName: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?storage=session');
-  const row = tid(page, 'project-row').filter({ hasText: projectName });
+  const row = byTestId(page, 'project-row').filter({ hasText: projectName });
 
   await expect(row).toHaveCount(1);
   await row.click();
-  await expect(tid(page, 'schema-list')).toBeVisible();
-  const item = tid(page, 'schema-item').filter({ hasText: schemaName });
+  await expect(byTestId(page, 'schema-list')).toBeVisible();
+  const item = byTestId(page, 'schema-item').filter({ hasText: schemaName });
 
   await expect(item).toHaveCount(1);
   await item.click();
-  await expect(tid(page, 'title-block')).toContainText(schemaName);
+  await expect(byTestId(page, 'title-block')).toContainText(schemaName);
 }
 
 export type Scope = 'Текущая схема' | 'Весь проект';
@@ -147,19 +147,19 @@ export type Format = 'markdown' | 'png' | 'svg';
 
 /** Окно экспорта: выбрать область и формат, запустить; возвращает имена файлов из результата. */
 export async function runExport(page: Page, scope: Scope, format: Format): Promise<string[]> {
-  await tid(page, 'btn-export').click();
-  await expect(tid(page, 'export-dialog')).toBeVisible();
+  await byTestId(page, 'btn-export').click();
+  await expect(byTestId(page, 'export-dialog')).toBeVisible();
   // окно дочитывает настройки и папку; до этого его кнопки могут быть перерисованы под рукой
-  await expect(tid(page, 'export-folder')).not.toBeEmpty();
-  await tid(page, 'export-scope').getByText(scope, { exact: true }).click();
-  await tid(page, `export-format-${format}`).click();
-  await tid(page, 'export-run').click();
-  await expect(tid(page, 'export-result')).toBeVisible({ timeout: 30_000 });
-  await expect(tid(page, 'export-error')).toHaveCount(0);
-  const names = await tid(page, 'export-result-file').allTextContents();
+  await expect(byTestId(page, 'export-folder')).not.toBeEmpty();
+  await byTestId(page, 'export-scope').getByText(scope, { exact: true }).click();
+  await byTestId(page, `export-format-${format}`).click();
+  await byTestId(page, 'export-run').click();
+  await expect(byTestId(page, 'export-result')).toBeVisible({ timeout: 30_000 });
+  await expect(byTestId(page, 'export-error')).toHaveCount(0);
+  const names = await byTestId(page, 'export-result-file').allTextContents();
 
-  await tid(page, 'export-cancel').click();
-  await expect(tid(page, 'export-dialog')).toHaveCount(0);
+  await byTestId(page, 'export-cancel').click();
+  await expect(byTestId(page, 'export-dialog')).toHaveCount(0);
 
   return names;
 }
@@ -172,7 +172,7 @@ export interface Written {
 /** Файлы снимка хранилища (только файлы) с путём, оканчивающимся на `suffix`; байты — числами. */
 export async function writtenFiles(page: Page, suffix: string): Promise<Written[]> {
   return page.evaluate(
-    ([key, ext]) => {
+    ([key, extension]) => {
       const raw = sessionStorage.getItem(key!);
 
       if (!raw) {
@@ -183,7 +183,8 @@ export async function writtenFiles(page: Page, suffix: string): Promise<Written[
 
       return snap.nodes
         .filter(
-          (node) => node.kind === 'file' && node.path.endsWith(ext!) && node.data !== undefined,
+          (node) =>
+            node.kind === 'file' && node.path.endsWith(extension!) && node.data !== undefined,
         )
         .map((node) => ({
           path: node.path,
@@ -210,23 +211,23 @@ export async function parseXml(
   height: string | null;
   viewBox: string | null;
 }> {
-  return page.evaluate((src) => {
-    const doc = new DOMParser().parseFromString(src, 'image/svg+xml');
+  return page.evaluate((source) => {
+    const doc = new DOMParser().parseFromString(source, 'image/svg+xml');
     const bad = doc.getElementsByTagName('parsererror');
 
     if (bad.length > 0) {
       throw new Error(`SVG не разобран как XML: ${bad[0]!.textContent}`);
     }
 
-    const el = doc.documentElement;
+    const element = doc.documentElement;
 
     return {
-      root: el.localName,
-      text: el.textContent ?? '',
-      stamp: el.querySelector('[data-testid="export-sheet-stamp"]')?.textContent ?? null,
-      width: el.getAttribute('width'),
-      height: el.getAttribute('height'),
-      viewBox: el.getAttribute('viewBox'),
+      root: element.localName,
+      text: element.textContent ?? '',
+      stamp: element.querySelector('[data-testid="export-sheet-stamp"]')?.textContent ?? null,
+      width: element.getAttribute('width'),
+      height: element.getAttribute('height'),
+      viewBox: element.getAttribute('viewBox'),
     };
   }, text);
 }
@@ -237,17 +238,19 @@ export async function inspectPng(
   bytes: number[],
 ): Promise<{ width: number; height: number; colours: number; ink: number; signature: boolean }> {
   return page.evaluate(async (data) => {
-    const arr = Uint8Array.from(data);
-    const sig = [137, 80, 78, 71, 13, 10, 26, 10].every((byte, i) => arr[i] === byte);
-    const bmp = await createImageBitmap(new Blob([arr], { type: 'image/png' }));
+    const buffer = Uint8Array.from(data);
+    const hasPngSignature = [137, 80, 78, 71, 13, 10, 26, 10].every(
+      (byte, i) => buffer[i] === byte,
+    );
+    const bmp = await createImageBitmap(new Blob([buffer], { type: 'image/png' }));
     const canvas = document.createElement('canvas');
 
     canvas.width = bmp.width;
     canvas.height = bmp.height;
-    const ctx = canvas.getContext('2d')!;
+    const context = canvas.getContext('2d')!;
 
-    ctx.drawImage(bmp, 0, 0);
-    const px = ctx.getImageData(0, 0, bmp.width, bmp.height).data;
+    context.drawImage(bmp, 0, 0);
+    const px = context.getImageData(0, 0, bmp.width, bmp.height).data;
     const counts = new Map<number, number>();
 
     for (let i = 0; i < px.length; i += 4) {
@@ -263,7 +266,7 @@ export async function inspectPng(
       height: bmp.height,
       colours: counts.size,
       ink: bmp.width * bmp.height - most,
-      signature: sig,
+      signature: hasPngSignature,
     };
   }, bytes);
 }
@@ -274,9 +277,9 @@ export async function stampText(stamp: Locator): Promise<string> {
 
 /** Открывает окно экспорта на открытой схеме и ждёт, пока оно дочитает папку. */
 export async function openExportDialog(page: Page): Promise<void> {
-  await tid(page, 'btn-export').click();
-  await expect(tid(page, 'export-dialog')).toBeVisible();
-  await expect(tid(page, 'export-folder')).not.toBeEmpty();
+  await byTestId(page, 'btn-export').click();
+  await expect(byTestId(page, 'export-dialog')).toBeVisible();
+  await expect(byTestId(page, 'export-folder')).not.toBeEmpty();
 }
 
 export interface Box {

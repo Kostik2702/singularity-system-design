@@ -279,8 +279,8 @@ describe('Inspector: вопрос о смене типа называет и к�
     ['ru', [10, 11, 0, 0, 0], 'удалены: 5 связей и 21 контракт.'],
     ['ru', [3, 4, 0], 'удалены: 3 связи и 7 контрактов.'],
     ['uk', [1, 1, 1], 'видалено: 3 зв’язки та 3 контракти'],
-  ] as const)('%s: %j', async (lang, counts, phrase) => {
-    initI18n(lang);
+  ] as const)('%s: %j', async (language, counts, phrase) => {
+    initI18n(language);
     expect(await text(withContracts([...counts]))).toContain(phrase);
   });
 

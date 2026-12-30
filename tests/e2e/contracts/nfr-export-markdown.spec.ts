@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Browser, type CDPSession, type Page } from '@playwright/test';
-import { nodes, openEmptySheet, replaceEmptySheet, tid } from '@tests/e2e/editor/support';
+import { nodes, openEmptySheet, replaceEmptySheet, byTestId } from '@tests/e2e/editor/support';
 import {
   calibrateClean,
   measure,
@@ -31,7 +31,7 @@ const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const GIT_DIR = process.env.NFR_GIT_DIR ?? ROOT;
 const V010 = 'v0.1.0';
 const LIMIT_MS = 2000;
-const VS_010 = 1.05;
+const LIMIT_AGAINST_010 = 1.05;
 const BIG = readFileSync(join(ROOT, 'tests/fixtures/performance/big-500-700.schema.json'), 'utf8');
 
 type ExportClock = { t0?: number; t1?: number };
@@ -47,13 +47,13 @@ async function exportOnce(
   cdp: CDPSession,
   scope: 'Whole project' | 'Current diagram',
 ): Promise<number> {
-  await tid(page, 'btn-export').first().click();
-  await expect(tid(page, 'export-dialog')).toBeVisible();
-  await expect(tid(page, 'export-folder')).not.toBeEmpty();
-  await tid(page, 'export-scope').getByText(scope, { exact: true }).click();
-  await tid(page, 'export-format-markdown').click();
+  await byTestId(page, 'btn-export').first().click();
+  await expect(byTestId(page, 'export-dialog')).toBeVisible();
+  await expect(byTestId(page, 'export-folder')).not.toBeEmpty();
+  await byTestId(page, 'export-scope').getByText(scope, { exact: true }).click();
+  await byTestId(page, 'export-format-markdown').click();
   // часы ставятся, пока результата нет: иначе наблюдатель увидел бы старый результат
-  await expect(tid(page, 'export-result').or(tid(page, 'export-error'))).toHaveCount(0);
+  await expect(byTestId(page, 'export-result').or(byTestId(page, 'export-error'))).toHaveCount(0);
   await page.evaluate(() => {
     const clock: ExportClock = {};
 
@@ -82,8 +82,8 @@ async function exportOnce(
     observer.observe(document.body, { childList: true, subtree: true });
   });
   await measure(page, cdp, async () => {
-    await tid(page, 'export-run').click();
-    await expect(tid(page, 'export-result').or(tid(page, 'export-error'))).toBeVisible({
+    await byTestId(page, 'export-run').click();
+    await expect(byTestId(page, 'export-result').or(byTestId(page, 'export-error'))).toBeVisible({
       timeout: 60_000,
     });
   });
@@ -91,9 +91,9 @@ async function exportOnce(
 
   expect(clock.t0, 'часы страницы: нажатие «Экспорт»').toBeDefined();
   expect(clock.t1, 'часы страницы: появление результата').toBeDefined();
-  await expect(tid(page, 'export-error')).toHaveCount(0);
-  await tid(page, 'export-cancel').click();
-  await expect(tid(page, 'export-dialog')).toHaveCount(0);
+  await expect(byTestId(page, 'export-error')).toHaveCount(0);
+  await byTestId(page, 'export-cancel').click();
+  await expect(byTestId(page, 'export-dialog')).toHaveCount(0);
 
   return Math.round((clock.t1! - clock.t0!) * 10) / 10;
 }
@@ -143,37 +143,37 @@ function workDir() {
 
 const dists = new Map<string, string>();
 
-async function dist(rev: string): Promise<string> {
-  const known = dists.get(rev);
+async function dist(revision: string): Promise<string> {
+  const known = dists.get(revision);
 
   if (known) {
     return known;
   }
 
-  let src = ROOT;
+  let source = ROOT;
 
-  if (rev !== 'tree') {
-    src = join(workDir(), `src-${rev}`);
+  if (revision !== 'tree') {
+    source = join(workDir(), `src-${revision}`);
 
-    if (!existsSync(join(src, 'package.json'))) {
-      mkdirSync(src, { recursive: true });
+    if (!existsSync(join(source, 'package.json'))) {
+      mkdirSync(source, { recursive: true });
       const result = spawnSync('bash', [
         '-c',
-        `git -C "${GIT_DIR}" archive "${rev}" | tar -x -C "${src}"`,
+        `git -C "${GIT_DIR}" archive "${revision}" | tar -x -C "${source}"`,
       ]);
 
       if (result.status !== 0) {
-        throw new Error(`git archive ${rev}: ${String(result.stderr)}`);
+        throw new Error(`git archive ${revision}: ${String(result.stderr)}`);
       }
 
-      symlinkSync(join(ROOT, 'node_modules'), join(src, 'node_modules'));
+      symlinkSync(join(ROOT, 'node_modules'), join(source, 'node_modules'));
     }
   }
 
-  const out = join(workDir(), `dist-${rev}`);
+  const out = join(workDir(), `dist-${revision}`);
 
-  await viteBuild(src, out);
-  dists.set(rev, out);
+  await viteBuild(source, out);
+  dists.set(revision, out);
 
   return out;
 }
@@ -211,7 +211,7 @@ async function openBuild(browser: Browser, dir: string): Promise<{ page: Page; c
   await openEmptySheet(page, 'Big', 'http://nfr08.test/?storage=session');
   await replaceEmptySheet(page, BIG);
   await page.reload();
-  await tid(page, 'project-row').filter({ hasText: 'Big' }).click();
+  await byTestId(page, 'project-row').filter({ hasText: 'Big' }).click();
   await expect(nodes(page)).toHaveCount(500, { timeout: 30_000 });
 
   return { page, cdp: await openCdp(page) };
@@ -239,30 +239,32 @@ test('NFR-08 экспорт схемы без контрактов (PERF500) ≤
       afterSeries.push(await exportOnce(now.page, now.cdp, 'Current diagram'));
     }
 
-    return { a: beforeSeries, b: afterSeries };
+    return { before: beforeSeries, after: afterSeries };
   };
 
   const first = await series(18);
 
   console.log(
-    `NFR-08 vs-0.1.0 series=1 v010=[${first.a.join(', ')}] now=[${first.b.join(', ')}] median ${median(first.a)} / ${median(first.b)}`,
+    `NFR-08 vs-0.1.0 series=1 v010=[${first.before.join(', ')}] now=[${first.after.join(', ')}] median ${median(first.before)} / ${median(first.after)}`,
   );
 
-  if (median(first.b) <= VS_010 * median(first.a)) {
-    expect(median(first.b), 'NFR-08: экспорт без контрактов к 0.1.0').toBeLessThanOrEqual(
-      VS_010 * median(first.a),
+  if (median(first.after) <= LIMIT_AGAINST_010 * median(first.before)) {
+    expect(median(first.after), 'NFR-08: экспорт без контрактов к 0.1.0').toBeLessThanOrEqual(
+      LIMIT_AGAINST_010 * median(first.before),
     );
 
     return;
   }
 
   const second = await series(27);
-  const pooledBefore = [...first.a, ...second.a];
-  const pooledAfter = [...first.b, ...second.b];
+  const pooledBefore = [...first.before, ...second.before];
+  const pooledAfter = [...first.after, ...second.after];
   const ratio = pooledMedian(pooledAfter.map((time, index) => time / pooledBefore[index]!));
 
   console.log(
-    `NFR-08 vs-0.1.0 series=2 v010=[${second.a.join(', ')}] now=[${second.b.join(', ')}] pair-ratio ${ratio.toFixed(3)}`,
+    `NFR-08 vs-0.1.0 series=2 v010=[${second.before.join(', ')}] now=[${second.after.join(', ')}] pair-ratio ${ratio.toFixed(3)}`,
   );
-  expect(ratio, 'NFR-08: экспорт без контрактов к 0.1.0, две серии').toBeLessThanOrEqual(VS_010);
+  expect(ratio, 'NFR-08: экспорт без контрактов к 0.1.0, две серии').toBeLessThanOrEqual(
+    LIMIT_AGAINST_010,
+  );
 });

@@ -4,7 +4,7 @@
 // другому, а рамка срезана. Ожидания: 2 px и просвет 1 px из FR-1 и S-4; места - от краёв самого элемента на странице,
 // поэтому шрифт системы на них не влияет.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import { clickEdge, enterContracts, http, openWorld, setTheme, type World } from './support/world';
 
 const SCALE = 4;
@@ -78,7 +78,7 @@ async function tabTo(page: Page, target: Locator, key: 'Tab' | 'Shift+Tab' = 'Ta
   for (let i = 0; i < 120; i++) {
     await page.keyboard.press(key);
 
-    if (await target.evaluate((el) => el === document.activeElement)) {
+    if (await target.evaluate((element) => element === document.activeElement)) {
       return;
     }
   }
@@ -87,8 +87,8 @@ async function tabTo(page: Page, target: Locator, key: 'Tab' | 'Shift+Tab' = 'Ta
 }
 
 /** Место элемента, когда оно перестало меняться (невиденные строки получают высоту при прокрутке). */
-async function settled(el: Locator) {
-  return el.evaluate(async (element) => {
+async function settled(target: Locator) {
+  return target.evaluate(async (element) => {
     let last = '';
 
     for (let i = 0, still = 0; i < 300 && still < 5; i++) {
@@ -114,13 +114,13 @@ async function settled(el: Locator) {
 /** Цвет `css` на этой странице: `rgb(...)`; системные цвета берутся как есть, без подмены режимом. */
 function colorOf(page: Page, css: string): Promise<string> {
   return page.evaluate((css) => {
-    const i = document.createElement('i');
+    const probe = document.createElement('i');
 
-    i.style.cssText = `forced-color-adjust:none;background-color:${css}`;
-    document.body.append(i);
-    const got = getComputedStyle(i).backgroundColor;
+    probe.style.cssText = `forced-color-adjust:none;background-color:${css}`;
+    document.body.append(probe);
+    const got = getComputedStyle(probe).backgroundColor;
 
-    i.remove();
+    probe.remove();
 
     return got;
   }, css);
@@ -141,8 +141,8 @@ interface Side {
  * Четыре стороны рамки 2 px, наружный край которой отстоит от края элемента на `at` px внутрь (снаружи - минус).
  * Скруглённые углы не в счёт; у каждого края линии пропускается одна точка снимка: она бывает сглаженной.
  */
-async function ring(page: Page, el: Locator, at: number): Promise<Side[]> {
-  const box = await settled(el);
+async function ring(page: Page, element: Locator, at: number): Promise<Side[]> {
+  const box = await settled(element);
   const view = page.viewportSize()!;
   const x0 = Math.max(0, Math.floor(box.x) - 5);
   const y0 = Math.max(0, Math.floor(box.y) - 5);
@@ -235,8 +235,8 @@ async function ring(page: Page, el: Locator, at: number): Promise<Side[]> {
 }
 
 /** Рамка 2 px одного цвета `color` со всех сторон; `at` как в `ring`. */
-async function expectRing(page: Page, el: Locator, name: string, color: string, at = 0) {
-  const got = await ring(page, el, at);
+async function expectRing(page: Page, element: Locator, name: string, color: string, at = 0) {
+  const got = await ring(page, element, at);
 
   expect(
     got.map(({ color, solid, thin }) => ({ color, solid, thin })),
@@ -301,7 +301,7 @@ test('S-2 рамка строки после возврата из контра�
   await openList(page, 'dark');
   await tabTo(page, rows(page).nth(5));
   await page.keyboard.press('Enter');
-  await expect(tid(page, 'contract-detail')).toBeVisible();
+  await expect(byTestId(page, 'contract-detail')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(rows(page).nth(5)).toBeFocused();
   await expectRing(page, rows(page).nth(5), 'после Esc', await accent(page));
@@ -313,7 +313,7 @@ test('S-2 рамка строки в цепочке через очередь, �
   await clickEdge(page, 'e2', 'Shift');
   await enterContracts(page);
   await expect(rows(page).first()).toBeVisible();
-  await expect(tid(page, 'row-actions')).toHaveCount(0);
+  await expect(byTestId(page, 'row-actions')).toHaveCount(0);
   await tabTo(page, rows(page).first());
   await expectRing(page, rows(page).first(), 'цепочка', await accent(page));
 });
@@ -327,8 +327,8 @@ test('S-2 ход назад Shift+Tab по прокрученному списк
 
   await tabTo(page, rows(page).last());
   const scrolled = () =>
-    page.locator('[data-actions]').evaluate((el) => {
-      let area = el.parentElement!;
+    page.locator('[data-actions]').evaluate((element) => {
+      let area = element.parentElement!;
 
       while (!/auto|scroll/.test(getComputedStyle(area).overflowY)) {
         area = area.parentElement!;
@@ -378,8 +378,8 @@ test('S-4 рамка кнопок строки, списка схем и свя�
   await openSheet(page, 'dark');
   const color = await accent(page);
 
-  await tid(page, 'canvas-node').first().click();
-  const edge = tid(page, 'inspector-edge-row').first();
+  await byTestId(page, 'canvas-node').first().click();
+  const edge = byTestId(page, 'inspector-edge-row').first();
 
   await tabTo(page, edge);
   await expectRing(page, edge, 'связь узла', color, -3);
@@ -390,12 +390,14 @@ test('S-4 рамка кнопок строки, списка схем и свя�
 
   await clickEdge(page, 'eh');
   await enterContracts(page);
-  const item = tid(page, 'contract-row').nth(5);
+  const item = byTestId(page, 'contract-row').nth(5);
   const buttons = item.getByTestId('row-actions').getByRole('button');
 
   await tabTo(page, buttons.first());
   await expectRing(page, buttons.first(), 'первая кнопка строки', color, -3);
   await tabTo(page, buttons.last());
   await expectRing(page, buttons.last(), 'последняя кнопка строки', color, -3);
-  expect(await item.evaluate((li) => getComputedStyle(li).contentVisibility)).toBe('auto');
+  expect(await item.evaluate((listItem) => getComputedStyle(listItem).contentVisibility)).toBe(
+    'auto',
+  );
 });

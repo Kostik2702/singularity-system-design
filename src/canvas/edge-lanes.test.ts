@@ -137,10 +137,10 @@ function hasSharedStretch(points: readonly Point[], other: readonly Point[]): bo
         other[index]!,
       ];
       const row = first.y === second.y && third.y === fourth.y && first.y === third.y;
-      const col = first.x === second.x && third.x === fourth.x && first.x === third.x;
+      const isColumn = first.x === second.x && third.x === fourth.x && first.x === third.x;
       const along = row ? 'x' : 'y';
 
-      if (!row && !col) {
+      if (!row && !isColumn) {
         continue;
       }
 
@@ -184,13 +184,13 @@ describe('lanePath: the edges of one pair run side by side, a grid step apart (S
       const drawn = lanePath({ source, target }, lane(index, 4), {
         cornerRadius: EDGE_CORNER_RADIUS,
       })!;
-      const pts = drawn.points;
+      const points = drawn.points;
 
-      for (let i = 1; i < pts.length; i++) {
-        expect(pts[i]!.x === pts[i - 1]!.x || pts[i]!.y === pts[i - 1]!.y).toBe(true);
+      for (let i = 1; i < points.length; i++) {
+        expect(points[i]!.x === points[i - 1]!.x || points[i]!.y === points[i - 1]!.y).toBe(true);
       }
 
-      return pts[0]!.y - source.y;
+      return points[0]!.y - source.y;
     });
 
     expect(ys).toEqual([-1.5, -0.5, 0.5, 1.5].map((offset) => offset * SNAP_STEP));
@@ -226,11 +226,14 @@ describe('lanePath: the edges of one pair run side by side, a grid step apart (S
 
     for (const place of PLACES) {
       for (const line of groupLines(place, 4, [1, 2])) {
-        const pts = line.drawn!.points;
+        const points = line.drawn!.points;
         const [out, into] = [heading[line.source.side], heading[line.target.side]];
-        const first = [Math.sign(pts[1]!.x - pts[0]!.x), Math.sign(pts[1]!.y - pts[0]!.y)];
-        const last = pts.at(-1)!;
-        const before = pts.at(-2)!;
+        const first = [
+          Math.sign(points[1]!.x - points[0]!.x),
+          Math.sign(points[1]!.y - points[0]!.y),
+        ];
+        const last = points.at(-1)!;
+        const before = points.at(-2)!;
 
         expect(first).toEqual([...out]);
         expect([Math.sign(last.x - before.x), Math.sign(last.y - before.y)]).toEqual([
@@ -239,8 +242,8 @@ describe('lanePath: the edges of one pair run side by side, a grid step apart (S
         ]);
 
         for (const node of [rect(POINT_A), rect(place)]) {
-          for (let i = 1; i < pts.length; i++) {
-            const [point, other] = [pts[i - 1]!, pts[i]!];
+          for (let i = 1; i < points.length; i++) {
+            const [point, other] = [points[i - 1]!, points[i]!];
             const through =
               Math.max(point.x, other.x) > node.left &&
               Math.min(point.x, other.x) < node.right &&

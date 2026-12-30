@@ -2,7 +2,7 @@
 // Веб-сборка с адресом `?storage=session` держит хранилище снимком в sessionStorage, оттуда тест
 // читает записанные файлы (формат: {"version":1,"nodes":[{"path","kind":"dir"|"file","data":base64}]}).
 import { expect, test, type Page } from '@playwright/test';
-import { connect, edges, openEmptySheet, place, takeSnapshot, tid } from './support';
+import { connect, edges, openEmptySheet, place, takeSnapshot, byTestId } from './support';
 
 test.use({ locale: 'en-US' });
 
@@ -12,7 +12,7 @@ type Written = { path: string; text: string };
 
 async function writtenFiles(page: Page, suffix: string): Promise<Written[]> {
   return page.evaluate(
-    ([key, ext]) => {
+    ([key, extension]) => {
       const raw = sessionStorage.getItem(key!);
 
       if (!raw) {
@@ -23,7 +23,8 @@ async function writtenFiles(page: Page, suffix: string): Promise<Written[]> {
 
       return snap.nodes
         .filter(
-          (node) => node.kind === 'file' && node.path.endsWith(ext!) && node.data !== undefined,
+          (node) =>
+            node.kind === 'file' && node.path.endsWith(extension!) && node.data !== undefined,
         )
         .map((node) => {
           const bytes = Uint8Array.from(atob(node.data!), (character) => character.charCodeAt(0));
@@ -36,30 +37,30 @@ async function writtenFiles(page: Page, suffix: string): Promise<Written[]> {
 }
 
 async function exportAs(page: Page, format: 'markdown' | 'svg'): Promise<string[]> {
-  await tid(page, 'btn-export').click();
-  await expect(tid(page, 'export-dialog')).toBeVisible();
-  await tid(page, `export-format-${format}`).click();
-  await tid(page, 'export-run').click();
-  await expect(tid(page, 'export-result')).toBeVisible();
-  await expect(tid(page, 'export-error')).toHaveCount(0);
-  const names = await tid(page, 'export-result-file').allTextContents();
+  await byTestId(page, 'btn-export').click();
+  await expect(byTestId(page, 'export-dialog')).toBeVisible();
+  await byTestId(page, `export-format-${format}`).click();
+  await byTestId(page, 'export-run').click();
+  await expect(byTestId(page, 'export-result')).toBeVisible();
+  await expect(byTestId(page, 'export-error')).toHaveCount(0);
+  const names = await byTestId(page, 'export-result-file').allTextContents();
 
-  await tid(page, 'export-cancel').click();
-  await expect(tid(page, 'export-dialog')).toHaveCount(0);
+  await byTestId(page, 'export-cancel').click();
+  await expect(byTestId(page, 'export-dialog')).toHaveCount(0);
 
   return names;
 }
 
 /** Числа пути `M x y L … Q … ` по порядку: пары (x, y). */
 function pathPoints(pathData: string): { x: number; y: number }[] {
-  const nums = (pathData.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
-  const pts: { x: number; y: number }[] = [];
+  const numbers = (pathData.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+  const points: { x: number; y: number }[] = [];
 
-  for (let i = 0; i + 1 < nums.length; i += 2) {
-    pts.push({ x: nums[i]!, y: nums[i + 1]! });
+  for (let i = 0; i + 1 < numbers.length; i += 2) {
+    points.push({ x: numbers[i]!, y: numbers[i + 1]! });
   }
 
-  return pts;
+  return points;
 }
 
 test.describe('Экспорт: связь узла с самим собой', () => {
@@ -78,13 +79,13 @@ test.describe('Экспорт: связь узла с самим собой', ()
     await expect(edges(page)).toHaveCount(2);
     const loopId = (await takeSnapshot(page)).edges.find((edge) => edge.id !== ordinaryId)!.id;
 
-    const mdNames = await exportAs(page, 'markdown');
+    const markdownNames = await exportAs(page, 'markdown');
 
-    expect(mdNames.some((mdName) => mdName.endsWith('.md'))).toBe(true);
-    const md = await writtenFiles(page, '.md');
+    expect(markdownNames.some((markdownName) => markdownName.endsWith('.md'))).toBe(true);
+    const markdownFile = await writtenFiles(page, '.md');
 
-    expect(md).toHaveLength(1);
-    const lines = md[0]!.text.split('\n');
+    expect(markdownFile).toHaveLength(1);
+    const lines = markdownFile[0]!.text.split('\n');
 
     expect(lines, 'обычная связь описана').toContain('- Retrier → Store, Generic.');
     expect(lines, 'связь узла с собой: один узел на обоих концах').toContain(
@@ -108,19 +109,21 @@ test.describe('Экспорт: связь узла с самим собой', ()
     const loop = new RegExp(`data-edge-id="${loopId}"[\\s\\S]*?<path[^>]* d="([^"]+)"`).exec(text);
 
     expect(loop, 'линия петли найдена в SVG').not.toBeNull();
-    const pts = pathPoints(loop![1]!);
+    const points = pathPoints(loop![1]!);
 
-    expect(pts.length).toBeGreaterThanOrEqual(4);
-    const start = pts[0]!;
-    const end = pts[pts.length - 1]!;
+    expect(points.length).toBeGreaterThanOrEqual(4);
+    const start = points[0]!;
+    const end = points[points.length - 1]!;
 
     // выходит из правой стороны, уходит вправо, поднимается выше входа и входит сверху вниз
-    expect(Math.max(...pts.map((point) => point.x)), 'уходит правее точки выхода').toBeGreaterThan(
-      start.x + 10,
-    );
-    expect(Math.min(...pts.map((point) => point.y)), 'поднимается выше точки входа').toBeLessThan(
-      end.y - 10,
-    );
+    expect(
+      Math.max(...points.map((point) => point.x)),
+      'уходит правее точки выхода',
+    ).toBeGreaterThan(start.x + 10);
+    expect(
+      Math.min(...points.map((point) => point.y)),
+      'поднимается выше точки входа',
+    ).toBeLessThan(end.y - 10);
     expect(end.x, 'входит левее точки выхода (в верхнюю сторону того же узла)').toBeLessThan(
       start.x,
     );
@@ -152,12 +155,12 @@ test.describe('Экспорт: связь узла с самим собой', ()
 
     expect(svg).toHaveLength(1);
     // подпись читается как текстовое содержимое элемента подписи: атрибуты (aria-label) не в счёт
-    const labels = await page.evaluate((src) => {
-      const doc = new DOMParser().parseFromString(src, 'image/svg+xml');
+    const labels = await page.evaluate((source) => {
+      const doc = new DOMParser().parseFromString(source, 'image/svg+xml');
 
-      return [...doc.querySelectorAll('[data-testid=canvas-edge-label]')].map((el) => ({
-        id: el.getAttribute('data-edge-id'),
-        text: (el.textContent ?? '').trim(),
+      return [...doc.querySelectorAll('[data-testid=canvas-edge-label]')].map((element) => ({
+        id: element.getAttribute('data-edge-id'),
+        text: (element.textContent ?? '').trim(),
       }));
     }, svg[0]!.text);
 

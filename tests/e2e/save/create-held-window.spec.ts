@@ -22,7 +22,7 @@ import {
   rename,
   trash,
 } from './held-support';
-import { tid } from './support';
+import { byTestId } from './support';
 
 test.use({ locale: 'en-US' });
 
@@ -62,7 +62,7 @@ async function open(page: Page, autosave = true): Promise<void> {
 }
 
 function guard(page: Page) {
-  return tid(page, 'close-guard-dialog');
+  return byTestId(page, 'close-guard-dialog');
 }
 
 const ROWS: Record<string, { act(page: Page): Promise<unknown>; disk: string[] }> = {
@@ -76,7 +76,7 @@ const ROWS: Record<string, { act(page: Page): Promise<unknown>; disk: string[] }
   },
   'открыто окно экспорта': {
     act: async (page) => {
-      await tid(page, 'btn-export').click();
+      await byTestId(page, 'btn-export').click();
       await expect(exportWindow(page)).toBeVisible();
     },
     disk: [DIAGRAM_ONE, XRAY, DIAGRAM_THREE],
@@ -129,8 +129,8 @@ async function oneQuestion(page: Page, list: string[]): Promise<void> {
   await pause(page, 600);
   expect(await names(page)).toEqual(list);
   await expect(dialogs(page)).toHaveCount(1);
-  await expect(tid(page, 'leave-dialog')).toHaveCount(0);
-  await tid(page, 'close-guard-cancel').click();
+  await expect(byTestId(page, 'leave-dialog')).toHaveCount(0);
+  await byTestId(page, 'close-guard-cancel').click();
   await expect(dialogs(page)).toHaveCount(0);
   expect(await destroyed(page)).toBe(0);
   await expect(field(page)).toHaveCount(0);
@@ -168,17 +168,17 @@ test('G-36: имя A подтвердили, второй «+», окно зак
     type Invoke = (
       command: string,
       payload: unknown,
-      i?: { headers?: Record<string, string> },
+      init?: { headers?: Record<string, string> },
     ) => Promise<unknown>;
     const tauri = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
       .__TAURI_INTERNALS__;
     const real = tauri.invoke;
 
-    tauri.invoke = (command, payload, i) =>
+    tauri.invoke = (command, payload, init) =>
       command === 'write_file_atomic' &&
-      decodeURIComponent(i?.headers?.['path'] ?? '').endsWith('/diagram-1.json')
+      decodeURIComponent(init?.headers?.['path'] ?? '').endsWith('/diagram-1.json')
         ? Promise.reject(new Error('no space left'))
-        : real(command, payload, i);
+        : real(command, payload, init);
   });
   await releaseWrites(page);
   await expect(guard(page)).toHaveCount(1);
@@ -186,7 +186,7 @@ test('G-36: имя A подтвердили, второй «+», окно зак
   // поле имени с набранным остаётся: запись отказала
   expect(await names(page)).toEqual([DIAGRAM_ONE, XRAY, DIAGRAM_THREE]);
   await expect(dialogs(page)).toHaveCount(1);
-  await expect(tid(page, 'leave-dialog')).toHaveCount(0);
+  await expect(byTestId(page, 'leave-dialog')).toHaveCount(0);
 });
 
 for (const kind of ['новой схемы', 'переименования']) {
@@ -216,10 +216,10 @@ for (const kind of ['новой схемы', 'переименования']) {
       }
 
       const now = () =>
-        field(page).evaluate((el: HTMLInputElement) => [
-          el.value,
-          el.selectionStart,
-          el.selectionEnd,
+        field(page).evaluate((element: HTMLInputElement) => [
+          element.value,
+          element.selectionStart,
+          element.selectionEnd,
         ]);
       const before = await now();
 
@@ -231,7 +231,7 @@ for (const kind of ['новой схемы', 'переименования']) {
         expect(await names(page)).toEqual([DIAGRAM_ONE, XRAY]);
 
         if (close === 'мышью') {
-          await tid(page, 'close-guard-cancel').click();
+          await byTestId(page, 'close-guard-cancel').click();
         } else {
           await page.keyboard.press('Escape');
         }
@@ -296,9 +296,9 @@ for (const kind of ['новой схемы', 'переименования']) {
 
       await pause(page, 300);
       await expect(dialogs(page)).toHaveCount(1);
-      await expect(tid(page, 'leave-dialog')).toHaveCount(0);
+      await expect(byTestId(page, 'leave-dialog')).toHaveCount(0);
       expect(await names(page)).toEqual([DIAGRAM_ONE, XRAY]);
-      await tid(page, 'close-guard-cancel').click();
+      await byTestId(page, 'close-guard-cancel').click();
       await expect(field(page)).toBeFocused();
 
       const valueLeft = () => {

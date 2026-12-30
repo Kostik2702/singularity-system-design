@@ -42,8 +42,8 @@ describe('TitleBlock', () => {
 
     expect(labels).toHaveLength(4);
 
-    for (const dt of labels) {
-      expect(dt.className.split(' ')).toContain('text-key');
+    for (const term of labels) {
+      expect(term.className.split(' ')).toContain('text-key');
     }
 
     expect(screen.getByTestId('title-block-project').className.split(' ')).toContain(

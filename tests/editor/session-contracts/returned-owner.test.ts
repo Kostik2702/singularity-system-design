@@ -28,7 +28,7 @@ function until(check: () => void | Promise<void>) {
 
 /** Alpha with the remnant in the place of its contracts, entered (empty view), then the owner comes back. */
 async function returned(options: { autosave?: boolean; beta?: boolean } = {}) {
-  const world = await createWorld({ ...options, index: {}, c: REMNANT });
+  const world = await createWorld({ ...options, index: {}, contracts: REMNANT });
 
   await world.open().contracts.enter();
   const phase = world.phase();
@@ -144,7 +144,7 @@ describe('S-8: the message with the path of the copy is shown once', () => {
   });
 
   it('the owner is not back: the copy and the message all the same (SSD-804)', async () => {
-    const world = await createWorld({ index: {}, c: REMNANT });
+    const world = await createWorld({ index: {}, contracts: REMNANT });
 
     await world.open().contracts.enter();
     expect(notice(world)).toBeNull();
@@ -160,7 +160,7 @@ describe('S-8: the message with the path of the copy is shown once', () => {
   });
 
   it('the control: nothing lies there, neither a copy nor a message', async () => {
-    const world = await createWorld({ index: {}, c: null });
+    const world = await createWorld({ index: {}, contracts: null });
 
     await world.open().contracts.enter();
     add(world);
@@ -278,7 +278,7 @@ describe('S-12, S-13: the copy could not be written', () => {
     await session.contracts.enter();
     expect(session.store.getState().contracts).toMatchObject({
       kind: 'blocked',
-      block: { code: 'foreign', path: world.cPath, ownerId: OWNER },
+      block: { code: 'foreign', path: world.contractsPath, ownerId: OWNER },
     });
     expect(await world.onDisk()).toBe(REMNANT);
   });
@@ -293,7 +293,7 @@ describe('S-14: the repeat after the contracts file was not written', () => {
   ])('%s', async (_name, now) => {
     const world = await returned();
 
-    world.storage.failOn('writeText', { match: world.cPath });
+    world.storage.failOn('writeText', { match: world.contractsPath });
     add(world);
     await world.open().persistence.save();
     expect(status(world)).toBe('error');
@@ -329,7 +329,7 @@ describe('S-17: the copy and the contracts are written, project.json is not', ()
     // the stamp after the write of the contracts, not the one of the schema before it
     world.storage.failOn('writeText', {
       match: (path) => {
-        if (path === world.cPath) {
+        if (path === world.contractsPath) {
           contractsWritten = true;
         }
 

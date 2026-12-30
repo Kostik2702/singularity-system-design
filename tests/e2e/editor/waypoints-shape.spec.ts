@@ -2,21 +2,21 @@
 // Двойной щелчок по разным формам связи без изломов — форма линии та же.
 // Оракул: каждая точка прежней линии лежит не дальше 2 px от новой и наоборот (выборка по длине пути).
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { blank, connect, edges, openEmptySheet, place, tid, type Side } from './support';
+import { blank, connect, edges, openEmptySheet, place, byTestId, type Side } from './support';
 
-type Pt = { x: number; y: number };
+type Point = { x: number; y: number };
 
 function handles(page: Page): Locator {
-  return tid(page, 'canvas-waypoint');
+  return byTestId(page, 'canvas-waypoint');
 }
 
 function line(page: Page) {
   return edges(page).first().locator('.react-flow__edge-path').first();
 }
 
-function samples(page: Page, pointCount: number): Promise<Pt[]> {
-  return line(page).evaluate((el, count) => {
-    const path = el as unknown as SVGPathElement;
+function samples(page: Page, pointCount: number): Promise<Point[]> {
+  return line(page).evaluate((element, count) => {
+    const path = element as unknown as SVGPathElement;
     const length = path.getTotalLength();
 
     return Array.from({ length: count + 1 }, (_, i) => {
@@ -27,9 +27,9 @@ function samples(page: Page, pointCount: number): Promise<Pt[]> {
   }, pointCount);
 }
 
-async function screenAt(page: Page, fraction: number): Promise<Pt> {
-  return line(page).evaluate((el, ratio) => {
-    const path = el as unknown as SVGPathElement;
+async function screenAt(page: Page, fraction: number): Promise<Point> {
+  return line(page).evaluate((element, ratio) => {
+    const path = element as unknown as SVGPathElement;
     const matrix = path.getScreenCTM()!;
     const point = path.getPointAtLength(path.getTotalLength() * ratio);
 
@@ -40,7 +40,7 @@ async function screenAt(page: Page, fraction: number): Promise<Pt> {
   }, fraction);
 }
 
-function far(left: Pt[], right: Pt[]) {
+function far(left: Point[], right: Point[]) {
   return Math.max(
     ...left.map((point) =>
       Math.min(...right.map((spot) => Math.hypot(point.x - spot.x, point.y - spot.y))),
@@ -48,36 +48,36 @@ function far(left: Pt[], right: Pt[]) {
   );
 }
 
-type Case = { name: string; a: Pt; b: Pt; from: Side; to: Side; fracs: number[] };
+type Case = { name: string; source: Point; target: Point; from: Side; to: Side; fracs: number[] };
 const CASES: Case[] = [
   {
     name: 'Z горизонтальная',
-    a: { x: 260, y: 200 },
-    b: { x: 700, y: 520 },
+    source: { x: 260, y: 200 },
+    target: { x: 700, y: 520 },
     from: 'right',
     to: 'left',
     fracs: [0.08, 0.35, 0.92],
   },
   {
     name: 'Z вертикальная',
-    a: { x: 260, y: 150 },
-    b: { x: 560, y: 560 },
+    source: { x: 260, y: 150 },
+    target: { x: 560, y: 560 },
     from: 'bottom',
     to: 'top',
     fracs: [0.08, 0.35, 0.92],
   },
   {
     name: 'L',
-    a: { x: 260, y: 200 },
-    b: { x: 700, y: 520 },
+    source: { x: 260, y: 200 },
+    target: { x: 700, y: 520 },
     from: 'right',
     to: 'top',
     fracs: [0.2, 0.8],
   },
   {
     name: 'прямая',
-    a: { x: 260, y: 300 },
-    b: { x: 700, y: 300 },
+    source: { x: 260, y: 300 },
+    target: { x: 700, y: 300 },
     from: 'right',
     to: 'left',
     fracs: [0.25],
@@ -88,8 +88,8 @@ for (const testCase of CASES) {
   for (const fraction of testCase.fracs) {
     test(`X: ${testCase.name}, щелчок на ${fraction} длины — форма та же`, async ({ page }) => {
       await openEmptySheet(page);
-      const first = await place(page, 'service', testCase.a.x, testCase.a.y, 'Alpha');
-      const second = await place(page, 'database', testCase.b.x, testCase.b.y, 'Beta');
+      const first = await place(page, 'service', testCase.source.x, testCase.source.y, 'Alpha');
+      const second = await place(page, 'database', testCase.target.x, testCase.target.y, 'Beta');
 
       await connect(page, first, testCase.from, second, testCase.to);
       await expect(edges(page)).toHaveCount(1);
@@ -121,6 +121,6 @@ test('X: связь-петля — двойной щелчок не роняет
 
   await page.mouse.dblclick(at.x, at.y);
   await expect(edges(page)).toHaveCount(1);
-  await expect(tid(page, 'canvas')).toBeVisible();
+  await expect(byTestId(page, 'canvas')).toBeVisible();
   expect(errors).toEqual([]);
 });

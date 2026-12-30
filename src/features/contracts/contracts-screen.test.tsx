@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 const [nodes, edges] = webApi();
-const sel = { kind: 'edge', edgeId: 'e1' } as const;
+const selection = { kind: 'edge', edgeId: 'e1' } as const;
 
 function two(): Record<string, Contract[]> {
   return {
@@ -36,7 +36,7 @@ function status() {
 
 describe('вид контрактов: уровни, Esc, фокус, объявления', () => {
   it('список: счётчик, строки с доступным именем, первая строка в фокусе, одно объявление', async () => {
-    const view = mount(newStore([...nodes], [...edges], two()), sel);
+    const view = mount(newStore([...nodes], [...edges], two()), selection);
 
     expect(await screen.findByText('2 contracts')).toBeTruthy();
     const rows = screen.getAllByTestId('contract-row');
@@ -55,7 +55,7 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
 
   it('строка открывает деталь (фокус на заголовок), Esc ведёт к списку на ту же строку, Esc в списке - onExit', async () => {
     const user = userEvent.setup();
-    const view = mount(newStore([...nodes], [...edges], two()), sel);
+    const view = mount(newStore([...nodes], [...edges], two()), selection);
 
     await user.click(await screen.findByRole('button', { name: /^Refresh/ }));
     const detail = screen.getByTestId('contract-detail');
@@ -79,7 +79,7 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
 
   it('Esc в поле ввода и при открытом выпадающем списке не уводит (S-03.5, S-19.2)', async () => {
     const user = userEvent.setup();
-    const view = mount(newStore([...nodes], [...edges], two()), sel);
+    const view = mount(newStore([...nodes], [...edges], two()), selection);
 
     await user.click(await screen.findByRole('button', { name: /^Token/ }));
     const input = document.createElement('input');
@@ -103,7 +103,7 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
     const user = userEvent.setup();
     const store = newStore([...nodes], [...edges], two());
 
-    mount(store, sel);
+    mount(store, selection);
     await user.click(await screen.findByRole('button', { name: /^Refresh/ }));
     // Возврат к списку и удаление этого контракта - одна отрисовка: строки, на которую просят фокус, в ней нет.
     act(() => {
@@ -123,7 +123,7 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
     const user = userEvent.setup();
     const store = newStore([...nodes], [...edges], two());
 
-    mount(store, sel);
+    mount(store, selection);
     await waitFor(() => expect(document.activeElement?.matches('[data-row-key]')).toBe(true));
     const filter = screen.getByLabelText<HTMLInputElement>('Filter');
 
@@ -142,7 +142,7 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
   it('соседний контракт и позиция; на краях кнопка недоступна', async () => {
     const user = userEvent.setup();
 
-    mount(newStore([...nodes], [...edges], two()), sel);
+    mount(newStore([...nodes], [...edges], two()), selection);
     await user.click(await screen.findByRole('button', { name: /^Token/ }));
     expect(screen.getByText('1 of 2')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Previous contract' })).toHaveProperty(
@@ -158,7 +158,7 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
     const user = userEvent.setup();
     const store = newStore([...nodes], [...edges], two());
 
-    mount(store, sel);
+    mount(store, selection);
     await user.click(await screen.findByRole('button', { name: /^Refresh/ }));
     act(() => {
       store.getState().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'c2' });
@@ -169,7 +169,7 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
   });
 
   it('пустая выборка: пояснение для типа связи и одна кнопка «Добавить контракт» с фокусом (FR-14)', async () => {
-    mount(newStore([...nodes], [...edges], { e1: [] }), sel);
+    mount(newStore([...nodes], [...edges], { e1: [] }), selection);
     expect(await screen.findByText('No contracts yet')).toBeTruthy();
     expect(screen.getByText(/An HTTP contract is one request/)).toBeTruthy();
     const add = screen.getByRole('button', { name: /^Add/ });
@@ -179,7 +179,7 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
   });
 
   it('пустая выборка: фокус на пустом состоянии, не на body (FR-119)', async () => {
-    mount(newStore([...nodes], [...edges], { e1: [] }), sel);
+    mount(newStore([...nodes], [...edges], { e1: [] }), selection);
     await screen.findByText('No contracts yet');
     await waitFor(() => expect(document.activeElement?.getAttribute('data-focus')).toBe('empty'));
     expect(document.activeElement).not.toBe(document.body);
@@ -195,7 +195,7 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
         ],
       }),
     );
-    const view = mount(newStore([...nodes], [...edges], { e1: many }), sel);
+    const view = mount(newStore([...nodes], [...edges], { e1: many }), selection);
 
     await screen.findByText('50 contracts');
     expect(view.container.querySelectorAll('*').length).toBeLessThanOrEqual(2500);
@@ -207,7 +207,7 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
     }));
     const detail = mount(
       newStore([...nodes], [...edges], { e1: [http('big', { title: 'Big', body: fields })] }),
-      sel,
+      selection,
     );
 
     await userEvent.setup().click(await screen.findByRole('button', { name: /^Big/ }));
@@ -219,7 +219,7 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
 describe('вид контрактов: загрузка и блокировка', () => {
   it('loading: путь, «К схеме» и шапка сторон сразу, плейсхолдер - не раньше 150 мс, списка нет', async () => {
     vi.useFakeTimers();
-    const view = mount(newStore([...nodes], [...edges], 'loading'), sel);
+    const view = mount(newStore([...nodes], [...edges], 'loading'), selection);
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
@@ -246,7 +246,7 @@ describe('вид контрактов: загрузка и блокировка'
   });
 
   it('пространство переводов ещё не загружено: в рамке пустой контейнер aria-busy, ни текста, ни плейсхолдера', async () => {
-    const view = mount(newStore([...nodes], [...edges], 'loading'), sel);
+    const view = mount(newStore([...nodes], [...edges], 'loading'), selection);
     // первый синхронный кадр: пространство `contracts` ещё не пришло
     const pending = screen.getByTestId('contracts-pending');
 
@@ -273,7 +273,7 @@ describe('вид контрактов: загрузка и блокировка'
     conflict: { code: 'conflict', path: 'schemas/a.contracts.json', ownerId: 'sch_2' },
   };
   /** Набор кнопок по ux.md §2.5, независимо от таблицы в коде. */
-  const UX_ACTIONS: Record<string, { retry: boolean; startOver: boolean }> = {
+  const SCREEN_ACTIONS: Record<string, { retry: boolean; startOver: boolean }> = {
     missing: { retry: true, startOver: true },
     corrupt: { retry: true, startOver: true },
     foreign: { retry: false, startOver: true },
@@ -285,12 +285,12 @@ describe('вид контрактов: загрузка и блокировка'
   it.each(Object.entries(blocks))(
     'blocked/%s: панель с путём, свой набор кнопок, фокус на заголовке',
     async (code, block) => {
-      mount(newStore([...nodes], [...edges], block), sel);
+      mount(newStore([...nodes], [...edges], block), selection);
       const panel = await screen.findByTestId('contracts-block-text');
 
       expect(panel.textContent).toContain('schemas/a.contracts.json');
       expect(screen.getByTestId('contracts-view').dataset['phase']).toBe('blocked');
-      const actions = UX_ACTIONS[block.code]!;
+      const actions = SCREEN_ACTIONS[block.code]!;
 
       expect(screen.queryByRole('button', { name: 'Try again' }) !== null).toBe(actions.retry);
       expect(screen.queryByRole('button', { name: 'Start over' }) !== null).toBe(actions.startOver);
@@ -311,7 +311,7 @@ describe('вид контрактов: загрузка и блокировка'
   it.each(Object.keys(blocks))(
     'blocked/%s: строка «схема работает как прежде» - кроме newer_version',
     async (code) => {
-      mount(newStore([...nodes], [...edges], blocks[code]!), sel);
+      mount(newStore([...nodes], [...edges], blocks[code]!), selection);
       const text = (await screen.findByTestId('contracts-block-text')).textContent ?? '';
 
       expect(text.includes(UNCHANGED)).toBe(code !== 'newer_version');
@@ -328,7 +328,7 @@ describe('вид контрактов: загрузка и блокировка'
         path: 'schemas/a.contracts.json',
         expected,
       }),
-      sel,
+      selection,
     );
     const text = (await screen.findByTestId('contracts-block-text')).textContent ?? '';
 
@@ -339,7 +339,7 @@ describe('вид контрактов: загрузка и блокировка'
     const user = userEvent.setup();
     const onStartOver = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ copy: null });
 
-    mount(newStore([...nodes], [...edges], blocks['corrupt']!), sel, { onStartOver });
+    mount(newStore([...nodes], [...edges], blocks['corrupt']!), selection, { onStartOver });
     await user.click(await screen.findByRole('button', { name: 'Start over' }));
     const dialog = await screen.findByRole('dialog');
 
@@ -399,15 +399,18 @@ describe('вид контрактов: загрузка и блокировка'
 
   it.each(TEXTS)(
     'SSD-715: отказ «Начать заново» из-за нечитаемого project.json (%s) - его текст вместо «проверьте папку»',
-    async (_name, lang, reason, text) => {
+    async (_name, language, reason, text) => {
       const user = userEvent.setup();
       const onStartOver = vi.fn().mockRejectedValue(refusal(reason));
 
-      mount(newStore([...nodes], [...edges], blocks['corrupt']!), sel, { onStartOver, lang });
-      await user.click(await screen.findByRole('button', { name: START[lang].open }));
+      mount(newStore([...nodes], [...edges], blocks['corrupt']!), selection, {
+        onStartOver,
+        language,
+      });
+      await user.click(await screen.findByRole('button', { name: START[language].open }));
       const dialog = await screen.findByRole('dialog');
 
-      await user.click(within(dialog).getByRole('button', { name: START[lang].confirm }));
+      await user.click(within(dialog).getByRole('button', { name: START[language].confirm }));
       await waitFor(() => expect(onStartOver).toHaveBeenCalledTimes(1));
       const panel = await screen.findByTestId('contracts-block-text');
 
@@ -445,7 +448,7 @@ describe('вид контрактов: загрузка и блокировка'
         return null;
       });
 
-      mount(newStore([...nodes], [...edges], blocks['corrupt']!), sel, { onStartOver });
+      mount(newStore([...nodes], [...edges], blocks['corrupt']!), selection, { onStartOver });
       await user.click(await screen.findByRole('button', { name: 'Start over' }));
       const dialog = await screen.findByRole('dialog');
 
@@ -461,7 +464,7 @@ describe('вид контрактов: загрузка и блокировка'
     const user = userEvent.setup();
     const onStartOver = vi.fn().mockResolvedValue(null);
 
-    mount(newStore([...nodes], [...edges], blocks['corrupt']!), sel, { onStartOver });
+    mount(newStore([...nodes], [...edges], blocks['corrupt']!), selection, { onStartOver });
     await user.click(await screen.findByRole('button', { name: 'Start over' }));
     const dialog = await screen.findByRole('dialog');
 
@@ -484,7 +487,7 @@ describe('вид контрактов: загрузка и блокировка'
         .fn()
         .mockResolvedValue({ copy: '/p/schemas/a.contracts.20261218T102030Z.bak.json' });
 
-      mount(newStore([...nodes], [...edges], blocks[code]!), sel, { onStartOver });
+      mount(newStore([...nodes], [...edges], blocks[code]!), selection, { onStartOver });
       await user.click(await screen.findByRole('button', { name: 'Start over' }));
       const dialog = await screen.findByRole('dialog');
 
@@ -500,7 +503,7 @@ describe('вид контрактов: загрузка и блокировка'
     const user = userEvent.setup();
     const onRetry = vi.fn();
 
-    mount(newStore([...nodes], [...edges], blocks['io']!), sel, { onRetry });
+    mount(newStore([...nodes], [...edges], blocks['io']!), selection, { onRetry });
     await user.click(await screen.findByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
     const busy = screen.getByRole('button', { name: 'Reading…' });

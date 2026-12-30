@@ -118,16 +118,19 @@ function edge(id: string, type: string, from: string, to: string): SchemaEdge {
 
 /** The panel of the block: the nearest ancestor of the heading that holds the text and the buttons. */
 function panelOf(heading: HTMLElement): HTMLElement {
-  let el: HTMLElement | null = heading;
+  let element: HTMLElement | null = heading;
 
   while (
-    el &&
-    !(el.querySelector('[data-testid="contracts-block-text"]') && el.querySelector('button'))
+    element &&
+    !(
+      element.querySelector('[data-testid="contracts-block-text"]') &&
+      element.querySelector('button')
+    )
   ) {
-    el = el.parentElement;
+    element = element.parentElement;
   }
 
-  return el!;
+  return element!;
 }
 
 /**
@@ -166,28 +169,31 @@ interface BlockCase {
 const CASES: Record<string, BlockCase> = {
   missing: {
     row: 'С-07',
-    arrange: () => createWorld({ c: null, index: { e1: 4, e2: 1 } }),
+    arrange: () => createWorld({ contracts: null, index: { e1: 4, e2: 1 } }),
     title: 'Файл контрактов не найден',
     text: (world) => [
       `По схеме у связей 5 контрактов, а файла`,
-      world.cRel,
+      world.contractsRelativePath,
       'Его могли переместить, удалить или ещё не скачать (синхронизация, git).',
     ],
     buttons: ['Повторить', 'Начать заново', 'К схеме'],
   },
   corrupt: {
     row: 'С-08',
-    arrange: () => createWorld({ c: CORRUPT }),
+    arrange: () => createWorld({ contracts: CORRUPT }),
     title: 'Файл контрактов повреждён',
-    text: (world) => [world.cRel, 'Исправьте файл или верните его из git и нажмите «Повторить».'],
+    text: (world) => [
+      world.contractsRelativePath,
+      'Исправьте файл или верните его из git и нажмите «Повторить».',
+    ],
     buttons: ['Повторить', 'Начать заново', 'К схеме'],
   },
   foreign: {
     row: 'С-13',
-    arrange: () => createWorld({ beta: true, c: ({ beta }) => docOf(beta) }),
+    arrange: () => createWorld({ beta: true, contracts: ({ beta }) => docOf(beta) }),
     title: 'Файл контрактов принадлежит другой схеме',
     text: (world) => [
-      world.cRel,
+      world.contractsRelativePath,
       'записан для схемы «Beta». Похоже, файлы схем переставили вручную.',
     ],
     buttons: ['Начать заново', 'К схеме'],
@@ -196,12 +202,12 @@ const CASES: Record<string, BlockCase> = {
     row: 'С-09',
     arrange: () =>
       createWorld({
-        c: ({ alpha }) => JSON.stringify({ formatVersion: 2, schemaId: alpha, edges: {} }),
+        contracts: ({ alpha }) => JSON.stringify({ formatVersion: 2, schemaId: alpha, edges: {} }),
       }),
     title: 'Контракты записаны более новой версией приложения',
     text: (world) => [
       'Обновите приложение, чтобы открыть контракты этой схемы.',
-      world.cRel,
+      world.contractsRelativePath,
       'не изменится; схему можно править как обычно.',
     ],
     buttons: ['К схеме'],
@@ -211,12 +217,18 @@ const CASES: Record<string, BlockCase> = {
     arrange: async () => {
       const world = await createWorld();
 
-      world.storage.failOn('readText', { match: (path) => path === world.cPath, times: Infinity });
+      world.storage.failOn('readText', {
+        match: (path) => path === world.contractsPath,
+        times: Infinity,
+      });
 
       return world;
     },
     title: 'Не удалось прочитать контракты',
-    text: (world) => ['Проверьте, что файл на месте и доступен для чтения:', world.cRel],
+    text: (world) => [
+      'Проверьте, что файл на месте и доступен для чтения:',
+      world.contractsRelativePath,
+    ],
     buttons: ['Повторить', 'К схеме'],
   },
   conflict: {
@@ -225,7 +237,7 @@ const CASES: Record<string, BlockCase> = {
     title: 'Путь файла контрактов занят другой схемой',
     text: (world) => [
       `Контракты этой схемы должны лежать в`,
-      world.cRel,
+      world.contractsRelativePath,
       'но это файл схемы «Beta». Переименуйте файл одной из схем вручную',
     ],
     buttons: ['К схеме'],
@@ -316,7 +328,7 @@ describe('blocked panels of the six reasons (ux.md §2.5) through a real session
     );
     await user.click(within(dialog).getByRole('button', { name: 'Начать заново' }));
     await waitFor(() => expect(world.phase().kind).toBe('ready'));
-    const copies = (await world.names()).filter((x) => x.endsWith('.bak.json'));
+    const copies = (await world.names()).filter((name) => name.endsWith('.bak.json'));
 
     expect(copies).toHaveLength(1);
     await waitFor(() =>
@@ -329,7 +341,7 @@ describe('blocked panels of the six reasons (ux.md §2.5) through a real session
 describe('loading (ux.md §2.5): placeholder only after 150 ms, aria-busy, then the list', () => {
   it('С-06 / С-22 loading: 149 ms nothing, 151 ms the line; aria-busy until ready; one announcement', async () => {
     const world = await createWorld();
-    const held = world.storage.hold('readText', (path) => path === world.cPath);
+    const held = world.storage.hold('readText', (path) => path === world.contractsPath);
 
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     mountSession(world);
@@ -517,7 +529,7 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
 
   it('FR-79: a chain through a queue is read-only and its message detail opens the edge', async () => {
     const user = userEvent.setup();
-    const msg = (id: string) =>
+    const message = (id: string) =>
       ({
         id,
         form: 'async',
@@ -528,7 +540,7 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
     const store = readyStore(
       [node('s', 'service', 'Заказы'), node('q', 'queue', 'Шина'), node('t', 'service', 'Оплата')],
       [edge('e1', 'async', 's', 'q'), edge('e2', 'async', 'q', 't')],
-      { e1: [msg('m1')], e2: [msg('m2')] },
+      { e1: [message('m1')], e2: [message('m2')] },
     );
     const { onSelectionChange } = mountStore(store, {
       kind: 'chain',
@@ -549,7 +561,7 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
   it('С-18 in the view: the index promised 5, the list shows the 3 of the file', async () => {
     const world = await createWorld({
       index: { e1: 4, e2: 1 },
-      c: ({ alpha }) => docOf(alpha, { e1: [http('c1'), http('c2'), http('c3')] }),
+      contracts: ({ alpha }) => docOf(alpha, { e1: [http('c1'), http('c2'), http('c3')] }),
     });
 
     mountSession(world);

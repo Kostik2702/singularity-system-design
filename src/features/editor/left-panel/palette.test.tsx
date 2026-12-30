@@ -18,8 +18,8 @@ describe('Palette', () => {
     render(<Palette onAdd={vi.fn()} />);
     const items = screen.getAllByTestId('palette-item');
 
-    expect(items.map((i) => i.getAttribute('data-node-type'))).toEqual(ORDER);
-    expect(items.map((i) => i.textContent)).toEqual(LABELS);
+    expect(items.map((item) => item.getAttribute('data-node-type'))).toEqual(ORDER);
+    expect(items.map((item) => item.textContent)).toEqual(LABELS);
   });
 
   it('заголовок и подсказка из переводов', () => {

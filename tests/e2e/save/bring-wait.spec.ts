@@ -22,7 +22,7 @@ import {
   rename,
   waitParked,
 } from './held-support';
-import { expectState, schemaItem, tid } from './support';
+import { expectState, schemaItem, byTestId } from './support';
 
 // SSD-946, S-9 глазами человека: X убрала другая программа, контракты X только в окне, стоит жёлтая полоса. Человек
 // выбирает другую схему или создаёт новую и, пока диск занят, сохраняет X; запись её контрактов отказывает. X остаётся
@@ -51,7 +51,7 @@ function live(page: Page, path: string): Promise<boolean> {
 }
 
 /** Контракт X изменён и сохранён, открыт лист; потом X пропала, и окно это узнало по своей записи: Y переименована. */
-async function lost(page: Page): Promise<{ xc: string; errors: string[] }> {
+async function lost(page: Page): Promise<{ contractsPath: string; errors: string[] }> {
   const errors: string[] = [];
 
   page.on('pageerror', (error) => errors.push(error.message));
@@ -81,7 +81,7 @@ async function lost(page: Page): Promise<{ xc: string; errors: string[] }> {
   await page.getByRole('button', { name: 'Back to list' }).click();
   await page.getByRole('button', { name: 'Back to schema' }).click();
   // пока виды сменяются, на странице оба, и у каждого своя строка состояния
-  await expect(tid(page, 'save-status')).toHaveCount(1);
+  await expect(byTestId(page, 'save-status')).toHaveCount(1);
   await expect(schemaItem(page, DIAGRAM_TWO)).toBeVisible();
 
   const manifest = await page.evaluate(() =>
@@ -92,13 +92,13 @@ async function lost(page: Page): Promise<{ xc: string; errors: string[] }> {
   const raw = JSON.parse((await fileText(page, manifest))!) as {
     schemas: { name: string; file: string }[];
   };
-  const [x, ...rest] = raw.schemas;
+  const [entry, ...rest] = raw.schemas;
 
-  expect(x!.name).toBe(DIAGRAM_ONE);
-  const sheet = manifest.replace(/project\.json$/, x!.file);
-  const xc = sheet.replace(/\.json$/, '.contracts.json');
+  expect(entry!.name).toBe(DIAGRAM_ONE);
+  const sheet = manifest.replace(/project\.json$/, entry!.file);
+  const contractsPath = sheet.replace(/\.json$/, '.contracts.json');
 
-  expect(await live(page, xc)).toBe(true);
+  expect(await live(page, contractsPath)).toBe(true);
   await page.evaluate(
     async ([path, text, ...gone]) => {
       await window.__SSD_TEST__!.putFile(path!, text!);
@@ -109,15 +109,15 @@ async function lost(page: Page): Promise<{ xc: string; errors: string[] }> {
         }
       }
     },
-    [manifest, JSON.stringify({ ...raw, schemas: rest }), sheet, xc],
+    [manifest, JSON.stringify({ ...raw, schemas: rest }), sheet, contractsPath],
   );
-  expect(await live(page, xc)).toBe(false);
+  expect(await live(page, contractsPath)).toBe(false);
   await rename(page, DIAGRAM_TWO, Y1);
   await page.keyboard.press('Enter');
   await expect(bar(page)).toBeVisible();
   await expect.poll(() => onDisk(page)).toEqual([Y1]);
 
-  return { xc, errors };
+  return { contractsPath, errors };
 }
 
 const WAYS = {
@@ -135,7 +135,7 @@ const WAYS = {
     list: [Y1, ZULU, DIAGRAM_ONE],
     async begin(page: Page) {
       await hold(page, '^writeText .*/schemas/');
-      await tid(page, 'create-schema').click();
+      await byTestId(page, 'create-schema').click();
       await field(page).fill(ZULU);
       await page.keyboard.press('Enter');
     },
@@ -147,12 +147,12 @@ for (const [name, { next, list, begin, save }] of Object.entries(WAYS)) {
   test(`S-9: ${name}, запись контрактов отказывает: X открыта, красная полоса, Ctrl+S`, async ({
     page,
   }) => {
-    const { xc, errors } = await lost(page);
+    const { contractsPath, errors } = await lost(page);
 
     await begin(page);
     await waitParked(page);
     await save(page);
-    await page.evaluate((filePath) => window.__SSD_TEST__!.failNextWrite(filePath), xc);
+    await page.evaluate((filePath) => window.__SSD_TEST__!.failNextWrite(filePath), contractsPath);
     await release(page, 20);
 
     await expectState(page, 'error');
@@ -161,19 +161,19 @@ for (const [name, { next, list, begin, save }] of Object.entries(WAYS)) {
     expect(await openName(page)).toBe(DIAGRAM_ONE);
     await expect(alerts(page).filter({ hasText: OF_CONTRACTS })).toHaveCount(1);
     await expect(alerts(page)).toHaveCount(1);
-    await expect(alerts(page)).toContainText(xc);
-    await expect(tid(page, 'leave-dialog')).toHaveCount(0);
-    expect(await live(page, xc)).toBe(false);
+    await expect(alerts(page)).toContainText(contractsPath);
+    await expect(byTestId(page, 'leave-dialog')).toHaveCount(0);
+    expect(await live(page, contractsPath)).toBe(false);
 
     // лист живой: узел берёт выделение и сдвиг, сдвиг отменяется
-    await tid(page, 'canvas-node').filter({ hasText: 'Alpha' }).click();
-    await expect(tid(page, 'inspector-name')).toHaveValue('Alpha');
+    await byTestId(page, 'canvas-node').filter({ hasText: 'Alpha' }).click();
+    await expect(byTestId(page, 'inspector-name')).toHaveValue('Alpha');
 
     await page.keyboard.press('ControlOrMeta+s');
     await expectState(page, 'saved');
     await expect(alerts(page)).toHaveCount(0);
-    expect(await live(page, xc)).toBe(true);
-    expect(await fileText(page, xc)).toContain('mine');
+    expect(await live(page, contractsPath)).toBe(true);
+    expect(await fileText(page, contractsPath)).toContain('mine');
     expect(await openName(page)).toBe(DIAGRAM_ONE);
 
     // и тот же переход теперь уводит
@@ -186,7 +186,7 @@ for (const [name, { next, list, begin, save }] of Object.entries(WAYS)) {
   test(`S-9, контроль: ${name}, диск исправен: открыта ${next}, контракты X на диске`, async ({
     page,
   }) => {
-    const { xc, errors } = await lost(page);
+    const { contractsPath, errors } = await lost(page);
 
     await begin(page);
     await waitParked(page);
@@ -195,10 +195,10 @@ for (const [name, { next, list, begin, save }] of Object.entries(WAYS)) {
     await expect.poll(() => openName(page)).toBe(next);
     await expect.poll(() => onDisk(page)).toEqual(list);
     await expectState(page, 'saved');
-    await expect.poll(() => live(page, xc)).toBe(true);
-    expect(await fileText(page, xc)).toContain('mine');
+    await expect.poll(() => live(page, contractsPath)).toBe(true);
+    expect(await fileText(page, contractsPath)).toContain('mine');
     await expect(alerts(page)).toHaveCount(0);
-    await expect(tid(page, 'leave-dialog')).toHaveCount(0);
+    await expect(byTestId(page, 'leave-dialog')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 }
@@ -213,13 +213,16 @@ for (const { button, under } of BUTTONS) {
   test(`создают N, X сохраняют, «${button}» нажат, пока пишутся контракты X: щелчок срабатывает, открыта ${under}`, async ({
     page,
   }) => {
-    const { xc, errors } = await lost(page);
+    const { contractsPath, errors } = await lost(page);
     const { begin, save, list } = WAYS['создают N клавишей Enter, потом кнопка полосы'];
 
     await begin(page);
     await waitParked(page);
     await save(page);
-    await releaseTo(page, `^writeText .*/${xc.split('/').pop()!.replaceAll('.', '\\.')}$`);
+    await releaseTo(
+      page,
+      `^writeText .*/${contractsPath.split('/').pop()!.replaceAll('.', '\\.')}$`,
+    );
     expect(await openName(page)).toBe(DIAGRAM_ONE);
 
     const at = await centre(
@@ -231,7 +234,7 @@ for (const { button, under } of BUTTONS) {
     await page.mouse.down();
     await release(page, 10);
     // меньше предела ожидания в 1 с
-    await expect.poll(() => live(page, xc)).toBe(true);
+    await expect.poll(() => live(page, contractsPath)).toBe(true);
     await pause(page, 250);
     expect(await openName(page), 'под нажатой кнопкой схема прежняя').toBe(DIAGRAM_ONE);
     await expect(dialogs(page)).toHaveCount(0);
@@ -240,7 +243,7 @@ for (const { button, under } of BUTTONS) {
     await expect(dialogs(page).getByRole('heading', { name: button, exact: true })).toHaveCount(1);
     await expect.poll(() => onDisk(page)).toEqual(list);
     await expect.poll(() => openName(page)).toBe(under);
-    expect(await fileText(page, xc)).toContain('mine');
+    expect(await fileText(page, contractsPath)).toContain('mine');
     await page.keyboard.press('Escape');
     await expect(dialogs(page)).toHaveCount(0);
     await pause(page, 600);

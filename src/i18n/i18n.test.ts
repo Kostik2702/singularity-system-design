@@ -27,15 +27,15 @@ describe('detectLanguage', () => {
     [['de-DE', 'uk-UA', 'en'], 'uk'],
     [['uk-UA', 'ru-RU'], 'uk'],
     [['ru-RU', 'uk-UA'], 'ru'],
-  ] as const)('%j -> %s', (langs, expected) => {
-    mockNavigator(langs);
+  ] as const)('%j -> %s', (languages, expected) => {
+    mockNavigator(languages);
     expect(detectLanguage()).toBe(expected);
   });
 
   it.each([[['de-DE']], [['fr', 'ja-JP']], [['be-BY']], [['']], [[]]] as const)(
     'неподдерживаемое %j -> en',
-    (langs) => {
-      mockNavigator(langs);
+    (languages) => {
+      mockNavigator(languages);
       expect(detectLanguage()).toBe('en');
     },
   );
@@ -93,14 +93,14 @@ describe('initI18n / setLanguage', () => {
       uk: ['Зберегти', 'Скасувати', 'Видалити', 'Готово'],
     } as const;
 
-    for (const lang of ['en', 'ru', 'uk'] as const) {
-      initI18n(lang);
+    for (const language of ['en', 'ru', 'uk'] as const) {
+      initI18n(language);
       expect([
         i18n.t('common.save'),
         i18n.t('common.cancel'),
         i18n.t('common.delete'),
         i18n.t('common.done'),
-      ]).toEqual(expected[lang]);
+      ]).toEqual(expected[language]);
     }
   });
 });
@@ -146,19 +146,19 @@ describe('формы числительных', () => {
     uk: { 1: '1 зв’язок', 2: '2 зв’язки', 5: '5 зв’язків', 21: '21 зв’язок', 11: '11 зв’язків' },
   } as const;
 
-  for (const lang of ['en', 'ru', 'uk'] as const) {
-    it(`узлы, ${lang}`, () => {
-      initI18n(lang);
+  for (const language of ['en', 'ru', 'uk'] as const) {
+    it(`узлы, ${language}`, () => {
+      initI18n(language);
 
-      for (const [count, text] of Object.entries(nodes[lang])) {
-        expect(i18n.t('count.nodes', { count: Number(count) }), `${lang} ${count}`).toBe(text);
+      for (const [count, text] of Object.entries(nodes[language])) {
+        expect(i18n.t('count.nodes', { count: Number(count) }), `${language} ${count}`).toBe(text);
       }
     });
-    it(`связи, ${lang}`, () => {
-      initI18n(lang);
+    it(`связи, ${language}`, () => {
+      initI18n(language);
 
-      for (const [count, text] of Object.entries(edges[lang])) {
-        expect(i18n.t('count.edges', { count: Number(count) }), `${lang} ${count}`).toBe(text);
+      for (const [count, text] of Object.entries(edges[language])) {
+        expect(i18n.t('count.edges', { count: Number(count) }), `${language} ${count}`).toBe(text);
       }
     });
   }
@@ -216,9 +216,9 @@ describe('<html lang>', () => {
     initI18n('ru');
     expect(document.documentElement.lang).toBe('ru');
 
-    for (const lang of ['uk', 'en', 'ru'] as const) {
-      await setLanguage(lang);
-      expect(document.documentElement.lang).toBe(lang);
+    for (const language of ['uk', 'en', 'ru'] as const) {
+      await setLanguage(language);
+      expect(document.documentElement.lang).toBe(language);
     }
   });
 

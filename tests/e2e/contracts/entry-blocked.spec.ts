@@ -2,10 +2,10 @@
 // Ожидания — из критериев тикета и ux.md 2.5, тексты ключей заданы руками.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import { QUEUE_WORLD, clickEdge, enterContracts, openWorld } from './support/world';
 
-const LANG = {
+const LANGUAGE = {
   en: [
     'en-US',
     'Contracts Order Service ⇄ Billing via Orders Queue',
@@ -36,15 +36,15 @@ function back(page: Page) {
 
 /** Блокировка возникает при первом чтении: заходим по одной связи, подменив файл, и возвращаемся на лист. */
 async function blockViaSingle(page: Page, raw: string): Promise<void> {
-  const { cPath } = await openWorld(page, QUEUE_WORLD);
+  const { contractsPath } = await openWorld(page, QUEUE_WORLD);
 
   await page.evaluate(([path, text]) => window.__SSD_TEST__!.putFile(path!, text!), [
-    cPath,
+    contractsPath,
     raw,
   ] as const);
   await clickEdge(page, 'e_oq');
   await enterContracts(page);
-  await expect(tid(page, 'contracts-block-text')).toBeVisible();
+  await expect(byTestId(page, 'contracts-block-text')).toBeVisible();
   await back(page).click();
   await expect(page.locator('.react-flow')).toHaveCount(1);
 }
@@ -53,11 +53,11 @@ async function chain(page: Page) {
   await clickEdge(page, 'e_oq');
   await clickEdge(page, 'e_qb', 'Shift');
 
-  return tid(page, 'contracts-entry');
+  return byTestId(page, 'contracts-entry');
 }
 
-for (const [lang, [locale, chainName, mark, single]] of Object.entries(LANG)) {
-  test.describe(`язык ${lang}`, () => {
+for (const [language, [locale, chainName, mark, single]] of Object.entries(LANGUAGE)) {
+  test.describe(`язык ${language}`, () => {
     test.use({ locale });
 
     for (const [label, raw, tone] of BAD) {
@@ -79,14 +79,14 @@ for (const [lang, [locale, chainName, mark, single]] of Object.entries(LANG)) {
         await expect(pill).toHaveAttribute('aria-hidden', 'true');
         // кнопка остаётся рабочей: вход открывает вид контрактов (панель блокировки)
         await entry.click();
-        await expect(tid(page, 'contracts-view')).toBeVisible();
+        await expect(byTestId(page, 'contracts-view')).toBeVisible();
       });
     }
 
     test('одна связь при блокировке — без регрессии', async ({ page }) => {
       await blockViaSingle(page, BAD[0]![1]);
       await clickEdge(page, 'e_oq');
-      const entry = tid(page, 'contracts-entry');
+      const entry = byTestId(page, 'contracts-entry');
 
       await expect(entry).toHaveAccessibleName(single + mark);
       await expect(entry).toHaveAttribute('title', single + mark);
@@ -110,19 +110,21 @@ test.describe('axe', () => {
   test('инспектор с заблокированной цепочкой: serious/critical 0', async ({ page }) => {
     await blockViaSingle(page, BAD[0]![1]);
     await chain(page);
-    await expect(tid(page, 'contracts-entry').getByTestId('contracts-entry-count')).toBeVisible();
-    const res = await new AxeBuilder({ page }).include('[data-testid=inspector]').analyze();
-    const bad = res.violations.filter(
+    await expect(
+      byTestId(page, 'contracts-entry').getByTestId('contracts-entry-count'),
+    ).toBeVisible();
+    const result = await new AxeBuilder({ page }).include('[data-testid=inspector]').analyze();
+    const bad = result.violations.filter(
       (violation) => violation.impact === 'serious' || violation.impact === 'critical',
     );
 
     expect(bad.map((violation) => violation.id)).toEqual([]);
-    expect(res.passes.length).toBeGreaterThan(3);
+    expect(result.passes.length).toBeGreaterThan(3);
   });
   const axeOf = async (page: Page) => {
-    const res = await new AxeBuilder({ page }).include('[data-testid=inspector]').analyze();
+    const result = await new AxeBuilder({ page }).include('[data-testid=inspector]').analyze();
 
-    return res.violations.map(
+    return result.violations.map(
       (violation) =>
         `${violation.id}:${violation.impact}:${violation.nodes.map((node) => node.target.join('|')).join(',')}`,
     );
@@ -131,13 +133,15 @@ test.describe('axe', () => {
   test('контроль: axe одной заблокированной связи', async ({ page }) => {
     await blockViaSingle(page, BAD[0]![1]);
     await clickEdge(page, 'e_oq');
-    await expect(tid(page, 'contracts-entry').getByTestId('contracts-entry-count')).toBeVisible();
+    await expect(
+      byTestId(page, 'contracts-entry').getByTestId('contracts-entry-count'),
+    ).toBeVisible();
     console.log('AXE single-blocked', JSON.stringify(await axeOf(page)));
   });
   test('контроль: axe цепочки без блокировки', async ({ page }) => {
     await openWorld(page, QUEUE_WORLD);
     await chain(page);
-    await expect(tid(page, 'contracts-entry')).toHaveCount(1);
+    await expect(byTestId(page, 'contracts-entry')).toHaveCount(1);
     console.log('AXE chain-clean', JSON.stringify(await axeOf(page)));
   });
   test('axe цепочки заблокированной (вывод)', async ({ page }) => {

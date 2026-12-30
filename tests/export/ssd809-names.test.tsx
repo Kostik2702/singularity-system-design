@@ -485,7 +485,7 @@ async function windowOn(
 }
 
 function listed() {
-  return screen.getAllByTestId('export-result-file').map((el) => el.textContent);
+  return screen.getAllByTestId('export-result-file').map((element) => element.textContent);
 }
 
 async function errorText() {

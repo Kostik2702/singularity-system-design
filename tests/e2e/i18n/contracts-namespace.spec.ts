@@ -3,10 +3,10 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
-function file(lng: string): Record<string, unknown> {
+function file(language: string): Record<string, unknown> {
   return JSON.parse(
     readFileSync(
-      new URL(`../../../src/i18n/locales/contracts/${lng}.json`, import.meta.url),
+      new URL(`../../../src/i18n/locales/contracts/${language}.json`, import.meta.url),
       'utf8',
     ),
   ) as Record<string, unknown>;
@@ -16,7 +16,7 @@ function contractsRequests(urls: string[]) {
   return urls.filter((url) => /\/locales\/contracts\/(en|ru|uk)\.json/.test(url));
 }
 
-function lang(url: string) {
+function pageLanguage(url: string) {
   return /contracts\/(en|ru|uk)\.json/.exec(url)![1]!;
 }
 
@@ -66,14 +66,14 @@ function ensure(page: Page) {
   }, I18N);
 }
 
-function change(page: Page, lng: string) {
+function change(page: Page, chosenLanguage: string) {
   return page.evaluate(
     async ([path, language]) => {
       const { i18n } = await import(/* @vite-ignore */ path);
 
       await i18n.changeLanguage(language);
     },
-    [I18N, lng] as const,
+    [I18N, chosenLanguage] as const,
   );
 }
 
@@ -89,12 +89,12 @@ test('смена языка без загрузчика пространство
   expect(await bundles(page)).toEqual({ en: null, ru: null, uk: null });
 
   await ensure(page);
-  expect(contractsRequests(urls).map(lang).sort()).toEqual(['en', 'uk']);
+  expect(contractsRequests(urls).map(pageLanguage).sort()).toEqual(['en', 'uk']);
   expect(await bundles(page)).toEqual({ en: file('en'), ru: null, uk: file('uk') }); // ru not asked for
 
   await ensure(page);
   await ensure(page);
-  expect(contractsRequests(urls).map(lang).sort()).toEqual(['en', 'uk']); // repeated calls load nothing again
+  expect(contractsRequests(urls).map(pageLanguage).sort()).toEqual(['en', 'uk']); // repeated calls load nothing again
 });
 
 test('после загрузки пространство следует за языком: ru подгружается при смене, возврат — без запроса', async ({
@@ -103,15 +103,18 @@ test('после загрузки пространство следует за �
   const urls = await setup(page);
 
   await ensure(page);
-  expect(contractsRequests(urls).map(lang)).toEqual(['en']);
+  expect(contractsRequests(urls).map(pageLanguage)).toEqual(['en']);
   await change(page, 'ru');
-  await expect.poll(() => contractsRequests(urls).map(lang).sort()).toEqual(['en', 'ru']);
+  await expect.poll(() => contractsRequests(urls).map(pageLanguage).sort()).toEqual(['en', 'ru']);
   await expect.poll(async () => (await bundles(page)).ru).toEqual(file('ru'));
   await change(page, 'uk');
-  await expect.poll(() => contractsRequests(urls).map(lang).sort()).toEqual(['en', 'ru', 'uk']);
+  await expect
+    .poll(() => contractsRequests(urls).map(pageLanguage).sort())
+    .toEqual(['en', 'ru', 'uk']);
   await expect.poll(async () => (await bundles(page)).uk).toEqual(file('uk'));
   await change(page, 'en');
   await change(page, 'ru');
   await page.waitForLoadState('networkidle');
-  expect(contractsRequests(urls).map(lang).sort()).toEqual(['en', 'ru', 'uk']); // back and forth: no further requests
+  // back and forth: no further requests
+  expect(contractsRequests(urls).map(pageLanguage).sort()).toEqual(['en', 'ru', 'uk']);
 });

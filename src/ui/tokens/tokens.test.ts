@@ -52,14 +52,14 @@ describe('tokens: contrast of text on surfaces is at least 4.5:1', () => {
     for (const text of texts) {
       for (const surface of surfaces) {
         it(`${name}: ${text} on ${surface}`, () => {
-          const fg = tokens[`--color-${text}`];
-          const bg = tokens[`--color-${surface}`];
+          const foregroundToken = tokens[`--color-${text}`];
+          const backgroundToken = tokens[`--color-${surface}`];
 
-          if (!fg || !bg) {
+          if (!foregroundToken || !backgroundToken) {
             throw new Error(`missing token for ${text} or ${surface}`);
           }
 
-          expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(4.5);
+          expect(contrastRatio(foregroundToken, backgroundToken)).toBeGreaterThanOrEqual(4.5);
         });
       }
     }
@@ -70,20 +70,20 @@ describe('tokens: contrast of the remaining pairs used by components', () => {
   const surfaces = ['canvas', 'panel', 'field', 'node'];
 
   for (const [name, tokens] of Object.entries(themes)) {
-    const ratio = (fg: string, bg: string) => {
-      const foreground = tokens[`--color-${fg}`];
-      const background = tokens[`--color-${bg}`];
+    const ratio = (foregroundToken: string, backgroundToken: string) => {
+      const foreground = tokens[`--color-${foregroundToken}`];
+      const background = tokens[`--color-${backgroundToken}`];
 
       if (!foreground || !background) {
-        throw new Error(`missing token for ${fg} or ${bg}`);
+        throw new Error(`missing token for ${foregroundToken} or ${backgroundToken}`);
       }
 
       return contrastRatio(foreground, background);
     };
 
-    for (const bg of ['accent', 'accent-hover']) {
-      it(`${name}: on-accent text on ${bg} is at least 4.5:1`, () => {
-        expect(ratio('on-accent', bg)).toBeGreaterThanOrEqual(4.5);
+    for (const backgroundToken of ['accent', 'accent-hover']) {
+      it(`${name}: on-accent text on ${backgroundToken} is at least 4.5:1`, () => {
+        expect(ratio('on-accent', backgroundToken)).toBeGreaterThanOrEqual(4.5);
       });
     }
 

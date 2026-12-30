@@ -113,7 +113,7 @@ const SPECS: Record<Exclude<FixtureName, 'PERF500'>, Spec> = {
 };
 
 /** mulberry32: маленький детерминированный генератор с семенем. */
-function rng(seed: number): () => number {
+function seededRandom(seed: number): () => number {
   let state = seed >>> 0;
 
   return () => {
@@ -158,14 +158,14 @@ export function perf500Text(): string {
   return readFileSync(BIG_FILE, 'utf8');
 }
 
-type Rand = {
+type Random = {
   pick: <Item>(xs: readonly Item[]) => Item;
   token: () => string;
   chance: (probability: number) => boolean;
 };
 
-function randOf(seed: number): Rand {
-  const next = rng(seed);
+function randomOf(seed: number): Random {
+  const next = seededRandom(seed);
 
   return {
     pick: (xs) => xs[Math.floor(next() * xs.length)]!,
@@ -175,7 +175,7 @@ function randOf(seed: number): Rand {
 }
 
 /** Пример: ровно `lines` строк (объект JSON), без перевода строки в конце. */
-function example(random: Rand, lines: number, tokens = 3): string {
+function example(random: Random, lines: number, tokens = 3): string {
   if (lines < 3) {
     return Array.from({ length: lines }, () => random.token()).join('\n');
   }
@@ -190,7 +190,7 @@ function example(random: Rand, lines: number, tokens = 3): string {
 }
 
 /** Поля в порядке записи продукта: id, name, type, required, description. */
-function fields(random: Rand, prefix: string, count: number) {
+function fields(random: Random, prefix: string, count: number) {
   return Array.from({ length: count }, (_, index) => ({
     id: `${prefix}_${index}`,
     name: `${random.pick(WORDS)}_${index}`,
@@ -207,7 +207,7 @@ const STATUSES = [
 ] as const;
 
 /** `count` ответов с различными кодами и описаниями (n ≤ числа кодов); описания зависят от семени. */
-function manyResponses(random: Rand, id: string, res: string, count: number) {
+function manyResponses(random: Random, id: string, resource: string, count: number) {
   if (count > STATUSES.length) {
     throw new Error(`ответов не больше ${STATUSES.length}`);
   }
@@ -215,7 +215,7 @@ function manyResponses(random: Rand, id: string, res: string, count: number) {
   return Array.from({ length: count }, (_, i) => ({
     id: `r${id.slice(1)}_${i}`,
     status: STATUSES[i]!,
-    description: `The ${res} ${random.pick(WORDS)} answer ${i} ${random.token()}`,
+    description: `The ${resource} ${random.pick(WORDS)} answer ${i} ${random.token()}`,
   }));
 }
 
@@ -225,13 +225,13 @@ function manyResponses(random: Rand, id: string, res: string, count: number) {
  * (тело HTTP, поля сообщения WebSocket, поля запроса gRPC, полезная нагрузка async, данные data, вход generic),
  * «пример» — пример того же списка.
  */
-function contract(random: Rand, form: string, id: string, size: Size) {
-  const res = random.pick(WORDS);
+function contract(random: Random, form: string, id: string, size: Size) {
+  const resource = random.pick(WORDS);
   const head = {
     id,
     form,
-    title: `${res} ${random.token()}`,
-    description: `Works with the ${res}`,
+    title: `${resource} ${random.token()}`,
+    description: `Works with the ${resource}`,
   };
   const list = fields(random, `f${id.slice(1)}`, size.fields);
   const text = example(random, size.lines, size.tokens);
@@ -241,50 +241,54 @@ function contract(random: Rand, form: string, id: string, size: Size) {
       return {
         ...head,
         method: random.pick(METHODS),
-        path: `/api/v1/${res}/{id}/${random.pick(WORDS)}`,
+        path: `/api/v1/${resource}/{id}/${random.pick(WORDS)}`,
         contentType: 'application/json',
         body: list,
         example: text,
         responses:
           size.responses === undefined || size.responses === RESPONSES_PER_CONTRACT
             ? [
-                { id: `r${id.slice(1)}_0`, status: 200, description: `The ${res} was accepted` },
+                {
+                  id: `r${id.slice(1)}_0`,
+                  status: 200,
+                  description: `The ${resource} was accepted`,
+                },
                 {
                   id: `r${id.slice(1)}_1`,
                   status: 422,
                   description: 'The request body was rejected',
                 },
               ]
-            : manyResponses(random, id, res, size.responses),
+            : manyResponses(random, id, resource, size.responses),
       };
     case 'websocket':
       return {
         ...head,
-        path: `/ws/${res}`,
-        message: { name: `${res}.update`, direction: 'forward', fields: list, example: text },
+        path: `/ws/${resource}`,
+        message: { name: `${resource}.update`, direction: 'forward', fields: list, example: text },
       };
     case 'grpc':
       return {
         ...head,
-        service: `${res}.v1.${res[0]!.toUpperCase()}${res.slice(1)}Service`,
+        service: `${resource}.v1.${resource[0]!.toUpperCase()}${resource.slice(1)}Service`,
         method: `Get${random.token()}`,
         call: 'unary',
-        request: { message: `${res}Request`, fields: list, example: text },
-        response: { message: `${res}Reply` },
+        request: { message: `${resource}Request`, fields: list, example: text },
+        response: { message: `${resource}Reply` },
       };
     case 'async':
       return {
         ...head,
-        name: `${res}.changed`,
-        channel: `${res}-events`,
+        name: `${resource}.changed`,
+        channel: `${resource}-events`,
         direction: 'forward',
         payload: list,
         example: text,
       };
     case 'data':
-      return { ...head, operation: 'read', object: `${res}s`, data: list, example: text };
+      return { ...head, operation: 'read', object: `${resource}s`, data: list, example: text };
     default:
-      return { ...head, operation: `sync ${res}`, input: list, inputExample: text };
+      return { ...head, operation: `sync ${resource}`, input: list, inputExample: text };
   }
 }
 
@@ -405,7 +409,7 @@ export function buildFixture(name: FixtureName, schemaId: string = DEFAULT_SCHEM
   }
 
   const spec = SPECS[name];
-  const random = randOf(spec.seed);
+  const random = randomOf(spec.seed);
   const edges: Record<string, unknown[]> = {};
   const counts: Record<string, number> = {};
   let total = 0;

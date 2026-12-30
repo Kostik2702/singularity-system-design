@@ -3,7 +3,7 @@
 // настоящий: повторный `keyboard.down` приходит с `repeat: true` тому, кто в фокусе, а щелчок делает сам браузер.
 import { expect, test, type Page } from '@playwright/test';
 import { blockOf, editor, rows } from '@tests/fixtures/contracts/two-files';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import {
   AUTH_WORLD,
   clickEdge,
@@ -46,8 +46,8 @@ function inRow(page: Page, id: string, name: string) {
 }
 
 function order(page: Page) {
-  return rows(page).evaluateAll((els) =>
-    els.map((el) => (el as HTMLElement).dataset['contractId']),
+  return rows(page).evaluateAll((elements) =>
+    elements.map((element) => (element as HTMLElement).dataset['contractId']),
   );
 }
 
@@ -74,7 +74,7 @@ async function hold(page: Page, key = 'Enter'): Promise<void> {
 }
 
 async function expectList(page: Page, ids: string[]): Promise<void> {
-  await expect(tid(page, 'contracts-view')).toHaveAttribute('data-level', 'list');
+  await expect(byTestId(page, 'contracts-view')).toHaveAttribute('data-level', 'list');
   expect(await order(page)).toEqual(ids);
 }
 
@@ -258,7 +258,7 @@ test('S-5 многострочное поле: удержание даёт ше�
   await openEdit(page);
   const text = field(page, 'Behavior');
 
-  expect(await text.evaluate((el) => el.tagName)).toBe('TEXTAREA');
+  expect(await text.evaluate((element) => element.tagName)).toBe('TEXTAREA');
   await text.focus();
   await hold(page);
   await expect(text).toHaveValue('\n'.repeat(6));
@@ -323,10 +323,10 @@ for (const first of ['нажатие', 'удержание'] as const) {
 test.describe('SSD-859: вопрос «Переименовать?» и удержание Enter', () => {
   const name = (page: Page) => field(page, 'Message name');
   const rename = (page: Page) => page.getByRole('group', { name: /^Rename the message/ });
-  let cPath = '';
+  let contractsPath = '';
   /** Имена обеих копий в файле контрактов: автосохранение пишет каждую правку документа; `null` - ещё не писало. */
   const names = async (page: Page) => {
-    const text = await fileText(page, cPath);
+    const text = await fileText(page, contractsPath);
 
     if (text === null) {
       return null;
@@ -338,7 +338,7 @@ test.describe('SSD-859: вопрос «Переименовать?» и удер
   };
 
   test.beforeEach(async ({ page }) => {
-    ({ cPath } = await openWorld(page, QUEUE_WORLD));
+    ({ contractsPath } = await openWorld(page, QUEUE_WORLD));
     await clickEdge(page, 'e_oq');
     await enterContracts(page);
     await row(page, 'm1', 'e_oq').click();
@@ -429,15 +429,15 @@ test('S-6 список «Метод»: раскрыт один раз и не з
 });
 
 test('S-6 «Начать заново»: окно вопроса открыто, ничего не начато', async ({ page }) => {
-  const { cPath } = await openSchema(page, ['A']);
+  const { contractsPath } = await openSchema(page, ['A']);
 
-  await page.evaluate((path) => window.__SSD_TEST__!.putFile(path, '{bad'), cPath);
+  await page.evaluate((path) => window.__SSD_TEST__!.putFile(path, '{bad'), contractsPath);
   await enterContracts(page);
-  await expect(tid(page, 'contracts-block-text')).toBeVisible();
+  await expect(byTestId(page, 'contracts-block-text')).toBeVisible();
   await button(page, 'Start over').focus();
   await hold(page);
   await expect(page.getByRole('dialog')).toHaveCount(1);
-  await expect(tid(page, 'contracts-block-text')).toHaveCount(1);
+  await expect(byTestId(page, 'contracts-block-text')).toHaveCount(1);
 });
 
 // вход грузит код вида и файл контрактов: клавишу держат, пока фокус не встал, и ещё пять повторов
@@ -446,7 +446,7 @@ for (const ids of [['A', 'B'], []]) {
     page,
   }) => {
     await openSchema(page, ids);
-    await tid(page, 'contracts-entry').focus();
+    await byTestId(page, 'contracts-entry').focus();
     await page.keyboard.down('Enter');
     const first = ids.length > 0 ? row(page, 'A') : button(page, 'Add contract');
 
@@ -464,12 +464,12 @@ test('S-7 «К схеме»: вид не открыт снова, новое н�
   await openList(page, ['A', 'B']);
   await button(page, 'Back to schema').first().focus();
   await page.keyboard.down('Enter');
-  await expect(tid(page, 'contracts-entry')).toBeFocused();
+  await expect(byTestId(page, 'contracts-entry')).toBeFocused();
   await repeats(page, 'Enter', 5);
   await page.keyboard.up('Enter');
   await drawn(page);
-  await expect(tid(page, 'contracts-view')).toHaveCount(0);
-  await expect(tid(page, 'contracts-entry')).toBeFocused();
+  await expect(byTestId(page, 'contracts-view')).toHaveCount(0);
+  await expect(byTestId(page, 'contracts-entry')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(row(page, 'A')).toBeFocused();
 });
@@ -493,28 +493,28 @@ test('после ухода из вида слушателей клавиш на
     const live: [string, unknown, boolean][] = [];
     const captured = (options: unknown) =>
       options === true || (options as { capture?: boolean } | null)?.capture === true;
-    const at = (type: string, fn: unknown, options: unknown) =>
+    const at = (type: string, handler: unknown, options: unknown) =>
       live.findIndex(
         (listener) =>
-          listener[0] === type && listener[1] === fn && listener[2] === captured(options),
+          listener[0] === type && listener[1] === handler && listener[2] === captured(options),
       );
     const { addEventListener: add, removeEventListener: remove } = document;
 
-    document.addEventListener = function (type: string, fn: unknown, options?: unknown) {
-      if (/^key/.test(type) && at(type, fn, options) < 0) {
-        live.push([type, fn, captured(options)]);
+    document.addEventListener = function (type: string, listener: unknown, options?: unknown) {
+      if (/^key/.test(type) && at(type, listener, options) < 0) {
+        live.push([type, listener, captured(options)]);
       }
 
-      add.call(document, type, fn as EventListener, options as boolean);
+      add.call(document, type, listener as EventListener, options as boolean);
     } as typeof document.addEventListener;
-    document.removeEventListener = function (type: string, fn: unknown, options?: unknown) {
-      const i = at(type, fn, options);
+    document.removeEventListener = function (type: string, listener: unknown, options?: unknown) {
+      const i = at(type, listener, options);
 
       if (i >= 0) {
         live.splice(i, 1);
       }
 
-      remove.call(document, type, fn as EventListener, options as boolean);
+      remove.call(document, type, listener as EventListener, options as boolean);
     } as typeof document.removeEventListener;
     Object.assign(window, { __keys: live });
   });
@@ -527,13 +527,13 @@ test('после ухода из вида слушателей клавиш на
   await enterContracts(page);
   await expect(row(page, 'A')).toBeFocused();
   await button(page, 'Back to schema').first().click();
-  await expect(tid(page, 'contracts-entry')).toBeFocused();
+  await expect(byTestId(page, 'contracts-entry')).toBeFocused();
   expect(await listeners()).toBe(before);
   await enterContracts(page);
   await expect(row(page, 'A')).toBeFocused();
   await button(page, 'Back to schema').first().focus();
   await page.keyboard.down('Enter');
-  await expect(tid(page, 'contracts-entry')).toBeFocused();
+  await expect(byTestId(page, 'contracts-entry')).toBeFocused();
   expect(await listeners()).toBe(before); // клавиша зажата, но правило держит и экран проекта: лишних нет (SSD-921)
   await page.keyboard.up('Enter');
   expect(await listeners()).toBe(before);

@@ -10,14 +10,14 @@ import {
   selectEdge,
   type World,
 } from '@tests/e2e/contracts/support/world';
-import { SNAPSHOT_KEY, tid } from '@tests/e2e/editor/support';
-import { langBox } from '@tests/e2e/projects/support';
+import { SNAPSHOT_KEY, byTestId } from '@tests/e2e/editor/support';
+import { languageBox } from '@tests/e2e/projects/support';
 import {
   backButton,
   closeSettings,
   complaints,
   contractsText,
-  expectLang,
+  expectLanguage,
   gate,
   mainText,
   mixedFrames,
@@ -57,7 +57,7 @@ for (const { place, was, locale, heard } of PLACES) {
 
       if (heard === null) {
         await backButton(page).click();
-        await expect(tid(page, 'contracts-entry')).toBeVisible();
+        await expect(byTestId(page, 'contracts-entry')).toBeVisible();
         await expect(said(page)).toHaveCount(0);
       } else {
         await expect(said(page)).toHaveText(heard);
@@ -68,27 +68,27 @@ for (const { place, was, locale, heard } of PLACES) {
       await pick(page, 'uk');
       await expect.poll(uk.reads).toBe(1);
       await settle(page);
-      await expectLang(page, was);
+      await expectLanguage(page, was);
 
       if (heard !== null) {
         await expect(said(page)).toHaveText(heard);
       }
 
-      expect((await watched(page)).langs).toEqual([]);
+      expect((await watched(page)).languages).toEqual([]);
 
       uk.release();
-      await expectLang(page, 'uk');
+      await expectLanguage(page, 'uk');
       await settle(page);
       expect(await mixedFrames(page)).toEqual([]);
-      const { frames, langs } = await watched(page);
+      const { frames, languages } = await watched(page);
 
-      expect(langs).toEqual(['uk']);
+      expect(languages).toEqual(['uk']);
 
       for (const frame of frames) {
         if (heard === null) {
           expect(frame.said).toBeNull();
         } else {
-          expect(frame.said ?? '').toBe(frame.lang === 'uk' ? '' : heard);
+          expect(frame.said ?? '').toBe(frame.language === 'uk' ? '' : heard);
         }
       }
 
@@ -123,14 +123,14 @@ test.describe('экран на английском', () => {
     base.release();
     await expect.poll(uk.reads).toBe(1); // основной файл пришёл: спрошен следующий
     await settle(page);
-    await expectLang(page, 'en');
+    await expectLanguage(page, 'en');
     await expect(settingsButton(page, 'en')).toHaveCount(1);
     uk.release();
-    await expectLang(page, 'uk');
+    await expectLanguage(page, 'uk');
     await expect(backButton(page)).toContainText(contractsText('uk', 'backToSchema'));
     await settle(page);
     expect(await mixedFrames(page, { firstEntry: true })).toEqual([]);
-    expect((await watched(page)).langs).toEqual(['uk']);
+    expect((await watched(page)).languages).toEqual(['uk']);
   });
 
   test('S-4 вид «Контракты» не открывали, его файлы не читаются', async ({ page }) => {
@@ -146,9 +146,9 @@ test.describe('экран на английском', () => {
     await openSheet(page);
     await openSettings(page, 'en');
 
-    for (const lang of ['uk', 'ru'] as const) {
-      await pick(page, lang);
-      await expectLang(page, lang);
+    for (const language of ['uk', 'ru'] as const) {
+      await pick(page, language);
+      await expectLanguage(page, language);
     }
 
     await closeSettings(page);
@@ -184,13 +184,13 @@ test.describe('экран на английском', () => {
     await expect(said(page)).toHaveText('Contract opened: Login');
     await settle(page);
     expect(await mixedFrames(page)).toEqual([]);
-    expect((await watched(page)).langs).toEqual([]);
-    await expectLang(page, 'en');
+    expect((await watched(page)).languages).toEqual([]);
+    await expectLanguage(page, 'en');
 
     await page.reload();
-    await expect(tid(page, 'project-row').first()).toBeVisible();
-    await expectLang(page, 'uk');
-    await expect(tid(page, 'create-project')).toContainText(
+    await expect(byTestId(page, 'project-row').first()).toBeVisible();
+    await expectLanguage(page, 'uk');
+    await expect(byTestId(page, 'create-project')).toContainText(
       mainText('uk', 'projects.createProject'),
     );
     expect(uk.reads()).toBe(1);
@@ -242,20 +242,20 @@ test.describe('экран на английском', () => {
       expect(before).toBeGreaterThan(50);
       await watch(page);
       await pick(page, 'uk');
-      await expectLang(page, 'uk');
+      await expectLanguage(page, 'uk');
       await settle(page);
 
       const { frames, focused } = await watched(page);
 
       expect(
-        frames.filter((frame) => frame.lang === 'uk').map((frame) => frame.said ?? ''),
+        frames.filter((frame) => frame.language === 'uk').map((frame) => frame.said ?? ''),
       ).toContain('');
-      expect(frames.filter((frame) => frame.lang === 'uk' && (frame.said ?? '') !== '')).toEqual(
-        [],
-      );
+      expect(
+        frames.filter((frame) => frame.language === 'uk' && (frame.said ?? '') !== ''),
+      ).toEqual([]);
       expect(focused.length).toBeGreaterThan(0); // контроль: переходы фокуса записываются
       expect(focused.filter((place) => place.startsWith('view'))).toEqual([]);
-      await expect(langBox(page)).toBeFocused();
+      await expect(languageBox(page)).toBeFocused();
       expect((await placeOf(view(page))).area.top).toBe(before);
     });
   }
@@ -273,7 +273,7 @@ test.describe('экран на русском', () => {
     await enterContracts(page);
     await openSettings(page, 'ru');
     await pick(page, 'uk');
-    await expectLang(page, 'uk');
+    await expectLanguage(page, 'uk');
     await expect(
       page.getByRole('dialog', { name: mainText('uk', 'settings.title') }),
     ).toBeVisible();
@@ -286,7 +286,7 @@ test.describe('экран на русском', () => {
 
     await closeSettings(page);
     await backButton(page).click();
-    await expect(tid(page, 'contracts-entry')).toBeVisible();
+    await expect(byTestId(page, 'contracts-entry')).toBeVisible();
     await enterContracts(page);
     await expect(backButton(page)).toContainText(contractsText('en', 'backToSchema'));
     await expect(page.locator('[data-row-key]')).toHaveCount(2);
@@ -296,10 +296,10 @@ test.describe('экран на русском', () => {
     uk.set('pass');
     await openSettings(page, 'uk');
     await pick(page, 'ru');
-    await expectLang(page, 'ru');
+    await expectLanguage(page, 'ru');
     await watch(page);
     await pick(page, 'uk');
-    await expectLang(page, 'uk');
+    await expectLanguage(page, 'uk');
     await expect(backButton(page)).toContainText(contractsText('uk', 'backToSchema'));
     await settle(page);
     expect(await mixedFrames(page)).toEqual([]);

@@ -31,8 +31,8 @@ function prng(seed: number) {
 type Ref = {
   nodes: Map<string, { name: string; props?: unknown }>;
   edges: Map<string, { from: string; to: string; props?: unknown }>;
-  ln: Map<string, [number, number]>;
-  le: Map<string, string>;
+  lineSpans: Map<string, [number, number]>;
+  lineEnds: Map<string, string>;
 };
 
 function cloneRef(ref: Ref): Ref {
@@ -43,8 +43,8 @@ function norm(ref: Ref) {
   return JSON.stringify({
     nodes: [...ref.nodes].sort(),
     edges: [...ref.edges].sort(),
-    ln: [...ref.ln].sort(),
-    le: [...ref.le].sort(),
+    ln: [...ref.lineSpans].sort(),
+    le: [...ref.lineEnds].sort(),
   });
 }
 
@@ -78,8 +78,9 @@ function fromSchema(schema: SchemaFile) {
 describe('SSD-190: случайные команды с id из Object.prototype против модели на Map', () => {
   for (let seed = 1; seed <= 40; seed++) {
     it(`зерно ${seed}`, () => {
-      const rnd = prng(seed);
-      const pick = <Item>(items: readonly Item[]): Item => items[Math.floor(rnd() * items.length)]!;
+      const nextRandom = prng(seed);
+      const pick = <Item>(items: readonly Item[]): Item =>
+        items[Math.floor(nextRandom() * items.length)]!;
       let now = 1_000_000;
       const base: SchemaFile = {
         formatVersion: 1,
@@ -100,138 +101,150 @@ describe('SSD-190: случайные команды с id из Object.prototype
           ['b', { name: 'b' }],
         ]),
         edges: new Map(),
-        ln: new Map([
+        lineSpans: new Map([
           ['a', [0, 0]],
           ['b', [1, 1]],
         ]),
-        le: new Map(),
+        lineEnds: new Map(),
       };
-      const undoS: Ref[] = [];
-      const redoS: Ref[] = [];
+      const undoStack: Ref[] = [];
+      const redoStack: Ref[] = [];
       const protoBefore = Object.getOwnPropertyNames(Object.prototype).join();
-      const fnBefore = [
+      const savesBefore = [
         Object.prototype.toString,
         Object.prototype.hasOwnProperty,
         Object.prototype.valueOf,
       ].map((member) => Reflect.ownKeys(member).join());
-      let cur = ref;
+      let current = ref;
 
       for (let step = 0; step < 60; step++) {
         now += MERGE_WINDOW_MS + 5;
-        const ratio = rnd();
+        const ratio = nextRandom();
 
         if (ratio < 0.15) {
-          if (undoS.length > 0) {
-            redoS.push(cur);
-            cur = undoS.pop()!;
+          if (undoStack.length > 0) {
+            redoStack.push(current);
+            current = undoStack.pop()!;
           }
 
           store.getState().undo();
         } else if (ratio < 0.25) {
-          if (redoS.length > 0) {
-            undoS.push(cur);
-            cur = redoS.pop()!;
+          if (redoStack.length > 0) {
+            undoStack.push(current);
+            current = redoStack.pop()!;
           }
 
           store.getState().redo();
         } else {
           const id = pick(IDS);
-          const kind = Math.floor(rnd() * 6);
-          let cmd: EditorCommand;
-          let apply: ((x: Ref) => void) | null = null; // null = ожидается отказ
-          const nodeIds = [...cur.nodes.keys()];
+          const kind = Math.floor(nextRandom() * 6);
+          let command: EditorCommand;
+          let apply: ((reference: Ref) => void) | null = null; // null = ожидается отказ
+          const nodeIds = [...current.nodes.keys()];
 
           if (kind === 0) {
-            cmd = {
+            command = {
               type: 'addNode',
               args: { id, type: 'service', name: 'N', position: { x: step, y: step } },
             };
 
-            if (id !== '' && !RESERVED.has(id) && !cur.nodes.has(id) && !cur.edges.has(id)) {
-              apply = (x) => {
-                x.nodes.set(id, { name: 'N' });
-                x.ln.set(id, [step, step]);
+            if (
+              id !== '' &&
+              !RESERVED.has(id) &&
+              !current.nodes.has(id) &&
+              !current.edges.has(id)
+            ) {
+              apply = (reference) => {
+                reference.nodes.set(id, { name: 'N' });
+                reference.lineSpans.set(id, [step, step]);
               };
             }
           } else if (kind === 1) {
             const from = pick(nodeIds),
               to = pick(nodeIds);
 
-            cmd = { type: 'addEdge', args: { id, type: 'http', from, to } };
+            command = { type: 'addEdge', args: { id, type: 'http', from, to } };
 
-            if (id !== '' && !RESERVED.has(id) && !cur.nodes.has(id) && !cur.edges.has(id)) {
-              apply = (x) => {
-                x.edges.set(id, { from, to });
-                x.le.set(id, '[]');
+            if (
+              id !== '' &&
+              !RESERVED.has(id) &&
+              !current.nodes.has(id) &&
+              !current.edges.has(id)
+            ) {
+              apply = (reference) => {
+                reference.edges.set(id, { from, to });
+                reference.lineEnds.set(id, '[]');
               };
             }
           } else if (kind === 2) {
-            cmd = { type: 'moveNodes', moves: [{ id, x: step + 100, y: step + 200 }] };
+            command = { type: 'moveNodes', moves: [{ id, x: step + 100, y: step + 200 }] };
 
-            if (cur.nodes.has(id)) {
-              apply = (x) => {
-                x.ln.set(id, [step + 100, step + 200]);
+            if (current.nodes.has(id)) {
+              apply = (reference) => {
+                reference.lineSpans.set(id, [step + 100, step + 200]);
               };
             }
           } else if (kind === 3) {
-            cmd = { type: 'removeNodes', ids: [id] };
+            command = { type: 'removeNodes', ids: [id] };
 
-            if (cur.nodes.has(id)) {
-              apply = (x) => {
-                x.nodes.delete(id);
-                x.ln.delete(id);
+            if (current.nodes.has(id)) {
+              apply = (reference) => {
+                reference.nodes.delete(id);
+                reference.lineSpans.delete(id);
 
-                for (const [eid, edge] of [...x.edges]) {
+                for (const [eid, edge] of [...reference.edges]) {
                   if (edge.from === id || edge.to === id) {
-                    x.edges.delete(eid);
-                    x.le.delete(eid);
+                    reference.edges.delete(eid);
+                    reference.lineEnds.delete(eid);
                   }
                 }
               };
             }
           } else if (kind === 4) {
-            const wp = [{ x: step, y: 1 }];
+            const waypointsCommand = [{ x: step, y: 1 }];
 
-            cmd = { type: 'setEdgeWaypoints', id, waypoints: wp };
+            command = { type: 'setEdgeWaypoints', id, waypoints: waypointsCommand };
 
-            if (cur.edges.has(id)) {
-              apply = (x) => {
-                x.le.set(id, JSON.stringify(wp));
+            if (current.edges.has(id)) {
+              apply = (reference) => {
+                reference.lineEnds.set(id, JSON.stringify(waypointsCommand));
               };
             }
           } else {
             const props = { constructor: step, [id === '' ? 'k' : id]: step };
 
-            cmd = { type: 'updateNode', id, patch: { props } };
+            command = { type: 'updateNode', id, patch: { props } };
 
-            if (cur.nodes.has(id)) {
-              apply = (x) => {
-                x.nodes.get(id)!.props = props;
+            if (current.nodes.has(id)) {
+              apply = (reference) => {
+                reference.nodes.get(id)!.props = props;
               };
             }
           }
 
-          const res = store.getState().dispatch(cmd);
+          const result = store.getState().dispatch(command);
 
           if (apply === null) {
-            expect(res.ok, `${JSON.stringify(cmd)} должна быть отклонена`).toBe(false);
+            expect(result.ok, `${JSON.stringify(command)} должна быть отклонена`).toBe(false);
 
-            if (!res.ok) {
-              expect(['invalid_id', 'not_found', 'duplicate_id'].includes(res.error.code)).toBe(
+            if (!result.ok) {
+              expect(['invalid_id', 'not_found', 'duplicate_id'].includes(result.error.code)).toBe(
                 true,
               );
             }
           } else {
-            expect(res.ok, `${JSON.stringify(cmd)} должна пройти`).toBe(true);
-            undoS.push(cur);
-            redoS.length = 0;
-            cur = cloneRef(cur);
-            apply(cur);
+            expect(result.ok, `${JSON.stringify(command)} должна пройти`).toBe(true);
+            undoStack.push(current);
+            redoStack.length = 0;
+            current = cloneRef(current);
+            apply(current);
           }
         }
 
         // команды без изменения состояния (например, то же перемещение) могут не создать шаг: сверяем только модель
-        expect(fromSchema(store.getState().schema), `зерно ${seed}, шаг ${step}`).toBe(norm(cur));
+        expect(fromSchema(store.getState().schema), `зерно ${seed}, шаг ${step}`).toBe(
+          norm(current),
+        );
       }
 
       expect(Object.getOwnPropertyNames(Object.prototype).join()).toBe(protoBefore);
@@ -239,7 +252,7 @@ describe('SSD-190: случайные команды с id из Object.prototype
         [Object.prototype.toString, Object.prototype.hasOwnProperty, Object.prototype.valueOf].map(
           (member) => Reflect.ownKeys(member).join(),
         ),
-      ).toEqual(fnBefore);
+      ).toEqual(savesBefore);
     });
   }
 });

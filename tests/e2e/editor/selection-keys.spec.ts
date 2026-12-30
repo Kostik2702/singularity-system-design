@@ -12,7 +12,7 @@ import {
   openEmptySheet,
   replaceEmptySheet,
   selectNode,
-  tid,
+  byTestId,
 } from './support';
 
 test.use({ locale: 'en-US' });
@@ -26,11 +26,11 @@ function settle(page: Page): Promise<void> {
 }
 
 function hint(page: Page) {
-  return tid(page, 'canvas-pan-hint');
+  return byTestId(page, 'canvas-pan-hint');
 }
 
 function zoom(page: Page) {
-  return numberIn(tid(page, 'zoom-level'));
+  return numberIn(byTestId(page, 'zoom-level'));
 }
 
 async function viewportStyle(page: Page) {
@@ -63,10 +63,10 @@ async function threeNodes(page: Page) {
   const third = nodeByName(page, 'Database');
 
   await connect(page, first, 'right', second, 'left');
-  await expect(tid(page, 'canvas-edge')).toHaveCount(1);
+  await expect(byTestId(page, 'canvas-edge')).toHaveCount(1);
   await blank(page);
 
-  return { a: first, b: second, c: third };
+  return { first, second, third };
 }
 
 /** Перетаскивание по пустому месту (правая верхняя часть листа). */
@@ -94,16 +94,16 @@ test.describe('UX-04: рамка и плашка', () => {
   test('К1: панорама мышью сдвигает лист, выделение цело, плашка один раз и уходит', async ({
     page,
   }) => {
-    const { a } = await threeNodes(page);
+    const { first } = await threeNodes(page);
 
-    await selectNode(page, a);
-    await expect(tid(page, 'box-select-hint')).toBeVisible();
+    await selectNode(page, first);
+    await expect(byTestId(page, 'box-select-hint')).toBeVisible();
     await expect(hint(page)).toHaveCount(0);
     const before = await viewportStyle(page);
 
     await dragBlank(page);
     expect(await viewportStyle(page)).not.toBe(before);
-    await expect(a).toHaveAttribute('data-selected', 'true');
+    await expect(first).toHaveAttribute('data-selected', 'true');
     await expect(selectedNodes(page)).toHaveCount(1);
     await expect(hint(page)).toBeVisible();
     await expect(hint(page)).toHaveCount(0, { timeout: 5000 });
@@ -137,22 +137,24 @@ test.describe('UX-04: рамка и плашка', () => {
   test('К2: Shift+перетаскивание выделяет рамкой, плашки нет, и после неё тоже', async ({
     page,
   }) => {
-    const { a, b, c } = await threeNodes(page);
+    const { first, second, third } = await threeNodes(page);
     const box = (await canvasOf(page).boundingBox())!;
-    const ab = (await a.boundingBox())!;
-    const bb = (await b.boundingBox())!;
-    const x0 = ab.x - 40;
-    const y0 = ab.y - 40;
+    const firstBox = (await first.boundingBox())!;
+    const bounds = (await second.boundingBox())!;
+    const x0 = firstBox.x - 40;
+    const y0 = firstBox.y - 40;
 
     await page.mouse.move(x0, y0);
     await page.keyboard.down('Shift');
     await page.mouse.down();
-    await page.mouse.move(bb.x + bb.width + 40, bb.y + bb.height + 40, { steps: 8 });
+    await page.mouse.move(bounds.x + bounds.width + 40, bounds.y + bounds.height + 40, {
+      steps: 8,
+    });
     await page.mouse.up();
     await page.keyboard.up('Shift');
-    await expect(a).toHaveAttribute('data-selected', 'true');
-    await expect(b).toHaveAttribute('data-selected', 'true');
-    await expect(c).not.toHaveAttribute('data-selected', 'true');
+    await expect(first).toHaveAttribute('data-selected', 'true');
+    await expect(second).toHaveAttribute('data-selected', 'true');
+    await expect(third).not.toHaveAttribute('data-selected', 'true');
     await expect(hint(page)).toHaveCount(0);
     expect(box.width).toBeGreaterThan(0);
     // после рамки обычная панорама плашки не показывает
@@ -171,43 +173,46 @@ test.describe('UX-04: Shift+клик и мультивыбор', () => {
     test(`К3 (${key}): клик A, ${key}+клик B — оба; ${key}+клик A — остаётся B`, async ({
       page,
     }) => {
-      const { a, b, c } = await threeNodes(page);
+      const { first, second, third } = await threeNodes(page);
 
-      await selectNode(page, a);
-      await b.click({ modifiers: [key as 'Shift'] });
-      await expect(a).toHaveAttribute('data-selected', 'true');
-      await expect(b).toHaveAttribute('data-selected', 'true');
-      await expect(tid(page, 'inspector-count')).toContainText('2');
-      await a.click({ modifiers: [key as 'Shift'] });
-      await expect(a).not.toHaveAttribute('data-selected', 'true');
-      await expect(b).toHaveAttribute('data-selected', 'true');
-      await expect(c).not.toHaveAttribute('data-selected', 'true');
+      await selectNode(page, first);
+      await second.click({ modifiers: [key as 'Shift'] });
+      await expect(first).toHaveAttribute('data-selected', 'true');
+      await expect(second).toHaveAttribute('data-selected', 'true');
+      await expect(byTestId(page, 'inspector-count')).toContainText('2');
+      await first.click({ modifiers: [key as 'Shift'] });
+      await expect(first).not.toHaveAttribute('data-selected', 'true');
+      await expect(second).toHaveAttribute('data-selected', 'true');
+      await expect(third).not.toHaveAttribute('data-selected', 'true');
     });
   }
 
   test('К3-: Shift+клик по связи добавляет её к выделенному узлу', async ({ page }) => {
-    const { a } = await threeNodes(page);
+    const { first } = await threeNodes(page);
 
-    await selectNode(page, a);
+    await selectNode(page, first);
     const edge = page.locator('[data-testid=canvas-edge]').first();
-    const eb = (await edge.locator('.react-flow__edge-interaction, path').first().boundingBox())!;
+    const edgeBox = (await edge
+      .locator('.react-flow__edge-interaction, path')
+      .first()
+      .boundingBox())!;
 
     await page.keyboard.down('Shift');
-    await page.mouse.click(eb.x + eb.width / 2, eb.y + eb.height / 2);
+    await page.mouse.click(edgeBox.x + edgeBox.width / 2, edgeBox.y + edgeBox.height / 2);
     await page.keyboard.up('Shift');
     await expect(selectedEdges(page)).toHaveCount(1);
-    await expect(a).toHaveAttribute('data-selected', 'true');
+    await expect(first).toHaveAttribute('data-selected', 'true');
   });
 
   test('Риск: Shift+нажатие на узел и протяжка — рамка (как на BASE), узел не сдвигается', async ({
     page,
   }) => {
-    const { a, b } = await threeNodes(page);
+    const { first, second } = await threeNodes(page);
 
-    await selectNode(page, a);
-    const bb = (await b.boundingBox())!;
-    const x = bb.x + bb.width / 2;
-    const y = bb.y + bb.height / 2;
+    await selectNode(page, first);
+    const bounds = (await second.boundingBox())!;
+    const x = bounds.x + bounds.width / 2;
+    const y = bounds.y + bounds.height / 2;
 
     await page.keyboard.down('Shift');
     await page.mouse.move(x, y);
@@ -215,24 +220,24 @@ test.describe('UX-04: Shift+клик и мультивыбор', () => {
     await page.mouse.move(x + 80, y + 120, { steps: 8 });
     await page.mouse.up();
     await page.keyboard.up('Shift');
-    const moved = (await b.boundingBox())!;
+    const moved = (await second.boundingBox())!;
 
     // наблюдение, равное BASE: узел не сдвинут, рамка, старое выделение сброшено
-    expect(Math.abs(moved.x - bb.x) + Math.abs(moved.y - bb.y)).toBeLessThan(2);
+    expect(Math.abs(moved.x - bounds.x) + Math.abs(moved.y - bounds.y)).toBeLessThan(2);
     await expect(selectedNodes(page)).toHaveCount(0);
   });
 });
 
 test.describe('UX-04: Cmd/Ctrl+A', () => {
-  for (const mod of ['Control', 'Meta']) {
-    test(`К4 (${mod}+A): выделены все узлы и связи, текст интерфейса не выделен`, async ({
+  for (const modifier of ['Control', 'Meta']) {
+    test(`К4 (${modifier}+A): выделены все узлы и связи, текст интерфейса не выделен`, async ({
       page,
     }) => {
       await threeNodes(page);
-      await page.keyboard.press(`${mod}+a`);
+      await page.keyboard.press(`${modifier}+a`);
       await expect(selectedNodes(page)).toHaveCount(3);
       await expect(selectedEdges(page)).toHaveCount(1);
-      await expect(tid(page, 'inspector-count')).toContainText('3');
+      await expect(byTestId(page, 'inspector-count')).toContainText('3');
       expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('');
     });
   }
@@ -250,41 +255,41 @@ test.describe('UX-04: Cmd/Ctrl+A', () => {
   test('К5: Ctrl+A в поле «Название» выделяет текст поля, выделение листа цело', async ({
     page,
   }) => {
-    const { a } = await threeNodes(page);
+    const { first } = await threeNodes(page);
 
-    await selectNode(page, a);
-    const name = tid(page, 'inspector-name');
+    await selectNode(page, first);
+    const name = byTestId(page, 'inspector-name');
 
     await name.click();
     await page.keyboard.press('ControlOrMeta+a');
     await expect(selectedNodes(page)).toHaveCount(1);
     await expect(selectedEdges(page)).toHaveCount(0);
-    const sel = await name.evaluate((el: HTMLInputElement) => [
-      el.selectionStart,
-      el.selectionEnd,
-      el.value.length,
+    const selection = await name.evaluate((element: HTMLInputElement) => [
+      element.selectionStart,
+      element.selectionEnd,
+      element.value.length,
     ]);
 
-    expect(sel[0]).toBe(0);
-    expect(sel[1]).toBe(sel[2]);
-    expect(sel[2]).toBeGreaterThan(0);
+    expect(selection[0]).toBe(0);
+    expect(selection[1]).toBe(selection[2]);
+    expect(selection[2]).toBeGreaterThan(0);
   });
 
   test('К6: с открытым диалогом настроек Ctrl/Cmd+A выделения листа не меняет', async ({
     page,
   }) => {
-    const { a } = await threeNodes(page);
+    const { first } = await threeNodes(page);
 
-    await selectNode(page, a);
-    await tid(page, 'btn-settings').click();
-    await expect(tid(page, 'settings-dialog')).toBeVisible();
+    await selectNode(page, first);
+    await byTestId(page, 'btn-settings').click();
+    await expect(byTestId(page, 'settings-dialog')).toBeVisible();
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.press('Control+a');
     await page.keyboard.press('Meta+a');
     await expect(selectedNodes(page)).toHaveCount(1);
     await expect(selectedEdges(page)).toHaveCount(0);
     await page.keyboard.press('Escape');
-    await expect(a).toHaveAttribute('data-selected', 'true');
+    await expect(first).toHaveAttribute('data-selected', 'true');
   });
 });
 
@@ -296,10 +301,10 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
 
     await page.keyboard.press('ControlOrMeta+=');
     await expect.poll(() => zoom(page)).toBeGreaterThan(z0);
-    const zUp = await zoom(page);
+    const zoomedIn = await zoom(page);
 
     await page.keyboard.press('ControlOrMeta+-');
-    await expect.poll(() => zoom(page)).toBeLessThan(zUp);
+    await expect.poll(() => zoom(page)).toBeLessThan(zoomedIn);
     await page.keyboard.press('ControlOrMeta+-');
     await page.keyboard.press('ControlOrMeta+-');
     await expect.poll(() => zoom(page)).toBeLessThan(z0);
@@ -340,12 +345,12 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
   test('К10 (решение лида): в поле и под диалогом сочетания не масштабируют ни страницу, ни лист; Shift+1 в поле — ввод', async ({
     page,
   }) => {
-    const { a } = await threeNodes(page);
+    const { first } = await threeNodes(page);
 
-    await selectNode(page, a);
+    await selectNode(page, first);
     const p0 = await pageZoom(page);
     const z0 = await zoom(page);
-    const name = tid(page, 'inspector-name');
+    const name = byTestId(page, 'inspector-name');
 
     await name.click();
     // контроль, что preventDefault именно из-за нашего обработчика: событие отменяемо
@@ -374,8 +379,8 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
     await page.keyboard.press('Shift+1');
     expect(await zoom(page)).toBe(z0);
     expect(await name.inputValue()).toMatch(/1$/); // Shift+1 в поле — обычный ввод цифры
-    await tid(page, 'btn-settings').click();
-    await expect(tid(page, 'settings-dialog')).toBeVisible();
+    await byTestId(page, 'btn-settings').click();
+    await expect(byTestId(page, 'settings-dialog')).toBeVisible();
 
     for (const keyName of ['ControlOrMeta+=', 'ControlOrMeta+-', 'ControlOrMeta+0', 'Shift+1']) {
       await page.keyboard.press(keyName);
@@ -387,8 +392,8 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
 
   test('К11: границы 25 % и 200 %: «−»/«+» отключаются', async ({ page }) => {
     await threeNodes(page);
-    const out = tid(page, 'zoom-out');
-    const inn = tid(page, 'zoom-in');
+    const out = byTestId(page, 'zoom-out');
+    const inn = byTestId(page, 'zoom-in');
 
     for (let i = 0; i < 30 && (await out.isEnabled()); i++) {
       await out.click();
@@ -422,19 +427,19 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
 
     await page.keyboard.up('Control');
     await expect.poll(() => zoom(page)).toBe(25);
-    await expect(tid(page, 'zoom-out')).toBeDisabled();
+    await expect(byTestId(page, 'zoom-out')).toBeDisabled();
   });
 
   test('К12: 30 узлов на 3000×2000, «Показать всё» — все узлы в холсте', async ({ page }) => {
     await openEmptySheet(page, 'Fit', '/?storage=session');
-    const ns = [] as unknown[];
+    const found = [] as unknown[];
     const layout: Record<string, { x: number; y: number }> = {};
     const types = ['service', 'client', 'database', 'cache', 'queue', 'gateway'];
 
     for (let i = 0; i < 30; i++) {
       const id = `n_${String(i).padStart(2, '0')}`;
 
-      ns.push({ id, type: types[i % 6], name: `N${i}` });
+      found.push({ id, type: types[i % 6], name: `N${i}` });
       layout[id] = { x: (i % 6) * 576, y: Math.floor(i / 6) * 456 };
     }
 
@@ -445,14 +450,14 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
       formatVersion: 1,
       id: 'x',
       kind: 'architecture',
-      nodes: ns,
+      nodes: found,
       edges: [],
       layout: { nodes: layout, edges: {} },
     };
 
     await replaceEmptySheet(page, JSON.stringify(sheet));
     await page.reload();
-    await tid(page, 'project-row').filter({ hasText: 'Fit' }).click();
+    await byTestId(page, 'project-row').filter({ hasText: 'Fit' }).click();
     await expect(nodes(page)).toHaveCount(30, { timeout: 20_000 });
     await page.keyboard.press('Shift+1');
     await expect.poll(async () => (await nodes(page).last().boundingBox())!.y).toBeGreaterThan(0);
@@ -480,14 +485,14 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
     await expect(dots).toHaveCount(1);
 
     for (let i = 0; i < 30 && (await zoom(page)) > 50; i++) {
-      await tid(page, 'zoom-out').click();
+      await byTestId(page, 'zoom-out').click();
     }
 
     console.log('zoom now', await zoom(page), 'bg count', await dots.count());
     await page.screenshot({ path: 'test-results-dots-at-' + (await zoom(page)) + '.png' });
 
     for (let i = 0; i < 30 && (await zoom(page)) > 25; i++) {
-      await tid(page, 'zoom-out').click();
+      await byTestId(page, 'zoom-out').click();
     }
 
     console.log('zoom now', await zoom(page), 'bg count', await dots.count());
@@ -505,15 +510,15 @@ test.describe('UX-04: выделение всего на большом лист
     await openEmptySheet(page, 'Big', '/?storage=session');
     await replaceEmptySheet(page, readFileSync(file, 'utf8'));
     await page.reload();
-    await tid(page, 'project-row').filter({ hasText: 'Big' }).click();
-    await expect(tid(page, 'title-block')).toBeVisible();
-    await expect(tid(page, 'node-count')).toContainText('500', { timeout: 30_000 });
+    await byTestId(page, 'project-row').filter({ hasText: 'Big' }).click();
+    await expect(byTestId(page, 'title-block')).toBeVisible();
+    await expect(byTestId(page, 'node-count')).toContainText('500', { timeout: 30_000 });
     await canvasOf(page).click({ position: { x: 5, y: 5 } });
     const t0 = Date.now();
 
     await page.keyboard.press('ControlOrMeta+a');
-    await expect(tid(page, 'inspector-count')).toContainText('500');
-    await expect(tid(page, 'inspector-count')).toContainText('700');
+    await expect(byTestId(page, 'inspector-count')).toContainText('500');
+    await expect(byTestId(page, 'inspector-count')).toContainText('700');
     console.log('SELECT-ALL 500/700 ms', Date.now() - t0);
     expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('');
   });
@@ -525,7 +530,7 @@ test.describe('UX-04: повтор', () => {
   }) => {
     await openEmptySheet(page, 'Redo');
     await dropNode(page, 'service', 300, 300);
-    await tid(page, 'btn-undo').click();
+    await byTestId(page, 'btn-undo').click();
     await expect(nodes(page)).toHaveCount(0);
     await page.keyboard.press('Meta+y');
     await settle(page);

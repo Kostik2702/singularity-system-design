@@ -14,7 +14,7 @@ import {
 } from '@tests/storage/stale-project/support';
 import type { Seed, World } from '@tests/storage/stale-project/support';
 
-export const XC = contractsFileOf(SCHEMA_X.file);
+export const CONTRACTS_PATH_X = contractsFileOf(SCHEMA_X.file);
 export function until(check: () => void | Promise<void>) {
   return vi.waitFor(check, { timeout: 5000, interval: 10 });
 }
@@ -23,7 +23,7 @@ export async function createStage(
   options: {
     autosave?: boolean;
     seeds?: Seed[];
-    wrap?: (st: StorageAdapter, world: World) => StorageAdapter;
+    wrap?: (storage: StorageAdapter, world: World) => StorageAdapter;
   } = {},
 ) {
   const seeds = options.seeds ?? [SCHEMA_X, SCHEMA_Z];
@@ -43,10 +43,10 @@ export async function createStage(
     await world.put(contractsFileOf(seed.file), toJsonText(contracts));
   }
 
-  const { st, project } = await world.open();
+  const { storage, project } = await world.open();
   const onLeave = vi.fn();
   const session = createProjectSession({
-    storage: options.wrap?.(st, world) ?? st,
+    storage: options.wrap?.(storage, world) ?? storage,
     initial: project,
     isAutosaveOn: () => options.autosave ?? false,
     onLeave,
@@ -61,8 +61,8 @@ export async function createStage(
   const json = async (file: string) => JSON.parse(await world.get(file)) as never;
 
   return {
-    w: world,
-    st,
+    world,
+    storage,
     session,
     open,
     editor,
@@ -94,7 +94,7 @@ export async function createStage(
     move: (x: number) => dispatch({ type: 'moveNodes', moves: [{ id: 'n_1', x, y: 7 }] }),
     reverse: () => dispatch({ type: 'reverseEdge', id: 'e_1' }),
     /** The title of the contract as it lies on the disk; null when it is not there. */
-    async titleOnDisk(file = XC): Promise<string | null> {
+    async titleOnDisk(file = CONTRACTS_PATH_X): Promise<string | null> {
       if (!(await world.has(file))) {
         return null;
       }
@@ -109,12 +109,13 @@ export async function createStage(
     },
     /** Both files of X: which way the edge goes, and which end the contract names. */
     async pair(): Promise<{ from: string; responsibility: string } | null> {
-      if (!(await world.has(SCHEMA_X.file)) || !(await world.has(XC))) {
+      if (!(await world.has(SCHEMA_X.file)) || !(await world.has(CONTRACTS_PATH_X))) {
         return null;
       }
 
       const schema: { edges: { from: { node: string } }[] } = await json(SCHEMA_X.file);
-      const doc: { edges: { e_1: { responsibility: { from: string } }[] } } = await json(XC);
+      const doc: { edges: { e_1: { responsibility: { from: string } }[] } } =
+        await json(CONTRACTS_PATH_X);
 
       return {
         from: schema.edges[0]!.from.node,
@@ -124,12 +125,12 @@ export async function createStage(
     copies: async () => (await world.names()).filter((name) => name.endsWith('.bak.json')),
     dropEntry: () => world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id)),
     calls: (from = 0) =>
-      st.log
+      storage.log
         .slice(from)
         .map((call) => `${call.op} ${call.path.slice(world.dir.length + 1) || '.'}`),
     /** Right after the contracts of X were written in the pass number `pass` of the next write of them. */
     afterWrite: (act: () => Promise<unknown>, pass = 1) =>
-      st.before('readText', 'project.json', pass * 2, async () => {
+      storage.before('readText', 'project.json', pass * 2, async () => {
         await act();
       }),
   };
@@ -146,7 +147,7 @@ export async function edited(options: Parameters<typeof createStage>[0] = {}): P
   await stage.save();
   expect(stage.status()).toBe('saved');
   expect(await stage.titleOnDisk()).toBe('loaded');
-  stage.st.log = [];
+  stage.storage.log = [];
 
   return stage;
 }

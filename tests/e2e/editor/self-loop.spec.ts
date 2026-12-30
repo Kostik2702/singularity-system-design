@@ -16,18 +16,18 @@ import {
   selectNode,
   takeSnapshot,
   setType,
-  tid,
+  byTestId,
   type Side,
 } from './support';
 
 test.use({ locale: 'en-US' });
 
 function undo(page: Page) {
-  return tid(page, 'btn-undo');
+  return byTestId(page, 'btn-undo');
 }
 
 function redo(page: Page) {
-  return tid(page, 'btn-redo');
+  return byTestId(page, 'btn-redo');
 }
 
 const SIDES: Side[] = ['top', 'right', 'bottom', 'left'];
@@ -82,14 +82,14 @@ async function handleCentre(node: Locator, side: Side) {
 
 /** Точка на линии связи по доле длины пути, в пикселях экрана. */
 async function pointOnLine(line: Locator, fraction: number): Promise<{ x: number; y: number }> {
-  return line.evaluate((el, ratio) => {
-    const path = el as unknown as SVGPathElement;
-    const pt = path.getPointAtLength(path.getTotalLength() * ratio);
+  return line.evaluate((element, ratio) => {
+    const path = element as unknown as SVGPathElement;
+    const point = path.getPointAtLength(path.getTotalLength() * ratio);
     const matrix = path.getScreenCTM()!;
 
     return {
-      x: pt.x * matrix.a + pt.y * matrix.c + matrix.e,
-      y: pt.x * matrix.b + pt.y * matrix.d + matrix.f,
+      x: point.x * matrix.a + point.y * matrix.c + matrix.e,
+      y: point.x * matrix.b + point.y * matrix.d + matrix.f,
     };
   }, fraction);
 }
@@ -113,7 +113,7 @@ test.describe('Редактор: связь узла с самим собой', 
 
     await connect(page, first, 'right', first, 'top');
     await expect(edges(page)).toHaveCount(1);
-    await expect(tid(page, 'edge-count')).toContainText('1');
+    await expect(byTestId(page, 'edge-count')).toContainText('1');
     await page.waitForTimeout(150);
     expect((await counts(page)).edges).toBe(1); // ровно одна, а не две
     expect(await nodes(page).count()).toBe(1);
@@ -139,7 +139,7 @@ test.describe('Редактор: связь узла с самим собой', 
     // одна запись истории: одна отмена убирает связь, но не переименование узла и не сам узел
     await undo(page).click();
     await expect(edges(page)).toHaveCount(0);
-    await expect(tid(page, 'edge-count')).toContainText('0');
+    await expect(byTestId(page, 'edge-count')).toContainText('0');
     await expect(nodes(page)).toHaveCount(1);
     expect(await takeSnapshot(page)).toEqual(before);
     await expect(redo(page)).toBeEnabled();
@@ -203,7 +203,7 @@ test.describe('Редактор: связь узла с самим собой', 
     // выбор кликом по линии
     await clickLoop(page);
     await expect(edges(page).first()).toHaveAttribute('data-selected', 'true');
-    await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
+    await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
 
     // смена типа: async — пунктир, и подпись следует за типом
     await setType(page, EDGE_LABEL.async);
@@ -211,14 +211,16 @@ test.describe('Редактор: связь узла с самим собой', 
     const loopId = (await edges(page).first().getAttribute('data-edge-id'))!;
 
     await expect(edgeLabel(page, loopId)).toHaveText(EDGE_LABEL.async);
-    const dash = await loopLine(page).evaluate((el) => getComputedStyle(el).strokeDasharray);
+    const dash = await loopLine(page).evaluate(
+      (element) => getComputedStyle(element).strokeDasharray,
+    );
 
     expect(dash).not.toBe('none');
     await setType(page, EDGE_LABEL.http);
     await expect(edges(page).first()).toHaveAttribute('data-edge-type', 'http');
-    expect(await loopLine(page).evaluate((el) => getComputedStyle(el).strokeDasharray)).toBe(
-      'none',
-    );
+    expect(
+      await loopLine(page).evaluate((element) => getComputedStyle(element).strokeDasharray),
+    ).toBe('none');
     await setType(page, EDGE_LABEL.async);
     const typed = await takeSnapshot(page);
 
@@ -228,7 +230,7 @@ test.describe('Редактор: связь узла с самим собой', 
     await expect(edges(page).first()).toHaveAttribute('data-selected', 'true');
     await page.keyboard.press('Delete');
     await expect(edges(page)).toHaveCount(0);
-    await expect(tid(page, 'edge-count')).toContainText('0');
+    await expect(byTestId(page, 'edge-count')).toContainText('0');
     await expect(nodes(page)).toHaveCount(1);
 
     await undo(page).click();
@@ -248,10 +250,10 @@ test.describe('Редактор: связь узла с самим собой', 
     const before = await takeSnapshot(page);
 
     await selectNode(page, first);
-    await tid(page, 'inspector-delete').click();
+    await byTestId(page, 'inspector-delete').click();
     await expect(nodes(page)).toHaveCount(1);
     await expect(edges(page)).toHaveCount(0);
-    await expect(tid(page, 'edge-count')).toContainText('0');
+    await expect(byTestId(page, 'edge-count')).toContainText('0');
 
     await undo(page).click();
     await expect(nodes(page)).toHaveCount(2);
@@ -296,8 +298,8 @@ test.describe('Редактор: связь узла с самим собой', 
 
     await blank(page);
     await expectNodesApart(page);
-    const aStart = await box(first);
-    const bStart = await box(second);
+    const firstStart = await box(first);
+    const secondStart = await box(second);
 
     // у заметки нет точек соединения, у обычного узла они есть (контроль, что селектор что-то находит)
     await note.hover();
@@ -307,13 +309,13 @@ test.describe('Редактор: связь узла с самим собой', 
 
     // Рамка заметки измеряется перед каждым жестом: тяга за заметку её двигает, а не соединяет.
     const spots = async () => {
-      const nb = await box(note);
+      const noteBox = await box(note);
 
       return {
-        mid: { x: nb.x + nb.width / 2, y: nb.y + nb.height / 2 },
-        right: { x: nb.x + nb.width - 1, y: nb.y + nb.height / 2 },
-        left: { x: nb.x + 1, y: nb.y + nb.height / 2 },
-        top: { x: nb.x + nb.width / 2, y: nb.y + 1 },
+        mid: { x: noteBox.x + noteBox.width / 2, y: noteBox.y + noteBox.height / 2 },
+        right: { x: noteBox.x + noteBox.width - 1, y: noteBox.y + noteBox.height / 2 },
+        left: { x: noteBox.x + 1, y: noteBox.y + noteBox.height / 2 },
+        top: { x: noteBox.x + noteBox.width / 2, y: noteBox.y + 1 },
       };
     };
 
@@ -332,11 +334,11 @@ test.describe('Редактор: связь узла с самим собой', 
     // заметка → узел
     await dragBetween(page, (await spots()).right, await handleCentre(second, 'left'));
     expect((await counts(page)).edges, 'ни одной связи с заметкой').toBe(0);
-    await expect(tid(page, 'edge-count')).toContainText('0');
+    await expect(byTestId(page, 'edge-count')).toContainText('0');
     await expect(nodes(page)).toHaveCount(3);
     // лист за время жестов не сдвигался: обычные узлы на тех же местах
-    expect(await box(first), 'Alpha не сдвинулся').toEqual(aStart);
-    expect(await box(second), 'Beta не сдвинулся').toEqual(bStart);
+    expect(await box(first), 'Alpha не сдвинулся').toEqual(firstStart);
+    expect(await box(second), 'Beta не сдвинулся').toEqual(secondStart);
 
     // контроль: тем же приёмом (мышь от точки к точке по координатам экрана) обычные узлы связываются
     await first.hover();

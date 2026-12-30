@@ -62,13 +62,13 @@ describe('CloseGuardDialog', () => {
   describe.each([
     ['en', 'Check that the folder is writable and try again. File: /notes/a.json'],
     ['ru', 'Проверьте, что папка доступна для записи, и попробуйте ещё раз. Файл: /notes/a.json'],
-  ])('a failed write in %s', (lng, expectedReason) => {
+  ])('a failed write in %s', (language, expectedReason) => {
     afterEach(async () => {
       await initI18n('en');
     });
 
     async function failedText(error: Error): Promise<string> {
-      await initI18n(lng as 'en' | 'ru');
+      await initI18n(language as 'en' | 'ru');
       const guard = createCloseGuard({
         getWork: () => failingWork(error),
         isAutosaveOn: () => true,
@@ -106,7 +106,7 @@ describe('CloseGuardDialog', () => {
     });
   });
 
-  describe.each(['en', 'ru', 'uk'] as const)('the reason by error code in %s', (lng) => {
+  describe.each(['en', 'ru', 'uk'] as const)('the reason by error code in %s', (language) => {
     afterEach(async () => {
       await initI18n('en');
     });
@@ -119,7 +119,7 @@ describe('CloseGuardDialog', () => {
     } as const;
 
     it('the three texts differ from each other, so swapped keys are visible', async () => {
-      await initI18n(lng);
+      await initI18n(language);
       const texts = Object.values(keys).map((key) => i18n.t(key, { path }));
 
       expect(new Set(texts).size).toBe(3);
@@ -128,7 +128,7 @@ describe('CloseGuardDialog', () => {
     it.each(Object.entries(keys))(
       'the code %s shows the text of %s with the path, without the technical string',
       async (code, key) => {
-        await initI18n(lng);
+        await initI18n(language);
         const error = new ProjectOpError({ code: code as ProjectErrorCode, path });
         const guard = createCloseGuard({
           getWork: () => failingWork(error),
@@ -146,7 +146,7 @@ describe('CloseGuardDialog', () => {
     );
   });
 
-  describe.each(['ru', 'uk'] as const)('the general text of an unknown error in %s', (lng) => {
+  describe.each(['ru', 'uk'] as const)('the general text of an unknown error in %s', (language) => {
     afterEach(async () => {
       await initI18n('en');
     });
@@ -155,7 +155,7 @@ describe('CloseGuardDialog', () => {
       await initI18n('en');
       const english = i18n.t('closing.failed');
 
-      await initI18n(lng);
+      await initI18n(language);
       const translated = i18n.t('closing.failed');
 
       expect(translated).not.toBe(english);
@@ -327,9 +327,9 @@ describe('CloseGuardDialog: the wait for the writes and a failed operation', () 
     return { guard, request, settled: () => settled };
   }
 
-  describe.each(['en', 'ru', 'uk'] as const)('the "close anyway?" question in %s', (lng) => {
+  describe.each(['en', 'ru', 'uk'] as const)('the "close anyway?" question in %s', (language) => {
     it('shows the translated question and the two buttons; "close anyway" lets the window close', async () => {
-      await initI18n(lng);
+      await initI18n(language);
       const { request, settled } = await openSlow();
 
       expect(screen.getByTestId('close-guard-dialog').textContent).toBe(
@@ -357,8 +357,8 @@ describe('CloseGuardDialog: the wait for the writes and a failed operation', () 
     await initI18n('en');
     const english = keys.map((key) => i18n.t(`closing.${key}`));
 
-    for (const lng of ['ru', 'uk'] as const) {
-      await initI18n(lng);
+    for (const language of ['ru', 'uk'] as const) {
+      await initI18n(language);
       keys.forEach((key, index) => {
         const text = i18n.t(`closing.${key}`);
 

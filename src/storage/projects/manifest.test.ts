@@ -136,7 +136,7 @@ describe('SSD-877: the name of an entry whose file is taken, when the folder can
       `schemas/${'a'.repeat(47)}-sch-4y7vj81i.json`,
     ],
     ['an id that is not latin', 'schemas/sub/x.json', 'Б/../ЖЖ', 'schemas/x-b-zhzh.json'],
-  ])('%s', async (_n, file, own, expected) => {
+  ])('%s', async (_, file, own, expected) => {
     expect(await namesOf([at(file, own)], held(file))).toEqual([expected]);
   });
 
@@ -238,7 +238,7 @@ describe('SSD-877: an entry gone from project.json whose file is named by its ow
   it.each([
     ['does not say whose it is', MARKERS, false],
     ['cannot be read', OWN, true],
-  ])('an ordinary name that %s: brought back, as before', async (_n, text, readFails) => {
+  ])('an ordinary name that %s: brought back, as before', async (_, text, readFails) => {
     const file = 'schemas/x.json';
 
     expect(await mergedOf(file, text, readFails)).toEqual({ written: [file], kept: [file] });

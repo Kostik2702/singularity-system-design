@@ -58,11 +58,15 @@ export interface Shop {
   /** What lies in the shared file: the sheet of a schema, or a text; `null`: no file. */
   inside?: Pick<Seed, 'id'> | string | null;
 }
-export async function put(world: World, inside: Shop['inside'], rel = SHARED): Promise<void> {
+export async function put(
+  world: World,
+  inside: Shop['inside'],
+  relativePath = SHARED,
+): Promise<void> {
   if (inside === null || inside === undefined) {
-    await world.remove(rel);
+    await world.remove(relativePath);
   } else {
-    await world.put(rel, typeof inside === 'string' ? inside : sheet(inside));
+    await world.put(relativePath, typeof inside === 'string' ? inside : sheet(inside));
   }
 }
 
@@ -86,7 +90,10 @@ export async function broken({
 }
 
 /** The window was open while project.json had one entry of the file, that of `held`; the other came afterwards. */
-export async function openedBefore(held: Seed, inside: Seed): Promise<{ w: World; one: Window }> {
+export async function openedBefore(
+  held: Seed,
+  inside: Seed,
+): Promise<{ world: World; one: Window }> {
   const world = await broken({
     entries: held === SCHEMA_X ? [SCHEMA_X, SCHEMA_Z] : [SCHEMA_Z, SCHEMA_Y],
     inside: held,
@@ -96,7 +103,7 @@ export async function openedBefore(held: Seed, inside: Seed): Promise<{ w: World
   await setEntries(world, [SCHEMA_X, SCHEMA_Z, SCHEMA_Y]);
   await put(world, inside);
 
-  return { w: world, one };
+  return { world, one };
 }
 
 /** Contracts beside each schema of `seeds` that has a file of its own name. */

@@ -34,9 +34,9 @@ async function createWorld() {
 
   roots.push(root);
   const world = await makeWorld(new NodeFsAdapter(), root, [SCHEMA_X, SCHEMA_Z]);
-  const at = (rel: string) => path.join(world.dir, rel);
+  const at = (relativePath: string) => path.join(world.dir, relativePath);
 
-  return { w: world, at, listed: async () => (await fs.readdir(at('schemas'))).sort() };
+  return { world, at, listed: async () => (await fs.readdir(at('schemas'))).sort() };
 }
 
 async function anew(dir: string) {
@@ -52,10 +52,10 @@ async function anew(dir: string) {
 it.each([false, true])(
   'Y has x.json, the folder is not read: X is saved under its own name (a third lies there: %s)',
   async (third) => {
-    const { w, at, listed } = await createWorld();
-    const one = await w.open();
+    const { world, at, listed } = await createWorld();
+    const one = await world.open();
 
-    await namesake(w);
+    await namesake(world);
     const there = [
       toJsonText(schemaOf('sch_third', 'third')),
       toJsonText(contractsOf('sch_third')),
@@ -71,15 +71,15 @@ it.each([false, true])(
       await fs.readFile(at('schemas/x.contracts.json')),
     ];
 
-    one.st.break('list', 'schemas');
+    one.storage.break('list', 'schemas');
     ok(await one.rename(SCHEMA_Z.id, 'New'));
-    one.st.mend();
+    one.storage.mend();
     expect(one.fileOf(SCHEMA_X.id)).toBe('schemas/x-sch-x.json');
     ok(await one.save(SCHEMA_X.id, 'edit'));
     ok(await one.contracts(SCHEMA_X.id, '/edit'));
     const stem = third ? 'x-sch-x-2' : 'x-sch-x';
 
-    expect(await w.fileOf(SCHEMA_X.id)).toBe(`schemas/${stem}.json`);
+    expect(await world.fileOf(SCHEMA_X.id)).toBe(`schemas/${stem}.json`);
     expect(await listed()).toEqual(
       [
         ...['x', 'x-sch-x', 'z', ...(third ? ['x-sch-x-2'] : [])].flatMap((name) => [
@@ -96,7 +96,7 @@ it.each([false, true])(
       expect(await fs.readFile(at('schemas/x-sch-x.contracts.json'), 'utf8')).toBe(there[1]);
     }
 
-    const again = await anew(w.dir);
+    const again = await anew(world.dir);
 
     expect(markOf(again.schema)).toBe('edit');
     expect(again.contracts).toMatchObject({ doc: { edges: { e_1: [{ path: '/edit' }] } } });
@@ -107,9 +107,9 @@ it.each([
   ['x.json', ['schemas/x.json']],
   ['both files', ['schemas/x.json', 'schemas/x.contracts.json']],
   ['project.json and both files', ['project.json', 'schemas/x.json', 'schemas/x.contracts.json']],
-])('%s erased: the contracts send for the sheet, then the pair is there', async (_l, gone) => {
-  const { w, at, listed } = await createWorld();
-  const one = await w.open();
+])('%s erased: the contracts send for the sheet, then the pair is there', async (_, gone) => {
+  const { world, at, listed } = await createWorld();
+  const one = await world.open();
 
   for (const file of gone) {
     await fs.unlink(at(file));
@@ -134,7 +134,7 @@ it.each([
   expect((saved as { restored?: string[] }).restored).toHaveLength(gone.length === 3 ? 2 : 1);
   ok(await one.contracts(SCHEMA_X.id, '/edit'));
   expect(await listed()).toEqual(['x.contracts.json', 'x.json', 'z.contracts.json', 'z.json']);
-  const again = await anew(w.dir);
+  const again = await anew(world.dir);
 
   expect(markOf(again.schema)).toBe('edit');
   expect(again.contracts).toMatchObject({ doc: { edges: { e_1: [{ path: '/edit' }] } } });

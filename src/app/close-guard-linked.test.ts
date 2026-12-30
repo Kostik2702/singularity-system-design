@@ -6,9 +6,9 @@ import { CLOSE_WAIT_LIMIT_MS, createCloseGuard } from './close-guard';
  * Unsaved work with half of a linked step on disk (С-27): the flag stays until a write works. `flush`
  * writes only with autosave on, like the real one.
  */
-function makeWork(opts: { halfSaved?: boolean; failWrites?: boolean; autosave?: boolean } = {}) {
+function makeWork(options: { halfSaved?: boolean; failWrites?: boolean; autosave?: boolean } = {}) {
   let dirty = true;
-  let halfSaved = opts.halfSaved ?? true;
+  let halfSaved = options.halfSaved ?? true;
   let error: Error | null = null;
   const write = async () => {
     if (!dirty) {
@@ -27,12 +27,12 @@ function makeWork(opts: { halfSaved?: boolean; failWrites?: boolean; autosave?: 
   };
 
   const work = {
-    fail: opts.failWrites ?? false,
+    fail: options.failWrites ?? false,
     gate: null as Promise<void> | null,
     flush: vi.fn(async () => {
       await work.gate;
 
-      if (opts.autosave) {
+      if (options.autosave) {
         await write();
       }
     }),

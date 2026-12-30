@@ -110,26 +110,26 @@ function pathOf(name: string): string {
   return `${SCHEMAS}/${name}`;
 }
 
-const GREEK_A = 'ᾷ';
-const GREEK_B = 'ᾼ͂';
+const GREEK_NAME_A = 'ᾷ';
+const GREEK_NAME_B = 'ᾼ͂';
 
 describe('deleteSchema keeps a file the file system takes for one of a live entry', () => {
   it('keeps the schema file and the contracts file of the id of a remaining entry', async () => {
     const inner = new MemoryStorage();
-    const project = await projectWith(inner, [`${GREEK_A}.json`, `${GREEK_B}.json`], []);
+    const project = await projectWith(inner, [`${GREEK_NAME_A}.json`, `${GREEK_NAME_B}.json`], []);
 
-    await inner.writeText(pathOf(`${GREEK_A}.json`), 'one file for the system');
-    await inner.writeText(pathOf(`${GREEK_A}.contracts.json`), 'live contracts');
+    await inner.writeText(pathOf(`${GREEK_NAME_A}.json`), 'one file for the system');
+    await inner.writeText(pathOf(`${GREEK_NAME_A}.contracts.json`), 'live contracts');
     const storage = new IdentifiedStorage(inner, {
-      [pathOf(`${GREEK_A}.json`)]: 'dev:ino:1',
-      [pathOf(`${GREEK_B}.json`)]: 'dev:ino:1',
-      [pathOf(`${GREEK_A}.contracts.json`)]: 'dev:ino:2',
-      [pathOf(`${GREEK_B}.contracts.json`)]: 'dev:ino:2',
+      [pathOf(`${GREEK_NAME_A}.json`)]: 'dev:ino:1',
+      [pathOf(`${GREEK_NAME_B}.json`)]: 'dev:ino:1',
+      [pathOf(`${GREEK_NAME_A}.contracts.json`)]: 'dev:ino:2',
+      [pathOf(`${GREEK_NAME_B}.contracts.json`)]: 'dev:ino:2',
     });
 
     unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', at(T0)));
-    expect(await storage.readText(pathOf(`${GREEK_A}.json`))).toBe('one file for the system');
-    expect(await storage.readText(pathOf(`${GREEK_A}.contracts.json`))).toBe('live contracts');
+    expect(await storage.readText(pathOf(`${GREEK_NAME_A}.json`))).toBe('one file for the system');
+    expect(await storage.readText(pathOf(`${GREEK_NAME_A}.contracts.json`))).toBe('live contracts');
   });
 
   it('control: files of ids no remaining entry has are removed', async () => {
@@ -254,7 +254,7 @@ describe('deleteSchema removes only what the ids inside the two files do not giv
   };
 
   /** Deletes `sch_0`: the deletion succeeds, the files of `sch_1` are there; gives the files of `sch_0` that are left. */
-  const deleteA = async ({ inner, project, storage }: Awaited<ReturnType<typeof setup>>) => {
+  const deleteSchemaA = async ({ inner, project, storage }: Awaited<ReturnType<typeof setup>>) => {
     const deleted = unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', at(T0)));
 
     expect(deleted.manifest.schemas.map((entry) => entry.id)).toEqual(['sch_1']);
@@ -344,7 +344,7 @@ describe('deleteSchema removes only what the ids inside the two files do not giv
   ])('%s', async (_label, schema, contracts, left) => {
     const made = await setup(schema, contracts);
 
-    expect(await deleteA(made)).toEqual([...left].sort());
+    expect(await deleteSchemaA(made)).toEqual([...left].sort());
 
     if (left.includes(sheetPathA)) {
       expect(await made.inner.readText(pathOf(sheetPathA))).toBe(schema);
@@ -367,15 +367,15 @@ describe('deleteSchema removes only what the ids inside the two files do not giv
     ['of U+FFFD in the keys', json({ id: 'sch_\uFFFD', schemaId: 'sch_\uFFFD' })],
   ])('a file that does not say whose it is: %s', (_label, content) => {
     it('goes next to a file of the deleted schema', async () => {
-      expect(await deleteA(await setup(content, contractsText('sch_0')))).toEqual(NONE);
-      expect(await deleteA(await setup(schemaOf('sch_0'), content))).toEqual(NONE);
+      expect(await deleteSchemaA(await setup(content, contractsText('sch_0')))).toEqual(NONE);
+      expect(await deleteSchemaA(await setup(schemaOf('sch_0'), content))).toEqual(NONE);
     });
     it('stays next to a file of a live schema', async () => {
-      expect(await deleteA(await setup(content, contractsText('sch_1')))).toEqual([
+      expect(await deleteSchemaA(await setup(content, contractsText('sch_1')))).toEqual([
         contractsPath,
         sheetPathA,
       ]);
-      expect(await deleteA(await setup(schemaOf('sch_1'), content))).toEqual([
+      expect(await deleteSchemaA(await setup(schemaOf('sch_1'), content))).toEqual([
         contractsPath,
         sheetPathA,
       ]);
@@ -389,16 +389,16 @@ describe('deleteSchema removes only what the ids inside the two files do not giv
     ['schemaId as the last key', (id: string) => JSON.stringify({ edges: {}, schemaId: id })],
     ['a nested schemaId', (id: string) => contractsText(id, { e1: { schemaId: 'sch_0' } })],
   ])('the owner of the contracts is told by the top schemaId: %s', async (_label, text) => {
-    expect(await deleteA(await setup(schemaOf('sch_0'), text('sch_gone')))).toEqual([
+    expect(await deleteSchemaA(await setup(schemaOf('sch_0'), text('sch_gone')))).toEqual([
       contractsPath,
     ]);
-    expect(await deleteA(await setup(schemaOf('sch_0'), text('sch_0')))).toEqual(NONE);
+    expect(await deleteSchemaA(await setup(schemaOf('sch_0'), text('sch_0')))).toEqual(NONE);
   });
 
   it.each(['SCH_1', 'sch_1 ', 'constructor', '__proto__'])(
     'the id is compared exactly: %j is not a live one',
     async (id) => {
-      expect(await deleteA(await setup(schemaOf(id), contractsText('sch_1')))).toEqual([
+      expect(await deleteSchemaA(await setup(schemaOf(id), contractsText('sch_1')))).toEqual([
         contractsPath,
       ]);
     },
@@ -483,7 +483,7 @@ describe('deleteSchema removes only what the ids inside the two files do not giv
       const made = await setup(schema, contracts);
 
       made.storage.failOn('readBytes', { match: pathOf(unread) });
-      expect(await deleteA(made)).toEqual([...left].sort());
+      expect(await deleteSchemaA(made)).toEqual([...left].sort());
       expect(calls(made.storage)).not.toContain(`remove schemas/${unread}`);
     },
   );
@@ -495,7 +495,7 @@ describe('deleteSchema removes only what the ids inside the two files do not giv
     const made = await setup(schemaOf('sch_0'), contractsText('sch_0'));
 
     made.storage.failOn('remove', { match: pathOf(name) });
-    expect(await deleteA(made)).toEqual(left);
+    expect(await deleteSchemaA(made)).toEqual(left);
   });
 
   it.each<[string, string, string, Left]>([
@@ -537,7 +537,7 @@ describe('deleteSchema removes only what the ids inside the two files do not giv
     async (_label, schema, contracts, removed) => {
       const made = await setup(schema, contracts);
 
-      await deleteA(made);
+      await deleteSchemaA(made);
       expect(calls(made.storage).filter((call) => !/^(list|exists) /.test(call))).toEqual([
         'readText project.json',
         'writeText project.json',

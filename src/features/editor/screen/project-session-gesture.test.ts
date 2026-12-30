@@ -43,14 +43,14 @@ async function setup({ autosave = true } = {}) {
   session.start();
   await settle();
   const first = session.getSnapshot().session!;
-  const [x, secondId] = project.manifest.schemas.map((entry) => entry.id) as [string, string];
+  const [idX, secondId] = project.manifest.schemas.map((entry) => entry.id) as [string, string];
   const edit = (name: string) =>
     first.store.getState().dispatch({
       type: 'addNode',
       args: { id: name, type: 'cache', name, position: { x: 0, y: 0 } },
     });
   const written = async () => {
-    const read = await loadSchema(storage, project, x);
+    const read = await loadSchema(storage, project, idX);
 
     if (!read.ok) {
       throw new Error('read');
@@ -61,7 +61,7 @@ async function setup({ autosave = true } = {}) {
 
   const open = () => session.getSnapshot().session?.schemaId;
 
-  return { storage, session, first, onLeave, x, a: secondId, edit, written, open };
+  return { storage, session, first, onLeave, idX, secondId, edit, written, open };
 }
 
 function fire(id: string, type: string, buttons: number) {
@@ -93,27 +93,27 @@ afterEach(() => release());
 
 describe('a way out waits for the gesture under way on the sheet (SSD-952)', () => {
   it('opens the next schema after the release, with the end of the gesture written', async () => {
-    const { session, x, a, edit, written, open } = await setup();
+    const { session, idX, secondId, edit, written, open } = await setup();
 
     press('node');
-    session.select(a);
+    session.select(secondId);
     await settle();
-    expect(open()).toBe(x);
+    expect(open()).toBe(idX);
     expect(session.getSnapshot().isUnlocked).toBe(true);
 
     edit('moved');
     await release();
 
-    expect(open()).toBe(a);
+    expect(open()).toBe(secondId);
     expect(await written()).toEqual(['moved']);
     expect(session.getSnapshot().leaveQuestion).toBeNull();
   });
 
   it('with the autosave off asks after the release, and writes nothing unasked', async () => {
-    const { session, x, a, edit, written, open } = await setup({ autosave: false });
+    const { session, idX, secondId, edit, written, open } = await setup({ autosave: false });
 
     press('node');
-    session.select(a);
+    session.select(secondId);
     await settle();
     expect(session.getSnapshot().leaveQuestion).toBeNull();
 
@@ -121,7 +121,7 @@ describe('a way out waits for the gesture under way on the sheet (SSD-952)', () 
     await release();
 
     expect(session.getSnapshot().leaveQuestion).not.toBeNull();
-    expect(open()).toBe(x);
+    expect(open()).toBe(idX);
     expect(await written()).toEqual([]);
   });
 
@@ -141,88 +141,88 @@ describe('a way out waits for the gesture under way on the sheet (SSD-952)', () 
   });
 
   it('asks at once about earlier changes, and "Save" waits for the release', async () => {
-    const { session, x, a, edit, written, open } = await setup({ autosave: false });
+    const { session, idX, secondId, edit, written, open } = await setup({ autosave: false });
 
     edit('earlier');
     press('node');
-    session.select(a);
+    session.select(secondId);
     await settle();
     expect(session.getSnapshot().leaveQuestion).not.toBeNull();
 
     session.answerLeave('save');
     await settle();
-    expect(open()).toBe(x);
+    expect(open()).toBe(idX);
 
     edit('moved');
     await release();
 
-    expect(open()).toBe(a);
+    expect(open()).toBe(secondId);
     expect(await written()).toEqual(['earlier', 'moved']);
   });
 
   it('has no limit while the button is down', async () => {
-    const { session, x, a, open } = await setup();
+    const { session, idX, secondId, open } = await setup();
 
     vi.useFakeTimers();
 
     try {
       press('node');
-      session.select(a);
+      session.select(secondId);
       await vi.advanceTimersByTimeAsync(5000);
-      expect(open()).toBe(x);
+      expect(open()).toBe(idX);
     } finally {
       vi.useRealTimers();
     }
 
     await release();
-    expect(open()).toBe(a);
+    expect(open()).toBe(secondId);
   });
 
   it('a second button pressed off the sheet does not end it', async () => {
-    const { session, x, a, open } = await setup();
+    const { session, idX, secondId, open } = await setup();
 
     press('node');
     // a chorded button gives no `pointerdown`
     fire('aside', 'mousedown', 3);
-    session.select(a);
+    session.select(secondId);
     await settle();
-    expect(open()).toBe(x);
+    expect(open()).toBe(idX);
 
     await release();
-    expect(open()).toBe(a);
+    expect(open()).toBe(secondId);
   });
 
   it('a lost release ends with a move without a button', async () => {
-    const { session, x, a, open } = await setup();
+    const { session, idX, secondId, open } = await setup();
 
     press('node');
-    session.select(a);
+    session.select(secondId);
     await settle();
-    expect(open()).toBe(x);
+    expect(open()).toBe(idX);
 
     fire('node', 'pointermove', 0);
     await settle();
-    expect(open()).toBe(a);
+    expect(open()).toBe(secondId);
   });
 
   it('a new press off the sheet after a lost release holds nothing back', async () => {
-    const { session, a, open } = await setup();
+    const { session, secondId, open } = await setup();
 
     press('node');
     await settle();
     press('aside');
-    session.select(a);
+    session.select(secondId);
     await settle();
-    expect(open()).toBe(a);
+    expect(open()).toBe(secondId);
   });
 
   it('a press off the sheet holds nothing back', async () => {
-    const { session, a, open } = await setup();
+    const { session, secondId, open } = await setup();
 
     press('aside');
-    session.select(a);
+    session.select(secondId);
     await settle();
-    expect(open()).toBe(a);
+    expect(open()).toBe(secondId);
   });
 });
 
@@ -242,11 +242,11 @@ describe('what is started by a key during the wait is waited for too (SSD-952)',
   };
 
   it.each([true, false])('a save under way, button held on the sheet: %s', async (held) => {
-    const { storage, session, a, edit, written, open } = await setup({ autosave: false });
+    const { storage, session, secondId, edit, written, open } = await setup({ autosave: false });
 
     if (held) {
       press('node');
-      session.select(a);
+      session.select(secondId);
       await settle();
     }
 
@@ -259,7 +259,7 @@ describe('what is started by a key during the wait is waited for too (SSD-952)',
     if (held) {
       await release();
     } else {
-      session.select(a);
+      session.select(secondId);
     }
 
     await settle();
@@ -268,7 +268,7 @@ describe('what is started by a key during the wait is waited for too (SSD-952)',
     write.release();
     await settle();
     expect(session.getSnapshot().leaveQuestion).toBeNull();
-    expect(open()).toBe(a);
+    expect(open()).toBe(secondId);
     expect(await written()).toEqual(['by a key']);
   });
 
@@ -276,14 +276,14 @@ describe('what is started by a key during the wait is waited for too (SSD-952)',
     'a reversal started meanwhile: %s waits for it',
     async (way) => {
       const asks = way === 'save answer';
-      const { session, first, x, a, edit, open } = await setup({ autosave: !asks });
+      const { session, first, idX, secondId, edit, open } = await setup({ autosave: !asks });
 
       if (asks) {
         edit('earlier');
       }
 
       press('node');
-      session.select(a);
+      session.select(secondId);
       await settle();
 
       if (asks) {
@@ -294,11 +294,11 @@ describe('what is started by a key during the wait is waited for too (SSD-952)',
 
       first.trackReversal!(done);
       await release();
-      expect(open()).toBe(x);
+      expect(open()).toBe(idX);
 
       end(false);
       await settle();
-      expect(open()).toBe(a);
+      expect(open()).toBe(secondId);
     },
   );
 
@@ -309,14 +309,14 @@ describe('what is started by a key during the wait is waited for too (SSD-952)',
     ['save answer', 'after'],
   ])('a reversal refused keeps X and says why: %s, %s the release', async (way, when) => {
     const asks = way === 'save answer';
-    const { session, first, x, a, edit, open } = await setup({ autosave: !asks });
+    const { session, first, idX, secondId, edit, open } = await setup({ autosave: !asks });
 
     if (asks) {
       edit('earlier');
     }
 
     press('node');
-    session.select(a);
+    session.select(secondId);
     await settle();
 
     if (asks) {
@@ -340,7 +340,7 @@ describe('what is started by a key during the wait is waited for too (SSD-952)',
 
     await settle();
 
-    expect(open()).toBe(x);
+    expect(open()).toBe(idX);
     expect(session.getSnapshot().notice).toEqual({ kind: 'unsaved' });
     expect(session.getSnapshot().isBusy).toBe(false);
   });
@@ -351,9 +351,9 @@ describe('the sheet held by a button stays live under what keeps the schema open
   const projectWrite = (storage: Setup['storage']) =>
     storage.hold('writeText', (path) => path.endsWith('/project.json'));
   const operations: [string, (stage: Setup) => Promise<unknown>][] = [
-    ['a renaming of the open one', (stage) => stage.session.rename(stage.x, 'Zulu')],
-    ['a renaming of another', (stage) => stage.session.rename(stage.a, 'Zulu')],
-    ['a deletion of another', (stage) => stage.session.remove(stage.a)],
+    ['a renaming of the open one', (stage) => stage.session.rename(stage.idX, 'Zulu')],
+    ['a renaming of another', (stage) => stage.session.rename(stage.secondId, 'Zulu')],
+    ['a deletion of another', (stage) => stage.session.remove(stage.secondId)],
   ];
 
   it.each(operations)('%s: live until the release, closed for the rest', async (_, run) => {
@@ -379,7 +379,7 @@ describe('the sheet held by a button stays live under what keeps the schema open
     press('node');
     await settle();
     const write = projectWrite(stage.storage);
-    const done = stage.session.rename(stage.a, 'Zulu');
+    const done = stage.session.rename(stage.secondId, 'Zulu');
 
     await write.reached;
     stage.edit('connected');
@@ -395,7 +395,7 @@ describe('the sheet held by a button stays live under what keeps the schema open
     press('node');
     await settle();
     const write = projectWrite(stage.storage);
-    const done = stage.session.rename(stage.a, 'Zulu');
+    const done = stage.session.rename(stage.secondId, 'Zulu');
 
     await write.reached;
     fire('node', 'pointermove', 0);
@@ -414,7 +414,7 @@ describe('the sheet held by a button stays live under what keeps the schema open
 
     await settle();
     const write = projectWrite(stage.storage);
-    const done = stage.session.rename(stage.a, 'Zulu');
+    const done = stage.session.rename(stage.secondId, 'Zulu');
 
     await write.reached;
     expect(stage.session.getSnapshot()).toMatchObject({ isBusy: true, isUnlocked: false });
@@ -428,10 +428,10 @@ describe('the sheet held by a button stays live under what keeps the schema open
     press('node');
     await settle();
     const renaming = projectWrite(stage.storage);
-    const renamed = stage.session.rename(stage.a, 'Zulu');
+    const renamed = stage.session.rename(stage.secondId, 'Zulu');
 
     await renaming.reached;
-    const removed = stage.session.remove(stage.x);
+    const removed = stage.session.remove(stage.idX);
     const deleting = projectWrite(stage.storage);
 
     renaming.release();
@@ -439,7 +439,7 @@ describe('the sheet held by a button stays live under what keeps the schema open
     expect(stage.session.getSnapshot()).toMatchObject({ isBusy: true, isUnlocked: false });
     deleting.release();
     await Promise.all([renamed, removed]);
-    expect(stage.open()).toBe(stage.a);
+    expect(stage.open()).toBe(stage.secondId);
   });
 
   it('a release after its operation has ended does not open the sheet under the next one', async () => {
@@ -447,9 +447,9 @@ describe('the sheet held by a button stays live under what keeps the schema open
 
     press('node');
     await settle();
-    await stage.session.rename(stage.a, 'Zulu');
+    await stage.session.rename(stage.secondId, 'Zulu');
     const write = projectWrite(stage.storage);
-    const done = stage.session.remove(stage.x);
+    const done = stage.session.remove(stage.idX);
 
     await write.reached;
     // an edit made under the deletion, so that a stale wait would find the schema worked on
@@ -477,7 +477,7 @@ describe('the sheet held by a button stays live under what keeps the schema open
 
         await vi.advanceTimersByTimeAsync(5000);
         expect(names(stage)).toContain('Zulu');
-        expect(stage.open()).toBe(stage.x);
+        expect(stage.open()).toBe(stage.idX);
         expect(stage.session.getSnapshot()).toMatchObject({ isBusy: true, isUnlocked: true });
 
         if (edited) {
@@ -491,7 +491,7 @@ describe('the sheet held by a button stays live under what keeps the schema open
         vi.useRealTimers();
       }
 
-      expect(stage.open() === stage.x).toBe(edited);
+      expect(stage.open() === stage.idX).toBe(edited);
       await stage.session.unsavedWork.flush();
       expect(await stage.written()).toEqual(edited ? ['connected'] : []);
     },
@@ -509,7 +509,7 @@ describe('the sheet held by a button stays live under what keeps the schema open
 
       await vi.advanceTimersByTimeAsync(1100);
       await done;
-      expect(stage.open()).not.toBe(stage.x);
+      expect(stage.open()).not.toBe(stage.idX);
     } finally {
       vi.useRealTimers();
     }

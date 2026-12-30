@@ -9,20 +9,20 @@ import {
   schemaOf,
   toJsonText,
 } from '@tests/storage/stale-project/support';
-import { XC, edited, until } from './stage';
+import { CONTRACTS_PATH_X, edited, until } from './stage';
 import type { Stage } from './stage';
 
 afterEach(() => vi.useRealTimers());
 
-const OF_Z = toJsonText(contractsOf(SCHEMA_Z.id, '/put there'));
+const OF_SCHEMA_Z = toJsonText(contractsOf(SCHEMA_Z.id, '/put there'));
 const GONE = toJsonText(contractsOf('sch_gone', '/of/gone'));
 const NEWER = toJsonText({ ...contractsOf('sch_gone'), formatVersion: 99 });
 
 async function lose(stage: Stage) {
   await stage.dropEntry();
 
-  if (await stage.w.has(XC)) {
-    await stage.w.remove(XC);
+  if (await stage.world.has(CONTRACTS_PATH_X)) {
+    await stage.world.remove(CONTRACTS_PATH_X);
   }
 }
 
@@ -30,16 +30,16 @@ async function lose(stage: Stage) {
 function replace(stage: Stage, there: string) {
   return async () => {
     await stage.dropEntry();
-    await stage.w.put(XC, there);
+    await stage.world.put(CONTRACTS_PATH_X, there);
   };
 }
 
 function writes(stage: Stage, from = 0) {
-  return stage.calls(from).filter((call) => call === `writeText ${XC}`).length;
+  return stage.calls(from).filter((call) => call === `writeText ${CONTRACTS_PATH_X}`).length;
 }
 
 function reads(stage: Stage, from: number) {
-  return stage.calls(from).filter((call) => call === `readBytes ${XC}`);
+  return stage.calls(from).filter((call) => call === `readBytes ${CONTRACTS_PATH_X}`);
 }
 
 function title(stage: Stage): string | undefined {
@@ -59,9 +59,9 @@ describe('F5 of SSD-789: the contracts are erased once, the entry with them', ()
     await stage.save();
     expect(stage.status()).toBe('saved');
     expect(await stage.titleOnDisk()).toBe('edited');
-    expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+    expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
     expect(await stage.copies()).toEqual([]);
-    const { project } = await stage.w.open();
+    const { project } = await stage.world.open();
 
     expect(project.manifest.schemas.map((entry) => entry.id).sort()).toEqual(
       [SCHEMA_X.id, SCHEMA_Z.id].sort(),
@@ -93,14 +93,14 @@ describe('S-31 the contracts are erased in the repeat too: refused, the edit sta
     stage.retitle('edited');
     await go();
     expect(stage.status()).toBe('error');
-    expect(stage.error()).toMatchObject({ code: 'io', path: stage.w.path('project.json') });
+    expect(stage.error()).toMatchObject({ code: 'io', path: stage.world.path('project.json') });
     expect(stage.open().persistence.hasSettledContracts()).toBe(false);
     expect(title(stage)).toBe('edited');
-    expect(await stage.w.fileOf(SCHEMA_X.id)).toBeUndefined();
+    expect(await stage.world.fileOf(SCHEMA_X.id)).toBeUndefined();
     expect(writes(stage)).toBe(2);
     expect(await stage.copies()).toEqual([]);
 
-    const quiet = stage.st.log.length;
+    const quiet = stage.storage.log.length;
 
     await vi.advanceTimersByTimeAsync(3000);
     expect(stage.calls(quiet)).toEqual([]);
@@ -112,7 +112,7 @@ describe('S-31 the contracts are erased in the repeat too: refused, the edit sta
 
     await go();
     expect(stage.status()).toBe('saved');
-    expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+    expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
     expect(await stage.titleOnDisk()).toBe(autosave ? 'edited once more' : 'edited');
   });
 });
@@ -125,7 +125,7 @@ describe('S-33 the contracts of Z are not written over by the next save either',
   ])('%s', async (_label, then, entry, expected) => {
     const stage = await edited();
 
-    stage.afterWrite(replace(stage, OF_Z));
+    stage.afterWrite(replace(stage, OF_SCHEMA_Z));
     stage.retitle('edited');
     await stage.save();
     expect(stage.status()).toBe('error');
@@ -136,9 +136,9 @@ describe('S-33 the contracts of Z are not written over by the next save either',
       await stage.save();
       expect(stage.status()).toBe('error');
       expect(stage.error()).toMatchObject({ code: 'schema_mismatch' });
-      expect(await stage.w.get(XC)).toBe(OF_Z);
+      expect(await stage.world.get(CONTRACTS_PATH_X)).toBe(OF_SCHEMA_Z);
       expect(await stage.copies()).toEqual([]);
-      expect((await stage.w.fileOf(SCHEMA_X.id)) !== undefined).toBe(entry);
+      expect((await stage.world.fileOf(SCHEMA_X.id)) !== undefined).toBe(entry);
 
       if (entry) {
         expect((await stage.nodeOnDisk()).x).toBe(77);
@@ -148,10 +148,10 @@ describe('S-33 the contracts of Z are not written over by the next save either',
       expect(stage.open().persistence.hasSettledContracts()).toBe(false);
     }
 
-    await stage.w.remove(XC);
+    await stage.world.remove(CONTRACTS_PATH_X);
     await stage.save();
     expect(stage.status()).toBe('saved');
-    expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+    expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
     expect(await stage.titleOnDisk()).toBe(expected);
   });
 });
@@ -182,32 +182,38 @@ describe('S-34 a reversal under the same interference: no half that can be kept'
       },
       null,
     ],
-    ['the file of the live Z is there', (stage) => stage.afterWrite(replace(stage, OF_Z)), OF_Z],
+    [
+      'the file of the live Z is there',
+      (stage) => stage.afterWrite(replace(stage, OF_SCHEMA_Z)),
+      OF_SCHEMA_Z,
+    ],
   ])('%s', async (_label, meddle, there) => {
     const stage = await edited();
 
     expect(await stage.pair()).toEqual(FORWARD);
-    const sheet = await stage.w.get(SCHEMA_X.file);
+    const sheet = await stage.world.get(SCHEMA_X.file);
 
     meddle(stage);
     stage.reverse();
     await stage.save();
     expect(stage.status()).toBe('error');
-    expect(await stage.w.get(SCHEMA_X.file)).toBe(sheet);
-    expect((await stage.w.has(XC)) ? await stage.w.get(XC) : null).toBe(there);
+    expect(await stage.world.get(SCHEMA_X.file)).toBe(sheet);
+    expect(
+      (await stage.world.has(CONTRACTS_PATH_X)) ? await stage.world.get(CONTRACTS_PATH_X) : null,
+    ).toBe(there);
     expect((await stage.leave()).hasHalfSavedLink ?? false).toBe(false);
     stage.session.answerLeave('cancel');
     await until(() => expect(stage.question()).toBeNull());
     expect(stage.onLeave).not.toHaveBeenCalled();
 
     if (there !== null) {
-      await stage.w.remove(XC);
+      await stage.world.remove(CONTRACTS_PATH_X);
     }
 
     await stage.save();
     expect(stage.status()).toBe('saved');
     expect(await stage.pair()).toEqual(await reversed());
-    expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+    expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
   });
 
   it('AC-26 the repeat wrote the contracts, project.json refused: a half, "Don’t save" is closed', async () => {
@@ -215,7 +221,7 @@ describe('S-34 a reversal under the same interference: no half that can be kept'
 
     stage.afterWrite(async () => {
       await lose(stage);
-      stage.st.break('writeText', 'project.json');
+      stage.storage.break('writeText', 'project.json');
     });
     stage.reverse();
     await stage.save();
@@ -232,11 +238,11 @@ describe('S-34 a reversal under the same interference: no half that can be kept'
     stage.session.answerLeave('cancel');
     await until(() => expect(stage.question()).toBeNull());
 
-    stage.st.mend();
+    stage.storage.mend();
     await stage.save();
     expect(stage.status()).toBe('saved');
     expect(await stage.pair()).toEqual(await reversed());
-    expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+    expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
   });
 });
 
@@ -246,15 +252,15 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
    * the schema (SSD-798, FR-2); the refusal stands only when the file named here, the new place of X, cannot be written.
    */
   const REFUSALS: [string, (stage: Stage) => () => Promise<unknown>, string?][] = [
-    ['schema_mismatch', (stage) => replace(stage, OF_Z)],
+    ['schema_mismatch', (stage) => replace(stage, OF_SCHEMA_Z)],
     ['newer_version', (stage) => replace(stage, NEWER)],
     [
       'manifest_unreadable',
       (stage) => async () => {
         await lose(stage);
         // the read of the stamp passes: it is the one this runs before; the first one of the repeat does not
-        stage.st.before('readText', 'project.json', 1, async () =>
-          stage.st.break('readText', 'project.json'),
+        stage.storage.before('readText', 'project.json', 1, async () =>
+          stage.storage.break('readText', 'project.json'),
         );
       },
     ],
@@ -262,14 +268,14 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
       'io',
       (stage) => async () => {
         await lose(stage);
-        stage.st.break('writeText', XC);
+        stage.storage.break('writeText', CONTRACTS_PATH_X);
       },
     ],
     [
       'schema_not_found',
       (stage) => async () => {
         await lose(stage);
-        await stage.w.remove(SCHEMA_X.file);
+        await stage.world.remove(SCHEMA_X.file);
       },
       SCHEMA_X.file,
     ],
@@ -278,16 +284,19 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
       (stage) => async () => {
         await lose(stage);
         // the repeat finds the place free; Y takes it before the stamp of the repeat
-        stage.st.before('readText', 'project.json', 2, async () => {
-          await stage.w.put(SCHEMA_X.file, toJsonText(schemaOf('sch_y', 'x')));
-          await stage.w.edit((all) => [...all, { id: 'sch_y', file: SCHEMA_X.file, name: 'x' }]);
+        stage.storage.before('readText', 'project.json', 2, async () => {
+          await stage.world.put(SCHEMA_X.file, toJsonText(schemaOf('sch_y', 'x')));
+          await stage.world.edit((all) => [
+            ...all,
+            { id: 'sch_y', file: SCHEMA_X.file, name: 'x' },
+          ]);
         });
       },
       'schemas/x-2.json',
     ],
   ];
   const THERE: [string, string][] = [
-    ['of the live Z', OF_Z],
+    ['of the live Z', OF_SCHEMA_Z],
     ['of a gone schema', GONE],
     ['of a newer version', NEWER],
   ];
@@ -296,11 +305,11 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
     REFUSALS.flatMap(([code, act, place]) =>
       THERE.map(([label, there]) => [code, label, act, there, place] as const),
     ),
-  )('%s, then a file %s: not a byte of it is lost', async (code, _l, act, there, place) => {
+  )('%s, then a file %s: not a byte of it is lost', async (code, _, act, there, place) => {
     const stage = await edited();
 
     if (place !== undefined) {
-      stage.st.break('writeText', place);
+      stage.storage.break('writeText', place);
     }
 
     stage.afterWrite(act(stage));
@@ -312,20 +321,20 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
       expect(stage.error()).toMatchObject({ code });
     } else {
       // the schema could not be written, its reason is told, and nothing of X is on the disk
-      expect(stage.error()).toMatchObject({ code: 'io', path: stage.w.path(place) });
-      expect(await stage.w.has(XC)).toBe(false);
-      expect(await stage.w.fileOf(SCHEMA_X.id)).toBeUndefined();
+      expect(stage.error()).toMatchObject({ code: 'io', path: stage.world.path(place) });
+      expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(false);
+      expect(await stage.world.fileOf(SCHEMA_X.id)).toBeUndefined();
     }
 
-    stage.st.mend();
-    stage.st.forget();
+    stage.storage.mend();
+    stage.storage.forget();
     // the other program goes on: X is whole again, and another file lies where its contracts were
-    await stage.w.put(SCHEMA_X.file, toJsonText(schemaOf(SCHEMA_X.id, SCHEMA_X.name)));
-    await stage.w.edit((all) => [
+    await stage.world.put(SCHEMA_X.file, toJsonText(schemaOf(SCHEMA_X.id, SCHEMA_X.name)));
+    await stage.world.edit((all) => [
       ...all.filter((entry) => entry.id !== SCHEMA_X.id && entry.id !== 'sch_y'),
       { id: SCHEMA_X.id, file: SCHEMA_X.file, name: SCHEMA_X.name },
     ]);
-    await stage.w.put(XC, there);
+    await stage.world.put(CONTRACTS_PATH_X, there);
 
     await stage.save();
 
@@ -333,10 +342,12 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
       expect(stage.status()).toBe('saved');
       const all = await stage.copies();
 
-      expect(await Promise.all(all.map((name) => stage.w.get(`schemas/${name}`)))).toEqual([GONE]);
+      expect(await Promise.all(all.map((name) => stage.world.get(`schemas/${name}`)))).toEqual([
+        GONE,
+      ]);
       expect(await stage.titleOnDisk()).toBe('edited');
       // and now it is its own: the next write reads nothing and copies nothing
-      const from = stage.st.log.length;
+      const from = stage.storage.log.length;
 
       stage.retitle('later');
       await stage.save();
@@ -345,7 +356,7 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
       expect(await stage.copies()).toEqual(all);
     } else {
       expect(stage.status()).toBe('error');
-      expect(await stage.w.get(XC)).toBe(there);
+      expect(await stage.world.get(CONTRACTS_PATH_X)).toBe(there);
       expect(await stage.copies()).toEqual([]);
     }
   });
@@ -359,60 +370,63 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
       stage.retitle('edited');
       await stage.save();
       expect(stage.status()).toBe('saved');
-      expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(place);
-      expect(JSON.parse(await stage.w.get(place!)).id).toBe(SCHEMA_X.id);
+      expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(place);
+      expect(JSON.parse(await stage.world.get(place!)).id).toBe(SCHEMA_X.id);
       expect(await stage.titleOnDisk(place!.replace('.json', '.contracts.json'))).toBe('edited');
       expect(await stage.copies()).toEqual([]);
 
       if (code === 'contracts_path_conflict') {
-        expect(await stage.w.get(SCHEMA_X.file)).toBe(toJsonText(schemaOf('sch_y', 'x')));
-        expect(await stage.w.has(XC)).toBe(false);
+        expect(await stage.world.get(SCHEMA_X.file)).toBe(toJsonText(schemaOf('sch_y', 'x')));
+        expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(false);
       }
 
-      await stage.w.healthy();
+      await stage.world.healthy();
     },
   );
 
   it('the refusals follow one another: the doubt holds through an ordinary one', async () => {
     const stage = await edited();
 
-    stage.afterWrite(replace(stage, OF_Z));
+    stage.afterWrite(replace(stage, OF_SCHEMA_Z));
     stage.retitle('edited');
     await stage.save();
-    await stage.w.remove(XC);
-    stage.st.break('writeText', XC);
+    await stage.world.remove(CONTRACTS_PATH_X);
+    stage.storage.break('writeText', CONTRACTS_PATH_X);
     await stage.save();
-    expect(stage.error()).toMatchObject({ code: 'io', path: stage.w.path(XC) });
-    stage.st.mend();
-    await stage.w.put(XC, OF_Z);
+    expect(stage.error()).toMatchObject({ code: 'io', path: stage.world.path(CONTRACTS_PATH_X) });
+    stage.storage.mend();
+    await stage.world.put(CONTRACTS_PATH_X, OF_SCHEMA_Z);
     await stage.save();
     expect(stage.error()).toMatchObject({ code: 'schema_mismatch' });
-    expect(await stage.w.get(XC)).toBe(OF_Z);
+    expect(await stage.world.get(CONTRACTS_PATH_X)).toBe(OF_SCHEMA_Z);
   });
 
   it.each<[string, (stage: Stage) => unknown]>([
-    ['the contracts cannot be written', (stage) => stage.st.break('writeText', XC)],
-    ['project.json cannot be read', (stage) => stage.st.break('readText', 'project.json')],
-    ['project.json cannot be written', (stage) => stage.st.break('writeText', 'project.json')],
-    ['x.json cannot be read', (stage) => stage.st.break('readBytes', SCHEMA_X.file)],
+    [
+      'the contracts cannot be written',
+      (stage) => stage.storage.break('writeText', CONTRACTS_PATH_X),
+    ],
+    ['project.json cannot be read', (stage) => stage.storage.break('readText', 'project.json')],
+    ['project.json cannot be written', (stage) => stage.storage.break('writeText', 'project.json')],
+    ['x.json cannot be read', (stage) => stage.storage.break('readBytes', SCHEMA_X.file)],
   ])(
     'an ordinary refusal leaves the base: %s, no read and no copy after it',
-    async (_l, arrange) => {
+    async (_, arrange) => {
       const stage = await edited();
 
       arrange(stage);
       stage.retitle('edited');
       await stage.save();
       expect(stage.status()).toBe('error');
-      stage.st.mend();
-      const from = stage.st.log.length;
+      stage.storage.mend();
+      const from = stage.storage.log.length;
 
       await stage.save();
       expect(stage.status()).toBe('saved');
       expect(stage.calls(from)).toEqual([
         'readText project.json',
         `readBytes ${SCHEMA_X.file}`,
-        `writeText ${XC}`,
+        `writeText ${CONTRACTS_PATH_X}`,
         'readText project.json',
         'writeText project.json',
       ]);
@@ -425,35 +439,38 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
 
     stage.dispatch({ type: 'removeContract', edgeId: 'e_1', contractId: 'c_1' });
     // the number of contracts changed too, so the sheet is written first
-    stage.st.before('writeText', XC, 1, () => {
-      stage.st.before('readText', 'project.json', 1, async () => {
-        await replace(stage, OF_Z)();
+    stage.storage.before('writeText', CONTRACTS_PATH_X, 1, () => {
+      stage.storage.before('readText', 'project.json', 1, async () => {
+        await replace(stage, OF_SCHEMA_Z)();
       });
     });
     await stage.save();
     expect(stage.error()).toMatchObject({ code: 'schema_mismatch' });
     await stage.save();
-    expect(await stage.w.get(XC)).toBe(OF_Z);
-    await stage.w.remove(XC);
+    expect(await stage.world.get(CONTRACTS_PATH_X)).toBe(OF_SCHEMA_Z);
+    await stage.world.remove(CONTRACTS_PATH_X);
     await stage.save();
     expect(stage.status()).toBe('saved');
-    expect(JSON.parse(await stage.w.get(XC))).toMatchObject({ schemaId: SCHEMA_X.id, edges: {} });
+    expect(JSON.parse(await stage.world.get(CONTRACTS_PATH_X))).toMatchObject({
+      schemaId: SCHEMA_X.id,
+      edges: {},
+    });
   });
 
   it('project.json names another file for X by then: what lies there is read by the same rules', async () => {
     for (const [there, status] of [
-      [OF_Z, 'error'],
+      [OF_SCHEMA_Z, 'error'],
       [GONE, 'saved'],
     ] as const) {
       const stage = await edited();
 
-      stage.afterWrite(replace(stage, OF_Z));
+      stage.afterWrite(replace(stage, OF_SCHEMA_Z));
       stage.retitle('edited');
       await stage.save();
       expect(stage.status()).toBe('error');
-      await stage.w.move(SCHEMA_X.file, 'schemas/moved.json');
-      await stage.w.put('schemas/moved.contracts.json', there);
-      await stage.w.edit((all) => [
+      await stage.world.move(SCHEMA_X.file, 'schemas/moved.json');
+      await stage.world.put('schemas/moved.contracts.json', there);
+      await stage.world.edit((all) => [
         ...all,
         { id: SCHEMA_X.id, file: 'schemas/moved.json', name: SCHEMA_X.name },
       ]);
@@ -461,14 +478,14 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
       expect(stage.status()).toBe(status);
       const all = await stage.copies();
 
-      expect(await Promise.all(all.map((name) => stage.w.get(`schemas/${name}`)))).toEqual(
+      expect(await Promise.all(all.map((name) => stage.world.get(`schemas/${name}`)))).toEqual(
         there === GONE ? [GONE] : [],
       );
       // the file left at the first path is of Z: nobody takes it away
-      expect(await stage.w.get(XC)).toBe(OF_Z);
+      expect(await stage.world.get(CONTRACTS_PATH_X)).toBe(OF_SCHEMA_Z);
 
       if (status === 'error') {
-        expect(await stage.w.get('schemas/moved.contracts.json')).toBe(OF_Z);
+        expect(await stage.world.get('schemas/moved.contracts.json')).toBe(OF_SCHEMA_Z);
       } else {
         expect(await stage.titleOnDisk('schemas/moved.contracts.json')).toBe('edited');
       }
@@ -478,7 +495,7 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
   it('another schema is opened and X again: the contracts are what is on the disk, and the doubt is gone', async () => {
     const stage = await edited();
 
-    stage.afterWrite(replace(stage, OF_Z));
+    stage.afterWrite(replace(stage, OF_SCHEMA_Z));
     stage.retitle('edited');
     await stage.save();
     stage.move(5);
@@ -491,12 +508,12 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
     await until(() => expect(stage.open().schemaId).toBe(SCHEMA_X.id));
     await stage.open().contracts.enter();
     expect(stage.editor().contracts).toMatchObject({ kind: 'blocked', block: { code: 'foreign' } });
-    expect(await stage.w.get(XC)).toBe(OF_Z);
+    expect(await stage.world.get(CONTRACTS_PATH_X)).toBe(OF_SCHEMA_Z);
 
-    await stage.w.put(XC, toJsonText(contractsOf(SCHEMA_X.id, '/back')));
+    await stage.world.put(CONTRACTS_PATH_X, toJsonText(contractsOf(SCHEMA_X.id, '/back')));
     await stage.open().contracts.retry();
     expect(stage.editor().contracts.kind).toBe('ready');
-    const from = stage.st.log.length;
+    const from = stage.storage.log.length;
 
     stage.retitle('anew');
     await stage.save();
@@ -509,16 +526,16 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
 describe('x.json is of another: the answer has no repeat, and the doubt is there too (K-4)', () => {
   it('put right with a foreign contracts file beside it: that file is not written over', async () => {
     const stage = await edited();
-    const sheet = await stage.w.get(SCHEMA_X.file);
+    const sheet = await stage.world.get(SCHEMA_X.file);
 
-    await stage.w.put(SCHEMA_X.file, toJsonText(schemaOf(SCHEMA_Z.id, 'z')));
+    await stage.world.put(SCHEMA_X.file, toJsonText(schemaOf(SCHEMA_Z.id, 'z')));
     stage.retitle('edited');
     await stage.save();
     expect(stage.error()).toMatchObject({ code: 'schema_mismatch' });
-    await stage.w.put(SCHEMA_X.file, sheet);
-    await stage.w.put(XC, OF_Z);
+    await stage.world.put(SCHEMA_X.file, sheet);
+    await stage.world.put(CONTRACTS_PATH_X, OF_SCHEMA_Z);
     await stage.save();
     expect(stage.error()).toMatchObject({ code: 'schema_mismatch' });
-    expect(await stage.w.get(XC)).toBe(OF_Z);
+    expect(await stage.world.get(CONTRACTS_PATH_X)).toBe(OF_SCHEMA_Z);
   });
 });

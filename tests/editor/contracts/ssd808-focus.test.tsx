@@ -63,11 +63,11 @@ async function open(
   store: EditorStore,
   {
     selection = E1,
-    lang = 'en',
+    language = 'en',
     strict = false,
-  }: { selection?: ContractSelection; lang?: 'en' | 'ru'; strict?: boolean } = {},
+  }: { selection?: ContractSelection; language?: 'en' | 'ru'; strict?: boolean } = {},
 ): Promise<Host> {
-  initI18n(lang);
+  initI18n(language);
   const model = {
     unsavedWork: { setDraftFlusher: vi.fn() },
     isBusy: false,
@@ -155,8 +155,8 @@ function rows() {
   return screen.queryAllByTestId('contract-row');
 }
 
-function titleOf(el: Element) {
-  return el.getAttribute('aria-label')!.split(',')[0]!;
+function titleOf(element: Element) {
+  return element.getAttribute('aria-label')!.split(',')[0]!;
 }
 
 function shown() {
@@ -179,23 +179,24 @@ function inRow(title: string, name: string) {
 
 /** Что под фокусом - словами. */
 function focused(): string {
-  const el = document.activeElement as HTMLElement;
+  const element = document.activeElement as HTMLElement;
 
-  if (el === document.body) {
+  if (element === document.body) {
     return 'BODY';
   }
 
-  if (el.matches('[data-row-key]')) {
-    return `row ${titleOf(el)}`;
+  if (element.matches('[data-row-key]')) {
+    return `row ${titleOf(element)}`;
   }
 
-  if (el.matches('input, textarea')) {
-    const label = el.getAttribute('aria-label') ?? (el as HTMLInputElement).labels![0]!.textContent;
+  if (element.matches('input, textarea')) {
+    const label =
+      element.getAttribute('aria-label') ?? (element as HTMLInputElement).labels![0]!.textContent;
 
-    return `field ${label} = ${(el as HTMLInputElement).value}`;
+    return `field ${label} = ${(element as HTMLInputElement).value}`;
   }
 
-  return `${el.tagName} ${el.getAttribute('aria-label') ?? el.textContent}`;
+  return `${element.tagName} ${element.getAttribute('aria-label') ?? element.textContent}`;
 }
 
 function rename(store: EditorStore, id: string, value: string, edgeId = 'e1') {
@@ -305,12 +306,12 @@ describe('S-2 следующий шаг истории убирает объяв
       (store) => records(store)[0]!['title'],
       'A2',
     ],
-    ['«Ниже» у строки', (_s, user) => user.click(inRow('A', 'Move down')), ids, ['C', 'A']],
+    ['«Ниже» у строки', (_, user) => user.click(inRow('A', 'Move down')), ids, ['C', 'A']],
     ['шаг листа', (store) => act(() => sheetStep(store)), nodeName, 'Moved'],
-    ['отмена', (_s, user) => user.click(screen.getByTestId('btn-undo')), ids, ['A', 'B', 'C']],
+    ['отмена', (_, user) => user.click(screen.getByTestId('btn-undo')), ids, ['A', 'B', 'C']],
     [
       'отмена и повтор',
-      async (_s, user) => {
+      async (_, user) => {
         await user.click(screen.getByTestId('btn-undo'));
         await user.click(screen.getByTestId('btn-redo'));
       },
@@ -362,8 +363,8 @@ describe('S-2 следующий шаг истории убирает объяв
 describe('S-3 не шаг истории объявление не убирает', () => {
   it.each<[string, (store: EditorStore, user: User) => unknown]>([
     ['запись закончилась', (store) => act(() => store.getState().markSaved())],
-    ['текст в фильтре', (_s, user) => user.type(screen.getByRole('searchbox'), 'a')],
-    ['стрелка', (_s, user) => user.keyboard('{ArrowUp}')],
+    ['текст в фильтре', (_, user) => user.type(screen.getByRole('searchbox'), 'a')],
+    ['стрелка', (_, user) => user.keyboard('{ArrowUp}')],
   ])('%s', async (_name, action) => {
     const store = titled('A', 'B', 'Ca');
     const { user } = await open(store);
@@ -387,14 +388,14 @@ describe('S-4 опоздавшее нажатие чужого не отменя
     ],
     [
       'история удержана',
-      (_s, host) => {
+      (_, host) => {
         host.hold.on = true;
       },
       'Web App',
     ],
     [
       'busy',
-      (_s, host) => {
+      (_, host) => {
         host.model.isBusy = true;
       },
       'Web App',
@@ -424,14 +425,14 @@ describe('S-4 опоздавшее нажатие чужого не отменя
     ],
     [
       'история удержана',
-      (_s, host) => {
+      (_, host) => {
         host.hold.on = true;
       },
       'Shop',
     ],
     [
       'busy',
-      (_s, host) => {
+      (_, host) => {
         host.model.isBusy = true;
       },
       'Shop',
@@ -963,7 +964,7 @@ describe('S-10 край списка: aria-disabled, фокус на той же
     act(() => find().focus());
     await user.keyboard('{Enter}');
     expect(document.activeElement).toBe(find());
-    const rev = store.getState().contractsRevision;
+    const revision = store.getState().contractsRevision;
 
     expect(find().getAttribute('aria-disabled')).toBe('true');
     expect((find() as HTMLButtonElement).disabled).toBe(false);
@@ -974,7 +975,7 @@ describe('S-10 край списка: aria-disabled, фокус на той же
       () => user.click(find()),
     ]) {
       await press();
-      expect(store.getState().contractsRevision).toBe(rev);
+      expect(store.getState().contractsRevision).toBe(revision);
       expect(document.activeElement).toBe(find());
     }
 
@@ -1053,7 +1054,7 @@ describe('S-11 отмена и повтор слышны диктору', () => 
 
     rename(store, 'A', 'A1');
     rename(store, 'B', 'B1');
-    const { user } = await open(store, { lang: 'ru' });
+    const { user } = await open(store, { language: 'ru' });
 
     act(() => target('A1').focus());
     const heard = listen();
@@ -1100,7 +1101,7 @@ describe('S-11 отмена и повтор слышны диктору', () => 
     }
 
     const { user } = await open(store, {
-      lang: 'ru',
+      language: 'ru',
       selection: { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] },
     });
     const heard = listen();
@@ -1150,7 +1151,7 @@ describe('S-12 шаг не выполнен: объявления нет', () =>
     const watch = new MutationObserver((list) => changes.push(...list));
 
     watch.observe(line(), { childList: true, subtree: true, characterData: true });
-    const { contractsRevision: contractsRev, schemaRevision: schemaRev } = store.getState();
+    const { contractsRevision, schemaRevision } = store.getState();
 
     fireEvent.keyDown(document.body, { key: 'z', code: 'KeyZ', ctrlKey: true });
     fireEvent.click(screen.getByTestId('btn-undo'));
@@ -1159,8 +1160,8 @@ describe('S-12 шаг не выполнен: объявления нет', () =>
     expect(changes).toEqual([]);
     expect(line().innerHTML).toBe(said);
     expect(store.getState()).toMatchObject({
-      contractsRevision: contractsRev,
-      schemaRevision: schemaRev,
+      contractsRevision,
+      schemaRevision,
     });
   });
 });

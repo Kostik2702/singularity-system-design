@@ -58,10 +58,10 @@ describe('a write asked for before the previous one ended', () => {
   });
 
   it('takes over the copy the earlier one made before it failed, and makes no second', async () => {
-    const { alpha, part, onAside } = await enterPart({ index: {}, c: null });
+    const { alpha, part, onAside } = await enterPart({ index: {}, contracts: null });
 
     await alpha.putOutside(serializeContracts(oneContract(alpha, 'outside')));
-    alpha.storage.failOn('writeText', { match: alpha.cPath });
+    alpha.storage.failOn('writeText', { match: alpha.contractsPath });
 
     const failed = part.write(oneContract(alpha, 'first'));
     const passed = part.write(oneContract(alpha, 'second'));

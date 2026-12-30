@@ -39,24 +39,24 @@ async function askAndUnlist() {
   await screen.findAllByText(/\/of\/sch_d/);
   // contracts that were edited stay loaded when the person goes back to the sheet
   retitle('first');
-  await waitFor(async () => expect(await room.w.get(STOCK_CONTRACTS)).toContain('first'));
+  await waitFor(async () => expect(await room.world.get(STOCK_CONTRACTS)).toContain('first'));
   await room.user.click(screen.getAllByRole('button', { name: 'К схеме' })[0] ?? document.body);
   const dialog = await askDelete(room.user, 'Заказы');
 
-  await dropEntry(room.w, ORDERS.id);
-  await room.w.remove(ORDERS.file);
+  await dropEntry(room.world, ORDERS.id);
+  await room.world.remove(ORDERS.file);
   retitle('second');
   // the list keeps the row while the question stands, so the end of the write is what tells of the loss
-  await waitFor(async () => expect(await room.w.get(STOCK_CONTRACTS)).toContain('second'));
+  await waitFor(async () => expect(await room.world.get(STOCK_CONTRACTS)).toContain('second'));
   await waitFor(() => expect(state()).toBe('saved'));
-  await putPaymentsOverOrders(room.w);
+  await putPaymentsOverOrders(room.world);
 
   return { ...room, dialog };
 }
 
 describe('the question about a schema that left the list meanwhile', () => {
   it('ends with a message that names the schema, and the sheet stays', async () => {
-    const { user, w: folder, dialog } = await askAndUnlist();
+    const { user, world: folder, dialog } = await askAndUnlist();
     const path = folder.path(ORDERS.file);
 
     expect(dialog.textContent).toContain('Заказы');

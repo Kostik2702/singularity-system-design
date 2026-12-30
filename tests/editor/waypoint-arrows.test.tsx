@@ -19,13 +19,13 @@ beforeAll(() => {
 });
 afterEach(cleanup);
 
-type P = { x: number; y: number };
-const POINT_A: P = { x: 192, y: 72 };
-const POINT_B: P = { x: 216, y: 72 };
-const OTHER: P[] = [{ x: 96, y: 96 }];
+type Point = { x: number; y: number };
+const POINT_A: Point = { x: 192, y: 72 };
+const POINT_B: Point = { x: 216, y: 72 };
+const OTHER: Point[] = [{ x: 96, y: 96 }];
 
 /** `e_1` с изломами A и B, вторая связь `e_2` с одним изломом. */
-function buildSchema(spot: P = POINT_A): SchemaFile {
+function buildSchema(spot: Point = POINT_A): SchemaFile {
   const schema = sampleSchema();
 
   schema.edges.push({ id: 'e_2', type: 'http', from: { node: 'n_ui' }, to: { node: 'n_odd' } });
@@ -39,7 +39,7 @@ function buildSchema(spot: P = POINT_A): SchemaFile {
 }
 
 function setup(
-  spot: P = POINT_A,
+  spot: Point = POINT_A,
   before: (store: EditorStore, tick: () => void) => void = () => {},
 ) {
   let time = 1_000_000;
@@ -94,7 +94,7 @@ function bends(store: EditorStore, edge = 'e_1') {
     .schema.layout.edges[edge]!.waypoints.map((waypoint) => ({ x: waypoint.x, y: waypoint.y }));
 }
 
-function bendA(store: EditorStore) {
+function firstBend(store: EditorStore) {
   return bends(store)[0];
 }
 
@@ -113,7 +113,7 @@ function redo(store: EditorStore) {
 const RENAME: EditorCommand = { type: 'updateNode', id: 'n_ui', patch: { name: 'Renamed' } };
 
 /** Прежнее действие в истории, `e_1` выделена, фокус на ручке 1. */
-function withPrior(spot: P = POINT_A) {
+function withPrior(spot: Point = POINT_A) {
   const env = setup(spot);
 
   run(env.store, RENAME);
@@ -134,7 +134,7 @@ function fresh() {
   return env;
 }
 
-function client(spot: P) {
+function client(spot: Point) {
   const [x = 0, y = 0, zoom = 1] = document
     .querySelector('[data-canvas-viewport]')!
     .getAttribute('data-canvas-viewport')!
@@ -147,10 +147,10 @@ function client(spot: P) {
 const POINTER = { pointerId: 1, button: 0, buttons: 1 };
 
 function grab(store: EditorStore) {
-  return fireEvent.pointerDown(handles()[0]!, { ...POINTER, ...client(bendA(store)!) });
+  return fireEvent.pointerDown(handles()[0]!, { ...POINTER, ...client(firstBend(store)!) });
 }
 
-function moveTo(spot: P) {
+function moveTo(spot: Point) {
   return fireEvent.pointerMove(handles()[0]!, { ...POINTER, ...client(spot) });
 }
 
@@ -162,9 +162,9 @@ describe('S-2: что остаётся одной серией (FR-1)', () => {
   type Env = ReturnType<typeof setup>;
   const cases: {
     title: string;
-    from?: P;
+    from?: Point;
     act: (environment: Env) => void | Promise<void>;
-    to: P;
+    to: Point;
   }[] = [
     {
       title: '→, ↓, Shift+←',
@@ -282,12 +282,12 @@ describe('S-2: что остаётся одной серией (FR-1)', () => {
     const { store } = env;
 
     await does(env);
-    expect(bendA(store)).toEqual(to);
+    expect(firstBend(store)).toEqual(to);
     undo(store);
-    expect(bendA(store)).toEqual(from);
+    expect(firstBend(store)).toEqual(from);
     expect(nodeName(store)).toBe('Renamed');
     redo(store);
-    expect(bendA(store)).toEqual(to);
+    expect(firstBend(store)).toEqual(to);
     undo(store);
     undo(store);
     expect(nodeName(store)).toBe('Chat UI');
@@ -315,10 +315,10 @@ it('S-3: серия вернула излом на место, шаг остаё
   press(ARROW_RIGHT);
   clock.wait(100);
   press('ArrowLeft');
-  expect(bendA(store)).toEqual(POINT_A);
+  expect(firstBend(store)).toEqual(POINT_A);
   expect(store.getState().canUndo).toBe(true);
   undo(store);
-  expect(bendA(store)).toEqual(POINT_A);
+  expect(firstBend(store)).toEqual(POINT_A);
   expect(nodeName(store)).toBe('Renamed');
   undo(store);
   expect(nodeName(store)).toBe('Chat UI');
@@ -339,18 +339,18 @@ describe('S-4: пауза и сохранение начинают новый ш
     press(ARROW_RIGHT);
     between(store, () => clock.wait(1001));
     press(ARROW_RIGHT);
-    expect(bendA(store)).toEqual({ x: 216, y: 72 });
+    expect(firstBend(store)).toEqual({ x: 216, y: 72 });
     undo(store);
-    expect(bendA(store)).toEqual({ x: 204, y: 72 });
+    expect(firstBend(store)).toEqual({ x: 204, y: 72 });
     expect(store.getState().isDirty).toBe(dirty);
     undo(store);
-    expect(bendA(store)).toEqual(POINT_A);
+    expect(firstBend(store)).toEqual(POINT_A);
     expect(store.getState().canUndo).toBe(false);
   });
 });
 
 describe('S-5: другая правка между нажатиями начинает новый шаг (FR-2)', () => {
-  const pointAt = (x: number, y = 72): P => ({ x, y });
+  const pointAt = (x: number, y = 72): Point => ({ x, y });
 
   /** Отмены по одной проходят состояния `states`, последнее из них исходное. */
   function unwind(store: EditorStore, states: (() => void)[]) {
@@ -363,7 +363,7 @@ describe('S-5: другая правка между нажатиями начи�
   }
 
   const is =
-    (store: EditorStore, one: P[], two: P[] = OTHER) =>
+    (store: EditorStore, one: Point[], two: Point[] = OTHER) =>
     () => {
       expect(bends(store)).toEqual(one);
       expect(bends(store, 'e_2')).toEqual(two);
@@ -433,7 +433,7 @@ describe('S-5: другая правка между нажатиями начи�
     release();
     focus();
     press(ARROW_RIGHT);
-    expect(bendA(store)).toEqual({ x: 252, y: 240 });
+    expect(firstBend(store)).toEqual({ x: 252, y: 240 });
     unwind(store, [
       is(store, [pointAt(240, 240), POINT_B]),
       is(store, [pointAt(204), POINT_B]),
@@ -475,7 +475,7 @@ describe('S-5: другая правка между нажатиями начи�
     clock.wait(100);
     focus(0);
     press(ARROW_RIGHT);
-    expect(bendA(store)).not.toEqual(inserted[0]);
+    expect(firstBend(store)).not.toEqual(inserted[0]);
     unwind(store, [
       is(store, inserted),
       is(store, [pointAt(204), POINT_B]),
@@ -557,12 +557,12 @@ describe('S-6: отмена и повтор посреди серии её за�
       clock.wait(100);
     }
 
-    expect(bendA(store)).toEqual({ x: to, y: 72 });
+    expect(firstBend(store)).toEqual({ x: to, y: 72 });
     expect(store.getState().canRedo).toBe(false);
 
     for (const x of back) {
       undo(store);
-      expect(bendA(store)).toEqual({ x, y: 72 });
+      expect(firstBend(store)).toEqual({ x, y: 72 });
       expect(nodeName(store)).toBe('Renamed');
     }
 
@@ -607,11 +607,11 @@ describe('S-7: стрелка и перетаскивание одной руч�
     press(ARROW_RIGHT);
     moveTo({ x: 360, y: 360 });
     release();
-    expect(bendA(store)).toEqual({ x: 264, y: 240 });
+    expect(firstBend(store)).toEqual({ x: 264, y: 240 });
 
     for (const [x, y] of back) {
       undo(store);
-      expect(bendA(store)).toEqual({ x, y });
+      expect(firstBend(store)).toEqual({ x, y });
     }
 
     expect(store.getState().canUndo).toBe(false);
@@ -646,9 +646,9 @@ it('S-8: долгое удержание это один шаг из 200, пре
     press(ARROW_RIGHT, { repeat: i > 0 });
   }
 
-  expect(bendA(store)).toEqual({ x: 3192, y: 72 });
+  expect(firstBend(store)).toEqual({ x: 3192, y: 72 });
   undo(store);
-  expect(bendA(store)).toEqual(POINT_A);
+  expect(firstBend(store)).toEqual(POINT_A);
   expect(added()).toHaveLength(200);
   let more = 0;
 
@@ -721,7 +721,7 @@ describe('S-9: договор о слиянии изломов не расшир
 
 describe('S-10: добавление, удаление и сброс изломов остаются отдельными шагами (FR-3)', () => {
   /** Две отмены: первая даёт `first`, вторая исходные два излома. */
-  function twoSteps(store: EditorStore, first: (now: P[]) => void) {
+  function twoSteps(store: EditorStore, first: (now: Point[]) => void) {
     undo(store);
     first(bends(store));
     undo(store);

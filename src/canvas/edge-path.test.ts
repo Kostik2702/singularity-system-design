@@ -346,9 +346,9 @@ describe('polylineLength', () => {
 
     expect(polylineLength(points)).toBe(
       points.slice(1).reduce((sum, point, i) => {
-        const prev = points[i]!;
+        const previous = points[i]!;
 
-        return sum + Math.abs(point.x - prev.x) + Math.abs(point.y - prev.y);
+        return sum + Math.abs(point.x - previous.x) + Math.abs(point.y - previous.y);
       }, 0),
     );
     expect(polylineLength(points)).toBe(200);
@@ -1099,13 +1099,17 @@ function plainLine(source: PathAnchor, target: PathAnchor, bends: readonly Point
   const out: Point[] = [];
 
   distinct.forEach((point, i) => {
-    const prev = out[out.length - 1];
+    const previous = out[out.length - 1];
     const next = distinct[i + 1];
     const straight =
-      prev !== undefined &&
+      previous !== undefined &&
       next !== undefined &&
-      ((prev.x === point.x && point.x === next.x && (point.y - prev.y) * (next.y - point.y) > 0) ||
-        (prev.y === point.y && point.y === next.y && (point.x - prev.x) * (next.x - point.x) > 0));
+      ((previous.x === point.x &&
+        point.x === next.x &&
+        (point.y - previous.y) * (next.y - point.y) > 0) ||
+        (previous.y === point.y &&
+          point.y === next.y &&
+          (point.x - previous.x) * (next.x - point.x) > 0));
 
     if (!straight) {
       out.push(point);

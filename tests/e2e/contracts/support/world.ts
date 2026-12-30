@@ -3,7 +3,7 @@
 // всё остальное — через интерфейс: роли и имена DOM из ux.md §5, а не внутренности компонентов.
 import { expect, type Page } from '@playwright/test';
 import type { SsdTestHandle } from '@/common/types/app/platform';
-import { openEmptySheet, replaceEmptySheet, tid } from '@tests/e2e/editor/support';
+import { openEmptySheet, replaceEmptySheet, byTestId } from '@tests/e2e/editor/support';
 
 // Тип тестовой ручки хранилища — тот же SsdTestHandle, что объявляет src/app/platform.ts (только тип, SSD-479):
 // своё описание расходилось с ним и ломало typecheck (TS2717) при юнитах, видящих оба объявления.
@@ -13,14 +13,14 @@ declare global {
   }
 }
 
-export interface WNode {
+export interface WorldNode {
   id: string;
   type: string;
   name: string;
   x?: number;
   y?: number;
 }
-export interface WEdge {
+export interface WorldEdge {
   id: string;
   type: string;
   from: string;
@@ -29,12 +29,12 @@ export interface WEdge {
   count?: number;
 }
 export interface World {
-  nodes: WNode[];
-  edges: WEdge[];
+  nodes: WorldNode[];
+  edges: WorldEdge[];
   /** Контракты по связям: ровно то, что лежит в файле контрактов (C). `null` — файла нет. */
   contracts?: Record<string, Record<string, unknown>[]> | null;
   /** Сырой текст C вместо документа (повреждённый файл и т. п.). */
-  rawC?: string;
+  rawContracts?: string;
 }
 
 export function http(id: string, extra: Record<string, unknown> = {}) {
@@ -122,7 +122,7 @@ async function schemaPath(page: Page): Promise<string> {
  * Запись схемы в project.json получает название из её файла: в настоящем проекте они совпадают, а путь вида
  * «Контракты» называет схему по записи (SSD-872).
  */
-async function nameRecordAsFile(page: Page, sPath: string): Promise<void> {
+async function nameRecordAsFile(page: Page, schemaFilePath: string): Promise<void> {
   await page.evaluate((path) => {
     const key = 'ssd.web-storage.v1';
     const snap = JSON.parse(window.sessionStorage.getItem(key)!) as {
@@ -152,7 +152,7 @@ async function nameRecordAsFile(page: Page, sPath: string): Promise<void> {
 
     manifest.data = btoa(bin);
     window.sessionStorage.setItem(key, JSON.stringify(snap));
-  }, sPath);
+  }, schemaFilePath);
 }
 
 /**
@@ -163,7 +163,7 @@ export async function openWorld(
   page: Page,
   world: World,
   options: { viewport?: { width: number; height: number }; schemaName?: string } = {},
-): Promise<{ cPath: string }> {
+): Promise<{ contractsPath: string }> {
   await openEmptySheet(page, 'Chat', '/?storage=session', options.viewport);
   // Название в файле схемы и в записи project.json одно и то же: без `schemaName` файл берёт название записи
   // (replaceEmptySheet подставляет его вместо отсутствующего), с ним название получают оба.
@@ -171,19 +171,19 @@ export async function openWorld(
 
   doc.name = options.schemaName;
   await replaceEmptySheet(page, JSON.stringify(doc));
-  const sPath = await schemaPath(page);
+  const schemaFilePath = await schemaPath(page);
 
   if (options.schemaName !== undefined) {
-    await nameRecordAsFile(page, sPath);
+    await nameRecordAsFile(page, schemaFilePath);
   }
 
   await page.reload();
-  await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
-  await expect(tid(page, 'title-block')).toBeVisible();
-  await expect(tid(page, 'canvas-node')).toHaveCount(world.nodes.length);
-  const cPath = sPath.replace(/\.json$/, '.contracts.json');
+  await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
+  await expect(byTestId(page, 'title-block')).toBeVisible();
+  await expect(byTestId(page, 'canvas-node')).toHaveCount(world.nodes.length);
+  const contractsPath = schemaFilePath.replace(/\.json$/, '.contracts.json');
   const text =
-    world.rawC ??
+    world.rawContracts ??
     (world.contracts === null || world.contracts === undefined
       ? undefined
       : JSON.stringify({ formatVersion: 1, schemaId: 'x', edges: world.contracts }));
@@ -198,16 +198,16 @@ export async function openWorld(
         await window.__SSD_TEST__!.putFile(path!, body!);
       },
       [
-        cPath,
-        text.replace('"schemaId":"x"', `"schemaId":"${await schemaId(page, sPath)}"`),
+        contractsPath,
+        text.replace('"schemaId":"x"', `"schemaId":"${await schemaId(page, schemaFilePath)}"`),
       ] as const,
     );
   }
 
-  return { cPath };
+  return { contractsPath };
 }
 
-async function schemaId(page: Page, sPath: string): Promise<string> {
+async function schemaId(page: Page, schemaFilePath: string): Promise<string> {
   return page.evaluate((path) => {
     const snap = JSON.parse(window.sessionStorage.getItem('ssd.web-storage.v1')!) as {
       nodes: { path: string; data?: string }[];
@@ -215,21 +215,21 @@ async function schemaId(page: Page, sPath: string): Promise<string> {
     const item = snap.nodes.find((node) => node.path === path)!;
 
     return (JSON.parse(atob(item.data!)) as { id: string }).id;
-  }, sPath);
+  }, schemaFilePath);
 }
 
 /** Выделяет связь на листе через строку «связи узла» панели свойств узла `from`. */
 export async function selectEdge(page: Page, fromName: string, neighbour: string): Promise<void> {
-  const node = tid(page, 'canvas-node').filter({ hasText: fromName }).first();
+  const node = byTestId(page, 'canvas-node').filter({ hasText: fromName }).first();
 
   await node.click();
-  await tid(page, 'inspector-edge-row').filter({ hasText: neighbour }).first().click();
-  await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
+  await byTestId(page, 'inspector-edge-row').filter({ hasText: neighbour }).first().click();
+  await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
 }
 
 export async function enterContracts(page: Page): Promise<void> {
-  await tid(page, 'contracts-entry').click();
-  await expect(tid(page, 'contracts-view')).toBeVisible();
+  await byTestId(page, 'contracts-entry').click();
+  await expect(byTestId(page, 'contracts-view')).toBeVisible();
 }
 
 /** Содержимое файла хранилища (текст) по пути; null — файла нет. */
@@ -253,18 +253,18 @@ export async function fileText(page: Page, path: string): Promise<string | null>
 /** Масштаб и сдвиг листа (transform области просмотра React Flow). */
 export async function viewOf(page: Page): Promise<{ x: number; y: number; zoom: number }> {
   return page.evaluate(() => {
-    const el = document.querySelector('.react-flow__viewport') as HTMLElement | null;
+    const element = document.querySelector('.react-flow__viewport') as HTMLElement | null;
 
-    if (!el) {
+    if (!element) {
       throw new Error('нет области просмотра листа');
     }
 
     const match = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)\s*scale\((-?[\d.]+)\)/.exec(
-      el.style.transform,
+      element.style.transform,
     );
 
     if (!match) {
-      throw new Error(`transform: ${el.style.transform}`);
+      throw new Error(`transform: ${element.style.transform}`);
     }
 
     return { x: Number(match[1]), y: Number(match[2]), zoom: Number(match[3]) };
@@ -381,6 +381,6 @@ export const QUEUE_WORLD: World = {
 export async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('radio', { name: theme === 'dark' ? 'Dark' : 'Light', exact: true }).click();
-  await tid(page, 'settings-done').click();
+  await byTestId(page, 'settings-done').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 }

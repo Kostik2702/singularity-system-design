@@ -24,11 +24,11 @@ import {
   SETTINGS_FILE,
   swap,
   type Files,
-  type Lang,
+  type Language,
 } from '@tests/e2e/save/foreign-support';
-import { tid } from '@tests/e2e/save/support';
+import { byTestId } from '@tests/e2e/save/support';
 
-const WARNING: Record<Lang, string> = {
+const WARNING: Record<Language, string> = {
   ru: 'В папке проекта теперь другой проект. Выберите другую папку для экспорта.',
   uk: 'У теці проєкту тепер інший проєкт. Виберіть іншу теку для експорту.',
   en: 'The project folder now holds a different project. Choose another folder for the export.',
@@ -47,18 +47,22 @@ test.beforeAll(async () => {
 });
 test.afterEach(async ({ page }) => expectFakeComplete(page));
 
-async function start(page: Page, lang: Lang = 'ru', settings: Record<string, unknown> = {}) {
-  await openOld(page, lang, true, settings);
+async function start(
+  page: Page,
+  language: Language = 'ru',
+  settings: Record<string, unknown> = {},
+) {
+  await openOld(page, language, true, settings);
   await installProbe(page, MANIFEST);
 }
 
 function openExport(page: Page) {
-  return tid(page, 'btn-export').first().click();
+  return byTestId(page, 'btn-export').first().click();
 }
 
 async function closeExport(page: Page) {
-  await tid(page, 'export-cancel').click();
-  await expect(tid(page, 'export-panel')).toHaveCount(0);
+  await byTestId(page, 'export-cancel').click();
+  await expect(byTestId(page, 'export-panel')).toHaveCount(0);
 }
 
 /** Gives the window the time to have the answer of its own check; asserts nothing, the oracle of each test does. */
@@ -74,16 +78,16 @@ async function checked(page: Page, reads: number) {
   );
 }
 
-async function withheld(page: Page, lang: Lang = 'ru') {
-  await expect(tid(page, 'export-foreign-warning')).toHaveText(WARNING[lang]);
-  await expect(tid(page, 'export-folder')).toHaveText('');
-  await expect(tid(page, 'export-run')).toBeDisabled();
+async function withheld(page: Page, language: Language = 'ru') {
+  await expect(byTestId(page, 'export-foreign-warning')).toHaveText(WARNING[language]);
+  await expect(byTestId(page, 'export-folder')).toHaveText('');
+  await expect(byTestId(page, 'export-run')).toBeDisabled();
 }
 
 async function offered(page: Page, folder: string) {
-  await expect(tid(page, 'export-folder')).toHaveText(folder);
-  await expect(tid(page, 'export-foreign-warning')).toHaveCount(0);
-  await expect(tid(page, 'export-run')).toBeEnabled();
+  await expect(byTestId(page, 'export-folder')).toHaveText(folder);
+  await expect(byTestId(page, 'export-foreign-warning')).toHaveCount(0);
+  await expect(byTestId(page, 'export-run')).toBeEnabled();
 }
 
 /** The files of the disk but for the settings, where the chosen folder is remembered. */
@@ -99,18 +103,20 @@ function added(after: Files, before: Files) {
   return Object.keys(after).filter((key) => !(key in before));
 }
 
-for (const lang of ['ru', 'uk', 'en'] as const) {
+for (const language of ['ru', 'uk', 'en'] as const) {
   for (const theme of ['light', 'dark'] as const) {
-    test(`S-1 ${lang} ${theme}: проект подменили до открытия окна`, async ({ page }) => {
-      await start(page, lang, { theme });
+    test(`S-1 ${language} ${theme}: проект подменили до открытия окна`, async ({ page }) => {
+      await start(page, language, { theme });
       await swap(page, NEW);
       const before = await diskFiles(page);
 
       await openExport(page);
-      await withheld(page, lang);
-      await expect(tid(page, 'export-choose-folder')).toBeEnabled();
-      await expect(tid(page, 'export-cancel')).toBeEnabled();
-      await expect(tid(page, 'export-choose-folder')).toHaveAccessibleDescription(WARNING[lang]);
+      await withheld(page, language);
+      await expect(byTestId(page, 'export-choose-folder')).toBeEnabled();
+      await expect(byTestId(page, 'export-cancel')).toBeEnabled();
+      await expect(byTestId(page, 'export-choose-folder')).toHaveAccessibleDescription(
+        WARNING[language],
+      );
       const html = page.locator('html');
 
       if (theme === 'light') {
@@ -141,23 +147,23 @@ for (const row of S2) {
       // in the view "Contracts", which holds those of X: its Markdown needs nothing from the folder (G-10)
       await clickEdge(page, 'e_1');
       await enterContracts(page);
-      await expect(tid(page, 'contracts-view')).toContainText('/mine');
+      await expect(byTestId(page, 'contracts-view')).toContainText('/mine');
     }
 
     await openExport(page);
     await offered(page, EXPORT);
     await checked(page, 1);
-    await tid(page, `export-format-${row.format}`).click();
+    await byTestId(page, `export-format-${row.format}`).click();
 
     if (row.whole) {
-      await tid(page, 'export-scope').getByText('Весь проект', { exact: true }).click();
+      await byTestId(page, 'export-scope').getByText('Весь проект', { exact: true }).click();
     }
 
-    const outcome = tid(page, 'export-foreign-warning').or(tid(page, 'export-result'));
+    const outcome = byTestId(page, 'export-foreign-warning').or(byTestId(page, 'export-result'));
 
     await swap(page, { ...NEW, ...(row.seeded ? theirs(['x.md', 'x.png', 'x.svg']) : {}) });
     const before = await diskFiles(page);
-    const run = tid(page, 'export-run');
+    const run = byTestId(page, 'export-run');
 
     if (row.how === 'мышью') {
       await run.click();
@@ -177,13 +183,13 @@ for (const row of S2) {
       }
     }
 
-    await expect(outcome.or(tid(page, 'export-error'))).toBeVisible({ timeout: 20_000 });
+    await expect(outcome.or(byTestId(page, 'export-error'))).toBeVisible({ timeout: 20_000 });
     expect(await diskFiles(page)).toEqual(before);
     expect(await onDisk(page, EXPORT)).toBe(row.seeded);
     await withheld(page);
-    await expect(tid(page, 'export-choose-folder')).toBeFocused();
-    await expect(tid(page, 'export-error')).toHaveCount(0);
-    await expect(tid(page, 'export-result')).toHaveCount(0);
+    await expect(byTestId(page, 'export-choose-folder')).toBeFocused();
+    await expect(byTestId(page, 'export-error')).toHaveCount(0);
+    await expect(byTestId(page, 'export-result')).toHaveCount(0);
     expect((await readProbe(page)).picks).toBe(0);
     expect(await diskFiles(page)).toEqual(before);
     expect(await onDisk(page, EXPORT)).toBe(row.seeded);
@@ -197,20 +203,20 @@ for (const pick of [OUT, `${DIR}/docs`]) {
     await swap(page, NEW);
     await openExport(page);
     await withheld(page);
-    await tid(page, 'export-format-svg').click();
+    await byTestId(page, 'export-format-svg').click();
     const before = await disk(page);
 
     await answerPicker(page, pick);
-    await tid(page, 'export-choose-folder').click();
+    await byTestId(page, 'export-choose-folder').click();
     await offered(page, pick);
     await closeExport(page);
     await openExport(page);
     await offered(page, pick);
     await checked(page, 2);
     await offered(page, pick);
-    await tid(page, 'export-run').click();
-    await expect(tid(page, 'export-result')).toBeVisible({ timeout: 30_000 });
-    await expect(tid(page, 'export-foreign-warning')).toHaveCount(0);
+    await byTestId(page, 'export-run').click();
+    await expect(byTestId(page, 'export-result')).toBeVisible({ timeout: 30_000 });
+    await expect(byTestId(page, 'export-foreign-warning')).toHaveCount(0);
     const after = await disk(page);
 
     expect(added(after, before)).toEqual([`${pick}/x.svg`]);
@@ -250,10 +256,10 @@ for (const { folder, warns } of S4) {
 
     await offered(page, folder);
     // SVG: it needs no contracts file from the folder (G-10)
-    await tid(page, 'export-format-svg').click();
-    await tid(page, 'export-run').click();
-    await expect(tid(page, 'export-result')).toBeVisible({ timeout: 30_000 });
-    await expect(tid(page, 'export-foreign-warning')).toHaveCount(0);
+    await byTestId(page, 'export-format-svg').click();
+    await byTestId(page, 'export-run').click();
+    await expect(byTestId(page, 'export-result')).toBeVisible({ timeout: 30_000 });
+    await expect(byTestId(page, 'export-foreign-warning')).toHaveCount(0);
     const after = await disk(page);
 
     expect(added(after, before)).toEqual([`${folder}/x.svg`]);
@@ -275,8 +281,8 @@ for (const [state, text] of Object.entries(STATES)) {
     // the bytes of the export of the untouched project, to compare with
     await openExport(page);
     await answerPicker(page, null);
-    await tid(page, 'export-run').click();
-    await expect(tid(page, 'export-result')).toBeVisible();
+    await byTestId(page, 'export-run').click();
+    await expect(byTestId(page, 'export-result')).toBeVisible();
     const own = (await diskFiles(page))[`${EXPORT}/x.md`]!;
 
     expect(own).toContain('Web App');
@@ -304,8 +310,8 @@ for (const [state, text] of Object.entries(STATES)) {
 
     await openExport(page);
     await offered(page, EXPORT);
-    await tid(page, 'export-run').click();
-    await expect(tid(page, 'export-result')).toBeVisible();
+    await byTestId(page, 'export-run').click();
+    await expect(byTestId(page, 'export-result')).toBeVisible();
     await checked(page, was);
     await offered(page, EXPORT);
     expect((await diskFiles(page))[`${EXPORT}/x.md`]).toBe(own);
@@ -348,11 +354,11 @@ test('L1: запомнена папка вне проекта, потом выб
   await checked(page, 1);
   await offered(page, OUT);
   await answerPicker(page, `${DIR}/docs`);
-  await tid(page, 'export-choose-folder').click();
+  await byTestId(page, 'export-choose-folder').click();
   await withheld(page);
   expect(await disk(page)).toEqual(before);
   expect(await onDisk(page, `${DIR}/docs`)).toBe(false);
-  await tid(page, 'export-choose-folder').click();
+  await byTestId(page, 'export-choose-folder').click();
   await offered(page, `${DIR}/docs`);
   expect(await disk(page)).toEqual(before);
 });
@@ -365,10 +371,10 @@ test('L2: после предупреждения выбрана папка вн
   await openExport(page);
   await withheld(page);
   await answerPicker(page, OUT);
-  await tid(page, 'export-choose-folder').click();
+  await byTestId(page, 'export-choose-folder').click();
   await offered(page, OUT);
   await answerPicker(page, `${DIR}/docs`);
-  await tid(page, 'export-choose-folder').click();
+  await byTestId(page, 'export-choose-folder').click();
   await offered(page, `${DIR}/docs`);
 });
 
@@ -382,17 +388,17 @@ test('L3: Escape и повторные нажатия, пока проверка
   const before = await diskFiles(page);
 
   await holdNextRead(page);
-  await tid(page, 'export-run').dblclick();
-  await tid(page, 'export-run').click({ force: true });
-  await expect(tid(page, 'export-run')).toBeDisabled();
-  await expect(tid(page, 'export-cancel')).toBeDisabled();
+  await byTestId(page, 'export-run').dblclick();
+  await byTestId(page, 'export-run').click({ force: true });
+  await expect(byTestId(page, 'export-run')).toBeDisabled();
+  await expect(byTestId(page, 'export-cancel')).toBeDisabled();
   await page.keyboard.press('Escape');
   await page.mouse.click(5, 5);
-  await expect(tid(page, 'export-panel')).toBeVisible();
+  await expect(byTestId(page, 'export-panel')).toBeVisible();
   expect((await readProbe(page)).reads).toBe(2);
   await releaseRead(page);
   await withheld(page);
-  await expect(tid(page, 'export-choose-folder')).toBeFocused();
+  await expect(byTestId(page, 'export-choose-folder')).toBeFocused();
   expect(await diskFiles(page)).toEqual(before);
   await closeExport(page);
   await openExport(page);
@@ -406,11 +412,11 @@ test('L4: «Экспортировать» дважды подряд до отв
   await openExport(page);
   await checked(page, 1);
   await holdNextRead(page);
-  await tid(page, 'export-run').dblclick();
-  await tid(page, 'export-run').click({ force: true });
+  await byTestId(page, 'export-run').dblclick();
+  await byTestId(page, 'export-run').click({ force: true });
   expect((await readProbe(page)).reads).toBe(2);
   await releaseRead(page);
-  await expect(tid(page, 'export-result')).toBeVisible();
+  await expect(byTestId(page, 'export-result')).toBeVisible();
   expect((await readProbe(page)).writes.filter((write) => write.endsWith('.md'))).toEqual([
     `${DIR}/docs/x.md`,
   ]);
@@ -421,15 +427,15 @@ test('L5: выгрузка удалась, проект подменили, на
 }) => {
   await start(page);
   await openExport(page);
-  await tid(page, 'export-run').click();
-  await expect(tid(page, 'export-result')).toBeVisible();
+  await byTestId(page, 'export-run').click();
+  await expect(byTestId(page, 'export-result')).toBeVisible();
   await swap(page, { ...NEW, ...theirs(['x.md']) });
   const before = await diskFiles(page);
 
-  await tid(page, 'export-run').click();
+  await byTestId(page, 'export-run').click();
   await withheld(page);
-  await expect(tid(page, 'export-result')).toHaveCount(0);
-  await expect(tid(page, 'export-choose-folder')).toBeFocused();
+  await expect(byTestId(page, 'export-result')).toHaveCount(0);
+  await expect(byTestId(page, 'export-choose-folder')).toBeFocused();
   expect(await diskFiles(page)).toEqual(before);
 });
 
@@ -439,7 +445,7 @@ test('L6: выбор в окне листа не действует в окне 
   await openExport(page);
   await withheld(page);
   await answerPicker(page, `${DIR}/docs`);
-  await tid(page, 'export-choose-folder').click();
+  await byTestId(page, 'export-choose-folder').click();
   await offered(page, `${DIR}/docs`);
   await closeExport(page);
   await clickEdge(page, 'e_1');
@@ -466,7 +472,7 @@ for (const found of ['открытием', 'нажатием'] as const) {
       await offered(page, EXPORT);
       await checked(page, 1);
       was = await swap(page, NEW);
-      await tid(page, 'export-run').click();
+      await byTestId(page, 'export-run').click();
     }
 
     await withheld(page);
@@ -476,8 +482,8 @@ for (const found of ['открытием', 'нажатием'] as const) {
 
     await openExport(page);
     await offered(page, EXPORT);
-    await tid(page, 'export-run').click();
-    await expect(tid(page, 'export-result')).toBeVisible();
+    await byTestId(page, 'export-run').click();
+    await expect(byTestId(page, 'export-result')).toBeVisible();
     const after = await disk(page);
 
     expect(added(after, before)).toEqual([`${EXPORT}/x.md`]);

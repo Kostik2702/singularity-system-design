@@ -40,7 +40,7 @@ const chain: Extract<ContractSelection, { kind: 'chain' }> = {
   edges: ['out', 'in'],
 };
 
-function msg(id: string, name: string, direction: string, extra: Record<string, unknown> = {}) {
+function message(id: string, name: string, direction: string, extra: Record<string, unknown> = {}) {
   return {
     id,
     form: 'async',
@@ -58,14 +58,14 @@ function docOf(edges: Record<string, unknown[]>): ContractsFile {
 }
 
 function ids(result: ReturnType<typeof chainMessages>) {
-  return result.items.map((i) => [i.publisher.contractId, i.reader.contractId]);
+  return result.items.map((item) => [item.publisher.contractId, item.reader.contractId]);
 }
 
 describe('chainMessages (FR-77, FR-78, FR-81)', () => {
   it('a message that one edge publishes and the other reads, with the copies and participants', () => {
     const doc = docOf({
-      out: [msg('p1', 'Created', 'forward', { channel: 'orders' })],
-      in: [msg('r1', 'Created', 'forward', { channel: 'orders' })],
+      out: [message('p1', 'Created', 'forward', { channel: 'orders' })],
+      in: [message('r1', 'Created', 'forward', { channel: 'orders' })],
     });
 
     expect(chainMessages(graph, doc, chain)).toEqual({
@@ -82,8 +82,8 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
 
   it('the direction can go the other way: Billing publishes, Order Service reads', () => {
     const doc = docOf({
-      out: [msg('r1', 'Paid', 'backward')],
-      in: [msg('p1', 'Paid', 'backward')],
+      out: [message('r1', 'Paid', 'backward')],
+      in: [message('p1', 'Paid', 'backward')],
     });
     const result = chainMessages(graph, doc, chain);
 
@@ -94,21 +94,21 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
   it('leaves out: one edge only, both publish, both read, other edges of the queue, other queues', () => {
     const doc = docOf({
       out: [
-        msg('a1', 'OnlyOut', 'forward'),
-        msg('b1', 'BothPublish', 'forward'),
-        msg('c1', 'BothRead', 'backward'),
-        msg('d1', 'ViaPay', 'forward'),
-        msg('e1', 'Elsewhere', 'forward'),
-        msg('f1', 'Other channel', 'forward', { channel: 'x' }),
+        message('a1', 'OnlyOut', 'forward'),
+        message('b1', 'BothPublish', 'forward'),
+        message('c1', 'BothRead', 'backward'),
+        message('d1', 'ViaPay', 'forward'),
+        message('e1', 'Elsewhere', 'forward'),
+        message('f1', 'Other channel', 'forward', { channel: 'x' }),
       ],
       in: [
-        msg('a2', 'OnlyIn', 'forward'),
-        msg('b2', 'BothPublish', 'backward'),
-        msg('c2', 'BothRead', 'forward'),
-        msg('f2', 'Other channel', 'forward', { channel: 'y' }),
+        message('a2', 'OnlyIn', 'forward'),
+        message('b2', 'BothPublish', 'backward'),
+        message('c2', 'BothRead', 'forward'),
+        message('f2', 'Other channel', 'forward', { channel: 'y' }),
       ],
-      pay: [msg('d2', 'ViaPay', 'forward'), msg('d3', 'ViaPay', 'forward')],
-      elsewhere: [msg('e2', 'Elsewhere', 'forward')],
+      pay: [message('d2', 'ViaPay', 'forward'), message('d3', 'ViaPay', 'forward')],
+      elsewhere: [message('e2', 'Elsewhere', 'forward')],
     });
     const result = chainMessages(graph, doc, chain);
 
@@ -118,18 +118,18 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
   it('order: name, then channel by code points, not the order of the document (FR-78)', () => {
     const doc = docOf({
       out: [
-        msg('p1', 'b', 'forward'),
-        msg('p2', 'a', 'forward', { channel: 'z' }),
-        msg('p3', 'a', 'forward', { channel: 'y' }),
-        msg('p4', '\u{1F600}', 'forward'),
-        msg('p5', '�', 'forward'),
+        message('p1', 'b', 'forward'),
+        message('p2', 'a', 'forward', { channel: 'z' }),
+        message('p3', 'a', 'forward', { channel: 'y' }),
+        message('p4', '\u{1F600}', 'forward'),
+        message('p5', '�', 'forward'),
       ],
       in: [
-        msg('r1', 'b', 'forward'),
-        msg('r2', 'a', 'forward', { channel: 'z' }),
-        msg('r3', 'a', 'forward', { channel: 'y' }),
-        msg('r4', '\u{1F600}', 'forward'),
-        msg('r5', '�', 'forward'),
+        message('r1', 'b', 'forward'),
+        message('r2', 'a', 'forward', { channel: 'z' }),
+        message('r3', 'a', 'forward', { channel: 'y' }),
+        message('r4', '\u{1F600}', 'forward'),
+        message('r5', '�', 'forward'),
       ],
     });
 
@@ -144,8 +144,8 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
 
   it('a participant that publishes and reads one message through one edge gives two items, one per direction', () => {
     const doc = docOf({
-      out: [msg('p1', 'Echo', 'forward'), msg('r1', 'Echo', 'backward')],
-      in: [msg('p2', 'Echo', 'backward'), msg('r2', 'Echo', 'forward')],
+      out: [message('p1', 'Echo', 'forward'), message('r1', 'Echo', 'backward')],
+      in: [message('p2', 'Echo', 'backward'), message('r2', 'Echo', 'forward')],
     });
     const result = chainMessages(graph, doc, chain);
 
@@ -157,8 +157,8 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
 
   it('the same message repeated on one edge (FR-61) is one item', () => {
     const doc = docOf({
-      out: [msg('p1', 'M', 'forward'), msg('p2', 'M', 'forward')],
-      in: [msg('r1', 'M', 'forward'), msg('r2', 'M', 'forward')],
+      out: [message('p1', 'M', 'forward'), message('p2', 'M', 'forward')],
+      in: [message('r1', 'M', 'forward'), message('r2', 'M', 'forward')],
     });
 
     expect(ids(chainMessages(graph, doc, chain))).toEqual([['p1', 'r1']]);
@@ -167,14 +167,14 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
   it('conflicts: pairs with the same channel and name and another content (FR-81)', () => {
     const doc = docOf({
       out: [
-        msg('p1', 'Same', 'forward', { description: 'x' }),
-        msg('p2', 'Differs', 'forward', { description: 'x' }),
-        msg('p3', 'Blank', 'forward'),
+        message('p1', 'Same', 'forward', { description: 'x' }),
+        message('p2', 'Differs', 'forward', { description: 'x' }),
+        message('p3', 'Blank', 'forward'),
       ],
       in: [
-        msg('r1', 'Same', 'forward', { description: 'x' }),
-        msg('r2', 'Differs', 'forward', { description: 'y' }),
-        msg('r3', 'Blank', 'forward', { payload: [] }),
+        message('r1', 'Same', 'forward', { description: 'x' }),
+        message('r2', 'Differs', 'forward', { description: 'y' }),
+        message('r3', 'Blank', 'forward', { payload: [] }),
       ],
     });
     const result = chainMessages(graph, doc, chain);
@@ -192,14 +192,14 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
     });
     const doc = docOf({
       out: [
-        msg('p1', 'SameData', 'forward', { payload: [part('a1'), part('a2', { name: 'x' })] }),
-        msg('p2', 'Required', 'forward', { payload: [part('a3', { required: false })] }),
-        msg('p3', 'Empty', 'forward', { payload: [part('a4')] }),
+        message('p1', 'SameData', 'forward', { payload: [part('a1'), part('a2', { name: 'x' })] }),
+        message('p2', 'Required', 'forward', { payload: [part('a3', { required: false })] }),
+        message('p3', 'Empty', 'forward', { payload: [part('a4')] }),
       ],
       in: [
-        msg('r1', 'SameData', 'forward', { payload: [part('b1'), part('b2', { name: 'x' })] }),
-        msg('r2', 'Required', 'forward', { payload: [part('b3')] }),
-        msg('r3', 'Empty', 'forward', { payload: [part('b4')], headers: [] }),
+        message('r1', 'SameData', 'forward', { payload: [part('b1'), part('b2', { name: 'x' })] }),
+        message('r2', 'Required', 'forward', { payload: [part('b3')] }),
+        message('r3', 'Empty', 'forward', { payload: [part('b4')], headers: [] }),
       ],
     });
     const result = chainMessages(graph, doc, chain);
@@ -217,18 +217,18 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
 
   it('messages without a name are not matched, so they make no item and no conflict', () => {
     const doc = docOf({
-      out: [msg('p1', '', 'forward'), msg('p2', '  ', 'forward', { description: 'x' })],
+      out: [message('p1', '', 'forward'), message('p2', '  ', 'forward', { description: 'x' })],
       in: [
-        msg('r1', '', 'forward'),
-        msg('r2', '  ', 'forward', { description: 'y' }),
+        message('r1', '', 'forward'),
+        message('r2', '  ', 'forward', { description: 'y' }),
         { id: 'r3', form: 'async', direction: 'forward' },
       ],
     });
 
     expect(chainMessages(graph, doc, chain)).toEqual({ items: [], conflicts: 0 });
     const named = docOf({
-      out: [msg('p1', '', 'forward'), msg('p2', 'M', 'forward')],
-      in: [msg('r1', '', 'forward'), msg('r2', 'M', 'forward')],
+      out: [message('p1', '', 'forward'), message('p2', 'M', 'forward')],
+      in: [message('r1', '', 'forward'), message('r2', 'M', 'forward')],
     });
 
     expect(ids(chainMessages(graph, named, chain))).toEqual([['p2', 'r2']]);
@@ -236,8 +236,8 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
 
   it('the order of the two edges only changes ties, not the set; an empty document gives nothing', () => {
     const doc = docOf({
-      out: [msg('p1', 'M', 'forward')],
-      in: [msg('r1', 'M', 'forward')],
+      out: [message('p1', 'M', 'forward')],
+      in: [message('r1', 'M', 'forward')],
     });
     const reversed = chainMessages(graph, doc, { ...chain, edges: ['in', 'out'] });
 
@@ -249,7 +249,10 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
   });
 
   it('edges that are not on the queue of the chain give nothing', () => {
-    const doc = docOf({ out: [msg('p1', 'M', 'forward')], in: [msg('r1', 'M', 'forward')] });
+    const doc = docOf({
+      out: [message('p1', 'M', 'forward')],
+      in: [message('r1', 'M', 'forward')],
+    });
 
     expect(chainMessages(graph, doc, { ...chain, queueId: 'audit' })).toEqual({
       items: [],
@@ -263,7 +266,7 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
     direction: string,
     description: string,
     channel?: string,
-  ) => msg(id, name, direction, { description, ...(channel === undefined ? {} : { channel }) });
+  ) => message(id, name, direction, { description, ...(channel === undefined ? {} : { channel }) });
 
   // `forward` publishes on `out` and reads on `in`; `backward` is the other way.
   it.each([

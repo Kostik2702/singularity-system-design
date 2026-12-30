@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseProjectFile, parseSchemaFile, serializeSchema } from '@/storage/serialization';
 import { parseSchemaFile as modelParseSchema } from '@/model';
-import { at, sub, type Doc } from './support';
+import { at, subtreeOf, type Doc } from './support';
 
 // Пути держателей незнакомых полей: узел, связь, конец связи, layout, записи раскладки, излом.
 const HOLDERS = [
@@ -226,9 +226,11 @@ describe('SSD-190: зарезервированные id отклоняются,
 
         expect(again.data).toEqual(result.data);
         expect(serializeSchema(again.data)).toBe(out);
-        const obj = JSON.parse(out) as { layout: { nodes: object; edges: object } };
+        const source = JSON.parse(out) as { layout: { nodes: object; edges: object } };
 
-        expect(Object.hasOwn(role === 'node' ? obj.layout.nodes : obj.layout.edges, id)).toBe(true);
+        expect(Object.hasOwn(role === 'node' ? source.layout.nodes : source.layout.edges, id)).toBe(
+          true,
+        );
         expect([
           Object.getOwnPropertyNames(Object.prototype).join(),
           Object.getOwnPropertyNames(Object.prototype.hasOwnProperty).join(),
@@ -326,7 +328,7 @@ describe('SSD-190: незнакомые поля и ключи props с имен
         configurable: true,
       });
 
-      for (const holder of HOLDERS.map((holderPath) => sub(doc, holderPath))) {
+      for (const holder of HOLDERS.map((holderPath) => subtreeOf(doc, holderPath))) {
         Object.defineProperty(holder, name, {
           value: { deep: [i, name] },
           enumerable: true,
@@ -351,7 +353,7 @@ describe('SSD-190: незнакомые поля и ключи props с имен
       expect(Object.hasOwn(parsedOut, key)).toBe(true);
       expect(parsedOut[key]).toBe(`root-${i}`);
 
-      for (const contractsDoc of HOLDERS.map((holderPath) => sub(parsedOut, holderPath))) {
+      for (const contractsDoc of HOLDERS.map((holderPath) => subtreeOf(parsedOut, holderPath))) {
         expect(Object.hasOwn(contractsDoc, key)).toBe(true);
         expect(contractsDoc[key]).toEqual({ deep: [i, key] });
       }
@@ -397,7 +399,7 @@ describe('SSD-190: незнакомые поля и ключи props с имен
     const out = JSON.parse(serializeSchema(result.data)) as Doc;
 
     expect(at(out, 'nodes.0.props')).toEqual(props);
-    expect(Object.hasOwn(sub(out, 'nodes.0.props'), 'constructor')).toBe(true);
+    expect(Object.hasOwn(subtreeOf(out, 'nodes.0.props'), 'constructor')).toBe(true);
     expect(at(out, 'edges.0.props')).toEqual(props);
   });
 

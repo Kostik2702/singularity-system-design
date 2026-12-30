@@ -8,7 +8,7 @@ import { frame, http, mount, newStore, webApi } from './test-support';
 afterEach(cleanup);
 
 const [nodes, edges] = webApi();
-const sel = { kind: 'edge', edgeId: 'e1' } as const;
+const selection = { kind: 'edge', edgeId: 'e1' } as const;
 
 function store() {
   return newStore([...nodes], [...edges], { e1: [http('c1', { title: 'Token' })] });
@@ -26,7 +26,7 @@ describe('the name of the open schema in the contracts view (SSD-872)', () => {
   it('a new name of the record reaches the open editor: same field, focus and caret', async () => {
     const user = userEvent.setup();
     const shared = store();
-    const view = mount(shared, sel, { schemaNameOf: record('Payments') });
+    const view = mount(shared, selection, { schemaNameOf: record('Payments') });
 
     await user.click(await screen.findByRole('button', { name: /^Token/ }));
     expect(trail()).toBe('Payments / Web App → API · HTTP / Token');
@@ -40,7 +40,7 @@ describe('the name of the open schema in the contracts view (SSD-872)', () => {
     view.rerender(
       <ContractsScreen
         store={shared}
-        selection={sel}
+        selection={selection}
         renderFrame={frame}
         onExit={view.onExit}
         onRetry={view.onRetry}
@@ -67,7 +67,7 @@ describe('the name of the open schema in the contracts view (SSD-872)', () => {
       path: 'schemas/a.contracts.json',
     } as never);
 
-    mount(damaged, sel, { schemaNameOf });
+    mount(damaged, selection, { schemaNameOf });
     await user.click(await screen.findByRole('button', { name: 'Start over' }));
     expect(trail()?.split(' / ')[0]).toBe(name);
     expect(screen.getByRole('dialog').textContent).toContain(`“${name}”`);

@@ -42,7 +42,7 @@ describe.each(KINDS)('%s', (kind) => {
     ['not JSON', '{oops', false],
     ['JSON without `schemaId`', '{"formatVersion":1,"edges":{}}', false],
     ['the contracts of F, the schema file is broken', FILE_F, true, '{oops'],
-  ])('S-12 the place holds %s', async (_l, content, stays, sheet) => {
+  ])('S-12 the place holds %s', async (_, content, stays, sheet) => {
     const world = await shop(kind, [SCHEMA_M, SCHEMA_O]);
 
     await putBytes(world, PLACE, content);
@@ -102,7 +102,7 @@ describe('every pair of `schemaId` and `id` in the contracts file', () => {
     'a number': 7,
   };
   const names = Object.keys(VALUES);
-  const pairs = names.flatMap((name) => names.map((i) => [name, i] as const));
+  const pairs = names.flatMap((name) => names.map((other) => [name, other] as const));
 
   it.each(pairs)('schemaId %s, id %s', async (schemaId, id) => {
     const world = await shop('memory', [SCHEMA_M, SCHEMA_O]);
@@ -123,7 +123,7 @@ describe('every pair of `schemaId` and `id` in the contracts file', () => {
     ['of O, the contracts of F', SCHEMA_O.id, SCHEMA_F.id, true, true],
     ['of O, the contracts of M', SCHEMA_O.id, SCHEMA_M.id, true, false],
     ['of F, the contracts of F', SCHEMA_F.id, SCHEMA_F.id, false, true],
-  ])('the schema file is %s', async (_l, inSheet, inPlace, sheetStays, stays) => {
+  ])('the schema file is %s', async (_, inSheet, inPlace, sheetStays, stays) => {
     const world = await shop('memory', [SCHEMA_M, SCHEMA_O]);
 
     await world.put(SHEET, toJsonText(schemaOf(inSheet, 'x')));

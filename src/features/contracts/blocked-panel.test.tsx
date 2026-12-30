@@ -59,9 +59,9 @@ describe.each([
     'вміст не схожий на файл контрактів (formatVersion)',
     'вміст не схожий на файл контрактів.',
   ],
-] as const)('BlockedPanel corrupt in %s', (lang, json, shape, root) => {
+] as const)('BlockedPanel corrupt in %s', (language, json, shape, root) => {
   beforeAll(async () => {
-    await setLanguage(lang);
+    await setLanguage(language);
     await ensureContractsNamespace();
   });
 
@@ -168,9 +168,9 @@ describe.each([
       text: `Контракти цієї схеми мають лежати в ${PATH}, але це файл схеми «Billing». Перейменуйте файл однієї зі схем вручну — сам файл і його запис у project.json — і відкрийте проєкт знову.`,
     },
   ],
-] as const)('BlockedPanel conflict in %s', (lang, shared, plain) => {
+] as const)('BlockedPanel conflict in %s', (language, shared, plain) => {
   beforeAll(async () => {
-    await setLanguage(lang);
+    await setLanguage(language);
     await ensureContractsNamespace();
   });
 

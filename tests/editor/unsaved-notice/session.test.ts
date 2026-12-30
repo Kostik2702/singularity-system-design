@@ -44,7 +44,7 @@ function manifestOf(world: World) {
 }
 
 function isSheet(world: World) {
-  return (path: string) => path === world.sPath;
+  return (path: string) => path === world.schemaPath;
 }
 
 function nodeX(text: string) {
@@ -70,7 +70,7 @@ async function refused(options: WorldOptions = { beta: true }, path?: (world: Wo
   const world = await createWorld(options);
 
   moveNode(world, 40);
-  const target = path?.(world) ?? world.sPath;
+  const target = path?.(world) ?? world.schemaPath;
 
   world.storage.failOn('writeText', { match: (filePath) => filePath === target, times: Infinity });
   await leaveAndSave(world);
@@ -97,7 +97,7 @@ describe('S-1: written or undone, the notice goes by itself', () => {
 
     await world.session.unsavedWork.save();
 
-    expect(nodeX(await world.onDisk(world.sPath))).toBe(40);
+    expect(nodeX(await world.onDisk(world.schemaPath))).toBe(40);
     thenGoneForGood(world, world.alphaId);
   });
 
@@ -127,7 +127,7 @@ describe('S-1: written or undone, the notice goes by itself', () => {
     held.release();
     await saving;
 
-    expect(nodeX(await world.onDisk(world.sPath))).toBe(70);
+    expect(nodeX(await world.onDisk(world.schemaPath))).toBe(70);
     thenGoneForGood(world, world.alphaId);
   });
 
@@ -181,9 +181,13 @@ describe('S-3: saved under the question of the next way out', () => {
 
 describe('S-4: not everything is written, the notice stays', () => {
   const rows: [string, (world: World) => string, 'save' | 'leave' | 'undo'][] = [
-    ['the sheet file, "Save" again', (world) => world.sPath, 'save'],
-    ['the sheet file, the way out and "Save" again', (world) => world.sPath, 'leave'],
-    ['the contracts file only, the sheet written, "Save" again', (world) => world.cPath, 'save'],
+    ['the sheet file, "Save" again', (world) => world.schemaPath, 'save'],
+    ['the sheet file, the way out and "Save" again', (world) => world.schemaPath, 'leave'],
+    [
+      'the contracts file only, the sheet written, "Save" again',
+      (world) => world.contractsPath,
+      'save',
+    ],
     ['the record in project.json only, all edits undone', manifestOf, 'undo'],
   ];
 
@@ -199,8 +203,8 @@ describe('S-4: not everything is written, the notice stays', () => {
     await leaveAndSave(world);
     expect(notice(world)).toEqual(UNSAVED);
 
-    if (path === world.cPath) {
-      expect(nodeX(await world.onDisk(world.sPath))).toBe(40);
+    if (path === world.contractsPath) {
+      expect(nodeX(await world.onDisk(world.schemaPath))).toBe(40);
     }
 
     if (action === 'save') {
@@ -227,10 +231,10 @@ describe('S-4: not everything is written, the notice stays', () => {
     expect(notice(world)).toBeNull();
 
     if (action !== 'undo') {
-      expect(nodeX(await world.onDisk(world.sPath))).toBe(40);
+      expect(nodeX(await world.onDisk(world.schemaPath))).toBe(40);
       expect(await titleOnDisk(world)).toBe('New title');
     } else {
-      expect(nodeX(await world.onDisk(world.sPath))).toBe(0);
+      expect(nodeX(await world.onDisk(world.schemaPath))).toBe(0);
       expect(await titleOnDisk(world)).toBeUndefined();
     }
   });
@@ -270,7 +274,7 @@ describe('S-5: an action of the user takes the notice down, as before', () => {
 
     expect(notice(world)).toBeNull();
     expect(status(world)).toBe('saved');
-    expect(nodeX(await world.onDisk(world.sPath))).toBe(0);
+    expect(nodeX(await world.onDisk(world.schemaPath))).toBe(0);
   });
 });
 
@@ -371,7 +375,7 @@ describe('S-7: a save that passes leaves another notice', () => {
 
   it('the copy of the contracts file, told during this very write in place of "unsaved"', async () => {
     const remnant = serializeContracts(docOf('sch_a', { e1: [http('old_1')] }));
-    const world = await createWorld({ index: {}, c: remnant });
+    const world = await createWorld({ index: {}, contracts: remnant });
 
     await world.open().contracts.enter();
     addContract(world, 'e1', http('new_1'));

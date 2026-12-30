@@ -49,15 +49,15 @@ export const TWIN: Seed = {
   file: 'schemas/twin.json',
   contracts: false,
 };
-export const XC = contractsFileOf(SCHEMA_X.file);
+export const CONTRACTS_PATH_X = contractsFileOf(SCHEMA_X.file);
 
-export type Lang = 'ru' | 'en' | 'uk';
-export const TITLE: Record<Lang, string> = {
+export type Language = 'ru' | 'en' | 'uk';
+export const TITLE: Record<Language, string> = {
   ru: 'Схема сохранена отдельно',
   en: 'Diagram saved separately',
   uk: 'Схему збережено окремо',
 };
-export const TEXT: Record<Lang, (name: string) => string> = {
+export const TEXT: Record<Language, (name: string) => string> = {
   ru: (name) =>
     `Схему «${name}» убрали из проекта вне этого окна. Ваши правки сохранены отдельной схемой с тем же названием.`,
   en: (name) =>
@@ -65,13 +65,13 @@ export const TEXT: Record<Lang, (name: string) => string> = {
   uk: (name) =>
     `Схему «${name}» прибрали з проєкту поза цим вікном. Ваші зміни збережено окремою схемою з тією самою назвою.`,
 };
-export const PHRASE: Record<Lang, string> = {
+export const PHRASE: Record<Language, string> = {
   ru: 'Её контракты не восстановлены: во время сохранения они не были открыты.',
   en: 'Its contracts were not restored: they were not open during the save.',
   uk: 'Її контракти не відновлено: під час збереження їх не було відкрито.',
 };
-export const KEEP: Record<Lang, string> = { ru: 'Оставить', en: 'Keep', uk: 'Залишити' };
-export const DELETE: Record<Lang, string> = {
+export const KEEP: Record<Language, string> = { ru: 'Оставить', en: 'Keep', uk: 'Залишити' };
+export const DELETE: Record<Language, string> = {
   ru: 'Удалить схему',
   en: 'Delete diagram',
   uk: 'Видалити схему',
@@ -158,7 +158,7 @@ function watch(): { seen: Seen; stop(): void } {
 export interface Options {
   seeds?: readonly Seed[];
   autosave?: boolean;
-  language?: Lang;
+  language?: Language;
   prepare?: (disk: World) => Promise<unknown>;
   /** An existing folder: the application is started again over it. */
   world?: World;
@@ -219,7 +219,7 @@ export async function enter(options: Options = {}) {
   tap.log = [];
 
   return {
-    w: world,
+    world,
     tap,
     user,
     seen: watcher.seen,
@@ -283,7 +283,7 @@ export async function putBack(
 
 /** Another schema with an entry of its own, laid where X was. */
 export const SCHEMA_W: RawEntry = { id: 'sch_w', file: SCHEMA_X.file, name: 'Склад' };
-export async function layW(world: World): Promise<string> {
+export async function laySchemaW(world: World): Promise<string> {
   const content = toJsonText(schemaOf(SCHEMA_W.id, SCHEMA_W.name, 'of W'));
 
   await world.put(SCHEMA_W.file, content);
@@ -347,7 +347,7 @@ function press(within_: HTMLElement, name: string) {
   return within(within_).getByRole('button', { name });
 }
 
-export async function keep(user: Room['user'], language: Lang = 'ru') {
+export async function keep(user: Room['user'], language: Language = 'ru') {
   await user.click(press(apart()!, KEEP[language]));
   await waitFor(() => expect(apart()).toBeNull());
 }
@@ -462,25 +462,29 @@ export function move(): number {
   return place;
 }
 
-export async function placeOf(world: World, rel: string): Promise<number> {
-  return (JSON.parse(await world.get(rel)) as { layout: { nodes: { n_1: { x: number } } } }).layout
-    .nodes.n_1.x;
+export async function placeOf(world: World, relativePath: string): Promise<number> {
+  return (
+    JSON.parse(await world.get(relativePath)) as { layout: { nodes: { n_1: { x: number } } } }
+  ).layout.nodes.n_1.x;
 }
 
-export function placed(world: World, rel: string, x: number) {
-  return waitFor(async () => expect(await placeOf(world, rel)).toBe(x), { timeout: 8000 });
+export function placed(world: World, relativePath: string, x: number) {
+  return waitFor(async () => expect(await placeOf(world, relativePath)).toBe(x), { timeout: 8000 });
 }
 
 export function retitle(value: string) {
   send({ type: 'setContractValue', edgeId: 'e_1', contractId: 'c_1', path: ['title'], value });
 }
 
-export async function titleOf(world: World, rel = XC): Promise<string | null> {
-  if (!(await world.has(rel))) {
+export async function titleOf(
+  world: World,
+  relativePath = CONTRACTS_PATH_X,
+): Promise<string | null> {
+  if (!(await world.has(relativePath))) {
     return null;
   }
 
-  const doc = JSON.parse(await world.get(rel)) as { edges: { e_1: { title?: string }[] } };
+  const doc = JSON.parse(await world.get(relativePath)) as { edges: { e_1: { title?: string }[] } };
 
   return doc.edges.e_1[0]!.title ?? '';
 }

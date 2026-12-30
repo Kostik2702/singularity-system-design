@@ -9,7 +9,7 @@ import {
   place,
   selectEdgeVia,
   setType,
-  tid,
+  byTestId,
 } from '@tests/e2e/editor/support';
 import { enterContracts } from './support/world';
 
@@ -23,7 +23,7 @@ function beforeUnload(page: Page) {
 }
 
 /** Все файлы контрактов из снимка хранилища, текстом. */
-function storedC(page: Page) {
+function storedContracts(page: Page) {
   return page.evaluate(() => {
     const raw = sessionStorage.getItem('ssd.web-storage.v1');
 
@@ -64,17 +64,17 @@ test('S-16.5 / FR-98 черновик имени сообщения (групп�
   await expect(name).toBeFocused();
   await page.keyboard.type('OrderYak');
   // черновик ещё не в файле: поле не покидали
-  expect(await storedC(page)).not.toContain('"OrderYak"');
+  expect(await storedContracts(page)).not.toContain('"OrderYak"');
   await beforeUnload(page);
-  await expect.poll(() => storedC(page), { timeout: 5000 }).toContain('"OrderYak"');
+  await expect.poll(() => storedContracts(page), { timeout: 5000 }).toContain('"OrderYak"');
   // страница осталась; новый набор в том же поле — второй черновик
   await expect(name).toBeFocused();
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('OrderZed');
   await expect(name).toHaveValue('OrderZed');
-  expect(await storedC(page)).not.toContain('"OrderZed"');
+  expect(await storedContracts(page)).not.toContain('"OrderZed"');
   await beforeUnload(page);
-  await expect.poll(() => storedC(page), { timeout: 5000 }).toContain('"OrderZed"');
-  expect(await storedC(page)).not.toContain('"OrderYak"');
-  await expect(tid(page, 'contracts-view')).toBeVisible();
+  await expect.poll(() => storedContracts(page), { timeout: 5000 }).toContain('"OrderZed"');
+  expect(await storedContracts(page)).not.toContain('"OrderYak"');
+  await expect(byTestId(page, 'contracts-view')).toBeVisible();
 });

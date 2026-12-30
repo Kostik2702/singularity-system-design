@@ -66,10 +66,10 @@ interface Step {
   at: number;
 }
 
-function draw(rand: () => number): Step {
+function draw(random: () => number): Step {
   return {
-    kind: KINDS[Math.floor(rand() * KINDS.length)]!,
-    at: Math.floor(rand() * 1000),
+    kind: KINDS[Math.floor(random() * KINDS.length)]!,
+    at: Math.floor(random() * 1000),
   };
 }
 
@@ -85,9 +85,9 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
   };
 
   const world = await memoryWorld(SEEDS);
-  const { st, project } = await world.open();
+  const { storage, project } = await world.open();
   const session = createProjectSession({
-    storage: st,
+    storage,
     initial: project,
     isAutosaveOn: () => autosave,
     onLeave: () => undefined,
@@ -97,13 +97,15 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
   const now = () => session.getSnapshot();
   const quiet = async () => {
     for (let calm = 0; calm < 6;) {
-      const { length } = st.log;
+      const { length } = storage.log;
 
       await turn();
       const { isBusy: busy, session: open } = now();
 
       calm =
-        st.log.length === length && !busy && open?.persistence.status !== 'saving' ? calm + 1 : 0;
+        storage.log.length === length && !busy && open?.persistence.status !== 'saving'
+          ? calm + 1
+          : 0;
     }
   };
 
@@ -194,12 +196,12 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
       asked.add(pressed);
     }
 
-    const from = st.log.length;
+    const from = storage.log.length;
 
     refusals = 0;
     await task();
     await quiet();
-    const calls = st.log.slice(from);
+    const calls = storage.log.slice(from);
     const writes = calls.filter(
       (call) => call.op === 'writeText' && call.path.endsWith('project.json'),
     );
@@ -311,8 +313,8 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
   };
 
   const refuse = (ends: string) => {
-    st.forget();
-    st.before('writeText', ends, 1, () => {
+    storage.forget();
+    storage.before('writeText', ends, 1, () => {
       if (ends === 'project.json') {
         refusals += 1;
       }
@@ -600,7 +602,7 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
   }
 
   // nothing is in the way any more: what is unsaved is saved, one more write, every window answered
-  st.forget();
+  storage.forget();
   hindered = false;
 
   for (let i = 0; i < 2; i += 1) {
@@ -695,12 +697,12 @@ it(
   `${RUNS} random runs of 40 steps lose no schema, no edit and no message`,
   { timeout: 600_000 },
   async () => {
-    const rand = mulberry32(SEED);
+    const random = mulberry32(SEED);
     const counts: Record<string, number> = {};
 
     for (let index = 0; index < RUNS; index += 1) {
-      const autosave = rand() < 0.5;
-      let steps = Array.from({ length: 40 }, () => draw(rand));
+      const autosave = random() < 0.5;
+      let steps = Array.from({ length: 40 }, () => draw(random));
       let why = await run(steps, autosave, counts);
 
       if (why === null) {

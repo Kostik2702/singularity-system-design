@@ -1,5 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { diskC, diskText, sPathOf, tokenWorld } from '@tests/fixtures/contracts/two-files';
+import {
+  contractsOnDisk,
+  diskText,
+  schemaPathOf,
+  tokenWorld,
+} from '@tests/fixtures/contracts/two-files';
 import { enterContracts, openWorld, selectEdge } from '@tests/e2e/contracts/support/world';
 import {
   addSelectedNode,
@@ -13,7 +18,7 @@ import {
   saveButton,
   setAutosave,
   startPersistent,
-  tid,
+  byTestId,
 } from './support';
 
 // SSD-903, проверка тестером: полоса «Unsaved changes could not be saved» уходит, когда несохранённых правок не
@@ -31,7 +36,7 @@ function strip(page: Page) {
 }
 
 function dialog(page: Page) {
-  return tid(page, 'leave-dialog');
+  return byTestId(page, 'leave-dialog');
 }
 
 function back(page: Page) {
@@ -47,11 +52,11 @@ async function refusedAtTheWayOut(page: Page, pathSuffix?: string): Promise<void
   }
 
   await back(page).click();
-  await tid(page, 'leave-save').click();
+  await byTestId(page, 'leave-save').click();
   await expect(dialog(page)).toHaveCount(0);
   await expect(strip(page)).toBeVisible();
   // уход не случился: списка проектов нет
-  await expect(tid(page, 'project-row')).toHaveCount(0);
+  await expect(byTestId(page, 'project-row')).toHaveCount(0);
 }
 
 async function thenALaterEditKeepsItAway(page: Page): Promise<void> {
@@ -84,8 +89,8 @@ test('S-1: the schema opened second, saved by Ctrl+S', async ({ page }) => {
   await refusedAtTheWayOut(page);
   await page.keyboard.press('ControlOrMeta+s');
   await thenALaterEditKeepsItAway(page);
-  await expect(tid(page, 'title-block')).toContainText('Second');
-  await expect(tid(page, 'title-block')).not.toContainText(FIRST_SCHEMA);
+  await expect(byTestId(page, 'title-block')).toContainText('Second');
+  await expect(byTestId(page, 'title-block')).not.toContainText(FIRST_SCHEMA);
 });
 
 test('S-2: autosave switched on writes the changes and takes the notice down', async ({ page }) => {
@@ -95,7 +100,7 @@ test('S-2: autosave switched on writes the changes and takes the notice down', a
   await expectState(page, 'saved');
   await expect(strip(page)).toHaveCount(0);
   await page.reload();
-  await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
+  await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
   await expect(nodeByName(page, 'Kept')).toHaveCount(1);
 });
 
@@ -109,9 +114,9 @@ test('S-3: Ctrl+S under the question of the next way out: the notice goes, the q
   await page.keyboard.press('ControlOrMeta+s');
   await expect(strip(page)).toHaveCount(0);
   await expect(dialog(page)).toBeVisible();
-  await tid(page, 'leave-cancel').click();
+  await byTestId(page, 'leave-cancel').click();
   await expect(dialog(page)).toHaveCount(0);
-  await expect(tid(page, 'title-block')).toBeVisible();
+  await expect(byTestId(page, 'title-block')).toBeVisible();
   await expect(strip(page)).toHaveCount(0);
   await expectState(page, 'saved');
 });
@@ -119,7 +124,7 @@ test('S-3: Ctrl+S under the question of the next way out: the notice goes, the q
 test('S-4: only the contracts file refused: the notice stays until it is written', async ({
   page,
 }) => {
-  const { cPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
+  const { contractsPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
 
   await setAutosave(page, false);
   await selectEdge(page, 'Web App', 'Auth Service');
@@ -128,7 +133,9 @@ test('S-4: only the contracts file refused: the notice stays until it is written
   await page.getByRole('textbox', { name: 'Path', exact: true }).fill('/me');
   await page.getByRole('textbox', { name: 'Path', exact: true }).blur();
   await refusedAtTheWayOut(page, '.contracts.json');
-  await diskText(page, sPathOf(cPath), (text) => (text ?? '').includes('contractCount'));
+  await diskText(page, schemaPathOf(contractsPath), (text) =>
+    (text ?? '').includes('contractCount'),
+  );
   await expectState(page, 'error');
 
   await failNextWrite(page);
@@ -137,7 +144,11 @@ test('S-4: only the contracts file refused: the notice stays until it is written
   await expect(strip(page)).toHaveCount(1);
 
   await saveButton(page).click();
-  await diskC(page, cPath, (contracts) => contracts.edges.e_web_auth?.[0]?.path === '/me');
+  await contractsOnDisk(
+    page,
+    contractsPath,
+    (contracts) => contracts.edges.e_web_auth?.[0]?.path === '/me',
+  );
   await expectState(page, 'saved');
   await expect(strip(page)).toHaveCount(0);
 });

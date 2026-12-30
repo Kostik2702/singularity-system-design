@@ -141,8 +141,10 @@ describe('contracts codes', () => {
   );
 
   describe('clash: contracts', () => {
-    const tf = ((key: string, options?: { path?: string; owner?: string; file?: string }) =>
-      `${key}|${options?.path}|${options?.owner}|${options?.file}`) as unknown as TFunction;
+    const fakeTranslate = ((
+      key: string,
+      options?: { path?: string; owner?: string; file?: string },
+    ) => `${key}|${options?.path}|${options?.owner}|${options?.file}`) as unknown as TFunction;
     const base = {
       code: 'contracts_path_conflict',
       path: PATH,
@@ -152,7 +154,7 @@ describe('contracts codes', () => {
     it.each(['read', 'write'] as const)('own text with the file name only, phase %s', (phase) => {
       expect(
         projectErrorText(
-          tf,
+          fakeTranslate,
           { ...base, clash: 'contracts', ownerFile: 'schemas/sub/pay.json' },
           phase,
         ),
@@ -160,21 +162,21 @@ describe('contracts codes', () => {
     });
 
     it('clash without ownerFile keeps the owner text', () => {
-      expect(projectErrorText(tf, { ...base, clash: 'contracts' }, 'write')).toBe(
+      expect(projectErrorText(fakeTranslate, { ...base, clash: 'contracts' }, 'write')).toBe(
         `errors.contractsPathConflict|${PATH}|Payments|undefined`,
       );
     });
 
     it('an ordinary conflict keeps the owner text', () => {
-      expect(projectErrorText(tf, { ...base, ownerFile: 'schemas/pay.json' }, 'write')).toBe(
-        `errors.contractsPathConflict|${PATH}|Payments|undefined`,
-      );
+      expect(
+        projectErrorText(fakeTranslate, { ...base, ownerFile: 'schemas/pay.json' }, 'write'),
+      ).toBe(`errors.contractsPathConflict|${PATH}|Payments|undefined`);
     });
 
     it('without ownerName the no-owner text', () => {
       expect(
         projectErrorText(
-          tf,
+          fakeTranslate,
           { code: 'contracts_path_conflict', path: PATH, clash: 'contracts', ownerFile: 'a.json' },
           'write',
         ),
@@ -188,12 +190,12 @@ describe('contracts codes', () => {
       uk: `Шлях ${PATH} — це файл контрактів схеми «Payments» (pay.json). Дві схеми не можуть ділити один файл контрактів. Перейменуйте файл однієї зі схем вручну — сам файл і його запис у project.json — і відкрийте проєкт знову.`,
     } as const;
 
-    it.each(['en', 'ru', 'uk'] as const)('real text in %s, word for word', (lang) => {
+    it.each(['en', 'ru', 'uk'] as const)('real text in %s, word for word', (language) => {
       initI18n('en');
-      setLanguage(lang);
-      const err = { ...base, clash: 'contracts', ownerFile: 'schemas/pay.json' } as const;
+      setLanguage(language);
+      const error = { ...base, clash: 'contracts', ownerFile: 'schemas/pay.json' } as const;
 
-      expect(projectErrorText(i18n.t as TFunction, err, 'write')).toBe(VERBATIM[lang]);
+      expect(projectErrorText(i18n.t as TFunction, error, 'write')).toBe(VERBATIM[language]);
     });
   });
 
@@ -229,12 +231,12 @@ describe('contracts codes', () => {
         { code: 'contracts_path_conflict', path: PATH2 },
         { code: 'contracts_path_conflict', path: PATH2, ownerName: '' },
       ] as const) {
-        for (const lang of ['en', 'ru', 'uk'] as const) {
-          setLanguage(lang);
+        for (const language of ['en', 'ru', 'uk'] as const) {
+          setLanguage(language);
           const out = projectErrorText(i18n.t as TFunction, noOwner, 'write');
 
-          expect(out, lang).toContain(PATH2);
-          expect(out, lang).not.toMatch(/[«»“”]|undefined|\{\{/);
+          expect(out, language).toContain(PATH2);
+          expect(out, language).not.toMatch(/[«»“”]|undefined|\{\{/);
         }
       }
     }
@@ -290,7 +292,7 @@ describe('ProjectOpError', () => {
 });
 
 describe('the real texts (ru, uk, en)', () => {
-  const langs = {
+  const languages = {
     en: { not: 'Could not', repeat: /Could not.*Could not/ },
     ru: { not: 'Не удалось', repeat: /Не удалось.*Не удалось/ },
     uk: { not: 'Не вдалося', repeat: /Не вдалося.*Не вдалося/ },
@@ -299,8 +301,8 @@ describe('the real texts (ru, uk, en)', () => {
   beforeAll(() => initI18n('en'));
   afterAll(() => setLanguage('en'));
 
-  describe.each(['en', 'ru', 'uk'] as const)('%s', (lang) => {
-    beforeAll(() => setLanguage(lang));
+  describe.each(['en', 'ru', 'uk'] as const)('%s', (language) => {
+    beforeAll(() => setLanguage(language));
     const real = () => i18n.t as TFunction;
 
     it.each(['read', 'write'] as const)(
@@ -322,7 +324,7 @@ describe('the real texts (ru, uk, en)', () => {
       const newer = projectErrorText(real(), { code: 'newer_version', path: PATH2 }, 'list');
 
       expect(new Set([io, corrupt, newer]).size).toBe(3);
-      const damaged = { en: /damaged/i, ru: /поврежд/i, uk: /пошкодж/i }[lang];
+      const damaged = { en: /damaged/i, ru: /поврежд/i, uk: /пошкодж/i }[language];
 
       expect(io).not.toMatch(damaged);
       expect(corrupt).toMatch(damaged);
@@ -334,7 +336,7 @@ describe('the real texts (ru, uk, en)', () => {
         for (const phase of ['read', 'write'] as const) {
           const out = projectErrorText(real(), { code, path: PATH2 }, phase);
 
-          expect(`${langs[lang].not} x. ${out}`).not.toMatch(langs[lang].repeat);
+          expect(`${languages[language].not} x. ${out}`).not.toMatch(languages[language].repeat);
         }
       }
     });
@@ -416,8 +418,8 @@ describe('manifest_unreadable', () => {
   beforeAll(() => initI18n('en'));
   afterAll(() => setLanguage('en'));
 
-  describe.each(['en', 'ru', 'uk'] as const)('real texts, %s', (lang) => {
-    beforeAll(() => setLanguage(lang));
+  describe.each(['en', 'ru', 'uk'] as const)('real texts, %s', (language) => {
+    beforeAll(() => setLanguage(language));
     const real = () => i18n.t as TFunction;
 
     it.each(['corrupt', 'newer_version', 'io'] as const)('reason %s, verbatim', (reason) => {
@@ -427,7 +429,7 @@ describe('manifest_unreadable', () => {
           { code: 'manifest_unreadable', reason, path: manifestPath },
           'write',
         ),
-      ).toBe(VERBATIM[lang][reason]);
+      ).toBe(VERBATIM[language][reason]);
     });
 
     it('the schema file written, verbatim (A2)', () => {
@@ -442,7 +444,7 @@ describe('manifest_unreadable', () => {
           },
           'write',
         ),
-      ).toBe(VERBATIM[lang].a2);
+      ).toBe(VERBATIM[language].a2);
     });
   });
 });

@@ -26,15 +26,15 @@ async function givenUp(files: readonly string[]) {
 
   await takeOut(stage, files);
   stage.move(500);
-  stage.st.break('writeText', MANIFEST);
+  stage.storage.break('writeText', MANIFEST);
   await stage.save();
   expect(stage.status()).toBe('error');
-  stage.st.mend();
-  const from = stage.st.log.length;
+  stage.storage.mend();
+  const from = stage.storage.log.length;
 
   await discardBy.select(stage);
 
-  return { s: stage, from };
+  return { stage, from };
 }
 
 async function openX(stage: Stage) {
@@ -46,61 +46,61 @@ async function openX(stage: Stage) {
 
 describe('SSD-934 "Don’t save" after a refused save of a schema whose entry is gone', () => {
   it('the entry and x.json were taken: not in the list, the bar stands over X, "Save" returns it', async () => {
-    const { s, from } = await givenUp([SCHEMA_X.file]);
+    const { stage, from } = await givenUp([SCHEMA_X.file]);
 
-    expect(allWrites(s, from)).toEqual([]);
-    expect(listed(s)).toEqual([SCHEMA_Z.id, SCHEMA_D.id]);
-    expect(await s.w.fileOf(SCHEMA_X.id)).toBeUndefined();
+    expect(allWrites(stage, from)).toEqual([]);
+    expect(listed(stage)).toEqual([SCHEMA_Z.id, SCHEMA_D.id]);
+    expect(await stage.world.fileOf(SCHEMA_X.id)).toBeUndefined();
 
     // the list has no row of X: only a call opens it, as in run 388 of the random model
-    await openX(s);
-    expect(bar(s)).toBe(true);
-    expect(allWrites(s, from)).toEqual([]);
-    expect(await s.w.fileOf(SCHEMA_X.id)).toBeUndefined();
+    await openX(stage);
+    expect(bar(stage)).toBe(true);
+    expect(allWrites(stage, from)).toEqual([]);
+    expect(await stage.world.fileOf(SCHEMA_X.id)).toBeUndefined();
 
-    await s.save();
-    expect(s.status()).toBe('saved');
-    expect(await s.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
-    expect(await s.nodeOnDisk()).toEqual({ x: 500, y: 7 });
-    expect(await s.titleOnDisk()).toBe('loaded');
-    expect(listed(s)).toContain(SCHEMA_X.id);
-    expect(bar(s)).toBe(false);
+    await stage.save();
+    expect(stage.status()).toBe('saved');
+    expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+    expect(await stage.nodeOnDisk()).toEqual({ x: 500, y: 7 });
+    expect(await stage.titleOnDisk()).toBe('loaded');
+    expect(listed(stage)).toContain(SCHEMA_X.id);
+    expect(bar(stage)).toBe(false);
   });
 
   it('the entry alone was taken: the next write of project.json returns it, the sheet is not touched', async () => {
-    const { s, from } = await givenUp([]);
+    const { stage, from } = await givenUp([]);
 
-    expect(allWrites(s, from)).toEqual([]);
-    expect(listed(s)).toContain(SCHEMA_X.id);
+    expect(allWrites(stage, from)).toEqual([]);
+    expect(listed(stage)).toContain(SCHEMA_X.id);
 
-    await openX(s);
-    expect(bar(s)).toBe(false);
-    expect(allWrites(s, from)).toEqual([]);
-    expect(await s.w.fileOf(SCHEMA_X.id)).toBeUndefined();
+    await openX(stage);
+    expect(bar(stage)).toBe(false);
+    expect(allWrites(stage, from)).toEqual([]);
+    expect(await stage.world.fileOf(SCHEMA_X.id)).toBeUndefined();
 
-    const sheet = await s.w.get(SCHEMA_X.file);
+    const sheet = await stage.world.get(SCHEMA_X.file);
 
-    expect(await s.session.rename(SCHEMA_Z.id, 'New')).toEqual({ ok: true });
-    expect(await s.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
-    expect(await s.w.get(SCHEMA_X.file)).toBe(sheet);
-    expect(allWrites(s, from)).not.toContain(`writeText ${SCHEMA_X.file}`);
-    expect(s.status()).toBe('saved');
+    expect(await stage.session.rename(SCHEMA_Z.id, 'New')).toEqual({ ok: true });
+    expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+    expect(await stage.world.get(SCHEMA_X.file)).toBe(sheet);
+    expect(allWrites(stage, from)).not.toContain(`writeText ${SCHEMA_X.file}`);
+    expect(stage.status()).toBe('saved');
   });
 
   it('X is edited anew: "saved" only with its entry in project.json', async () => {
-    const { s } = await givenUp([]);
+    const { stage } = await givenUp([]);
 
-    await openX(s);
-    s.move(900);
-    s.st.break('writeText', MANIFEST);
-    await s.save();
-    expect(s.status()).toBe('error');
-    expect(await s.w.fileOf(SCHEMA_X.id)).toBeUndefined();
+    await openX(stage);
+    stage.move(900);
+    stage.storage.break('writeText', MANIFEST);
+    await stage.save();
+    expect(stage.status()).toBe('error');
+    expect(await stage.world.fileOf(SCHEMA_X.id)).toBeUndefined();
 
-    s.st.mend();
-    await s.save();
-    expect(s.status()).toBe('saved');
-    expect(await s.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
-    expect(await s.nodeOnDisk()).toEqual({ x: 900, y: 7 });
+    stage.storage.mend();
+    await stage.save();
+    expect(stage.status()).toBe('saved');
+    expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+    expect(await stage.nodeOnDisk()).toEqual({ x: 900, y: 7 });
   });
 });

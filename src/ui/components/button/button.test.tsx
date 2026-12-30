@@ -100,12 +100,12 @@ describe('Button', () => {
         Go
       </Button>,
     );
-    const el = screen.getByTestId('b');
+    const element = screen.getByTestId('b');
 
-    expect(el.tagName).toBe('BUTTON');
-    expect(ref.current).toBe(el);
-    expect(el.getAttribute('aria-describedby')).toBe('hint');
-    expect(el.getAttribute('type')).toBe('submit');
+    expect(element.tagName).toBe('BUTTON');
+    expect(ref.current).toBe(element);
+    expect(element.getAttribute('aria-describedby')).toBe('hint');
+    expect(element.getAttribute('type')).toBe('submit');
     render(<Button data-testid="d">Plain</Button>);
     expect(screen.getByTestId('d').getAttribute('type')).toBe('button');
   });
@@ -242,11 +242,11 @@ describe('Button', () => {
   it('варианты различаются между собой и отсутствие variant равно default', () => {
     const classes = variants.map((variant) => {
       const { unmount } = render(<Button variant={variant}>V</Button>);
-      const cls = screen.getByRole('button').className;
+      const className = screen.getByRole('button').className;
 
       unmount();
 
-      return cls;
+      return className;
     });
 
     expect(new Set(classes).size).toBe(variants.length);
@@ -260,14 +260,14 @@ describe('Button', () => {
         Fit
       </Button>,
     );
-    const cls = screen.getByRole('button').classList;
+    const className = screen.getByRole('button').classList;
 
     for (const token of ['h-control-xs', 'px-2', 'text-caption', 'rounded-sm']) {
-      expect(cls.contains(token), token).toBe(true);
+      expect(className.contains(token), token).toBe(true);
     }
 
     for (const token of ['h-control-sm', 'px-3', 'text-body', 'rounded-md']) {
-      expect(cls.contains(token), token).toBe(false);
+      expect(className.contains(token), token).toBe(false);
     }
 
     expect(screen.getByRole('button').className).not.toContain('!');

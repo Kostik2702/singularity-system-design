@@ -44,7 +44,7 @@ describe('S-33: the code of the window did not come', () => {
     ['opened and edited', false],
     ['not opened', true],
   ])('contracts %s', async (contracts, phrase) => {
-    const { w, user, seen } = await enter();
+    const { world, user, seen } = await enter();
 
     if (!phrase) {
       await toContracts();
@@ -54,7 +54,7 @@ describe('S-33: the code of the window did not come', () => {
       await is('saved');
     }
 
-    await takeOut(w, SCHEMA_X);
+    await takeOut(world, SCHEMA_X);
 
     if (!phrase) {
       await toContracts();
@@ -64,7 +64,7 @@ describe('S-33: the code of the window did not come', () => {
 
     const x = move();
 
-    await placed(w, SCHEMA_X.file, x);
+    await placed(world, SCHEMA_X.file, x);
     await waitFor(() => expect(told()).toHaveLength(1));
     await settle();
     expect(refused.times).toBeGreaterThan(0);
@@ -78,30 +78,30 @@ describe('S-33: the code of the window did not come', () => {
     expect(seen.windows).toEqual([]);
 
     if (!phrase) {
-      expect(await titleOf(w)).toBe('ещё');
+      expect(await titleOf(world)).toBe('ещё');
     }
 
     const next = move();
 
-    await placed(w, SCHEMA_X.file, next);
+    await placed(world, SCHEMA_X.file, next);
     await is('saved');
     await user.click(buttons[0]!);
     await settle();
     expect(told()).toEqual([]);
-    await recorded(w);
+    await recorded(world);
   });
 
   it('the bar of the lost schema keeps its button, and it saves', async () => {
-    const { w, user } = await enter({ autosave: false });
+    const { world, user } = await enter({ autosave: false });
 
-    await takeOut(w, SCHEMA_X);
+    await takeOut(world, SCHEMA_X);
     await learn(user);
     await barComes();
     await settle();
     await user.click(barButton());
     await barGoes();
-    await recorded(w);
-    expect(await w.has(SCHEMA_X.file)).toBe(true);
+    await recorded(world);
+    expect(await world.has(SCHEMA_X.file)).toBe(true);
     await settle();
     expect(told()).toEqual([]);
   });

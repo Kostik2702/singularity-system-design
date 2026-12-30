@@ -14,7 +14,7 @@ function entry(id: string): ProjectSchemaEntry {
 }
 
 const SCHEMAS = [entry('a'), entry('b'), entry('c')];
-const WITHOUT_B = [entry('a'), entry('c')];
+const WITHOUT_ENTRY_B = [entry('a'), entry('c')];
 
 function ignore() {}
 
@@ -62,7 +62,7 @@ describe('the focus of a row that left the list', () => {
     const focused: (string | null)[] = [];
 
     focusRowButton('B');
-    view.rerender(list(WITHOUT_B));
+    view.rerender(list(WITHOUT_ENTRY_B));
     document.addEventListener('focusin', (event) => {
       focused.push((event.target as HTMLElement).textContent);
     });
@@ -79,7 +79,7 @@ describe('the focus of a row that left the list', () => {
     const view = render(list(SCHEMAS));
 
     focusRowButton('B');
-    view.rerender(list(WITHOUT_B));
+    view.rerender(list(WITHOUT_ENTRY_B));
     view.rerender(list(SCHEMAS));
     await runTimers();
 

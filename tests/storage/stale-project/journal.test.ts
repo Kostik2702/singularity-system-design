@@ -8,7 +8,7 @@ import { SCHEMA_A, SCHEMA_B, SCHEMA_X, SCHEMA_Z, memoryWorld, ok } from './suppo
 import type { Window, World } from './support';
 
 function calls(world: World, one: Window): string[] {
-  return one.st.log.map((call) => `${call.op} ${call.path.slice(world.dir.length + 1)}`);
+  return one.storage.log.map((call) => `${call.op} ${call.path.slice(world.dir.length + 1)}`);
 }
 
 const ORDINARY: [string, (one: Window) => Promise<{ ok: boolean }>, string[]][] = [
@@ -157,7 +157,7 @@ it('an entry that stays only in the list costs one read per action, and no more 
   ok(await two.drop(SCHEMA_X.id));
   ok(await two.create('x'));
   ok(await one.save(SCHEMA_Z.id, '1'));
-  one.st.log = [];
+  one.storage.log = [];
   ok(await one.save(SCHEMA_Z.id, '2'));
   expect(
     calls(world, one).filter((call) => !call.endsWith('project.json') && !call.endsWith('z.json')),

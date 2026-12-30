@@ -337,7 +337,7 @@ export async function stand(options: Options = {}) {
     notice: () => session.getSnapshot().notice,
     question: () => session.getSnapshot().leaveQuestion,
     from: () => editor().schema.edges.find((edge) => edge.id === 'e1')?.from.node,
-    nameOfA: () => editor().schema.nodes.find((node) => node.id === 'a')?.name,
+    nameOfSchemaA: () => editor().schema.nodes.find((node) => node.id === 'a')?.name,
     schemas: async () =>
       (await doc<{ schemas: { id: string; name: string }[] }>(paths.manifest)).schemas.map(
         (schema) => schema.name,
@@ -371,7 +371,7 @@ export async function stand(options: Options = {}) {
       await held.reached;
       await calm();
       expect(box.commands.isReversePending).toBe(true);
-      expect(calls().filter((call) => call === READ_C)).toHaveLength(1);
+      expect(calls().filter((call) => call === READ_CONTRACTS)).toHaveLength(1);
 
       return held;
     },
@@ -401,9 +401,9 @@ export async function stand(options: Options = {}) {
 
 export type Stand = Awaited<ReturnType<typeof stand>>;
 
-export const READ_C = 'readText schemas/alpha.contracts.json';
-export const WRITE_C = 'writeText schemas/alpha.contracts.json';
-export const WRITE_S = 'writeText schemas/alpha.json';
+export const READ_CONTRACTS = 'readText schemas/alpha.contracts.json';
+export const WRITE_CONTRACTS = 'writeText schemas/alpha.contracts.json';
+export const WRITE_SCHEMA = 'writeText schemas/alpha.json';
 
 export type Way = 'to the projects' | 'open Beta' | 'create';
 const WAYS: Record<Way, { go(rig: Stand): void; taken(rig: Stand): boolean }> = {

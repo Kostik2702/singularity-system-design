@@ -8,14 +8,14 @@ const ACCESSIBLE_NAME = 'Response body';
 
 /** Плавная прокрутка анимирована: ждём, пока scrollTop перестанет меняться (два чтения подряд равны). */
 async function settledScrollTop(pre: Locator): Promise<number> {
-  let prev = -1;
+  let previous = -1;
 
   await expect
     .poll(async () => {
-      const cur = await pre.evaluate((element) => element.scrollTop);
-      const same = cur === prev;
+      const current = await pre.evaluate((element) => element.scrollTop);
+      const same = current === previous;
 
-      prev = cur;
+      previous = current;
 
       return same;
     })
@@ -38,11 +38,11 @@ for (const theme of THEMES) {
       const pre = block.locator('pre');
       // Контроль: содержимое действительно длиннее окна, иначе прокрутка ничего не доказывает.
       const geo = await pre.evaluate((element) => ({
-        sh: element.scrollHeight,
-        ch: element.clientHeight,
+        scrollHeight: element.scrollHeight,
+        clientHeight: element.clientHeight,
       }));
 
-      expect(geo.sh).toBeGreaterThan(geo.ch);
+      expect(geo.scrollHeight).toBeGreaterThan(geo.clientHeight);
       await expect(pre).toHaveAttribute('role', 'region');
       await expect(block.getByRole('region', { name: ACCESSIBLE_NAME })).toHaveCount(1);
       expect(await pre.evaluate((element) => element.tabIndex)).toBe(0);
@@ -65,7 +65,7 @@ for (const theme of THEMES) {
       expect(afterArrow).toBeGreaterThan(afterPage);
 
       await page.keyboard.press('End');
-      const max = geo.sh - geo.ch;
+      const max = geo.scrollHeight - geo.clientHeight;
 
       await expect
         .poll(() => pre.evaluate((element) => element.scrollTop))
@@ -76,10 +76,10 @@ for (const theme of THEMES) {
     test('axe: scrollable-region-focusable и роль region без нарушений (с контролем)', async ({
       page,
     }) => {
-      const res = await new AxeBuilder({ page })
+      const result = await new AxeBuilder({ page })
         .include(`[data-gallery-item="${LABEL}"]`)
         .analyze();
-      const bad = res.violations.filter((violation) =>
+      const bad = result.violations.filter((violation) =>
         [
           'scrollable-region-focusable',
           'aria-allowed-role',
@@ -94,7 +94,7 @@ for (const theme of THEMES) {
         bad.map((violation) => `${violation.id}:${violation.nodes.map((node) => node.target)}`),
       ).toEqual([]);
       // Контроль: правило действительно отработало на этой области (оно в passes, а не пропущено).
-      expect(res.passes.some((pass) => pass.id === 'scrollable-region-focusable')).toBe(true);
+      expect(result.passes.some((pass) => pass.id === 'scrollable-region-focusable')).toBe(true);
     });
   });
 }

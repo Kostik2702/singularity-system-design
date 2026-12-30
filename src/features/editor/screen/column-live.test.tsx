@@ -60,7 +60,7 @@ function rows() {
 }
 
 function row(name: string) {
-  return rows().find((el) => el.textContent === name)!;
+  return rows().find((element) => element.textContent === name)!;
 }
 
 function rowButton(name: string) {
@@ -68,7 +68,7 @@ function rowButton(name: string) {
 }
 
 function active() {
-  return rows().find((el) => el.dataset.active === 'true')?.textContent;
+  return rows().find((element) => element.dataset.active === 'true')?.textContent;
 }
 
 function tick() {

@@ -12,8 +12,8 @@ import {
   fakeTauri,
   serveBuilt,
 } from '@tests/e2e/platform/support';
-import { LANGS, THEMES, axeScan, describeViolations, tid } from './support';
-import type { Lang, Theme } from './support';
+import { LANGUAGES, THEMES, axeScan, describeViolations, byTestId } from './support';
+import type { Language, Theme } from './support';
 
 const ROOT = '/home/user/Documents/singularity-system-design';
 const DIR = `${ROOT}/shop`;
@@ -23,7 +23,7 @@ const SETTINGS_FILE = '/home/user/.config/com.singularity.systemdesign/settings.
 type Entry = [id: string, name: string, file: string];
 
 const texts: Record<
-  Lang,
+  Language,
   {
     bar: (file: string, kept: string, names: string) => string;
     close: string;
@@ -119,7 +119,7 @@ test.beforeAll(async () => {
 });
 
 interface Start {
-  lang?: Lang;
+  language?: Language;
   theme?: Theme;
   entries?: readonly Entry[];
   small?: boolean;
@@ -127,7 +127,7 @@ interface Start {
 
 async function start(
   page: Page,
-  { lang = 'en', theme = 'light', entries = [SCHEMA_X, SCHEMA_Z, SCHEMA_Y], small }: Start = {},
+  { language = 'en', theme = 'light', entries = [SCHEMA_X, SCHEMA_Z, SCHEMA_Y], small }: Start = {},
 ) {
   const files = folderOf(entries);
 
@@ -145,12 +145,12 @@ async function start(
     },
     {
       ...files,
-      [SETTINGS_FILE]: JSON.stringify({ formatVersion: 1, language: lang, theme, autosave: false }),
+      [SETTINGS_FILE]: JSON.stringify({ formatVersion: 1, language, theme, autosave: false }),
     },
   );
   await page.setViewportSize(small ? { width: 960, height: 600 } : { width: 1440, height: 900 });
   await page.goto(APP_URL);
-  await expect(tid(page, 'project-row')).toHaveCount(1);
+  await expect(byTestId(page, 'project-row')).toHaveCount(1);
 
   return files;
 }
@@ -158,8 +158,8 @@ async function start(
 async function open(page: Page, options: Start = {}) {
   const files = await start(page, options);
 
-  await tid(page, 'project-row').click();
-  await expect(tid(page, 'canvas-node').first()).toBeVisible();
+  await byTestId(page, 'project-row').click();
+  await expect(byTestId(page, 'canvas-node').first()).toBeVisible();
 
   return files;
 }
@@ -176,41 +176,43 @@ function bars(page: Page): Locator {
     .filter({ hasText: /project\.json (will be|исправится|виправиться)/ });
 }
 
-function closer(page: Page, file: string, lang: Lang): Locator {
+function closer(page: Page, file: string, language: Language): Locator {
   return bars(page)
     .filter({ hasText: file })
-    .getByRole('button', { name: texts[lang].close, exact: true });
+    .getByRole('button', { name: texts[language].close, exact: true });
 }
 
 function item(page: Page, name: string): Locator {
-  return tid(page, 'schema-item').filter({ hasText: name });
+  return byTestId(page, 'schema-item').filter({ hasText: name });
 }
 
 function rowButton(page: Page, name: string): Locator {
   return item(page, name).getByRole('button').first();
 }
 
-for (const lang of LANGS) {
-  test(`S-1, S-9 ${lang}: a common row, the schemas that stay open with what is theirs, the bar`, async ({
+for (const language of LANGUAGES) {
+  test(`S-1, S-9 ${language}: a common row, the schemas that stay open with what is theirs, the bar`, async ({
     page,
   }) => {
-    const files = await start(page, { lang });
-    const row = tid(page, 'project-row');
+    const files = await start(page, { language });
+    const row = byTestId(page, 'project-row');
 
     await expect(row).toBeEnabled();
     await expect(row).toContainText('Shop');
-    await expect(row).toContainText(texts[lang].count);
-    await expect(tid(page, 'project-error')).toHaveCount(0);
+    await expect(row).toContainText(texts[language].count);
+    await expect(byTestId(page, 'project-error')).toHaveCount(0);
     await row.click();
-    await expect(tid(page, 'canvas-node').filter({ hasText: 'Node sch_z' })).toBeVisible();
-    await expect(bars(page)).toHaveText([texts[lang].bar('schemas/x.json', 'Payment', 'Orders')]);
+    await expect(byTestId(page, 'canvas-node').filter({ hasText: 'Node sch_z' })).toBeVisible();
+    await expect(bars(page)).toHaveText([
+      texts[language].bar('schemas/x.json', 'Payment', 'Orders'),
+    ]);
     await expect(page.getByRole('alert')).toHaveCount(0);
-    await expect(tid(page, 'schema-item')).toHaveCount(2);
+    await expect(byTestId(page, 'schema-item')).toHaveCount(2);
     await rowButton(page, 'Payment').click();
-    await expect(tid(page, 'canvas-node').filter({ hasText: 'Node sch_y' })).toBeVisible();
+    await expect(byTestId(page, 'canvas-node').filter({ hasText: 'Node sch_y' })).toBeVisible();
     await clickEdge(page, 'e_1');
     await enterContracts(page);
-    await expect(tid(page, 'contracts-view')).toContainText('/of/sch_y');
+    await expect(byTestId(page, 'contracts-view')).toContainText('/of/sch_y');
     await expect(bars(page)).toHaveCount(1);
     expect(await folder(page)).toEqual(files);
     await expectFakeComplete(page);
@@ -224,13 +226,13 @@ test('S-21, S-11: only the close button takes the bar away; after a save the nex
   const text = texts.en.bar('schemas/x.json', 'Payment', 'Orders');
 
   await rowButton(page, 'Payment').click();
-  await expect(tid(page, 'canvas-node').filter({ hasText: 'Node sch_y' })).toBeVisible();
+  await expect(byTestId(page, 'canvas-node').filter({ hasText: 'Node sch_y' })).toBeVisible();
   await expect(bars(page)).toHaveText([text]);
-  await tid(page, 'canvas-node').filter({ hasText: 'Node sch_y' }).click();
+  await byTestId(page, 'canvas-node').filter({ hasText: 'Node sch_y' }).click();
   await page.keyboard.press('ArrowRight');
-  await expect(tid(page, 'save-status')).toHaveAttribute('data-state', 'dirty');
-  await tid(page, 'btn-save').click();
-  await expect(tid(page, 'save-status')).toHaveAttribute('data-state', 'saved');
+  await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', 'dirty');
+  await byTestId(page, 'btn-save').click();
+  await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', 'saved');
   await expect(bars(page)).toHaveText([text]);
   const manifest = JSON.parse((await folder(page))[MANIFEST]!) as { schemas: { id: string }[] };
 
@@ -238,12 +240,12 @@ test('S-21, S-11: only the close button takes the bar away; after a save the nex
   await closer(page, 'x.json', 'en').click();
   await expect(bars(page)).toHaveCount(0);
   await rowButton(page, 'Delivery').click();
-  await expect(tid(page, 'canvas-node').filter({ hasText: 'Node sch_z' })).toBeVisible();
+  await expect(byTestId(page, 'canvas-node').filter({ hasText: 'Node sch_z' })).toBeVisible();
   await expect(bars(page)).toHaveCount(0);
-  await tid(page, 'btn-back').click();
-  await tid(page, 'project-row').click();
-  await expect(tid(page, 'schema-item')).toHaveCount(2);
-  await expect(tid(page, 'canvas-node').first()).toBeVisible();
+  await byTestId(page, 'btn-back').click();
+  await byTestId(page, 'project-row').click();
+  await expect(byTestId(page, 'schema-item')).toHaveCount(2);
+  await expect(byTestId(page, 'canvas-node').first()).toBeVisible();
   await expect(bars(page)).toHaveCount(0);
 });
 
@@ -264,20 +266,22 @@ function many(count: number): Entry[] {
 
 /** Whole in the window, on top at its middle, and no text of the bar under it. */
 async function reachable(page: Page, button: Locator): Promise<void> {
-  const seen = await button.evaluate((el) => {
-    const box = el.getBoundingClientRect();
+  const seen = await button.evaluate((element) => {
+    const box = element.getBoundingClientRect();
     const text = document.createRange();
 
-    text.selectNodeContents(el.parentElement!.querySelector('span')!);
+    text.selectNodeContents(element.parentElement!.querySelector('span')!);
 
     return {
       whole: box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight,
       size: [box.width, box.height],
-      onTop: el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)),
+      onTop: element.contains(
+        document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2),
+      ),
       covered: [...text.getClientRects()].some((rect) => rect.right > box.left + 0.5),
       page: document.documentElement.scrollWidth > innerWidth,
       main: (() => {
-        const main = el.closest('main')!;
+        const main = element.closest('main')!;
 
         return main.scrollWidth > main.clientWidth;
       })(),
@@ -296,7 +300,7 @@ async function reachable(page: Page, button: Locator): Promise<void> {
 
 /** Turns the wheel over the bars until the button is inside their area: two bars of long names are higher (SSD-914). */
 async function bring(page: Page, button: Locator): Promise<void> {
-  const area = tid(page, 'warning-bars');
+  const area = byTestId(page, 'warning-bars');
   const areaBox = (await area.boundingBox())!;
 
   await page.mouse.move(areaBox.x + 100, areaBox.y + areaBox.height / 2);
@@ -319,15 +323,15 @@ async function bring(page: Page, button: Locator): Promise<void> {
 }
 
 for (const theme of THEMES) {
-  for (const [lang, view] of [
+  for (const [language, view] of [
     ['ru', 'schema'],
     ['uk', 'contracts'],
     ['en', 'schema'],
   ] as const) {
-    test(`S-24 ${lang}, ${view}, ${theme}: long names in the window 960x600`, async ({
+    test(`S-24 ${language}, ${view}, ${theme}: long names in the window 960x600`, async ({
       page,
     }, info) => {
-      await open(page, { lang, theme, entries: many(2) });
+      await open(page, { language, theme, entries: many(2) });
 
       if (view === 'contracts') {
         await clickEdge(page, 'e_1');
@@ -339,18 +343,18 @@ for (const theme of THEMES) {
       await info.attach('bars.png', { body: await page.screenshot(), contentType: 'image/png' });
 
       for (const file of ['f0.json', 'f1.json']) {
-        await bring(page, closer(page, file, lang));
-        await reachable(page, closer(page, file, lang));
+        await bring(page, closer(page, file, language));
+        await reachable(page, closer(page, file, language));
       }
 
       const { blocking } = await axeScan(page);
 
       expect(blocking.length, describeViolations(blocking)).toBe(0);
-      await closer(page, 'f1.json', lang).click();
+      await closer(page, 'f1.json', language).click();
       await expect(bars(page)).toHaveCount(1);
-      await bring(page, closer(page, 'f0.json', lang));
-      await reachable(page, closer(page, 'f0.json', lang));
-      await closer(page, 'f0.json', lang).click();
+      await bring(page, closer(page, 'f0.json', language));
+      await reachable(page, closer(page, 'f0.json', language));
+      await closer(page, 'f0.json', language).click();
       await expect(bars(page)).toHaveCount(0);
     });
   }
@@ -362,23 +366,23 @@ for (const view of ['schema', 'contracts'] as const) {
   }) => {
     const count = 5;
 
-    await open(page, { lang: 'ru', entries: many(count) });
+    await open(page, { language: 'ru', entries: many(count) });
     // the disk refuses every write from now on
     await page.evaluate(() => {
-      type Invoke = (cmd: string, args: unknown, options: unknown) => Promise<unknown>;
+      type Invoke = (command: string, args: unknown, options: unknown) => Promise<unknown>;
       const tauri = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
         .__TAURI_INTERNALS__;
       const real = tauri.invoke;
 
-      tauri.invoke = (cmd, args, options) =>
-        cmd === 'write_file_atomic'
+      tauri.invoke = (command, args, options) =>
+        command === 'write_file_atomic'
           ? Promise.reject(new Error('Permission denied (os error 13)'))
-          : real(cmd, args, options);
+          : real(command, args, options);
     });
-    await tid(page, 'canvas-node').first().click();
+    await byTestId(page, 'canvas-node').first().click();
     await page.keyboard.press('ArrowRight');
-    await tid(page, 'btn-save').click();
-    await expect(tid(page, 'save-status')).toHaveAttribute('data-state', 'error');
+    await byTestId(page, 'btn-save').click();
+    await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', 'error');
 
     if (view === 'contracts') {
       await clickEdge(page, 'e_1');
@@ -400,7 +404,7 @@ for (const view of ['schema', 'contracts'] as const) {
 
     await expect(error).toContainText('Не удалось сохранить схему.');
     await expect(error).toBeInViewport({ ratio: 1 });
-    await expect(tid(page, 'save-status')).toBeInViewport({ ratio: 1 });
+    await expect(byTestId(page, 'save-status')).toBeInViewport({ ratio: 1 });
   });
 }
 
@@ -427,7 +431,7 @@ test('S-25 the close button pressed with Enter: where the focus goes', async ({ 
   await page.keyboard.press('Enter');
   await expect(bars(page)).toHaveCount(1);
   await expect(page.getByRole('button', { name: texts.en.toSchema })).toBeFocused();
-  await tid(page, 'contract-row').getByRole('button').first().click();
+  await byTestId(page, 'contract-row').getByRole('button').first().click();
   await expect(page.getByRole('button', { name: texts.en.toList })).toBeVisible();
   await closer(page, 'c.json', 'en').focus();
   await page.keyboard.press('Enter');
@@ -447,7 +451,7 @@ test('S-25 no schema has opened: the first row takes the focus', async ({ page }
       JSON.stringify({ ...JSON.parse(sheet('sch_y', 'N')), formatVersion: 99 }),
     ],
   );
-  await tid(page, 'project-row').click();
+  await byTestId(page, 'project-row').click();
   await expect(page.getByRole('alert')).toHaveCount(1);
   await expect(bars(page)).toHaveCount(1);
   await closer(page, 'x.json', 'en').focus();
@@ -461,11 +465,11 @@ test('the export of the whole project: the schemas that stay, and project.json a
 }) => {
   const files = await open(page);
 
-  await tid(page, 'btn-export').first().click();
-  await expect(tid(page, 'export-folder')).not.toBeEmpty();
-  await tid(page, 'export-scope').getByText('Whole project', { exact: true }).click();
-  await tid(page, 'export-format-markdown').click();
-  await tid(page, 'export-run').click();
+  await byTestId(page, 'btn-export').first().click();
+  await expect(byTestId(page, 'export-folder')).not.toBeEmpty();
+  await byTestId(page, 'export-scope').getByText('Whole project', { exact: true }).click();
+  await byTestId(page, 'export-format-markdown').click();
+  await byTestId(page, 'export-run').click();
   const written = async () =>
     Object.entries(await diskFiles(page)).filter(([path]) => path.endsWith('.md'));
 

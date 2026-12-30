@@ -100,9 +100,9 @@ describe('snapshot estimate: an exact number on known sets, the limit is inclusi
 
   // Set A: '/d' 2+40, '/d/a.bin' (1 byte) 8+40+4, envelope 40 -> 134; big file P + 40 + 4c.
   // '/b' (P=2), c = 2 621 396: 134 + 42 + 10 485 584 = 10 485 760 = LIMIT. '/bb' is LIMIT + 1.
-  const A_C = 2_621_396;
+  const FILE_A_TRIPLES = 2_621_396;
 
-  async function setA(store: Store) {
+  async function setUpFileA(store: Store) {
     const storage = open(store);
 
     await storage.mkdir('/d');
@@ -113,20 +113,20 @@ describe('snapshot estimate: an exact number on known sets, the limit is inclusi
 
   it('A: estimate LIMIT + 1 (path one character longer than the one written at exactly LIMIT) is refused without trace', async () => {
     const store = new Store();
-    const storage = await setA(store);
+    const storage = await setUpFileA(store);
 
     await expectRefusedWithoutTrace(store, storage, () =>
-      storage.writeBytes('/bb', new Uint8Array(3 * A_C)),
+      storage.writeBytes('/bb', new Uint8Array(3 * FILE_A_TRIPLES)),
     );
   });
 
   // Set B: one file '/xyz' (P=4): 40 + 44 + 4c; c = 2 621 419 -> LIMIT. Remainders 1 and 2 round up to c.
-  const B_C = 2_621_419;
+  const FILE_B_TRIPLES = 2_621_419;
 
   it('B: one node, bytes 3c-1 and 3c-2 (rounded up) are LIMIT and written', async () => {
-    expect(40 + 4 + 40 + 4 * B_C).toBe(LIMIT);
+    expect(40 + 4 + 40 + 4 * FILE_B_TRIPLES).toBe(LIMIT);
 
-    for (const size of [3 * B_C - 1, 3 * B_C - 2]) {
+    for (const size of [3 * FILE_B_TRIPLES - 1, 3 * FILE_B_TRIPLES - 2]) {
       const store = new Store();
       const storage = open(store);
 
@@ -156,19 +156,19 @@ describe('snapshot estimate: an exact number on known sets, the limit is inclusi
   });
 
   // Set C: '/p' 42, '/p/q' 44, file '/p/q/r' 46 + 4c, envelope 40 -> 172 + 4c; c = 2 621 397 -> LIMIT.
-  const C_C = 2_621_397;
+  const FILE_C_TRIPLES = 2_621_397;
 
   it('C: nested folders, exactly LIMIT written, LIMIT + 1 (/p/q/rr) refused', async () => {
-    expect(40 + 42 + 44 + 46 + 4 * C_C).toBe(LIMIT);
+    expect(40 + 42 + 44 + 46 + 4 * FILE_C_TRIPLES).toBe(LIMIT);
     const store = new Store();
     const storage = open(store);
 
     await storage.mkdir('/p/q');
     await expectRefusedWithoutTrace(store, storage, () =>
-      storage.writeBytes('/p/q/rr', new Uint8Array(3 * C_C)),
+      storage.writeBytes('/p/q/rr', new Uint8Array(3 * FILE_C_TRIPLES)),
     );
     await expectWritten(store, storage, () =>
-      storage.writeBytes('/p/q/r', new Uint8Array(3 * C_C)),
+      storage.writeBytes('/p/q/r', new Uint8Array(3 * FILE_C_TRIPLES)),
     );
   });
 

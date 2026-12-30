@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { blank, nodes, tid } from '@tests/e2e/editor/support';
+import { blank, nodes, byTestId } from '@tests/e2e/editor/support';
 import {
   addSelectedNode,
   alerts,
@@ -35,9 +35,9 @@ async function goTo(page: import('@playwright/test').Page, name: string) {
  * ответа проверяет `leave.spec.ts`. При включённом автосохранении вопроса нет.
  */
 async function saveOnLeave(page: import('@playwright/test').Page) {
-  await expect(tid(page, 'leave-dialog')).toBeVisible();
-  await tid(page, 'leave-save').click();
-  await expect(tid(page, 'leave-dialog')).toHaveCount(0);
+  await expect(byTestId(page, 'leave-dialog')).toBeVisible();
+  await byTestId(page, 'leave-save').click();
+  await expect(byTestId(page, 'leave-dialog')).toHaveCount(0);
 }
 
 /** Уход со схемы с правкой: при выключенном автосохранении — вопрос и ответ «Сохранить». */
@@ -56,7 +56,7 @@ async function createAfterEdit(
   autosave: boolean,
   name: string,
 ) {
-  await tid(page, 'create-schema').click();
+  await byTestId(page, 'create-schema').click();
   await page.getByRole('textbox', { name: 'Diagram name' }).fill(name);
   await page.keyboard.press('Enter');
 
@@ -135,7 +135,7 @@ test('S20, П4: настоящая смена схемы — без правок
   await goTo(page, FIRST_SCHEMA);
   await expect(nodeByName(page, 'Alpha')).toHaveCount(1);
   await expectState(page, 'saved'); // смена схемы сама не делает схему «несохранённой»
-  await expect(tid(page, 'btn-undo')).toBeDisabled(); // чужая история на новую схему не переносится
+  await expect(byTestId(page, 'btn-undo')).toBeDisabled(); // чужая история на новую схему не переносится
 
   await blank(page);
   await addSelectedNode(page, 'Alpha 2', 520, 320);
@@ -144,11 +144,11 @@ test('S20, П4: настоящая смена схемы — без правок
   await leaveEdited(page, false, SECOND);
   await expect(nodeByName(page, 'Beta')).toHaveCount(1);
   await expect(nodeByName(page, 'Alpha 2')).toHaveCount(0);
-  await expect(tid(page, 'btn-undo')).toBeDisabled();
+  await expect(byTestId(page, 'btn-undo')).toBeDisabled();
   await addSelectedNode(page, 'Beta 2', 520, 320);
   await expectState(page, 'dirty');
-  await tid(page, 'btn-undo').click(); // отмена касается правок B, а не A
-  await tid(page, 'btn-undo').click();
+  await byTestId(page, 'btn-undo').click(); // отмена касается правок B, а не A
+  await byTestId(page, 'btn-undo').click();
   await expect(nodeByName(page, 'Beta')).toHaveCount(1);
   await expect(nodeByName(page, 'Beta 2')).toHaveCount(0);
 });

@@ -6,7 +6,7 @@ import type { EditorCommand } from '@/common/types/editor/editor-command';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import type { ContractPath } from '@/common/types/model/contracts/contract-path';
-import { contractsSchema, msg, readyDoc, readyStore } from '@/editor/core/test-support';
+import { contractsSchema, messageContract, readyDoc, readyStore } from '@/editor/core/test-support';
 import { emptyContractsFile } from '@/model/contracts';
 import { readContract } from '@/model/contracts/forms';
 import { queueGroupOf } from '@/model/contracts/queue';
@@ -154,8 +154,12 @@ describe('setContractValue through a list or a single value (FR-1, FR-2, FR-3)',
     const { store } = readyStore({
       ...emptyContractsFile('sch_1'),
       edges: {
-        out: [msg({ id: 'a', name: 'OrderCreated', direction: 'forward', extra: shared })],
-        in: [msg({ id: 'b', name: 'OrderCreated', direction: 'forward', extra: shared })],
+        out: [
+          messageContract({ id: 'a', name: 'OrderCreated', direction: 'forward', extra: shared }),
+        ],
+        in: [
+          messageContract({ id: 'b', name: 'OrderCreated', direction: 'forward', extra: shared }),
+        ],
       },
     });
     const group = () =>
@@ -184,10 +188,10 @@ describe('S-5 the history, the mark of unsaved changes and the file (FR-3)', () 
 
   it.each(commands)(
     '%s: Redo stays, nothing is unsaved, nothing is written',
-    async (_n, command) => {
+    async (_, command) => {
       const world = await createWorld({
         index: { e1: 1 },
-        c: ({ alpha }) => docOf(alpha, { e1: [httpOf('c1', { title: 'A' })] }),
+        contracts: ({ alpha }) => docOf(alpha, { e1: [httpOf('c1', { title: 'A' })] }),
       });
       const { store } = world.open();
 
@@ -203,13 +207,13 @@ describe('S-5 the history, the mark of unsaved changes and the file (FR-3)', () 
       expect(store.getState()).toBe(state);
       expect(store.getState()).toMatchObject({ canRedo: true, isDirty: false });
       await world.open().persistence.save();
-      expect(world.writesOfC()).toEqual([]);
+      expect(world.contractsWriteCalls()).toEqual([]);
       expect(await world.onDisk()).toEqual(disk);
       // the control: the step is redone, and the same save writes the file then
       store.getState().redo();
       expect(contractOf(store, 'e1')['title']).toBe('B');
       await world.open().persistence.save();
-      expect(world.writesOfC()).toHaveLength(1);
+      expect(world.contractsWriteCalls()).toHaveLength(1);
     },
   );
 });

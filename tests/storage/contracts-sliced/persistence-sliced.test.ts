@@ -51,8 +51,8 @@ async function setup() {
   }
 
   const { project, schema } = outcome.value;
-  const cPath = '/projects/p/schemas/s.contracts.json';
-  const marked: { part: DocPart; rev: number }[] = [];
+  const contractsPath = '/projects/p/schemas/s.contracts.json';
+  const marked: { part: DocPart; revision: number }[] = [];
   const listeners = new Set<(state: PersistableState, previous: PersistableState) => void>();
   let state: PersistableState = {
     schema: blankSchema({ name: 'v0' }),
@@ -65,7 +65,7 @@ async function setup() {
     hasUnsavedLink: false,
     hasHalfSavedLink: false,
     markSaved: (part) => {
-      marked.push({ part, rev: state.contractsRevision });
+      marked.push({ part, revision: state.contractsRevision });
 
       if (part === 'contracts') {
         set({ hasUnsavedContracts: false });
@@ -73,12 +73,12 @@ async function setup() {
     },
   };
   const set = (patch: Partial<PersistableState>) => {
-    const prev = state;
+    const previous = state;
 
     state = { ...state, ...patch };
 
     for (const listener of [...listeners]) {
-      listener(state, prev);
+      listener(state, previous);
     }
   };
 
@@ -106,25 +106,25 @@ async function setup() {
         throw new Error(outcome.error.code);
       }
 
-      written.push(await storage.readText(cPath));
+      written.push(await storage.readText(contractsPath));
     },
     isAutosaveOn: () => false,
   });
   // every status the UI would see, with the revision and the disk text at that moment
-  const seen: { status: string; rev: number; dirty: boolean }[] = [];
+  const seen: { status: string; revision: number; dirty: boolean }[] = [];
 
   persistence.subscribe(() =>
     seen.push({
       status: persistence.status,
-      rev: state.contractsRevision,
+      revision: state.contractsRevision,
       dirty: state.hasUnsavedContracts,
     }),
   );
 
   return {
     storage,
-    cPath,
-    p: persistence,
+    contractsPath,
+    persistence,
     marked,
     edit,
     get: () => state,
@@ -155,16 +155,17 @@ describe('T517-P edit during a sliced write', () => {
   for (const step of [1, 3, 6]) {
     it(`T517-P1.${step} an edit at yield ${step} of 6: no "saved" for the old revision; the final disk is the edit`, async () => {
       everyEntryFillsASlice();
-      const { p, marked, edit, schemaId, written, seen, storage, cPath } = await setup();
+      const { persistence, marked, edit, schemaId, written, seen, storage, contractsPath } =
+        await setup();
 
       onYield((count) => {
         if (count === step) {
           edit('v1');
         }
       });
-      await p.save();
+      await persistence.save();
       expect(written[0]).toBe(serializeContracts(docOf(schemaId, 'v0')));
-      expect(marked).toEqual([{ part: 'contracts', rev: 2 }]);
+      expect(marked).toEqual([{ part: 'contracts', revision: 2 }]);
       // never "saved" while the store held rev 2 but the disk only rev 1
       expect(
         seen
@@ -172,14 +173,14 @@ describe('T517-P edit during a sliced write', () => {
           .every((seenState) => !seenState.dirty),
       ).toBe(true);
       expect(written).toHaveLength(2);
-      expect(await storage.readText(cPath)).toBe(serializeContracts(docOf(schemaId, 'v1')));
-      expect(p.status).toBe('saved');
+      expect(await storage.readText(contractsPath)).toBe(serializeContracts(docOf(schemaId, 'v1')));
+      expect(persistence.status).toBe('saved');
     });
   }
 
   it('T517-P2 several edits during one write (yields 1, 2, 5): one more write with the last one, marked once', async () => {
     everyEntryFillsASlice();
-    const { p, marked, edit, schemaId, written, storage, cPath } = await setup();
+    const { persistence, marked, edit, schemaId, written, storage, contractsPath } = await setup();
 
     onYield((count) => {
       if (count === 1) {
@@ -194,17 +195,18 @@ describe('T517-P edit during a sliced write', () => {
         edit('v3');
       }
     });
-    await p.save();
-    expect(marked).toEqual([{ part: 'contracts', rev: 4 }]);
+    await persistence.save();
+    expect(marked).toEqual([{ part: 'contracts', revision: 4 }]);
     expect(written[0]).toBe(serializeContracts(docOf(schemaId, 'v0')));
     expect(written.at(-1)).toBe(serializeContracts(docOf(schemaId, 'v3')));
-    expect(await storage.readText(cPath)).toBe(serializeContracts(docOf(schemaId, 'v3')));
+    expect(await storage.readText(contractsPath)).toBe(serializeContracts(docOf(schemaId, 'v3')));
   });
 
   it('T517-P3 the write fails after a yield and an edit: error, nothing marked, disk unchanged', async () => {
     everyEntryFillsASlice();
-    const { p, marked, edit, storage, cPath } = await setup();
-    const read = () => storage.readText(cPath).catch((error: Error) => `ABSENT ${error.message}`);
+    const { persistence, marked, edit, storage, contractsPath } = await setup();
+    const read = () =>
+      storage.readText(contractsPath).catch((error: Error) => `ABSENT ${error.message}`);
     const before = await read();
 
     expect(before).toMatch(/^ABSENT/);
@@ -217,17 +219,17 @@ describe('T517-P edit during a sliced write', () => {
         throw new Error('yield failed');
       }
     });
-    await p.save();
+    await persistence.save();
     expect(marked).toEqual([]);
-    expect(p.status).toBe('error');
-    expect(p.lastError).not.toBeNull();
+    expect(persistence.status).toBe('error');
+    expect(persistence.lastError).not.toBeNull();
     expect(await read()).toBe(before);
-    expect(p.hasSettledContracts()).toBe(false);
+    expect(persistence.hasSettledContracts()).toBe(false);
   });
 
   it('T517-P4 undo back to the saved content during the write (a new revision): not marked for the old one', async () => {
     everyEntryFillsASlice();
-    const { p, marked, edit, schemaId, written } = await setup();
+    const { persistence, marked, edit, schemaId, written } = await setup();
 
     onYield((count) => {
       if (count === 2) {
@@ -239,20 +241,20 @@ describe('T517-P edit during a sliced write', () => {
         edit('v0');
       }
     });
-    await p.save();
-    expect(marked).toEqual([{ part: 'contracts', rev: 3 }]);
+    await persistence.save();
+    expect(marked).toEqual([{ part: 'contracts', revision: 3 }]);
     expect(written.every((text) => text === serializeContracts(docOf(schemaId, 'v0')))).toBe(true);
-    expect(p.status).toBe('saved');
+    expect(persistence.status).toBe('saved');
   });
 
   it('T517-P5 control: no edit -> one write, marked for rev 1, status saved', async () => {
     everyEntryFillsASlice();
-    const { p, marked, written } = await setup();
+    const { persistence, marked, written } = await setup();
 
     onYield(() => {});
-    await p.save();
-    expect(marked).toEqual([{ part: 'contracts', rev: 1 }]);
+    await persistence.save();
+    expect(marked).toEqual([{ part: 'contracts', revision: 1 }]);
     expect(written).toHaveLength(1);
-    expect(p.status).toBe('saved');
+    expect(persistence.status).toBe('saved');
   });
 });

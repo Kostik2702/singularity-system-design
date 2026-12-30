@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { Contract } from '@/common/types/model/contracts/contract';
-import { contractsSchema, msg, readyDoc, readyStore } from '@/editor/core/test-support';
+import { contractsSchema, messageContract, readyDoc, readyStore } from '@/editor/core/test-support';
 import { emptyContractsFile } from '@/model/contracts';
 import { CONTRACT_FORMS, readContract } from '@/model/contracts/forms';
 import { ModelError } from '@/model/ops';
@@ -202,13 +202,13 @@ describe('S-2 / S-8 the contract outlives save and reopen', () => {
   async function roundTrip(contract: Raw) {
     const world = await createWorld({
       index: { e1: 1 },
-      c: ({ alpha }) => docOf(alpha, { e1: [as(structuredClone(DAMAGED))] }),
+      contracts: ({ alpha }) => docOf(alpha, { e1: [as(structuredClone(DAMAGED))] }),
     });
 
     await world.open().contracts.enter();
     expect(answer(world.open().store, add(structuredClone(contract), { edgeId: 'e1' }))).toBe('ok');
     await world.open().persistence.save();
-    expect(world.writesOfC()).toHaveLength(1);
+    expect(world.contractsWriteCalls()).toHaveLength(1);
     const again = createProjectSession({
       storage: world.storage,
       initial: unwrap(await openProject(world.storage, world.project.dir)),
@@ -324,7 +324,7 @@ describe('S-5 a wrong part inside', () => {
     ['responsibility from 5', 'data', { responsibility: { from: 5 } }],
     ['null in output', 'generic', { output: [null] }],
     ['responsibility to null', 'generic', { responsibility: { to: null } }],
-  ])('%s', (_n, form, patch) => {
+  ])('%s', (_, form, patch) => {
     expectRefused(storeWith(), add({ ...min(form), ...patch }), 'invalid_path');
   });
 });
@@ -506,7 +506,7 @@ describe('S-9 not a contract', () => {
     ['no form', noForm],
     ['form 5', { ...noForm, form: 5 }],
     ['form null', { ...noForm, form: null }],
-  ])('%s', (_n, contract) => {
+  ])('%s', (_, contract) => {
     const store = storeWith();
 
     expect(() => expectRefused(store, add(contract), 'invalid_path')).not.toThrow();
@@ -541,7 +541,7 @@ describe('S-10 the order of the refusals', () => {
       edges: {
         web: [httpOf('h1'), httpOf('h2')],
         // the record that stays after its edge is removed
-        elsewhere: [msg({ id: 'x', name: 'N', direction: 'forward' })],
+        elsewhere: [messageContract({ id: 'x', name: 'N', direction: 'forward' })],
       },
     });
 
@@ -561,10 +561,10 @@ describe('S-11 a refusal leaves no trace in the store or on the disk', () => {
     ['http without path', { id: 'n1', form: 'http', method: 'GET' }],
     ['grpc error without status', { ...min('grpc'), errors: [{ id: 'e' }] }],
     ['null', null],
-  ])('%s', async (_n, contract) => {
+  ])('%s', async (_, contract) => {
     const world = await createWorld({
       index: { e1: 1 },
-      c: ({ alpha }) => docOf(alpha, { e1: [httpOf('c1', { title: 'A' })] }),
+      contracts: ({ alpha }) => docOf(alpha, { e1: [httpOf('c1', { title: 'A' })] }),
     });
     const { store } = world.open();
 
@@ -583,12 +583,12 @@ describe('S-11 a refusal leaves no trace in the store or on the disk', () => {
     expect(store.getState()).toBe(state);
     expect(countOf(store, 'e1')).toBe(1);
     await world.open().persistence.save();
-    expect(world.writesOfC()).toEqual([]);
+    expect(world.contractsWriteCalls()).toEqual([]);
     expect(await world.onDisk()).toEqual(disk);
     store.getState().redo();
     expect(listOf(store, 'e1')[0]!['title']).toBe('B');
     await world.open().persistence.save();
-    expect(world.writesOfC()).toHaveLength(1);
+    expect(world.contractsWriteCalls()).toHaveLength(1);
   });
 });
 
@@ -596,7 +596,7 @@ describe('S-12 one step of undo and redo, also next to damaged and newer contrac
   it.each<[string, Raw]>([
     ['http with query and responses', full('http')],
     ['a newer form', { id: 'n1', form: 'x-future', title: 5 }],
-  ])('%s', (_n, contract) => {
+  ])('%s', (_, contract) => {
     const neighbours = [
       { id: 'h1', form: 'http', method: 'GET' },
       { id: 'h2', form: 'x-old', title: 7 },
@@ -631,7 +631,7 @@ describe('S-13 the neighbour commands with a damaged and a newer contract', () =
   it.each<[string, Raw]>([
     ['http without path', { id: 'c1', form: 'http', method: 'GET' }],
     ['a newer form', { id: 'c1', form: 'x-future', extra: [1] }],
-  ])('duplicate: %s', (_n, contract) => {
+  ])('duplicate: %s', (_, contract) => {
     const store = storeWith([structuredClone(contract)]);
 
     expect(answer(store, dup)).toBe('ok');
@@ -643,7 +643,7 @@ describe('S-13 the neighbour commands with a damaged and a newer contract', () =
   const badField = [{ id: broken.id, type: 'string' }];
 
   it('attachQueueMessage copies a damaged message', () => {
-    const source = msg({
+    const source = messageContract({
       id: 'a',
       name: 'OrderCreated',
       direction: 'forward',
@@ -670,7 +670,14 @@ describe('S-13 the neighbour commands with a damaged and a newer contract', () =
     const { store } = readyStore({
       ...emptyContractsFile('sch_1'),
       edges: {
-        plain: [msg({ id: 'a', name: 'N', direction: 'forward', extra: { payload: badField } })],
+        plain: [
+          messageContract({
+            id: 'a',
+            name: 'N',
+            direction: 'forward',
+            extra: { payload: badField },
+          }),
+        ],
       },
     });
 

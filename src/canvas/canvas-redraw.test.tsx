@@ -122,7 +122,8 @@ describe('the sheet draws again only what an edit changed (500 nodes, 700 edges)
 
   it('the selection of a node with edges, and its release, draw no line: the layer of names does not reach them', async () => {
     const store = await mountBig();
-    const nameZ = () => screen.getAllByTestId('canvas-edge-label').map((el) => el.style.zIndex);
+    const nameZ = () =>
+      screen.getAllByTestId('canvas-edge-label').map((element) => element.style.zIndex);
 
     expect(new Set(nameZ())).toEqual(new Set(['0']));
 
@@ -151,7 +152,7 @@ describe('the sheet draws again only what an edit changed (500 nodes, 700 edges)
     expect(result.lines).toBeGreaterThan(0);
     expect(result.lines).toBeLessThanOrEqual(3);
     expect(
-      new Set(screen.getAllByTestId('canvas-edge-label').map((el) => el.style.zIndex)),
+      new Set(screen.getAllByTestId('canvas-edge-label').map((element) => element.style.zIndex)),
     ).toEqual(new Set(['1000']));
   });
 

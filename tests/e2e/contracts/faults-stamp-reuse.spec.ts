@@ -5,11 +5,11 @@
 // on a damaged C fails, «Start over» again passes. Oracles: the criteria and the web storage snapshot.
 import { expect, test, type Page } from '@playwright/test';
 import {
-  diskC,
+  contractsOnDisk,
   diskText,
   rows,
   saved,
-  sPathOf,
+  schemaPathOf,
   tokenWorld,
 } from '@tests/fixtures/contracts/two-files';
 import { enterContracts, openWorld, selectEdge } from './support/world';
@@ -18,10 +18,10 @@ test.use({ locale: 'en-US' });
 
 const KEY = 'ssd.web-storage.v1';
 // every copy, with or without the -N suffix of a clash
-const BAK = /\.bak\.json$/;
+const BACKUP = /\.bak\.json$/;
 const BROKEN = '{"formatVersion": 1, "edges": "oops"}';
 
-function btn(page: Page, name: string) {
+function button(page: Page, name: string) {
   return page.getByRole('button', { name, exact: true });
 }
 
@@ -29,7 +29,7 @@ function asideBar(page: Page) {
   return page.getByText(/appeared on disk after the contracts were read/);
 }
 
-async function bakPaths(page: Page): Promise<string[]> {
+async function backupPaths(page: Page): Promise<string[]> {
   const all = await page.evaluate((key) => {
     const snap = JSON.parse(window.sessionStorage.getItem(key) ?? '{"nodes":[]}') as {
       nodes: { path: string; kind: string }[];
@@ -38,24 +38,24 @@ async function bakPaths(page: Page): Promise<string[]> {
     return snap.nodes.filter((node) => node.kind === 'file').map((node) => node.path);
   }, KEY);
 
-  return all.filter((path) => BAK.test(path)).sort();
+  return all.filter((path) => BACKUP.test(path)).sort();
 }
 
 test('SSD-597 B: C fails after the copy — no bar, one copy; the repeat saves, the bar names that one copy', async ({
   page,
 }) => {
-  const { cPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
-  const sw = page.locator('[data-testid=autosave-switch]:visible').first();
+  const { contractsPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
+  const autosaveSwitch = page.locator('[data-testid=autosave-switch]:visible').first();
 
-  if ((await sw.getAttribute('aria-checked')) === 'true') {
-    await sw.click();
+  if ((await autosaveSwitch.getAttribute('aria-checked')) === 'true') {
+    await autosaveSwitch.click();
   }
 
-  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  await expect(autosaveSwitch).toHaveAttribute('aria-checked', 'false');
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
-  await expect(btn(page, 'Add contract')).toBeVisible();
-  const content = await diskText(page, sPathOf(cPath), (content) => content !== null);
+  await expect(button(page, 'Add contract')).toBeVisible();
+  const content = await diskText(page, schemaPathOf(contractsPath), (content) => content !== null);
   const appeared = JSON.stringify({
     formatVersion: 1,
     schemaId: (JSON.parse(content!) as { id: string }).id,
@@ -63,63 +63,63 @@ test('SSD-597 B: C fails after the copy — no bar, one copy; the repeat saves, 
   });
 
   await page.evaluate(([path, content]) => window.__SSD_TEST__!.putFile(path!, content!), [
-    cPath,
+    contractsPath,
     appeared,
   ] as const);
-  await btn(page, 'Add contract').click();
+  await button(page, 'Add contract').click();
   await page.getByRole('textbox', { name: 'Path', exact: true }).fill('/me');
   await page.evaluate(() => window.__SSD_TEST__!.failNextWrite('.contracts.json'));
   await page.keyboard.press('ControlOrMeta+s');
   await expect(page.getByText(/Could not save the diagram's contracts/)).toBeVisible();
   // C is as it appeared, the copy lies next to it, and the bar waits for the write that passes
-  expect(await diskText(page, cPath, (content) => content !== null)).toBe(appeared);
-  const baks = await bakPaths(page);
+  expect(await diskText(page, contractsPath, (content) => content !== null)).toBe(appeared);
+  const backups = await backupPaths(page);
 
-  expect(baks).toHaveLength(1);
-  expect(await diskText(page, baks[0]!, (content) => content !== null)).toBe(appeared);
+  expect(backups).toHaveLength(1);
+  expect(await diskText(page, backups[0]!, (content) => content !== null)).toBe(appeared);
   await expect(asideBar(page)).toHaveCount(0);
   // the repeat
   await page.keyboard.press('ControlOrMeta+s');
   await saved(page);
-  await diskC(
+  await contractsOnDisk(
     page,
-    cPath,
-    (contracts) => contracts.edges.e_web_auth?.some((x) => x.path === '/me') ?? false,
+    contractsPath,
+    (contracts) => contracts.edges.e_web_auth?.some((contract) => contract.path === '/me') ?? false,
   );
-  expect(await bakPaths(page)).toEqual(baks);
+  expect(await backupPaths(page)).toEqual(backups);
   await expect(asideBar(page)).toBeVisible();
-  await expect(asideBar(page)).toContainText(baks[0]!);
+  await expect(asideBar(page)).toContainText(backups[0]!);
 });
 
 test('SSD-597 A: «Start over» fails at the empty C after the copy; the repeat passes — one copy, the message names it', async ({
   page,
 }) => {
-  const { cPath } = await openWorld(page, { ...tokenWorld(), rawC: BROKEN });
+  const { contractsPath } = await openWorld(page, { ...tokenWorld(), rawContracts: BROKEN });
 
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await expect(page.getByRole('heading', { name: 'Contracts file is damaged' })).toBeVisible();
   await page.evaluate(() => window.__SSD_TEST__!.failNextWrite('.contracts.json'));
-  await btn(page, 'Start over').click();
+  await button(page, 'Start over').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Start over', exact: true }).click();
   await expect(page.getByText(/Could not start over/)).toBeVisible();
-  expect(await diskText(page, cPath, (content) => content !== null)).toBe(BROKEN);
-  const baks = await bakPaths(page);
+  expect(await diskText(page, contractsPath, (content) => content !== null)).toBe(BROKEN);
+  const backups = await backupPaths(page);
 
-  expect(baks).toHaveLength(1);
+  expect(backups).toHaveLength(1);
   // the repeat
-  await btn(page, 'Start over').click();
+  await button(page, 'Start over').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Start over', exact: true }).click();
-  await expect(btn(page, 'Add contract')).toBeVisible();
+  await expect(button(page, 'Add contract')).toBeVisible();
   await expect(rows(page)).toHaveCount(0);
-  expect((await diskC(page, cPath, () => true)).edges).toEqual({});
-  expect(await bakPaths(page)).toEqual(baks);
-  expect(await diskText(page, baks[0]!, (content) => content !== null)).toBe(BROKEN);
+  expect((await contractsOnDisk(page, contractsPath, () => true)).edges).toEqual({});
+  expect(await backupPaths(page)).toEqual(backups);
+  expect(await diskText(page, backups[0]!, (content) => content !== null)).toBe(BROKEN);
   // owner's decision 2026-12-19 (SSD-598): the announcement carries no name; the С-21 bar names the single copy
   await expect(page.getByText('Contracts started over', { exact: true })).toHaveCount(1);
   await expect(
     page.getByText(
-      `Contracts started over. The previous file has been kept next to it as ${baks[0]!}.`,
+      `Contracts started over. The previous file has been kept next to it as ${backups[0]!}.`,
     ),
   ).toHaveCount(1);
 });

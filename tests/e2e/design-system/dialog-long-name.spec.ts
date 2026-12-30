@@ -14,7 +14,7 @@ import {
   nodeByName,
   schemaItem,
   setAutosave,
-  tid,
+  byTestId,
 } from '@tests/e2e/save/support';
 import { openLive } from './support';
 
@@ -46,22 +46,22 @@ function answers(page: Page): Locator {
   return dialog(page).getByRole('button');
 }
 
-type Paths = { cPath: string; sPath: string };
+type Paths = { contractsPath: string; schemaPath: string };
 
 async function openNamed(page: Page, name: string): Promise<Paths> {
-  const { cPath } = await openWorld(page, AUTH_WORLD, {
+  const { contractsPath } = await openWorld(page, AUTH_WORLD, {
     schemaName: name,
     viewport: { width: 1280, height: HEIGHT },
   });
 
-  return { cPath, sPath: cPath.replace(/\.contracts\.json$/, '.json') };
+  return { contractsPath, schemaPath: contractsPath.replace(/\.contracts\.json$/, '.json') };
 }
 
 /** Схему, её запись и контракты убирают из проекта снаружи (как в ../save/saved-apart.spec.ts). */
 async function takeOut(page: Page, paths: Paths): Promise<void> {
-  const manifest = paths.cPath.replace(/\/schemas\/.*$/, '/project.json');
+  const manifest = paths.contractsPath.replace(/\/schemas\/.*$/, '/project.json');
   const raw = JSON.parse((await fileText(page, manifest))!) as { schemas: { file: string }[] };
-  const schemas = raw.schemas.filter((schema) => !paths.sPath.endsWith(schema.file));
+  const schemas = raw.schemas.filter((schema) => !paths.schemaPath.endsWith(schema.file));
 
   expect(schemas).toHaveLength(raw.schemas.length - 1);
   await page.evaluate(
@@ -74,7 +74,11 @@ async function takeOut(page: Page, paths: Paths): Promise<void> {
         }
       }
     },
-    [manifest, JSON.stringify({ ...raw, schemas }), [paths.sPath, paths.cPath]] as const,
+    [
+      manifest,
+      JSON.stringify({ ...raw, schemas }),
+      [paths.schemaPath, paths.contractsPath],
+    ] as const,
   );
 }
 
@@ -125,15 +129,18 @@ const LEAVE: Case = {
     await nodeByName(page, 'Billing').click();
     await page.keyboard.press('ArrowRight');
     await expectState(page, 'dirty');
-    await tid(page, 'btn-back').click();
+    await byTestId(page, 'btn-back').click();
   },
 };
 const START_OVER: Case = {
   title: 'Start the contracts over?',
   open: async (page, name) => {
-    const { cPath } = await openNamed(page, name);
+    const { contractsPath } = await openNamed(page, name);
 
-    await page.evaluate((path) => window.__SSD_TEST__!.putFile(path, '{"edges": [oops'), cPath);
+    await page.evaluate(
+      (path) => window.__SSD_TEST__!.putFile(path, '{"edges": [oops'),
+      contractsPath,
+    );
     await selectEdge(page, 'Web App', 'Auth Service');
     await enterContracts(page);
     await page.getByRole('button', { name: 'Start over', exact: true }).click();
@@ -150,13 +157,13 @@ async function openCase(page: Page, { title, open }: Case, name: string): Promis
 
 /** Окно, его прокрутка и всё, что нарисовано текстом: слова за краем окна и слова, разорванные переносом. */
 function measure(panel: Locator) {
-  return panel.evaluate((el) => {
-    const box = el.getBoundingClientRect();
+  return panel.evaluate((element) => {
+    const box = element.getBoundingClientRect();
     const outside: string[] = [];
     const torn: string[] = [];
     let text = '';
     let clipped = 0;
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
 
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const data = node.textContent ?? '';
@@ -192,8 +199,8 @@ function measure(panel: Locator) {
       bottom: box.bottom,
       width: box.width,
       screen: { width: window.innerWidth, height: window.innerHeight },
-      sideways: el.scrollWidth - el.clientWidth,
-      down: el.scrollHeight - el.clientHeight,
+      sideways: element.scrollWidth - element.clientWidth,
+      down: element.scrollHeight - element.clientHeight,
       outside,
       torn,
       text,
@@ -260,8 +267,8 @@ test('S-2 длинное слово в заголовке окна перено�
 
   expectInside(before);
   // Окна, где заголовок пишет пользователь, в приложении нет: слово кладётся в заголовок настоящего окна стенда
-  await title.evaluate((el, text) => {
-    el.firstChild!.nodeValue = text;
+  await title.evaluate((element, text) => {
+    element.firstChild!.nodeValue = text;
   }, LONG);
   const after = await measure(dialog(page));
 
@@ -298,9 +305,9 @@ for (const one of [DELETE, APART]) {
 
 test.describe('S-5: название из 2000 букв, экран 1280 x 800', () => {
   const scroll = (page: Page) =>
-    dialog(page).evaluate((el) => ({
-      above: el.scrollTop,
-      below: el.scrollHeight - el.clientHeight - el.scrollTop,
+    dialog(page).evaluate((element) => ({
+      above: element.scrollTop,
+      below: element.scrollHeight - element.clientHeight - element.scrollTop,
     }));
 
   test.beforeEach(async ({ page }) => {

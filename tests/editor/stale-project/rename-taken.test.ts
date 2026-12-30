@@ -4,7 +4,16 @@
 import { describe, expect, it } from 'vitest';
 import { isLostBarShown } from '@/features/editor/screen/project-session';
 import { contractsOf, part, schemaOf, toJsonText } from '@tests/storage/stale-project/support';
-import { SCHEMA_D, SCHEMA_X, XC, SCHEMA_Z, afterRead, createRoom, undo, whole } from './loss';
+import {
+  SCHEMA_D,
+  SCHEMA_X,
+  CONTRACTS_PATH_X,
+  SCHEMA_Z,
+  afterRead,
+  createRoom,
+  undo,
+  whole,
+} from './loss';
 import type { Stage } from './loss';
 import { allWrites } from './move';
 import { until } from './stage';
@@ -14,7 +23,7 @@ function yOf(more: object = {}) {
 }
 
 function listY(stage: Stage) {
-  return stage.w.edit((all) => [...all, { id: 'sch_y', file: SCHEMA_X.file, name: 'y' }]);
+  return stage.world.edit((all) => [...all, { id: 'sch_y', file: SCHEMA_X.file, name: 'y' }]);
 }
 
 function bar(stage: Stage) {
@@ -52,23 +61,23 @@ describe('S-3: X is open, its entry is gone, x.json is changed while it is renam
 
     await stage.dropEntry();
     let lay: Record<string, string> = {};
-    const hook = afterRead(stage.st, SCHEMA_X.file, nth, async () => {
+    const hook = afterRead(stage.storage, SCHEMA_X.file, nth, async () => {
       if (content === null) {
-        await stage.w.remove(SCHEMA_X.file);
+        await stage.world.remove(SCHEMA_X.file);
       } else {
-        await stage.w.put(SCHEMA_X.file, content);
+        await stage.world.put(SCHEMA_X.file, content);
       }
 
       if (what === 'Y with an entry') {
         await listY(stage);
       }
 
-      lay = await stage.w.snap();
+      lay = await stage.world.snap();
     });
     const answer = await stage.session.rename(SCHEMA_X.id, 'New');
 
     expect(hook.fired()).toBe(true);
-    expect(await stage.w.snap()).toEqual(lay);
+    expect(await stage.world.snap()).toEqual(lay);
     expect(answer).toMatchObject({ ok: false, error: { code } });
     expect(allWrites(stage)).toEqual([]);
     expect(bar(stage)).toBe(stands);
@@ -80,16 +89,16 @@ describe('S-3: X is open, its entry is gone, x.json is changed while it is renam
     stage.session.saveLost();
     const file = content === null ? SCHEMA_X.file : 'schemas/x-2.json';
 
-    await until(async () => expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(file));
+    await until(async () => expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(file));
     await until(() => expect(stage.status()).toBe('saved'));
     await whole(stage, { file });
 
     if (content !== null) {
-      expect((await stage.w.snap())[SCHEMA_X.file]).toBe(lay[SCHEMA_X.file]);
+      expect((await stage.world.snap())[SCHEMA_X.file]).toBe(lay[SCHEMA_X.file]);
     }
 
     if (what === 'Y with an entry') {
-      expect(await stage.w.fileOf('sch_y')).toBe(SCHEMA_X.file);
+      expect(await stage.world.fileOf('sch_y')).toBe(SCHEMA_X.file);
     }
 
     expect(bar(stage)).toBe(false);
@@ -100,26 +109,26 @@ describe('S-4: not X alone is lost, or another schema is renamed', () => {
   it('X, Z and D are lost, Y comes while z.json is looked for', async () => {
     const stage = await createRoom();
 
-    await stage.w.edit(() => []);
+    await stage.world.edit(() => []);
 
     for (const file of [SCHEMA_Z.file, SCHEMA_D.file]) {
-      await stage.w.remove(file);
+      await stage.world.remove(file);
     }
 
     let lay: Record<string, string> = {};
 
-    stage.st.before('readBytes', SCHEMA_Z.file, 1, async () => {
-      await stage.w.put(SCHEMA_X.file, yOf());
-      await stage.w.put(XC, toJsonText(contractsOf('sch_y')));
+    stage.storage.before('readBytes', SCHEMA_Z.file, 1, async () => {
+      await stage.world.put(SCHEMA_X.file, yOf());
+      await stage.world.put(CONTRACTS_PATH_X, toJsonText(contractsOf('sch_y')));
       await listY(stage);
-      lay = await stage.w.snap();
+      lay = await stage.world.snap();
     });
     expect(await stage.session.rename(SCHEMA_X.id, 'New')).toMatchObject({
       ok: false,
       error: { code: 'schema_not_found' },
     });
     expect(lay[SCHEMA_X.file]).toBeDefined();
-    expect(await stage.w.snap()).toEqual(lay);
+    expect(await stage.world.snap()).toEqual(lay);
     expect([...stage.session.getSnapshot().removed].sort()).toEqual([
       SCHEMA_D.id,
       SCHEMA_X.id,
@@ -129,19 +138,21 @@ describe('S-4: not X alone is lost, or another schema is renamed', () => {
     expect(list(stage)).toEqual([SCHEMA_X.id]);
     expect(bar(stage)).toBe(true);
     stage.session.saveLost();
-    await until(async () => expect(await stage.w.fileOf(SCHEMA_X.id)).toBe('schemas/x-2.json'));
+    await until(async () => expect(await stage.world.fileOf(SCHEMA_X.id)).toBe('schemas/x-2.json'));
     await until(() => expect(stage.status()).toBe('saved'));
     await whole(stage, { file: 'schemas/x-2.json' });
-    expect(part(await stage.w.snap(), [SCHEMA_X.file, XC])).toEqual(part(lay, [SCHEMA_X.file, XC]));
+    expect(part(await stage.world.snap(), [SCHEMA_X.file, CONTRACTS_PATH_X])).toEqual(
+      part(lay, [SCHEMA_X.file, CONTRACTS_PATH_X]),
+    );
   });
   it('Z is lost and renamed, X is open and in the project', async () => {
     const stage = await createRoom();
 
-    await stage.w.edit((all) => all.filter((entry) => entry.id !== SCHEMA_Z.id));
+    await stage.world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_Z.id));
     let lay: Record<string, string> = {};
-    const hook = afterRead(stage.st, SCHEMA_Z.file, 2, async () => {
-      await stage.w.put(SCHEMA_Z.file, yOf());
-      lay = await stage.w.snap();
+    const hook = afterRead(stage.storage, SCHEMA_Z.file, 2, async () => {
+      await stage.world.put(SCHEMA_Z.file, yOf());
+      lay = await stage.world.snap();
     });
 
     expect(await stage.session.rename(SCHEMA_Z.id, 'New')).toMatchObject({
@@ -149,7 +160,7 @@ describe('S-4: not X alone is lost, or another schema is renamed', () => {
       error: { code: 'schema_not_found' },
     });
     expect(hook.fired()).toBe(true);
-    expect(await stage.w.snap()).toEqual(lay);
+    expect(await stage.world.snap()).toEqual(lay);
     expect([...stage.session.getSnapshot().removed]).toEqual([SCHEMA_Z.id]);
     expect(list(stage)).toEqual([SCHEMA_X.id, SCHEMA_D.id]);
     expect(bar(stage)).toBe(false);
@@ -172,14 +183,14 @@ describe('S-9: X is in its place: the calls are what they were, with «Отме�
     ['the sheet', (stage) => stage.move(50), [...sheetSteps, ...sheetSteps], []],
     ['the contracts', (stage) => stage.retitle('t1'), [...contractsSteps, ...contractsSteps], []],
     ['a reversal', (stage) => stage.reverse(), [...contractsSteps, ...contractsSteps], []],
-  ])('%s, undone while it is written', async (_n, edit, first, next) => {
+  ])('%s, undone while it is written', async (_, edit, first, next) => {
     const stage = await createRoom();
 
     edit(stage);
-    stage.st.before('readText', 'project.json', 1, () => undo(stage));
+    stage.storage.before('readText', 'project.json', 1, () => undo(stage));
     await stage.save();
     expect(stage.calls()).toEqual(first);
-    stage.st.log = [];
+    stage.storage.log = [];
     await stage.save();
     expect(stage.calls()).toEqual(next);
     await whole(stage);
@@ -188,7 +199,7 @@ describe('S-9: X is in its place: the calls are what they were, with «Отме�
     const stage = await createRoom();
 
     stage.retitle('t1');
-    stage.st.before('readText', 'project.json', 1, () => undo(stage));
+    stage.storage.before('readText', 'project.json', 1, () => undo(stage));
     expect(await stage.session.rename(SCHEMA_X.id, 'New')).toEqual({ ok: true });
     expect(stage.calls()).toEqual([seen, look, sheet, look, put]);
     expect(stage.status()).toBe('saved');

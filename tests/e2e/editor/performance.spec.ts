@@ -19,7 +19,7 @@ import {
   numberIn,
   openEmptySheet,
   replaceEmptySheet,
-  tid,
+  byTestId,
 } from './support';
 
 test.use({ locale: 'en-US' });
@@ -75,7 +75,7 @@ test.describe('Редактор: 100 узлов', () => {
     await openEmptySheet(page, 'Big');
     // масштаб уменьшаем после первого узла: на пустом листе узел падает в точку броска (E4d)
     await dropNode(page, 'service', 60, 50);
-    const level = tid(page, 'zoom-level');
+    const level = byTestId(page, 'zoom-level');
     const zoomOut = page.getByRole('button', { name: 'Zoom out', exact: true });
 
     for (let i = 0; i < 12 && (await numberIn(level)) > 50; i++) {
@@ -88,14 +88,14 @@ test.describe('Редактор: 100 узлов', () => {
     const types = ['service', 'client', 'database', 'cache', 'queue'] as const;
 
     for (let i = 1; i < 100; i++) {
-      const col = i % 10;
+      const column = i % 10;
       const row = Math.floor(i / 10);
 
-      await dropNode(page, types[i % types.length]!, 60 + col * 82, 50 + row * 72);
+      await dropNode(page, types[i % types.length]!, 60 + column * 82, 50 + row * 72);
     }
 
     await expect(nodes(page)).toHaveCount(100);
-    expect(await numberIn(tid(page, 'node-count'))).toBe(100);
+    expect(await numberIn(byTestId(page, 'node-count'))).toBe(100);
     await page.waitForTimeout(300);
     // перетаскивание: самый верхний по порядку узел, 120 движений мыши
     const target = nodes(page).nth(55);
@@ -117,7 +117,7 @@ test.describe('Редактор: 100 узлов', () => {
 
     // масштаб: 40 шагов колеса с Ctrl вперёд (масштаб растёт) и столько же назад
     const z0 = await numberIn(level);
-    const bounds = (await tid(page, 'canvas').boundingBox())!;
+    const bounds = (await byTestId(page, 'canvas').boundingBox())!;
 
     await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
     await page.keyboard.down('Control');
@@ -129,7 +129,7 @@ test.describe('Редактор: 100 узлов', () => {
       await page.waitForTimeout(16);
     }
 
-    const zTop = await numberIn(level);
+    const topZoom = await numberIn(level);
 
     for (let i = 0; i < 40; i++) {
       await page.mouse.wheel(0, 60);
@@ -140,10 +140,10 @@ test.describe('Редактор: 100 узлов', () => {
 
     await page.keyboard.up('Control');
     // контроль, что замеряли именно масштаб: он менялся, и на листе всё ещё 100 узлов
-    expect(zTop).toBeGreaterThan(z0);
+    expect(topZoom).toBeGreaterThan(z0);
     await expect(nodes(page)).toHaveCount(100);
 
-    console.log('PERF drag', JSON.stringify(drag), 'zoom', JSON.stringify(zoom), z0, zTop);
+    console.log('PERF drag', JSON.stringify(drag), 'zoom', JSON.stringify(zoom), z0, topZoom);
 
     // Пороги. Замер на машине автора: кадр 16.7 мс (60 кадров/с, предел headless), наибольший кадр
     // за три прогона 100 мс (масштаб). Пороги с запасом не меньше x3 (средний и 95-й процентиль: 50 мс,
@@ -195,8 +195,8 @@ async function openBigSheet(page: Page, file: URL = BIG_FILE): Promise<void> {
   await openEmptySheet(page, 'Big', '/?storage=session');
   await replaceEmptySheet(page, reference);
   await page.reload();
-  await tid(page, 'project-row').filter({ hasText: 'Big' }).click();
-  await expect(tid(page, 'title-block')).toBeVisible();
+  await byTestId(page, 'project-row').filter({ hasText: 'Big' }).click();
+  await expect(byTestId(page, 'title-block')).toBeVisible();
   await expect(nodes(page)).toHaveCount(BIG_NODES, { timeout: 30_000 });
   await expect(edges(page)).toHaveCount(BIG_EDGES, { timeout: 30_000 });
 }
@@ -218,21 +218,22 @@ async function visibleNodes(page: Page, count: number): Promise<number[]> {
   const found = await page.evaluate(() => {
     const sheet = document.querySelector('[data-testid=canvas]')!.getBoundingClientRect();
     const list = [...document.querySelectorAll('[data-testid=canvas-node]')];
-    const cx = sheet.x + sheet.width / 2;
-    const cy = sheet.y + sheet.height / 2;
+    const centerX = sheet.x + sheet.width / 2;
+    const centerY = sheet.y + sheet.height / 2;
 
     return list
-      .map((el, i) => ({ i, r: el.getBoundingClientRect() }))
+      .map((element, i) => ({ i, rect: element.getBoundingClientRect() }))
       .filter(
-        ({ r }) =>
-          r.x > sheet.x + 40 &&
-          r.right < sheet.right - 40 &&
-          r.y > sheet.y + 40 &&
-          r.bottom < sheet.bottom - 40,
+        ({ rect }) =>
+          rect.x > sheet.x + 40 &&
+          rect.right < sheet.right - 40 &&
+          rect.y > sheet.y + 40 &&
+          rect.bottom < sheet.bottom - 40,
       )
       .sort(
         (left, right) =>
-          Math.hypot(left.r.x - cx, left.r.y - cy) - Math.hypot(right.r.x - cx, right.r.y - cy),
+          Math.hypot(left.rect.x - centerX, left.rect.y - centerY) -
+          Math.hypot(right.rect.x - centerX, right.rect.y - centerY),
       )
       .map(({ i }) => i);
   });
@@ -299,15 +300,15 @@ async function calibrateCpu(page: Page, cpu: Cpu): Promise<Machine> {
 async function grabPoint(page: Page, index: number) {
   const point = await nodes(page)
     .nth(index)
-    .evaluate((el) => {
-      const rect = el.getBoundingClientRect();
+    .evaluate((element) => {
+      const rect = element.getBoundingClientRect();
 
-      for (const fy of [0.5, 0.25, 0.75, 0.1, 0.9]) {
-        for (const fx of [0.5, 0.3, 0.7, 0.15, 0.85, 0.05, 0.95]) {
-          const x = rect.x + rect.width * fx;
-          const y = rect.y + rect.height * fy;
+      for (const fractionY of [0.5, 0.25, 0.75, 0.1, 0.9]) {
+        for (const fractionX of [0.5, 0.3, 0.7, 0.15, 0.85, 0.05, 0.95]) {
+          const x = rect.x + rect.width * fractionX;
+          const y = rect.y + rect.height * fractionY;
 
-          if (el.contains(document.elementFromPoint(x, y))) {
+          if (element.contains(document.elementFromPoint(x, y))) {
             return { x, y };
           }
         }
@@ -329,9 +330,9 @@ let ZOOM = 1;
 /** Текущий масштаб листа из transform .react-flow__viewport (scale последнего значения matrix/scale). */
 async function viewportZoom(page: Page): Promise<number> {
   return page.evaluate(() => {
-    const el = document.querySelector('.react-flow__viewport') as HTMLElement;
+    const element = document.querySelector('.react-flow__viewport') as HTMLElement;
 
-    return new DOMMatrixReadOnly(getComputedStyle(el).transform).a;
+    return new DOMMatrixReadOnly(getComputedStyle(element).transform).a;
   });
 }
 
@@ -467,13 +468,13 @@ for (const variant of VARIANTS) {
         const way = seriesNumber === 1 ? -1 : 1;
 
         for (let run = 0; run < RUNS; run++) {
-          const idx = MIDDLE[run]!;
-          const target = nodes(page).nth(idx);
-          const { x, y } = await grabPoint(page, idx);
+          const index = MIDDLE[run]!;
+          const target = nodes(page).nth(index);
+          const { x, y } = await grabPoint(page, index);
           const before = (await target.boundingBox())!;
 
           if (seriesNumber === 1) {
-            start.set(idx, before);
+            start.set(index, before);
           }
 
           await page.mouse.move(x, y);
@@ -508,11 +509,11 @@ for (const variant of VARIANTS) {
           // эталон стоит не по сетке, а отпущенный узел прилипает к ней: место тем же с точностью до шага
           const grid = SNAP_STEP * ZOOM + 0.5;
 
-          for (const [idx, was] of start) {
-            const now = (await nodes(page).nth(idx).boundingBox())!;
+          for (const [index, was] of start) {
+            const now = (await nodes(page).nth(index).boundingBox())!;
             const off = Math.max(Math.abs(now.x - was.x), Math.abs(now.y - was.y));
 
-            expect(off, `узел ${idx} вернулся на место`).toBeLessThanOrEqual(grid);
+            expect(off, `узел ${index} вернулся на место`).toBeLessThanOrEqual(grid);
           }
         }
 
@@ -545,9 +546,9 @@ for (const variant of VARIANTS) {
         const busy: number[] = [];
 
         for (let run = 0; run < RUNS; run++) {
-          const idx = MIDDLE[run]!;
-          const target = nodes(page).nth(idx);
-          const { x, y } = await centre(page, idx);
+          const index = MIDDLE[run]!;
+          const target = nodes(page).nth(index);
+          const { x, y } = await centre(page, index);
 
           await startLongTasks(page);
           const b0 = await busyMs(CPU.cdp);
@@ -558,13 +559,13 @@ for (const variant of VARIANTS) {
               await expect(target).toHaveAttribute('data-selected', 'true');
             }),
           );
-          await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'node');
-          const row = tid(page, 'inspector-edge-row').first();
+          await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'node');
+          const row = byTestId(page, 'inspector-edge-row').first();
 
           edgeMs.push(
             await timed(page, async () => {
               await row.click();
-              await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
+              await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
             }),
           );
           busy.push((await busyMs(CPU.cdp)) - b0);
@@ -601,27 +602,27 @@ for (const variant of VARIANTS) {
           const found = await page.evaluate(
             ({ want, only }) => {
               const sheet = document.querySelector('[data-testid=canvas]')!.getBoundingClientRect();
-              const cx = sheet.x + sheet.width / 2;
-              const cy = sheet.y + sheet.height / 2;
-              const out: { id: string; x: number; y: number; d: number }[] = [];
+              const centerX = sheet.x + sheet.width / 2;
+              const centerY = sheet.y + sheet.height / 2;
+              const out: { id: string; x: number; y: number; distance: number }[] = [];
 
-              for (const el of document.querySelectorAll<HTMLElement>(
+              for (const element of document.querySelectorAll<HTMLElement>(
                 '[data-testid=canvas-edge]',
               )) {
-                const id = el.dataset.edgeId ?? '';
+                const id = element.dataset.edgeId ?? '';
 
                 if (only.length > 0 ? !only.includes(id) : Number(id.slice(2)) % 2 !== 0) {
                   continue;
                 }
 
-                const path = el.querySelector<SVGPathElement>('.react-flow__edge-path');
+                const path = element.querySelector<SVGPathElement>('.react-flow__edge-path');
 
                 if (!path) {
                   continue;
                 }
 
                 const matrix = path.getScreenCTM()!;
-                const len = path.getTotalLength();
+                const length = path.getTotalLength();
                 const margin = only.length > 0 ? 10 : 60;
                 const shares = [0.5, 0.4, 0.6, 0.3, 0.7];
 
@@ -630,7 +631,7 @@ for (const variant of VARIANTS) {
                 }
 
                 for (const share of shares) {
-                  const point = path.getPointAtLength(len * share);
+                  const point = path.getPointAtLength(length * share);
                   const x = point.x * matrix.a + point.y * matrix.c + matrix.e;
                   const y = point.x * matrix.b + point.y * matrix.d + matrix.f;
 
@@ -648,7 +649,7 @@ for (const variant of VARIANTS) {
                     ?.closest<HTMLElement>('[data-testid=canvas-edge]');
 
                   if (top?.dataset.edgeId === id) {
-                    out.push({ id, x, y, d: Math.hypot(x - cx, y - cy) });
+                    out.push({ id, x, y, distance: Math.hypot(x - centerX, y - centerY) });
                     break;
                   }
                 }
@@ -658,7 +659,7 @@ for (const variant of VARIANTS) {
                 return only.flatMap((id) => out.filter((entry) => entry.id === id));
               }
 
-              out.sort((left, right) => left.d - right.d);
+              out.sort((left, right) => left.distance - right.distance);
 
               return out.filter((_, index) => index % 3 === 0).slice(0, want);
             },
@@ -667,7 +668,7 @@ for (const variant of VARIANTS) {
 
           expect(found.length, 'на листе видно достаточно связей с изломами').toBe(RUNS);
 
-          const handles = tid(page, 'canvas-waypoint');
+          const handles = byTestId(page, 'canvas-waypoint');
           const way = seriesNumber === 1 ? -1 : 1;
           const busy: number[] = [];
           const longs: number[][] = [];
@@ -684,16 +685,16 @@ for (const variant of VARIANTS) {
             expect(count).toBeLessThanOrEqual(4);
             const handle = handles.first();
             const places = () =>
-              handles.evaluateAll((all) => all.map((el) => el.getAttribute('transform')));
+              handles.evaluateAll((all) => all.map((element) => element.getAttribute('transform')));
 
             if (seriesNumber === 1) {
               start.set(edge.id, await places());
             }
 
             const before = await handle.getAttribute('transform');
-            const hb = (await handle.boundingBox())!;
-            const x = hb.x + hb.width / 2;
-            const y = hb.y + hb.height / 2;
+            const handleBox = (await handle.boundingBox())!;
+            const x = handleBox.x + handleBox.width / 2;
+            const y = handleBox.y + handleBox.height / 2;
 
             await page.mouse.move(x, y);
             await page.mouse.down();
@@ -761,13 +762,13 @@ for (const variant of VARIANTS) {
         const busy: number[] = [];
 
         for (let run = 0; run < RUNS; run++) {
-          const idx = MIDDLE[run]!;
-          const target = nodes(page).nth(idx);
-          const { x, y } = await centre(page, idx);
+          const index = MIDDLE[run]!;
+          const target = nodes(page).nth(index);
+          const { x, y } = await centre(page, index);
 
           await page.mouse.click(x, y);
           await expect(target).toHaveAttribute('data-selected', 'true');
-          const field = tid(page, 'inspector-name');
+          const field = byTestId(page, 'inspector-name');
 
           await field.click();
           await page.keyboard.press('ControlOrMeta+a');
@@ -777,8 +778,8 @@ for (const variant of VARIANTS) {
           const b0 = await busyMs(CPU.cdp);
           const lat: number[] = [];
 
-          for (const ch of text(run)) {
-            lat.push(await timed(page, () => page.keyboard.type(ch)));
+          for (const char of text(run)) {
+            lat.push(await timed(page, () => page.keyboard.type(char)));
           }
 
           busy.push((await busyMs(CPU.cdp)) - b0);
@@ -859,7 +860,7 @@ async function openSide(page: Page, file: URL, id?: string): Promise<Sheet & { b
   await page.waitForTimeout(PAUSE_MS);
   const picked = id === undefined ? await bentNode(page) : { id, bent: 0 };
   const node = await nodes(page).evaluateAll(
-    (all, wanted) => all.findIndex((el) => el.getAttribute('data-node-id') === wanted),
+    (all, wanted) => all.findIndex((element) => element.getAttribute('data-node-id') === wanted),
     picked.id,
   );
 

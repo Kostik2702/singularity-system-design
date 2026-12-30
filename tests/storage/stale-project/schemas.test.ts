@@ -103,7 +103,7 @@ describe.each(KINDS)('[%s]', (kind) => {
   it('S-1 the edits of the deleted schema go to a file of their own, the namesake is whole', async () => {
     const world = await createWorld(kind);
     const one = await world.open();
-    const { y } = await namesake(world);
+    const { idY } = await namesake(world);
     const before = await world.snap();
 
     ok(await one.save(SCHEMA_X.id, 'edit'));
@@ -118,7 +118,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     });
     expect(new Map(await world.places())).toEqual(
       new Map([
-        [y, 'schemas/x.json'],
+        [idY, 'schemas/x.json'],
         [SCHEMA_X.id, 'schemas/x-2.json'],
         [SCHEMA_Z.id, 'schemas/z.json'],
       ]),
@@ -129,7 +129,7 @@ describe.each(KINDS)('[%s]', (kind) => {
       reopened.manifest.schemas.filter((entry) => entry.name === 'x').map((entry) => entry.id),
     ).toHaveLength(2);
     expect(await world.markIn(SCHEMA_X.id)).toBe('edit');
-    expect(await world.markIn(y)).toBe('of Y');
+    expect(await world.markIn(idY)).toBe('of Y');
   });
 
   it.each<[string, (one: Window) => Promise<{ ok: boolean }>]>([
@@ -143,7 +143,7 @@ describe.each(KINDS)('[%s]', (kind) => {
   ])('S-2 window 1 %s: the project opens, the namesake is whole', async (label, act) => {
     const world = await createWorld(kind);
     const one = await world.open();
-    const { y } = await namesake(world);
+    const { idY } = await namesake(world);
     const before = await world.snap();
 
     expect((await act(one)).ok).toBe(true);
@@ -151,11 +151,11 @@ describe.each(KINDS)('[%s]', (kind) => {
     expect(part(await world.snap(), OF_Y)).toEqual(part(before, OF_Y));
     const ids = (await world.places()).map(([id]) => id);
 
-    expect(ids).toContain(y);
+    expect(ids).toContain(idY);
     expect(ids).not.toContain(SCHEMA_X.id);
     expect(ids.includes(SCHEMA_Z.id)).toBe(label !== 'deletes Z');
     await world.healthy();
-    expect(await world.markIn(y)).toBe('of Y');
+    expect(await world.markIn(idY)).toBe('of Y');
   });
 });
 
@@ -163,14 +163,17 @@ describe('S-3 a schema that is only in the list of the window', () => {
   it('is in it with a file of its own, the contracts of the namesake open, and it is still saved', async () => {
     const world = await memoryWorld();
     const one = await world.open();
-    const { y } = await namesake(world);
+    const { idY } = await namesake(world);
 
     ok(await one.save(SCHEMA_Z.id, 'z edit'));
 
     expect(one.project.manifest.schemas.map((entry) => entry.id).sort()).toEqual(
-      [SCHEMA_X.id, y, SCHEMA_Z.id].sort(),
+      [SCHEMA_X.id, idY, SCHEMA_Z.id].sort(),
     );
-    expect(ok(await one.loadContracts(y))).toMatchObject({ kind: 'ours', doc: { schemaId: y } });
+    expect(ok(await one.loadContracts(idY))).toMatchObject({
+      kind: 'ours',
+      doc: { schemaId: idY },
+    });
     const before = await world.snap();
 
     ok(await one.save(SCHEMA_X.id, 'edit'));
@@ -278,7 +281,7 @@ it('S-6 project.json refused twice: the edits stay in one file, the repeat takes
   await namesake(world);
   const before = await world.snap();
 
-  one.st.break('writeText', 'project.json');
+  one.storage.break('writeText', 'project.json');
 
   refused(await one.save(SCHEMA_X.id, 'first'), 'io');
   refused(await one.save(SCHEMA_X.id, 'second'), 'io');
@@ -288,7 +291,7 @@ it('S-6 project.json refused twice: the edits stay in one file, the repeat takes
   expect(added(before, now)).toEqual(['schemas/x-2.json']);
   expect(without(now, 'schemas/x-2.json')).toEqual(before);
   expect(markOf(JSON.parse(await world.get('schemas/x-2.json')))).toBe('second');
-  one.st.mend();
+  one.storage.mend();
   ok(await one.save(SCHEMA_X.id, 'third'));
   now = await world.snap();
   expect(added(before, now)).toEqual(['schemas/x-2.json']);
@@ -457,8 +460,8 @@ it('S-15 every lost entry is judged by its own file', async () => {
     ...all.filter((entry) => entry.id === SCHEMA_Z.id),
     createEntry('sch_y', schemaS.file),
   ]);
-  one.st.break('readBytes', schemaR.file);
-  one.st.break('readText', schemaR.file);
+  one.storage.break('readBytes', schemaR.file);
+  one.storage.break('readText', schemaR.file);
   const before = await world.snap();
 
   ok(await one.save(SCHEMA_Z.id, 'edit'));
@@ -479,7 +482,7 @@ it('S-15 every lost entry is judged by its own file', async () => {
 
 describe('S-16 a path corrected in project.json by hand is not taken back', () => {
   const MOVED = 'schemas/moved.json';
-  const moveA = async (world: World) => {
+  const moveSchemaA = async (world: World) => {
     await world.move(SCHEMA_A.file, MOVED);
     await world.move('schemas/a.contracts.json', 'schemas/moved.contracts.json');
     await world.edit((all) =>
@@ -487,7 +490,7 @@ describe('S-16 a path corrected in project.json by hand is not taken back', () =
     );
   };
 
-  const swapAB = async (world: World) => {
+  const swapSchemaFiles = async (world: World) => {
     await world.swap(SCHEMA_A.file, SCHEMA_B.file);
     await world.swap('schemas/a.contracts.json', 'schemas/b.contracts.json');
     await world.edit((all) =>
@@ -508,11 +511,11 @@ describe('S-16 a path corrected in project.json by hand is not taken back', () =
   it.each<
     [string, (world: World) => Promise<void>, (one: Window) => Promise<{ ok: boolean }>, string]
   >([
-    ['moved, A is saved', moveA, (one) => one.save(SCHEMA_A.id, 'edit'), MOVED],
-    ['moved, A is renamed', moveA, (one) => one.rename(SCHEMA_A.id, 'New'), MOVED],
-    ['moved, B is saved', moveA, (one) => one.save(SCHEMA_B.id, 'edit'), MOVED],
-    ['swapped, A is saved', swapAB, (one) => one.save(SCHEMA_A.id, 'edit'), SCHEMA_B.file],
-  ])('%s', async (label, arrange, act, fileOfA) => {
+    ['moved, A is saved', moveSchemaA, (one) => one.save(SCHEMA_A.id, 'edit'), MOVED],
+    ['moved, A is renamed', moveSchemaA, (one) => one.rename(SCHEMA_A.id, 'New'), MOVED],
+    ['moved, B is saved', moveSchemaA, (one) => one.save(SCHEMA_B.id, 'edit'), MOVED],
+    ['swapped, A is saved', swapSchemaFiles, (one) => one.save(SCHEMA_A.id, 'edit'), SCHEMA_B.file],
+  ])('%s', async (label, arrange, act, fileOfSchemaA) => {
     const world = await memoryWorld([SCHEMA_A, SCHEMA_B, SCHEMA_D]);
     const one = await world.open();
 
@@ -526,13 +529,16 @@ describe('S-16 a path corrected in project.json by hand is not taken back', () =
     const after = await world.snap();
 
     expect(Object.keys(after).sort()).toEqual(Object.keys(before).sort());
-    const worked = label === 'moved, B is saved' ? SCHEMA_B.file : fileOfA;
+    const worked = label === 'moved, B is saved' ? SCHEMA_B.file : fileOfSchemaA;
 
     expect(without(after, worked, 'project.json')).toEqual(without(before, worked, 'project.json'));
     await world.healthy();
 
     if (label === 'moved, A is renamed') {
-      expect(JSON.parse(await world.get(fileOfA))).toMatchObject({ id: SCHEMA_A.id, name: 'New' });
+      expect(JSON.parse(await world.get(fileOfSchemaA))).toMatchObject({
+        id: SCHEMA_A.id,
+        name: 'New',
+      });
       expect((await world.entries()).find((entry) => entry.id === SCHEMA_A.id)?.name).toBe('New');
     } else {
       expect(await world.markIn(label === 'moved, B is saved' ? SCHEMA_B.id : SCHEMA_A.id)).toBe(
@@ -612,7 +618,9 @@ it.each(['schemas/x.json', 'schemas/X.json'])(
 
     expect(await world.fileOf(schema.id)).toBe('schemas/x-2.json');
     // not written there first and moved away afterwards
-    expect(one.st.log.filter((call) => call.path === world.path('schemas/x.json'))).toEqual([]);
+    expect(one.storage.log.filter((call) => call.path === world.path('schemas/x.json'))).toEqual(
+      [],
+    );
     expect((await world.entries()).find((entry) => entry.id === 'sch_other')).toEqual(
       createEntry('sch_other', file),
     );
@@ -661,10 +669,10 @@ describe('S-29 the entry is gone and the file cannot be read: io, no second copy
       'x.json',
       async (world, one) => {
         await xGone(world, false);
-        one.st.break('readBytes', SCHEMA_X.file);
-        one.st.break('readText', SCHEMA_X.file);
+        one.storage.break('readBytes', SCHEMA_X.file);
+        one.storage.break('readText', SCHEMA_X.file);
       },
-      async (_w, one) => one.st.mend(),
+      async (_, one) => one.storage.mend(),
     ],
     [
       'a folder in the place of x.json',
@@ -681,10 +689,10 @@ describe('S-29 the entry is gone and the file cannot be read: io, no second copy
       async (world, one) => {
         await namesake(world);
         await world.put('schemas/x-2.json', toJsonText(schemaOf(SCHEMA_X.id, 'x', 'older')));
-        one.st.break('readBytes', 'schemas/x-2.json');
-        one.st.break('readText', 'schemas/x-2.json');
+        one.storage.break('readBytes', 'schemas/x-2.json');
+        one.storage.break('readText', 'schemas/x-2.json');
       },
-      async (_w, one) => one.st.mend(),
+      async (_, one) => one.storage.mend(),
     ],
   ])('%s', async (_label, name, arrange, repair) => {
     const world = await memoryWorld();
@@ -758,7 +766,7 @@ it.each<[string, (world: World) => Promise<void>, string]>([
   ],
 ])(
   'S-32 a deletion removes the files project.json names now: %s',
-  async (_label, arrange, fileOfB) => {
+  async (_label, arrange, fileOfSchemaB) => {
     const world = await memoryWorld([SCHEMA_A, SCHEMA_B]);
     const one = await world.open();
 
@@ -780,10 +788,10 @@ it.each<[string, (world: World) => Promise<void>, string]>([
     }
 
     expect(await world.entries()).toEqual([entryB]);
-    const ofB = [fileOfB, fileOfB.replace('.json', '.contracts.json')];
+    const ofSchemaB = [fileOfSchemaB, fileOfSchemaB.replace('.json', '.contracts.json')];
 
-    expect(Object.keys(after).sort()).toEqual(['project.json', ...ofB].sort());
-    expect(part(after, ofB)).toEqual(part(before, ofB));
+    expect(Object.keys(after).sort()).toEqual(['project.json', ...ofSchemaB].sort());
+    expect(part(after, ofSchemaB)).toEqual(part(before, ofSchemaB));
     await world.healthy();
     expect(ok(await (await world.open()).loadContracts(SCHEMA_B.id))).toMatchObject({
       kind: 'ours',
@@ -837,7 +845,7 @@ it.each<[string, (one: Window) => Promise<{ ok: boolean }>]>([
 );
 
 describe('S-43 the previous name is taken: the next one is looked for in schemas/ from the old stem', () => {
-  const SUB = 'schemas/sub/x.json';
+  const SUBSCRIBE_EDGE = 'schemas/sub/x.json';
   const taken = async (world: World, file: string) => {
     await world.put(file, toJsonText(schemaOf('sch_y', 'y')));
     await world.edit((all) => [
@@ -847,12 +855,17 @@ describe('S-43 the previous name is taken: the next one is looked for in schemas
   };
 
   it.each<[string, string, (world: World) => Promise<void>, string]>([
-    ['Y has schemas/sub/x.json', SUB, (world) => taken(world, SUB), 'schemas/x-2.json'],
+    [
+      'Y has schemas/sub/x.json',
+      SUBSCRIBE_EDGE,
+      (world) => taken(world, SUBSCRIBE_EDGE),
+      'schemas/x-2.json',
+    ],
     [
       'the same, x-2.json is of a live schema',
-      SUB,
+      SUBSCRIBE_EDGE,
       async (world) => {
-        await taken(world, SUB);
+        await taken(world, SUBSCRIBE_EDGE);
         await world.put('schemas/x-2.json', toJsonText(schemaOf('sch_q', 'q')));
         await world.edit((all) => [...all, createEntry('sch_q', 'schemas/x-2.json')]);
       },
@@ -860,9 +873,9 @@ describe('S-43 the previous name is taken: the next one is looked for in schemas
     ],
     [
       'a third schema in schemas/sub/x.json without an entry',
-      SUB,
+      SUBSCRIBE_EDGE,
       async (world) => {
-        await world.put(SUB, third);
+        await world.put(SUBSCRIBE_EDGE, third);
         await world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
       },
       'schemas/x-2.json',
@@ -875,12 +888,12 @@ describe('S-43 the previous name is taken: the next one is looked for in schemas
     ],
     [
       'the path is free, no file, the folder is there',
-      SUB,
+      SUBSCRIBE_EDGE,
       async (world) => {
         await world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
-        await world.remove(SUB);
+        await world.remove(SUBSCRIBE_EDGE);
       },
-      SUB,
+      SUBSCRIBE_EDGE,
     ],
   ])('%s', async (_label, previous, arrange, wanted) => {
     const world = await memoryWorld([

@@ -40,10 +40,10 @@ const METHODS = [
  * The shape of PERF500-C of S0 (docs/measurements/contracts-s0.md, section 2): 700 edges, 5 HTTP contracts
  * on each, 10 body fields, an example of 20 lines in the response; about 14 MB of text.
  */
-export function perf500C(): ContractsFile {
-  const rand = seeded(0x5eed0490);
-  const pick = <Item>(xs: readonly Item[]): Item => xs[Math.floor(rand() * xs.length)]!;
-  const token = (): string => Math.floor(rand() * 0x7fffffff).toString(36);
+export function perf500Contracts(): ContractsFile {
+  const random = seeded(0x5eed0490);
+  const pick = <Item>(xs: readonly Item[]): Item => xs[Math.floor(random() * xs.length)]!;
+  const token = (): string => Math.floor(random() * 0x7fffffff).toString(36);
   const edges: Record<string, unknown[]> = {};
 
   for (let edgeNumber = 1; edgeNumber <= 700; edgeNumber++) {
@@ -60,7 +60,7 @@ export function perf500C(): ContractsFile {
           id: `p_${edgeNumber}_${contractIndex}_${fieldIndex}`,
           name: `${pick(WORDS)}_${fieldIndex}`,
           type: 'string',
-          required: rand() < 0.6,
+          required: random() < 0.6,
           description: `The ${pick(WORDS)} of the ${pick(WORDS)} ${token()}, as the caller sends it`,
         })),
         responses: [
@@ -86,26 +86,26 @@ const FORMS = Object.keys(CONTRACT_FORM_WRITE_KEYS) as ContractFormKey[];
 const STRINGS = ['', 'a', 'Привіт', 'tab\tquote"back\\slash', 'line\nbreak', ' \u0000\u001f', '😀'];
 
 /** A random JSON value: scalars, nested arrays and objects with keys in no good order, integer-like ones too. */
-function jsonValue(rand: () => number, depth: number): unknown {
-  const roll = rand();
+function jsonValue(random: () => number, depth: number): unknown {
+  const roll = random();
 
   if (depth <= 0 || roll < 0.45) {
-    const pickedScalar = rand();
+    const pickedScalar = random();
 
     if (pickedScalar < 0.3) {
-      return STRINGS[Math.floor(rand() * STRINGS.length)];
+      return STRINGS[Math.floor(random() * STRINGS.length)];
     }
 
     if (pickedScalar < 0.5) {
-      return Math.floor(rand() * 2000) - 1000;
+      return Math.floor(random() * 2000) - 1000;
     }
 
     if (pickedScalar < 0.6) {
-      return rand() * 1e6;
+      return random() * 1e6;
     }
 
     if (pickedScalar < 0.7) {
-      return rand() < 0.5;
+      return random() < 0.5;
     }
 
     if (pickedScalar < 0.8) {
@@ -120,44 +120,44 @@ function jsonValue(rand: () => number, depth: number): unknown {
   }
 
   if (roll < 0.7) {
-    return Array.from({ length: Math.floor(rand() * 4) }, () => jsonValue(rand, depth - 1));
+    return Array.from({ length: Math.floor(random() * 4) }, () => jsonValue(random, depth - 1));
   }
 
-  const obj: Record<string, unknown> = {};
+  const record: Record<string, unknown> = {};
   const names = ['z', 'a', '10', '9', 'B', 'é', 'k_1', ''];
 
-  for (let i = Math.floor(rand() * 5); i > 0; i--) {
-    obj[names[Math.floor(rand() * names.length)]!] = jsonValue(rand, depth - 1);
+  for (let i = Math.floor(random() * 5); i > 0; i--) {
+    record[names[Math.floor(random() * names.length)]!] = jsonValue(random, depth - 1);
   }
 
-  return obj;
+  return record;
 }
 
-function randomContract(rand: () => number, id: string): unknown {
-  const roll = rand();
+function randomContract(random: () => number, id: string): unknown {
+  const roll = random();
 
   if (roll < 0.04) {
     // not a contract at all: kept as it came
-    return jsonValue(rand, 2);
+    return jsonValue(random, 2);
   }
 
   if (roll < 0.1) {
-    return { id, form: 'unknown-form', extra: jsonValue(rand, 2) };
+    return { id, form: 'unknown-form', extra: jsonValue(random, 2) };
   }
 
-  const form = FORMS[Math.floor(rand() * FORMS.length)]!;
+  const form = FORMS[Math.floor(random() * FORMS.length)]!;
   const contract: Record<string, unknown> = { id, form };
 
   for (const key of CONTRACT_FORM_WRITE_KEYS[form]) {
-    if (key === 'id' || key === 'form' || rand() < 0.35) {
+    if (key === 'id' || key === 'form' || random() < 0.35) {
       continue;
     }
 
-    contract[key] = jsonValue(rand, 3);
+    contract[key] = jsonValue(random, 3);
   }
 
-  for (let i = Math.floor(rand() * 3); i > 0; i--) {
-    contract[`x_${Math.floor(rand() * 20)}`] = jsonValue(rand, 2);
+  for (let i = Math.floor(random() * 3); i > 0; i--) {
+    contract[`x_${Math.floor(random() * 20)}`] = jsonValue(random, 2);
   }
 
   return contract;
@@ -165,28 +165,28 @@ function randomContract(rand: () => number, id: string): unknown {
 
 /** A contracts document of random shape: every form, unknown forms and keys, damaged parts, unordered edge ids. */
 export function randomContractsFile(seed: number): ContractsFile {
-  const rand = seeded(seed);
+  const random = seeded(seed);
   const edges: Record<string, unknown> = {};
 
-  for (let edgeNumber = Math.floor(rand() * 40); edgeNumber > 0; edgeNumber--) {
-    const edgeId = `e_${Math.floor(rand() * 1000)}${rand() < 0.1 ? 'Ё' : ''}`;
+  for (let edgeNumber = Math.floor(random() * 40); edgeNumber > 0; edgeNumber--) {
+    const edgeId = `e_${Math.floor(random() * 1000)}${random() < 0.1 ? 'Ё' : ''}`;
 
     edges[edgeId] =
-      rand() < 0.05
-        ? jsonValue(rand, 2)
-        : Array.from({ length: Math.floor(rand() * 5) }, (_, i) =>
-            randomContract(rand, `c_${edgeNumber}_${i}`),
+      random() < 0.05
+        ? jsonValue(random, 2)
+        : Array.from({ length: Math.floor(random() * 5) }, (_, i) =>
+            randomContract(random, `c_${edgeNumber}_${i}`),
           );
   }
 
   const doc: Record<string, unknown> = { formatVersion: 1, schemaId: `sch_${seed}`, edges };
 
-  if (rand() < 0.3) {
-    doc['z_unknown'] = jsonValue(rand, 2);
+  if (random() < 0.3) {
+    doc['z_unknown'] = jsonValue(random, 2);
   }
 
-  if (rand() < 0.2) {
-    doc['10'] = jsonValue(rand, 2);
+  if (random() < 0.2) {
+    doc['10'] = jsonValue(random, 2);
   }
 
   return doc as unknown as ContractsFile;

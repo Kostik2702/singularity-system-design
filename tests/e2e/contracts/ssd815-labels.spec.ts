@@ -6,12 +6,12 @@ import {
   UNDO,
   blurField,
   box,
-  diskC,
+  contractsOnDisk,
   editor,
   rows,
-  type Rec,
+  type UnknownRecord,
 } from '@tests/fixtures/contracts/two-files';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import { asText, writtenFiles } from '@tests/e2e/export/support';
 import {
   QUEUE_WORLD,
@@ -25,7 +25,7 @@ import {
 
 test.use({ locale: 'ru-RU' });
 
-function msg(id: string, name: string, direction: string, extra = {}): Rec {
+function message(id: string, name: string, direction: string, extra = {}): UnknownRecord {
   return {
     id,
     form: 'async',
@@ -37,7 +37,7 @@ function msg(id: string, name: string, direction: string, extra = {}): Rec {
   };
 }
 
-function queue(contracts: Record<string, Rec[]>): World {
+function queue(contracts: Record<string, UnknownRecord[]>): World {
   return { ...QUEUE_WORLD, contracts };
 }
 
@@ -52,14 +52,14 @@ async function edit(page: Page, i = 0) {
 }
 
 /** Правка первого сообщения связи Order Service → Orders Queue. */
-async function openMessage(page: Page, contracts: Record<string, Rec[]>) {
-  const { cPath } = await openWorld(page, queue(contracts));
+async function openMessage(page: Page, contracts: Record<string, UnknownRecord[]>) {
+  const { contractsPath } = await openWorld(page, queue(contracts));
 
   await clickEdge(page, 'e_oq');
   await enterContracts(page);
   await edit(page);
 
-  return cPath;
+  return contractsPath;
 }
 
 for (const [name, trail] of [
@@ -70,14 +70,14 @@ for (const [name, trail] of [
     await openWorld(
       page,
       queue({
-        e_oq: [msg('m1', 'Paid', 'forward', { description: 'one' })],
-        e_qb: [msg('m2', 'Paid', 'forward', { description: 'two' })],
+        e_oq: [message('m1', 'Paid', 'forward', { description: 'one' })],
+        e_qb: [message('m2', 'Paid', 'forward', { description: 'two' })],
       }),
     );
     await clickEdge(page, 'e_oq');
     await clickEdge(page, 'e_qb', 'Shift');
-    await tid(page, 'contracts-entry').click();
-    const note = tid(page, 'contracts-chain-conflicts');
+    await byTestId(page, 'contracts-entry').click();
+    const note = byTestId(page, 'contracts-chain-conflicts');
 
     await expect(note.getByRole('button')).toHaveText([
       'Открыть на связи Order Service — Orders Queue',
@@ -96,7 +96,7 @@ for (const [type, arrow] of [
 ] as const) {
   test(`S-5 ${type}: в пути, в отмене и в экспорте «${arrow}»`, async ({ page }) => {
     const id = `e_${type}`;
-    const { cPath } = await openWorld(page, {
+    const { contractsPath } = await openWorld(page, {
       ...TYPES_WORLD,
       contracts: { [id]: [{ id: 'g', form: 'generic', operation: 'op' }] },
     });
@@ -109,10 +109,14 @@ for (const [type, arrow] of [
     await expect(path(page)).toContainText(`${label} · `);
     await box(editor(page), 'Описание поведения').fill('text');
     await blurField(page);
-    await diskC(page, cPath, (contracts) => contracts.edges[id]?.[0]?.['description'] === 'text');
+    await contractsOnDisk(
+      page,
+      contractsPath,
+      (contracts) => contracts.edges[id]?.[0]?.['description'] === 'text',
+    );
     await page.getByRole('button', { name: 'К списку' }).click();
     await page.getByRole('button', { name: 'К схеме' }).click();
-    await expect(tid(page, 'title-block')).toBeVisible();
+    await expect(byTestId(page, 'title-block')).toBeVisible();
     await page.keyboard.press(UNDO);
     await expect(page.getByText(`Отменено: правка контрактов ${label}`)).toBeVisible();
     expect((await exportVia(page, 'currentDiagram', 'markdown', 'ru')).error).toBeNull();
@@ -121,16 +125,18 @@ for (const [type, arrow] of [
 }
 
 test('S-9 одна связь в двух ролях: строки «используется на …» нет', async ({ page }) => {
-  await openMessage(page, { e_oq: [msg('m1', 'Paid', 'forward'), msg('m2', 'Paid', 'backward')] });
+  await openMessage(page, {
+    e_oq: [message('m1', 'Paid', 'forward'), message('m2', 'Paid', 'backward')],
+  });
   await expect(box(editor(page), 'Имя сообщения')).toHaveValue('Paid'); // контроль: правка открыта
   await expect(editor(page).getByText(/используется на|Изменится на всех/)).toHaveCount(0);
 });
 
 test('S-9 три связи, на первой две роли: «на 3 связях»', async ({ page }) => {
   await openMessage(page, {
-    e_oq: [msg('m1', 'Paid', 'forward'), msg('m2', 'Paid', 'backward')],
-    e_qb: [msg('m3', 'Paid', 'forward')],
-    e_iq: [msg('m4', 'Paid', 'forward')],
+    e_oq: [message('m1', 'Paid', 'forward'), message('m2', 'Paid', 'backward')],
+    e_qb: [message('m3', 'Paid', 'forward')],
+    e_iq: [message('m4', 'Paid', 'forward')],
   });
   await expect(editor(page)).toContainText('Сообщение используется на 3 связях этой очереди');
   await expect(editor(page).getByText('Изменится на всех 3 связях')).toHaveCount(2);
@@ -139,8 +145,8 @@ test('S-9 три связи, на первой две роли: «на 3 свя�
 test('S-13 одна связь: удержание Enter меняет имя у обеих записей одним шагом', async ({
   page,
 }) => {
-  const cPath = await openMessage(page, {
-    e_oq: [msg('m1', 'Paid', 'forward'), msg('m2', 'Paid', 'backward')],
+  const contractsPath = await openMessage(page, {
+    e_oq: [message('m1', 'Paid', 'forward'), message('m2', 'Paid', 'backward')],
   });
   const name = box(editor(page), 'Имя сообщения');
 
@@ -153,9 +159,9 @@ test('S-13 одна связь: удержание Enter меняет имя у 
   await page.keyboard.up('Enter');
   await expect(page.getByText(/Переименовать сообщение/)).toHaveCount(0);
   const namesAre = (value: string) =>
-    diskC(
+    contractsOnDisk(
       page,
-      cPath,
+      contractsPath,
       (contracts) => (contracts.edges['e_oq'] ?? []).map((edge) => edge['name']).join() === value,
     );
 
@@ -167,9 +173,9 @@ test('S-13 одна связь: удержание Enter меняет имя у 
 });
 
 test('S-13 две связи: вопрос о двух, после подтверждения имя у трёх записей', async ({ page }) => {
-  const cPath = await openMessage(page, {
-    e_oq: [msg('m1', 'Paid', 'forward'), msg('m2', 'Paid', 'backward')],
-    e_qb: [msg('m3', 'Paid', 'forward')],
+  const contractsPath = await openMessage(page, {
+    e_oq: [message('m1', 'Paid', 'forward'), message('m2', 'Paid', 'backward')],
+    e_qb: [message('m3', 'Paid', 'forward')],
   });
 
   await box(editor(page), 'Имя сообщения').fill('Settled');
@@ -179,7 +185,7 @@ test('S-13 две связи: вопрос о двух, после подтве�
   await expect(question).toBeVisible();
   await question.getByRole('button', { name: 'Переименовать' }).click();
   const all = (value: string) =>
-    diskC(page, cPath, (contracts) =>
+    contractsOnDisk(page, contractsPath, (contracts) =>
       [...(contracts.edges['e_oq'] ?? []), ...(contracts.edges['e_qb'] ?? [])].every(
         (edge) => edge['name'] === value,
       ),

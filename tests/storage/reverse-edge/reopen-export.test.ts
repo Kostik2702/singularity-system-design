@@ -78,12 +78,12 @@ async function reopen(world: World) {
   await settle();
   await until(() => expect(session.getSnapshot().session?.schemaId).toBe(world.id));
 
-  return { a: adapter, project, open: () => session.getSnapshot().session! };
+  return { adapter, project, open: () => session.getSnapshot().session! };
 }
 
-async function exportMd(reopened: Awaited<ReturnType<typeof reopen>>, folder: string) {
+async function exportMarkdown(reopened: Awaited<ReturnType<typeof reopen>>, folder: string) {
   const written = await runExport({
-    storage: reopened.a,
+    storage: reopened.adapter,
     project: reopened.project,
     schema: reopened.open().store.getState().schema,
     scope: 'currentDiagram',
@@ -99,23 +99,23 @@ async function exportMd(reopened: Awaited<ReturnType<typeof reopen>>, folder: st
   return fs.readFile(written[0]!, 'utf8');
 }
 
-function lines(md: string) {
-  return md.split('\n');
+function lines(markdown: string) {
+  return markdown.split('\n');
 }
 
 /** The position of each needle in the text, in order; -1 for a missing one. */
-function order(md: string, needles: string[]) {
-  return needles.map((needle) => md.indexOf(needle));
+function order(markdown: string, needles: string[]) {
+  return needles.map((needle) => markdown.indexOf(needle));
 }
 
 describe('A: reversal -> Save -> reopen -> export', () => {
   it('control before the reversal: the export says order → billing and keeps each responsibility under its node', async () => {
     const world = await createWorld({ schema: withPorts, doc: withResponsibility });
-    const md = await exportMd(await reopen(world), path.join(world.dir, '..', 'out0'));
+    const markdown = await exportMarkdown(await reopen(world), path.join(world.dir, '..', 'out0'));
 
-    expect(lines(md)).toContain('- order → billing, HTTP.');
-    expect(lines(md)).not.toContain('- billing → order, HTTP.');
-    const at = order(md, [
+    expect(lines(markdown)).toContain('- order → billing, HTTP.');
+    expect(lines(markdown)).not.toContain('- billing → order, HTTP.');
+    const at = order(markdown, [
       'Responsibility: order (initiator)',
       NAME_X,
       'Responsibility: billing (provider)',
@@ -124,8 +124,8 @@ describe('A: reversal -> Save -> reopen -> export', () => {
 
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((left, right) => left - right)).toEqual(at);
-    expect(lines(md)).toContain('- orders → billing, Async.');
-    expect(md).toContain('**Responsibility: billing (reads)**');
+    expect(lines(markdown)).toContain('- orders → billing, Async.');
+    expect(markdown).toContain('**Responsibility: billing (reads)**');
   });
 
   it('A1: the reopened project has B -> A with swapped ports, reversed bends, contracts in place and swapped responsibility', async () => {
@@ -163,9 +163,9 @@ describe('A: reversal -> Save -> reopen -> export', () => {
       ids: ['h1', 'h2'],
       resp: { from: NAME_Y, to: NAME_X },
     });
-    const msg = phase.doc.edges.in![0] as { direction: string; responsibility: unknown };
+    const message = phase.doc.edges.in![0] as { direction: string; responsibility: unknown };
 
-    expect({ dir: msg.direction, resp: msg.responsibility }).toEqual({
+    expect({ dir: message.direction, resp: message.responsibility }).toEqual({
       dir: 'backward',
       resp: { from: 'billing' },
     });
@@ -177,13 +177,13 @@ describe('A: reversal -> Save -> reopen -> export', () => {
     reverse(world, 'web');
     reverse(world, 'in');
     await world.open().persistence.save();
-    const md = await exportMd(await reopen(world), path.join(world.dir, '..', 'out1'));
+    const markdown = await exportMarkdown(await reopen(world), path.join(world.dir, '..', 'out1'));
 
-    expect(lines(md)).toContain('- billing → order, HTTP.');
-    expect(lines(md)).not.toContain('- order → billing, HTTP.');
-    expect(lines(md)).toContain('### billing → order, HTTP.');
+    expect(lines(markdown)).toContain('- billing → order, HTTP.');
+    expect(lines(markdown)).not.toContain('- order → billing, HTTP.');
+    expect(lines(markdown)).toContain('### billing → order, HTTP.');
     // billing is now the initiator and its own text follows it; order is the provider with its own text
-    const at = order(md, [
+    const at = order(markdown, [
       'Responsibility: billing (initiator)',
       NAME_Y,
       'Responsibility: order (provider)',
@@ -192,12 +192,12 @@ describe('A: reversal -> Save -> reopen -> export', () => {
 
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((left, right) => left - right)).toEqual(at);
-    expect(md).not.toContain('Responsibility: billing (provider)');
-    expect(md).not.toContain('Responsibility: order (initiator)');
+    expect(markdown).not.toContain('Responsibility: billing (provider)');
+    expect(markdown).not.toContain('Responsibility: order (initiator)');
     // the queue edge `in`: billing -> orders now, billing keeps its role on the queue (it reads) and its text
-    expect(lines(md)).toContain('- billing → orders, Async.');
-    expect(lines(md)).not.toContain('- orders → billing, Async.');
-    expect(md).toContain('**Responsibility: billing (reads)**');
-    expect(md).not.toContain('Responsibility: billing (publishes)');
+    expect(lines(markdown)).toContain('- billing → orders, Async.');
+    expect(lines(markdown)).not.toContain('- orders → billing, Async.');
+    expect(markdown).toContain('**Responsibility: billing (reads)**');
+    expect(markdown).not.toContain('Responsibility: billing (publishes)');
   });
 });

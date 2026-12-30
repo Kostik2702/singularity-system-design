@@ -113,7 +113,7 @@ function screenWith(contracts: Contract[], type = 'http') {
     { e1: contracts },
   );
 
-  mount(store, { kind: 'edge', edgeId: 'e1' }, { lang: 'ru' });
+  mount(store, { kind: 'edge', edgeId: 'e1' }, { language: 'ru' });
 
   return store;
 }
@@ -218,8 +218,8 @@ describe('FR-41: a block without fields is not shown in read mode', () => {
 });
 
 /** jsdom не считает шрифт: моноширинность видна только по утилите `font-mono` на элементе или выше. */
-function isMono(el: Element): boolean {
-  return el.closest('.font-mono') !== null;
+function isMonospace(element: Element): boolean {
+  return element.closest('.font-mono') !== null;
 }
 
 describe('FR-42: names, types and codes are monospace, descriptions are not', () => {
@@ -228,9 +228,9 @@ describe('FR-42: names, types and codes are monospace, descriptions are not', ()
       createContract({ body: [field('login', 'integer', 'account name')] }),
     );
 
-    expect(isMono(within(detail).getByRole('cell', { name: 'login' }))).toBe(true);
-    expect(isMono(within(detail).getByRole('cell', { name: 'integer' }))).toBe(true);
-    expect(isMono(within(detail).getByRole('cell', { name: 'account name' }))).toBe(false);
+    expect(isMonospace(within(detail).getByRole('cell', { name: 'login' }))).toBe(true);
+    expect(isMonospace(within(detail).getByRole('cell', { name: 'integer' }))).toBe(true);
+    expect(isMonospace(within(detail).getByRole('cell', { name: 'account name' }))).toBe(false);
   });
 
   it.each([
@@ -242,8 +242,8 @@ describe('FR-42: names, types and codes are monospace, descriptions are not', ()
     );
     const part = within(detail.querySelector<HTMLElement>(`[data-section="${section}"]`)!);
 
-    expect(isMono(part.getByText(String(status)))).toBe(true);
-    expect(isMono(part.getByText('what it means'))).toBe(false);
+    expect(isMonospace(part.getByText(String(status)))).toBe(true);
+    expect(isMonospace(part.getByText('what it means'))).toBe(false);
   });
 });
 

@@ -15,12 +15,12 @@ import {
   openOld,
   swap,
   type Fake,
-  type Lang,
+  type Language,
 } from './foreign-support';
 import { answerPicker } from './foreign-picker';
-import { alerts, expectState, schemaItem, tid } from './support';
+import { alerts, expectState, schemaItem, byTestId } from './support';
 
-const TEXTS: Record<Lang, Record<string, string>> = {
+const TEXTS: Record<Language, Record<string, string>> = {
   ru: {
     reason: `В этой папке теперь другой проект, поэтому приложение ничего в неё не записало. Несохранённые правки, если они есть, остались только в этом окне. Чтобы сохранить их, переименуйте новую папку, верните на её место прежнюю и нажмите «Сохранить». Чтобы работать с новым проектом, вернитесь к списку проектов и откройте его. Файл: ${MANIFEST}`,
     failed: 'Не удалось сохранить схему. Правки остались несохранёнными.',
@@ -52,7 +52,7 @@ const TEXTS: Record<Lang, Record<string, string>> = {
     current: 'Поточна схема',
   },
 };
-const LANGS = ['ru', 'en', 'uk'] as const;
+const LANGUAGES = ['ru', 'en', 'uk'] as const;
 const OUT = '/home/user/out';
 /** The advice of the other errors and the inner code: none of it may be told about a living file. */
 const WRONG =
@@ -65,13 +65,13 @@ test.beforeAll(async () => {
 });
 
 async function moveNode(page: Page, name = 'Web App'): Promise<void> {
-  await tid(page, 'canvas-node').filter({ hasText: name }).click();
+  await byTestId(page, 'canvas-node').filter({ hasText: name }).click();
   await page.keyboard.press('ArrowRight');
 }
 
 /** The red strip says the reason in the words of the owner and nothing of the usual advice. */
-async function told(page: Page, lang: Lang): Promise<void> {
-  const strip = alerts(page).filter({ hasText: TEXTS[lang].reason! });
+async function told(page: Page, language: Language): Promise<void> {
+  const strip = alerts(page).filter({ hasText: TEXTS[language].reason! });
 
   await expect(strip.first()).toBeVisible({ timeout: 10_000 });
 
@@ -90,7 +90,7 @@ const ACTIONS: Record<string, (page: Page) => Promise<void>> = {
     await expectState(page, 'error', 10_000);
   },
   async 'создаёт схему'(page) {
-    await tid(page, 'create-schema').click();
+    await byTestId(page, 'create-schema').click();
     await page.getByRole('textbox', { name: 'Название схемы' }).fill('Whisky');
     await page.keyboard.press('Enter');
   },
@@ -112,16 +112,16 @@ const ACTIONS: Record<string, (page: Page) => Promise<void>> = {
   },
 };
 
-for (const [lang, action] of [
+for (const [language, action] of [
   ...Object.keys(ACTIONS).map((key) => ['ru', key] as const),
   ['en', 'двигает узел и ждёт автосохранения'] as const,
   ['uk', 'двигает узел и ждёт автосохранения'] as const,
 ]) {
-  test(`S-15 ${lang}: человек ${action}, полоса называет другой проект`, async ({ page }) => {
-    await openOld(page, lang);
+  test(`S-15 ${language}: человек ${action}, полоса называет другой проект`, async ({ page }) => {
+    await openOld(page, language);
     await swap(page, NEW);
     await ACTIONS[action]!(page);
-    await told(page, lang);
+    await told(page, language);
     expect(await folder(page)).toEqual(NEW);
 
     // a refused rename leaves the field open with what was typed; the name behind it is the former one
@@ -131,27 +131,27 @@ for (const [lang, action] of [
 
     await expect(schemaItem(page, 'Xray')).toHaveCount(1);
     await expect(schemaItem(page, 'Zulu')).toHaveCount(1);
-    await expect(tid(page, 'schema-item')).toHaveCount(2);
+    await expect(byTestId(page, 'schema-item')).toHaveCount(2);
     await expectFakeComplete(page);
   });
 }
 
-for (const lang of LANGS) {
-  test(`S-16 ${lang}: вопрос при уходе, «Не сохранять», S-21 новый проект живёт своей жизнью`, async ({
+for (const language of LANGUAGES) {
+  test(`S-16 ${language}: вопрос при уходе, «Не сохранять», S-21 новый проект живёт своей жизнью`, async ({
     page,
   }) => {
-    await openOld(page, lang);
+    await openOld(page, language);
     await swap(page, NEW);
     await moveNode(page);
-    await tid(page, 'btn-back').click();
+    await byTestId(page, 'btn-back').click();
     const dialog = page.getByRole('dialog');
 
     await expect(dialog.getByRole('alert')).toHaveText(
-      `${TEXTS[lang].failed} ${TEXTS[lang].reason}`,
+      `${TEXTS[language].failed} ${TEXTS[language].reason}`,
     );
-    await expect(tid(page, 'leave-discard')).toHaveText(TEXTS[lang].discard!);
-    await tid(page, 'leave-discard').click();
-    const row = tid(page, 'project-row').filter({ hasText: 'Chat' });
+    await expect(byTestId(page, 'leave-discard')).toHaveText(TEXTS[language].discard!);
+    await byTestId(page, 'leave-discard').click();
+    const row = byTestId(page, 'project-row').filter({ hasText: 'Chat' });
 
     await expect(row).toHaveCount(1);
     await page.clock.install();
@@ -159,12 +159,12 @@ for (const lang of LANGS) {
     expect(await folder(page)).toEqual(NEW);
 
     await row.click();
-    await expect(tid(page, 'canvas-node').filter({ hasText: 'Yard' })).toBeVisible();
-    await expect(tid(page, 'schema-item')).toHaveCount(1);
+    await expect(byTestId(page, 'canvas-node').filter({ hasText: 'Yard' })).toBeVisible();
+    await expect(byTestId(page, 'schema-item')).toHaveCount(1);
     await expect(schemaItem(page, 'Yoke')).toHaveCount(1);
     await moveNode(page, 'Yard');
     await page.clock.runFor(3000);
-    const x = async () => {
+    const openForeign = async () => {
       const files = await folder(page);
       const doc = JSON.parse(files[`${DIR}/schemas/x.json`]!) as {
         id: string;
@@ -174,7 +174,7 @@ for (const lang of LANGS) {
       return { id: doc.id, moved: doc.layout.nodes.n_1.x > 120 };
     };
 
-    await expect.poll(x).toEqual({ id: 'sch_y', moved: true });
+    await expect.poll(openForeign).toEqual({ id: 'sch_y', moved: true });
     await expectState(page, 'saved');
     const files = await folder(page);
 
@@ -186,89 +186,94 @@ for (const lang of LANGS) {
     await expectFakeComplete(page);
   });
 
-  test(`S-16 ${lang}: вопрос при закрытии окна`, async ({ page }) => {
-    await openOld(page, lang);
+  test(`S-16 ${language}: вопрос при закрытии окна`, async ({ page }) => {
+    await openOld(page, language);
     await swap(page, NEW);
     await moveNode(page);
     await requestClose(page);
-    await expect(tid(page, 'close-guard-dialog')).toBeVisible();
+    await expect(byTestId(page, 'close-guard-dialog')).toBeVisible();
     const alert = page.getByRole('dialog').getByRole('alert');
 
-    await expect(alert).toHaveText(`${TEXTS[lang].failed} ${TEXTS[lang].reason}`);
+    await expect(alert).toHaveText(`${TEXTS[language].failed} ${TEXTS[language].reason}`);
     expect(await destroyed(page)).toBe(0);
-    await tid(page, 'close-guard-discard').click();
+    await byTestId(page, 'close-guard-discard').click();
     await expect.poll(() => destroyed(page)).toBe(1);
     expect(await folder(page)).toEqual(NEW);
     await expectFakeComplete(page);
   });
 
-  test(`S-17 ${lang}: «Начать заново» называет причину`, async ({ page }) => {
-    await openOld(page, lang);
+  test(`S-17 ${language}: «Начать заново» называет причину`, async ({ page }) => {
+    await openOld(page, language);
     await swap(page, NEW);
     await clickEdge(page, 'e_1');
     await enterContracts(page);
-    await expect(tid(page, 'contracts-block-text')).toBeVisible();
-    const view = tid(page, 'contracts-view');
+    await expect(byTestId(page, 'contracts-block-text')).toBeVisible();
+    const view = byTestId(page, 'contracts-view');
 
-    await expect(view).not.toContainText(TEXTS[lang].reason!);
-    await view.getByRole('button', { name: TEXTS[lang].startOver!, exact: true }).click();
+    await expect(view).not.toContainText(TEXTS[language].reason!);
+    await view.getByRole('button', { name: TEXTS[language].startOver!, exact: true }).click();
     await page
       .getByRole('dialog')
-      .getByRole('button', { name: TEXTS[lang].startOver!, exact: true })
+      .getByRole('button', { name: TEXTS[language].startOver!, exact: true })
       .click();
-    await expect(view).toContainText(TEXTS[lang].reason!);
-    await expect(tid(page, 'contracts-block-text')).toBeVisible();
+    await expect(view).toContainText(TEXTS[language].reason!);
+    await expect(byTestId(page, 'contracts-block-text')).toBeVisible();
     await expect(view).not.toContainText('project_mismatch');
     expect(await folder(page)).toEqual(NEW);
-    await view.getByRole('button', { name: TEXTS[lang].toSchema!, exact: true }).first().click();
-    await expect(tid(page, 'canvas-node').filter({ hasText: 'Web App' })).toBeVisible();
+    await view
+      .getByRole('button', { name: TEXTS[language].toSchema!, exact: true })
+      .first()
+      .click();
+    await expect(byTestId(page, 'canvas-node').filter({ hasText: 'Web App' })).toBeVisible();
     await expectFakeComplete(page);
   });
 
-  test(`G-22 ${lang}: экспорт: весь проект отказывает с причиной, открытая схема выгружается`, async ({
+  test(`G-22 ${language}: экспорт: весь проект отказывает с причиной, открытая схема выгружается`, async ({
     page,
   }) => {
-    await openOld(page, lang);
+    await openOld(page, language);
     // the contracts of X are in the window: its Markdown needs nothing from the folder
     await clickEdge(page, 'e_1');
     await enterContracts(page);
-    await expect(tid(page, 'contracts-view')).toContainText('/mine');
+    await expect(byTestId(page, 'contracts-view')).toContainText('/mine');
     await swap(page, NEW);
     const before = await diskFiles(page);
 
     // SSD-904: the folder inside the other project is not offered; the person names one of their own
     await answerPicker(page, OUT);
-    await tid(page, 'btn-export').first().click();
-    await expect(tid(page, 'export-foreign-warning')).toBeVisible();
-    await expect(tid(page, 'export-folder')).toBeEmpty();
-    await expect(tid(page, 'export-run')).toBeDisabled();
-    await tid(page, 'export-choose-folder').click();
-    await expect(tid(page, 'export-folder')).toHaveText(OUT);
-    await expect(tid(page, 'export-foreign-warning')).toHaveCount(0);
-    await tid(page, 'export-cancel').click();
+    await byTestId(page, 'btn-export').first().click();
+    await expect(byTestId(page, 'export-foreign-warning')).toBeVisible();
+    await expect(byTestId(page, 'export-folder')).toBeEmpty();
+    await expect(byTestId(page, 'export-run')).toBeDisabled();
+    await byTestId(page, 'export-choose-folder').click();
+    await expect(byTestId(page, 'export-folder')).toHaveText(OUT);
+    await expect(byTestId(page, 'export-foreign-warning')).toHaveCount(0);
+    await byTestId(page, 'export-cancel').click();
     const run = async (scope: string) => {
-      await tid(page, 'btn-export').first().click();
-      await expect(tid(page, 'export-folder')).toHaveText(OUT);
-      await tid(page, 'export-scope').getByText(TEXTS[lang][scope]!, { exact: true }).click();
-      await tid(page, 'export-format-markdown').click();
-      await tid(page, 'export-run').click();
+      await byTestId(page, 'btn-export').first().click();
+      await expect(byTestId(page, 'export-folder')).toHaveText(OUT);
+      await byTestId(page, 'export-scope')
+        .getByText(TEXTS[language][scope]!, { exact: true })
+        .click();
+      await byTestId(page, 'export-format-markdown').click();
+      await byTestId(page, 'export-run').click();
     };
 
     await run('whole');
-    await expect(tid(page, 'export-error')).toContainText(
-      `${TEXTS[lang].exportFailed} ${TEXTS[lang].reason}`,
+    await expect(byTestId(page, 'export-error')).toContainText(
+      `${TEXTS[language].exportFailed} ${TEXTS[language].reason}`,
       { timeout: 30_000 },
     );
-    expect((await tid(page, 'export-error').innerText()).match(WRONG)).toBeNull();
+    expect((await byTestId(page, 'export-error').innerText()).match(WRONG)).toBeNull();
     expect(await folder(page)).toEqual(NEW);
     const added = async () =>
       Object.keys(await diskFiles(page)).filter((key) => !(key in before) && key.endsWith('.md'));
 
     expect(await added()).toEqual([]);
-    await tid(page, 'export-cancel').click();
+    await byTestId(page, 'export-cancel').click();
     await run('current');
-    await expect(tid(page, 'export-result')).toBeVisible({ timeout: 30_000 });
-    await expect(tid(page, 'export-error')).toHaveCount(0);
+    await expect(byTestId(page, 'export-result')).toBeVisible({ timeout: 30_000 });
+    await expect(byTestId(page, 'export-error')).toHaveCount(0);
     const [file, ...rest] = await added();
 
     expect(rest).toEqual([]);
@@ -279,26 +284,26 @@ for (const lang of LANGS) {
     await expectFakeComplete(page);
   });
 
-  test(`${lang}: автосохранение выключено: «Сохранить» в вопросе, причина на листе, папку вернули`, async ({
+  test(`${language}: автосохранение выключено: «Сохранить» в вопросе, причина на листе, папку вернули`, async ({
     page,
   }) => {
-    await openOld(page, lang, false);
+    await openOld(page, language, false);
     const was = await swap(page, NEW);
 
     await moveNode(page);
     await expectState(page, 'dirty');
-    await tid(page, 'btn-back').click();
-    await expect(tid(page, 'leave-discard')).toBeVisible();
+    await byTestId(page, 'btn-back').click();
+    await expect(byTestId(page, 'leave-discard')).toBeVisible();
     await expect(page.getByRole('dialog').getByRole('alert')).toHaveCount(0);
-    await tid(page, 'leave-save').click();
+    await byTestId(page, 'leave-save').click();
     await expectState(page, 'error');
-    await told(page, lang);
+    await told(page, language);
     expect(await folder(page)).toEqual(NEW);
 
     await swap(page, was);
-    await tid(page, 'btn-save').click();
+    await byTestId(page, 'btn-save').click();
     await expectState(page, 'saved');
-    await expect(alerts(page).filter({ hasText: TEXTS[lang].reason! })).toHaveCount(0);
+    await expect(alerts(page).filter({ hasText: TEXTS[language].reason! })).toHaveCount(0);
     const files = await folder(page);
 
     expect(Object.keys(files).sort()).toEqual(Object.keys(OLD).sort());

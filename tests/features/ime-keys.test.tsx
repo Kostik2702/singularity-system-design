@@ -216,7 +216,7 @@ describe('SSD-863 клавиши составного ввода', () => {
 
   it.each(SIGNS)(
     'S-3 переименование схемы, %s: Esc ввода оставляет поле открытым',
-    async (_s, ime) => {
+    async (_, ime) => {
       const { input, done } = await RENAME_SCHEMA[1]();
 
       type(input, 'Заказы 日本');

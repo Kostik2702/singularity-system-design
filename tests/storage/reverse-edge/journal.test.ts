@@ -6,7 +6,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
 import { AUTOSAVE_DELAY_MS } from '@/editor/persistence/persistence';
-import { calm, closeWindow, leaveQ, reverse, untilReal, createWorld, type World } from './support';
+import {
+  calm,
+  closeWindow,
+  leaveQuestionOf,
+  reverse,
+  untilReal,
+  createWorld,
+  type World,
+} from './support';
 
 const REFERENCE: Record<string, readonly string[]> = {
   'a node renamed, "Save"': [
@@ -188,7 +196,7 @@ const PATHS: Record<string, { autosave?: boolean; walk: (world: World) => Promis
     walk: async (world) => {
       reverse(world);
       world.session.select(world.otherId!);
-      await untilReal(() => expect(leaveQ(world)).not.toBeNull());
+      await untilReal(() => expect(leaveQuestionOf(world)).not.toBeNull());
       world.session.answerLeave('save');
       await untilReal(() => expect(world.open().schemaId).toBe(world.otherId));
     },
@@ -234,14 +242,16 @@ async function runPath(
     .getSnapshot()
     .project.manifest.schemas.find((entry) => entry.id === world.otherId)!;
   const names: [string, string][] = [
-    [world.cAbs, 'contracts'],
-    [world.sAbs, 'schema'],
-    [world.mAbs, 'project.json'],
+    [world.contractsAbsolutePath, 'contracts'],
+    [world.schemaAbsolutePath, 'schema'],
+    [world.manifestAbsolutePath, 'project.json'],
     [`${world.dir}/${other.file}`, 'other schema'],
     [world.dir, '<project>'],
   ];
 
-  return ops.map((op) => names.reduce((line, [abs, short]) => line.replace(abs, short), op));
+  return ops.map((op) =>
+    names.reduce((line, [absolute, short]) => line.replace(absolute, short), op),
+  );
 }
 
 afterEach(() => vi.useRealTimers());
@@ -259,7 +269,8 @@ describe('S-25: the journal of the storage without failures', () => {
     const name = 'a node renamed, "Save"';
     const read = await runPath(
       name,
-      (world) => (op, path) => (op === 'writeText' && path === world.sAbs ? world.mAbs : null),
+      (world) => (op, path) =>
+        op === 'writeText' && path === world.schemaAbsolutePath ? world.manifestAbsolutePath : null,
     );
 
     expect(read).not.toEqual(REFERENCE[name]);

@@ -259,15 +259,15 @@ export class NodeFsAdapter implements StorageAdapter {
       throw fail('io', path, undefined);
     }
 
-    const tmp = `${parent === '/' ? '' : parent}/.${randomBytes(6).toString('hex')}.tmp`;
+    const temporaryPath = `${parent === '/' ? '' : parent}/.${randomBytes(6).toString('hex')}.tmp`;
 
     try {
-      await fs.writeFile(tmp, data);
+      await fs.writeFile(temporaryPath, data);
       await this.options.onBeforeRename?.(path);
-      await fs.rename(tmp, path);
+      await fs.rename(temporaryPath, path);
     } catch (error) {
       if (!(error instanceof SimulatedCrash)) {
-        await fs.rm(tmp, { force: true });
+        await fs.rm(temporaryPath, { force: true });
       }
 
       throw error instanceof StorageError || error instanceof SimulatedCrash

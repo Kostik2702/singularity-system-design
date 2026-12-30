@@ -65,7 +65,7 @@ describe('the first schema opens after an action that opened nothing', () => {
     expect(await app.session.rename(CONTRACTS_PATH_X.id, 'New')).toEqual({ ok: true });
     await app.xEnds();
     expect(app.now()).toEqual(quiet(CONTRACTS_PATH_X.id));
-    app.addN();
+    app.addServiceNode();
     expect(await app.save()).toBe(true);
     expect(await app.files.json(CONTRACTS_PATH_X.file)).toMatchObject({ name: 'New' });
     expect((await app.files.manifest()).schemas[0]!.name).toBe('New');
@@ -195,13 +195,13 @@ describe('SSD-382 a click that waits behind the running action', () => {
     app.session.select(CONTRACTS_PATH_Y.id);
     await app.xEnds();
     expect(app.openings).toEqual([]);
-    const y = app.disk.hold('readText', '/y.json');
+    const heldY = app.disk.hold('readText', '/y.json');
 
     write.release();
     expect(await creating).toEqual({ ok: true });
-    await arrive(y, 'the read of Y');
+    await arrive(heldY, 'the read of Y');
     await calm();
-    y.release();
+    heldY.release();
     await calm();
     expect(app.openings).toHaveLength(2);
     expect(app.openings).not.toContain(CONTRACTS_PATH_X.id);
@@ -216,14 +216,14 @@ describe('SSD-382 a click that waits behind the running action', () => {
     await arrive(write, 'project.json');
     app.session.select(CONTRACTS_PATH_Y.id);
     await app.xEnds();
-    const y = app.disk.hold('readText', '/y.json');
+    const heldY = app.disk.hold('readText', '/y.json');
 
     write.release();
-    await arrive(y, 'the read of Y');
+    await arrive(heldY, 'the read of Y');
     await calm();
     expect(app.now()).toEqual({ open: null, loading: true, notice: null });
     // Y fails after all: X is not lost
-    y.fail();
+    heldY.fail();
     await calm();
     expect(app.openings).toEqual([CONTRACTS_PATH_X.id]);
     expect(app.now()).toEqual({ open: CONTRACTS_PATH_X.id, loading: false, notice: 'load Y' });
@@ -235,8 +235,8 @@ describe('SSD-801 the question before leaving Y while X is still being read', ()
     const app = await open({ autosave: false, schemas: 'XYW' });
 
     await app.choose(CONTRACTS_PATH_Y.id);
-    app.addN();
-    await app.choose(app.w.id);
+    app.addServiceNode();
+    await app.choose(app.world.id);
     expect(app.session.getSnapshot().leaveQuestion?.name).toBe('Y');
 
     return app;
@@ -244,7 +244,7 @@ describe('SSD-801 the question before leaving Y while X is still being read', ()
 
   it('"Don\'t save", but W cannot be read: Y stays with its edit and can be saved', async () => {
     const app = await asked();
-    const held = app.disk.hold('readText', `/${app.w.file}`);
+    const held = app.disk.hold('readText', `/${app.world.file}`);
 
     app.session.answerLeave('discard');
     await arrive(held, 'the read of W');
@@ -263,7 +263,7 @@ describe('SSD-801 the question before leaving Y while X is still being read', ()
     await app.xEnds();
     app.session.answerLeave(answer);
     await calm();
-    expect(app.now()).toEqual(quiet(answer === 'cancel' ? CONTRACTS_PATH_Y.id : app.w.id));
+    expect(app.now()).toEqual(quiet(answer === 'cancel' ? CONTRACTS_PATH_Y.id : app.world.id));
 
     if (answer === 'cancel') {
       expect(app.names()).toContain('N');
@@ -278,7 +278,7 @@ it('SSD-330 the window is asked to close twice while X is still being read: the 
   const app = await open();
 
   await app.choose(CONTRACTS_PATH_Y.id);
-  app.addN();
+  app.addServiceNode();
   const ended: string[] = [];
 
   void app.session.unsavedWork.flush().then(() => ended.push('one'));
@@ -327,7 +327,7 @@ describe('SSD-805 the screen goes away while X is still being read', () => {
     const app = await open();
 
     await app.choose(CONTRACTS_PATH_Y.id);
-    app.addN();
+    app.addServiceNode();
     app.session.dispose();
     const project = ok(await openProject(app.disk, DIR));
 
@@ -354,12 +354,12 @@ describe('StrictMode: mounted, unmounted and mounted again in one task', () => {
     app.session.dispose();
     app.session.start();
     await arrive(second, 'the second read of X');
-    const [one, other] = order === 'first' ? [app.x, second] : [second, app.x];
+    const [one, other] = order === 'first' ? [app.heldX, second] : [second, app.heldX];
 
     one.release();
     await calm();
     expect(app.now()).toEqual(quiet(CONTRACTS_PATH_X.id));
-    app.addN();
+    app.addServiceNode();
     other.release();
     await calm();
     expect(app.openings).toEqual([CONTRACTS_PATH_X.id]);
@@ -395,7 +395,7 @@ describe('small projects', () => {
     expect(app.now()).toEqual({ open: null, loading: true, notice: 'delete' });
     await app.xEnds();
     expect(app.now()).toEqual({ open: CONTRACTS_PATH_X.id, loading: false, notice: 'delete' });
-    app.addN();
+    app.addServiceNode();
     expect(await app.save()).toBe(true);
     expect(await app.files.nodes(CONTRACTS_PATH_X.file)).toContain('N');
   });
@@ -405,7 +405,7 @@ describe('small projects', () => {
 
     expect(await app.session.remove(CONTRACTS_PATH_X.id)).toEqual({ ok: true });
     expect(await app.session.create('Z')).toEqual({ ok: true });
-    app.addN();
+    app.addServiceNode();
     await app.xEnds();
     expect(app.openings).toHaveLength(1);
     expect(app.names()).toEqual(['N']);

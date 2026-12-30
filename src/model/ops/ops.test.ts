@@ -844,45 +844,45 @@ describe('through Immer', () => {
 });
 
 describe('setEdgeWaypoints', () => {
-  const pts = [
+  const points = [
     { x: 10, y: 20 },
     { x: -5, y: 0.5 },
   ];
 
   it('sets waypoints on an edge without any and touches nothing else', () => {
-    const next = run((draft) => setEdgeWaypoints(draft, 'e1', pts));
+    const next = run((draft) => setEdgeWaypoints(draft, 'e1', points));
 
-    expect(next.layout.edges['e1']).toEqual({ waypoints: pts });
+    expect(next.layout.edges['e1']).toEqual({ waypoints: points });
     const expected = base();
 
-    expected.layout.edges['e1'] = { waypoints: pts };
+    expected.layout.edges['e1'] = { waypoints: points };
     expect(next).toEqual(expected);
     expect(next.nodes).toEqual(base().nodes);
     expect(next.edges).toEqual(base().edges);
   });
 
   it('replaces existing waypoints', () => {
-    const next = run((draft) => setEdgeWaypoints(draft, 'e2', pts));
+    const next = run((draft) => setEdgeWaypoints(draft, 'e2', points));
 
-    expect(next.layout.edges['e2']).toEqual({ waypoints: pts });
+    expect(next.layout.edges['e2']).toEqual({ waypoints: points });
   });
 
   it('creates the entry when the edge has none', () => {
     const source = base();
 
     delete source.layout.edges['e1'];
-    const next = produce(source, (draft) => setEdgeWaypoints(draft, 'e1', pts));
+    const next = produce(source, (draft) => setEdgeWaypoints(draft, 'e1', points));
 
-    expect(next.layout.edges['e1']).toEqual({ waypoints: pts });
+    expect(next.layout.edges['e1']).toEqual({ waypoints: points });
   });
 
   it('keeps unknown keys of the entry when setting', () => {
     const source = base();
 
     source.layout.edges['e2'] = { waypoints: [{ x: 1, y: 1 }], style: 'dashed' };
-    const next = produce(source, (draft) => setEdgeWaypoints(draft, 'e2', pts));
+    const next = produce(source, (draft) => setEdgeWaypoints(draft, 'e2', points));
 
-    expect(next.layout.edges['e2']).toEqual({ waypoints: pts, style: 'dashed' });
+    expect(next.layout.edges['e2']).toEqual({ waypoints: points, style: 'dashed' });
   });
 
   it('an empty list keeps an entry that has only waypoints, as { waypoints: [] }', () => {
@@ -917,7 +917,7 @@ describe('setEdgeWaypoints', () => {
     );
 
     expect(source.layout.edges['e4']).toEqual({ waypoints: [] });
-    const set = produce(source, (draft) => setEdgeWaypoints(draft, 'e4', pts));
+    const set = produce(source, (draft) => setEdgeWaypoints(draft, 'e4', points));
     const cleared = produce(set, (draft) => setEdgeWaypoints(draft, 'e4', []));
 
     expect(cleared).toEqual(source);
@@ -936,8 +936,8 @@ describe('setEdgeWaypoints', () => {
   });
 
   it('rejects an unknown edge, including a node id', () => {
-    expectRejected('not_found', (draft) => setEdgeWaypoints(draft, 'nope', pts));
-    expectRejected('not_found', (draft) => setEdgeWaypoints(draft, 'a', pts));
+    expectRejected('not_found', (draft) => setEdgeWaypoints(draft, 'nope', points));
+    expectRejected('not_found', (draft) => setEdgeWaypoints(draft, 'a', points));
     expectRejected('not_found', (draft) => setEdgeWaypoints(draft, 'nope', []));
   });
 
@@ -1143,7 +1143,7 @@ describe('ids that are Object.prototype keys (SSD-187)', () => {
     return schema;
   };
 
-  const pts = [{ x: 7, y: 8 }];
+  const points = [{ x: 7, y: 8 }];
 
   // "constructor" and "prototype" are reserved ids (SSD-190): see ops.prototype-keys.test.ts.
   for (const id of ['toString']) {
@@ -1175,10 +1175,10 @@ describe('ids that are Object.prototype keys (SSD-187)', () => {
       });
 
       it('moveNodes updates an existing own entry', () => {
-        const src = withNode(id);
+        const source = withNode(id);
 
-        src.layout.nodes[id] = { x: 1, y: 1 };
-        const next = produce(src, (draft) => moveNodes(draft, [{ id, x: 11, y: 12 }]));
+        source.layout.nodes[id] = { x: 1, y: 1 };
+        const next = produce(source, (draft) => moveNodes(draft, [{ id, x: 11, y: 12 }]));
 
         expect(next.layout.nodes[id]).toEqual({ x: 11, y: 12 });
         expectNoPollution();
@@ -1195,20 +1195,20 @@ describe('ids that are Object.prototype keys (SSD-187)', () => {
       });
 
       it('setEdgeWaypoints with no entry creates an own entry', () => {
-        const next = produce(withEdge(id), (draft) => setEdgeWaypoints(draft, id, pts));
+        const next = produce(withEdge(id), (draft) => setEdgeWaypoints(draft, id, points));
 
         expect(Object.hasOwn(next.layout.edges, id)).toBe(true);
-        expect(next.layout.edges[id]).toEqual({ waypoints: pts });
+        expect(next.layout.edges[id]).toEqual({ waypoints: points });
         expectNoPollution();
       });
 
       it('setEdgeWaypoints replaces waypoints of an existing own entry and keeps its extra keys', () => {
-        const src = withEdge(id);
+        const source = withEdge(id);
 
-        src.layout.edges[id] = { waypoints: [{ x: 1, y: 1 }], extra: 1 } as never;
-        const next = produce(src, (draft) => setEdgeWaypoints(draft, id, pts));
+        source.layout.edges[id] = { waypoints: [{ x: 1, y: 1 }], extra: 1 } as never;
+        const next = produce(source, (draft) => setEdgeWaypoints(draft, id, points));
 
-        expect(next.layout.edges[id]).toEqual({ waypoints: pts, extra: 1 });
+        expect(next.layout.edges[id]).toEqual({ waypoints: points, extra: 1 });
         expectNoPollution();
       });
 
@@ -1220,20 +1220,20 @@ describe('ids that are Object.prototype keys (SSD-187)', () => {
       });
 
       it('setEdgeWaypoints on an ordinary edge does not touch the id entry', () => {
-        const next = produce(withEdge(id), (draft) => setEdgeWaypoints(draft, 'e1', pts));
+        const next = produce(withEdge(id), (draft) => setEdgeWaypoints(draft, 'e1', points));
 
-        expect(next.layout.edges['e1']).toEqual({ waypoints: pts });
+        expect(next.layout.edges['e1']).toEqual({ waypoints: points });
         expect(Object.hasOwn(next.layout.edges, id)).toBe(false);
         expectNoPollution();
       });
 
       it('removeNodes drops the own entry and the attached edge entry', () => {
-        const src = withNode(id);
+        const source = withNode(id);
 
-        src.layout.nodes[id] = { x: 1, y: 1 };
-        src.edges.push({ id: 'ep', type: 'http', from: { node: id }, to: { node: 'a' } });
-        src.layout.edges['ep'] = { waypoints: [] };
-        const next = produce(src, (draft) => removeNodes(draft, [id]));
+        source.layout.nodes[id] = { x: 1, y: 1 };
+        source.edges.push({ id: 'ep', type: 'http', from: { node: id }, to: { node: 'a' } });
+        source.layout.edges['ep'] = { waypoints: [] };
+        const next = produce(source, (draft) => removeNodes(draft, [id]));
 
         expect(Object.hasOwn(next.layout.nodes, id)).toBe(false);
         expect(Object.hasOwn(next.layout.edges, 'ep')).toBe(false);
@@ -1259,10 +1259,10 @@ describe('ids that are Object.prototype keys (SSD-187)', () => {
       });
 
       it('removeEdges drops the own entry', () => {
-        const src = withEdge(id);
+        const source = withEdge(id);
 
-        src.layout.edges[id] = { waypoints: pts };
-        const next = produce(src, (draft) => removeEdges(draft, [id]));
+        source.layout.edges[id] = { waypoints: points };
+        const next = produce(source, (draft) => removeEdges(draft, [id]));
 
         expect(Object.hasOwn(next.layout.edges, id)).toBe(false);
         expect(next.edges.map((edge) => edge.id)).toEqual(['e1', 'e2', 'e3']);
@@ -1289,10 +1289,10 @@ describe('ids that are Object.prototype keys (SSD-187)', () => {
   });
 
   it('node id "__proto__" on a plain object: only the layout map prototype changes, not Object.prototype', () => {
-    const src = withNode('__proto__');
+    const source = withNode('__proto__');
 
-    moveNodes(src, [{ id: '__proto__', x: 1, y: 2 }]);
-    expect(Object.getPrototypeOf(src.layout.nodes)).not.toBe(Object.prototype);
+    moveNodes(source, [{ id: '__proto__', x: 1, y: 2 }]);
+    expect(Object.getPrototypeOf(source.layout.nodes)).not.toBe(Object.prototype);
     expect(Object.getPrototypeOf({})).toBe(Object.prototype);
     expectNoPollution();
   });

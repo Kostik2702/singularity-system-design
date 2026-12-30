@@ -123,7 +123,7 @@ interface Given {
 }
 
 /** The application with P open on the second schema of the list, its sheet shown. */
-async function openP({ autosave = true, record = OLD, contracts }: Given = {}) {
+async function openApplication({ autosave = true, record = OLD, contracts }: Given = {}) {
   const disk = new TempDisk();
 
   await disk.inner.mkdir(SETTINGS_DIR);
@@ -244,7 +244,7 @@ describe('S-1 the path after a rename begins with the new name', () => {
     ['an open contract of the link', ['e_1'], true, [LINK, CONTRACT]],
     ['the chain through the queue', ['e_2', 'e_3'], false, ['API ⇄ Worker via Jobs']],
   ])('%s', async (_place, edges, opened, rest) => {
-    const disk = await openP();
+    const disk = await openApplication();
 
     await rename(disk);
     await enter(edges);
@@ -263,7 +263,7 @@ describe('S-1 the path after a rename begins with the new name', () => {
 
 describe('S-3 the name in the file or in the field differs from the record', () => {
   it('the rename was refused on project.json and the field was closed with Esc', async () => {
-    const disk = await openP();
+    const disk = await openApplication();
 
     disk.failOn('writeText', 'project.json');
     await typeName();
@@ -281,7 +281,7 @@ describe('S-3 the name in the file or in the field differs from the record', () 
   });
 
   it('the file says the old name and the record the new one, nobody renamed', async () => {
-    await openP({ record: NEW });
+    await openApplication({ record: NEW });
     expect(probe.store!.getState().schema.name, 'the document has the name of the file').toBe(OLD);
     expect(sheetSays(NEW)).toEqual({ bar: true, stamp: true });
     await enter();
@@ -292,7 +292,7 @@ describe('S-3 the name in the file or in the field differs from the record', () 
 
 describe('S-4 a rename does not become an edit of the sheet', () => {
   it('nothing to undo, nothing unsaved, no write after the rename', async () => {
-    const disk = await openP({ autosave: false });
+    const disk = await openApplication({ autosave: false });
 
     await rename(disk);
     const written = disk.writes();
@@ -319,7 +319,7 @@ describe('S-4 a rename does not become an edit of the sheet', () => {
 
 describe('S-5 "Start over" names the schema by its new name', () => {
   it('the contracts file is damaged', async () => {
-    const disk = await openP({ contracts: '{ broken' });
+    const disk = await openApplication({ contracts: '{ broken' });
 
     await rename(disk);
     await enter();
@@ -330,7 +330,7 @@ describe('S-5 "Start over" names the schema by its new name', () => {
   });
 
   it('the file of another schema: the reason names its owner, the question the open schema', async () => {
-    const disk = await openP({ contracts: toJsonText(contractsOf(CONTRACTS_PATH_Y.id)) });
+    const disk = await openApplication({ contracts: toJsonText(contractsOf(CONTRACTS_PATH_Y.id)) });
 
     await rename(disk);
     await enter();
@@ -386,7 +386,7 @@ describe('S-6 the record gets a new name while the view is open', () => {
 
 describe('S-7 the name was changed in project.json from outside', () => {
   it('the write of a contract brings the new name into the open view', async () => {
-    const disk = await openP();
+    const disk = await openApplication();
 
     await enter();
     await openContract();

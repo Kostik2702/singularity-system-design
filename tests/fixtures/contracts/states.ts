@@ -2,14 +2,14 @@
 // Повторяют приёмы faults-states.spec.ts (журнал ручки, вторая схема в project.json); ожидания — в самих тестах.
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import {
   enterContracts,
   fileText,
   selectEdge,
   type World,
 } from '@tests/e2e/contracts/support/world';
-import { diskText, dragNode, saved, sPathOf, tokenWorld } from './two-files';
+import { diskText, dragNode, saved, schemaPathOf, tokenWorld } from './two-files';
 
 export type Entry = { op: string; path: string };
 export const SAVE = 'ControlOrMeta+s';
@@ -41,17 +41,17 @@ export function put(page: Page, path: string, text: string) {
 }
 
 export async function setAutosave(page: Page, on: boolean): Promise<void> {
-  const sw = page.locator('[data-testid=autosave-switch]:visible').first();
+  const autosaveSwitch = page.locator('[data-testid=autosave-switch]:visible').first();
 
-  if ((await sw.getAttribute('aria-checked')) !== String(on)) {
-    await sw.click();
+  if ((await autosaveSwitch.getAttribute('aria-checked')) !== String(on)) {
+    await autosaveSwitch.click();
   }
 
-  await expect(sw).toHaveAttribute('aria-checked', String(on));
+  await expect(autosaveSwitch).toHaveAttribute('aria-checked', String(on));
 }
 
-export async function schemaIdOf(page: Page, cPath: string): Promise<string> {
-  const content = await diskText(page, sPathOf(cPath), (content) => content !== null);
+export async function schemaIdOf(page: Page, contractsPath: string): Promise<string> {
+  const content = await diskText(page, schemaPathOf(contractsPath), (content) => content !== null);
 
   return (JSON.parse(content!) as { id: string }).id;
 }
@@ -73,12 +73,12 @@ export async function enterAuth(page: Page): Promise<void> {
 }
 
 /** Любая запись приложения переносит «диск» хранилища в снимок; правка листа — шаг схемы. */
-export async function moveAndSaveSchema(page: Page, sPath: string): Promise<void> {
-  const s0 = await fileText(page, sPath);
+export async function moveAndSaveSchema(page: Page, schemaPath: string): Promise<void> {
+  const schemaBefore = await fileText(page, schemaPath);
 
-  await dragNode(page, tid(page, 'canvas-node').filter({ hasText: 'Billing' }), 60, 40);
+  await dragNode(page, byTestId(page, 'canvas-node').filter({ hasText: 'Billing' }), 60, 40);
   await page.keyboard.press(SAVE);
-  await diskText(page, sPath, (content) => content !== null && content !== s0);
+  await diskText(page, schemaPath, (content) => content !== null && content !== schemaBefore);
   await saved(page);
 }
 
@@ -88,30 +88,32 @@ export async function moveAndSaveSchema(page: Page, sPath: string): Promise<void
  */
 export async function addPayments(page: Page, file: string, clone = false): Promise<void> {
   await page.evaluate(
-    ([rel, copy]) => {
+    ([relativePath, copy]) => {
       const KEY = 'ssd.web-storage.v1';
       const snap = JSON.parse(window.sessionStorage.getItem(KEY)!) as {
         nodes: { path: string; kind: string; data?: string }[];
       };
       const enc = (content: string) =>
         btoa(String.fromCharCode(...new TextEncoder().encode(content)));
-      const dec = (pathData: string) =>
+      const decode = (pathData: string) =>
         new TextDecoder().decode(
           Uint8Array.from(atob(pathData), (character) => character.charCodeAt(0)),
         );
-      const pj = snap.nodes.find(
+      const projectJson = snap.nodes.find(
         (schemaNode) => schemaNode.kind === 'file' && schemaNode.path.endsWith('/project.json'),
       )!;
-      const dir = pj.path.slice(0, -'/project.json'.length);
-      const project = JSON.parse(dec(pj.data!)) as { schemas: Record<string, unknown>[] };
+      const dir = projectJson.path.slice(0, -'/project.json'.length);
+      const project = JSON.parse(decode(projectJson.data!)) as {
+        schemas: Record<string, unknown>[];
+      };
       const first = project.schemas[0]!;
 
-      project.schemas.push({ ...first, id: 'sch_payments', name: 'Payments', file: rel });
-      pj.data = enc(JSON.stringify(project, null, 2));
+      project.schemas.push({ ...first, id: 'sch_payments', name: 'Payments', file: relativePath });
+      projectJson.data = enc(JSON.stringify(project, null, 2));
       const firstNode = snap.nodes.find(
         (schemaNode) => schemaNode.path === `${dir}/${String(first['file'])}`,
       )!;
-      const schema = JSON.parse(dec(firstNode.data!)) as Record<string, unknown>;
+      const schema = JSON.parse(decode(firstNode.data!)) as Record<string, unknown>;
       const body = copy
         ? { ...schema, id: 'sch_payments', name: 'Payments' }
         : {
@@ -122,7 +124,7 @@ export async function addPayments(page: Page, file: string, clone = false): Prom
             nodes: [],
             layout: { nodes: {}, edges: {} },
           };
-      const path = `${dir}/${rel!}`;
+      const path = `${dir}/${relativePath!}`;
       const node = snap.nodes.find((schemaNode) => schemaNode.path === path);
 
       if (node) {
@@ -139,16 +141,16 @@ export async function addPayments(page: Page, file: string, clone = false): Prom
 
 export async function reopenChat(page: Page): Promise<void> {
   await page.reload();
-  await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
-  await expect(tid(page, 'canvas-node')).toHaveCount(3);
+  await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
+  await expect(byTestId(page, 'canvas-node')).toHaveCount(3);
 }
 
-type Lng = 'en' | 'ru' | 'uk';
+type Language = 'en' | 'ru' | 'uk';
 
-function scopes(lng: Lng) {
+function scopes(language: Language) {
   return (
     JSON.parse(
-      readFileSync(new URL(`../../../src/i18n/locales/${lng}.json`, import.meta.url), 'utf8'),
+      readFileSync(new URL(`../../../src/i18n/locales/${language}.json`, import.meta.url), 'utf8'),
     ) as { export: { scope: { currentDiagram: string; wholeProject: string } } }
   ).export.scope;
 }
@@ -164,26 +166,26 @@ export async function exportVia(
   page: Page,
   scope: 'currentDiagram' | 'wholeProject',
   format: 'markdown' | 'png' | 'svg' = 'markdown',
-  lng: Lng = 'en',
+  language: Language = 'en',
 ): Promise<ExportOutcome> {
-  await tid(page, 'btn-export').first().click();
-  await expect(tid(page, 'export-dialog')).toBeVisible();
-  await expect(tid(page, 'export-folder')).not.toBeEmpty();
-  await tid(page, 'export-scope').getByText(scopes(lng)[scope], { exact: true }).click();
-  await tid(page, `export-format-${format}`).click();
-  await tid(page, 'export-run').click();
-  await expect(tid(page, 'export-result').or(tid(page, 'export-error'))).toBeVisible({
+  await byTestId(page, 'btn-export').first().click();
+  await expect(byTestId(page, 'export-dialog')).toBeVisible();
+  await expect(byTestId(page, 'export-folder')).not.toBeEmpty();
+  await byTestId(page, 'export-scope').getByText(scopes(language)[scope], { exact: true }).click();
+  await byTestId(page, `export-format-${format}`).click();
+  await byTestId(page, 'export-run').click();
+  await expect(byTestId(page, 'export-result').or(byTestId(page, 'export-error'))).toBeVisible({
     timeout: 30_000,
   });
   const error =
-    (await tid(page, 'export-error').count()) > 0
-      ? await tid(page, 'export-error').innerText()
+    (await byTestId(page, 'export-error').count()) > 0
+      ? await byTestId(page, 'export-error').innerText()
       : null;
-  const success = await tid(page, 'export-success').count();
-  const names = await tid(page, 'export-result-file').allTextContents();
+  const success = await byTestId(page, 'export-success').count();
+  const names = await byTestId(page, 'export-result-file').allTextContents();
 
-  await tid(page, 'export-cancel').click();
-  await expect(tid(page, 'export-dialog')).toHaveCount(0);
+  await byTestId(page, 'export-cancel').click();
+  await expect(byTestId(page, 'export-dialog')).toHaveCount(0);
 
   return { error, success, names };
 }

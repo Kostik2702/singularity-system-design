@@ -1,21 +1,29 @@
 /// <reference lib="dom" />
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page } from '@playwright/test';
-import { blank, connect, nodeByName, nodes, edges, place, tid } from '@tests/e2e/editor/support';
+import {
+  blank,
+  connect,
+  nodeByName,
+  nodes,
+  edges,
+  place,
+  byTestId,
+} from '@tests/e2e/editor/support';
 
-export { blank, connect, nodeByName, nodes, edges, place, tid };
+export { blank, connect, nodeByName, nodes, edges, place, byTestId };
 
 /** Адрес веб-сборки, где хранилище (и настройки) переживает `page.reload()`. */
 export const PERSIST_URL = '/?storage=session';
 
-export type Lang = 'en' | 'ru' | 'uk';
-export const LANGS: Lang[] = ['en', 'ru', 'uk'];
+export type Language = 'en' | 'ru' | 'uk';
+export const LANGUAGES: Language[] = ['en', 'ru', 'uk'];
 export type Theme = 'dark' | 'light';
 export const THEMES: Theme[] = ['dark', 'light'];
 
 /** Надписи, написаны руками по спецификации и файлам переводов; каждая отличает язык от двух остальных. */
 export const TEXT: Record<
-  Lang,
+  Language,
   {
     projectsTitle: string;
     newProject: string;
@@ -31,7 +39,7 @@ export const TEXT: Record<
     diagrams: string;
     newDiagram: string;
     nameLabel: string;
-    langName: string;
+    languageName: string;
   }
 > = {
   en: {
@@ -49,7 +57,7 @@ export const TEXT: Record<
     diagrams: 'Diagrams',
     newDiagram: 'New diagram',
     nameLabel: 'Project name',
-    langName: 'English',
+    languageName: 'English',
   },
   ru: {
     projectsTitle: 'Проекты',
@@ -66,7 +74,7 @@ export const TEXT: Record<
     diagrams: 'Схемы',
     newDiagram: 'Создать схему',
     nameLabel: 'Название проекта',
-    langName: 'Русский',
+    languageName: 'Русский',
   },
   uk: {
     projectsTitle: 'Проєкти',
@@ -83,12 +91,12 @@ export const TEXT: Record<
     diagrams: 'Схеми',
     newDiagram: 'Створити схему',
     nameLabel: 'Назва проєкту',
-    langName: 'Українська',
+    languageName: 'Українська',
   },
 };
 
 export function rows(page: Page): Locator {
-  return tid(page, 'project-row');
+  return byTestId(page, 'project-row');
 }
 
 export function row(page: Page, name: string): Locator {
@@ -96,25 +104,25 @@ export function row(page: Page, name: string): Locator {
 }
 
 export function settingsDialog(page: Page): Locator {
-  return tid(page, 'settings-dialog');
+  return byTestId(page, 'settings-dialog');
 }
 
-export function langBox(page: Page): Locator {
-  return tid(page, 'settings-language');
+export function languageBox(page: Page): Locator {
+  return byTestId(page, 'settings-language');
 }
 
 export function themeGroup(page: Page): Locator {
-  return tid(page, 'settings-theme');
+  return byTestId(page, 'settings-theme');
 }
 
 export function autosaveSwitch(page: Page): Locator {
-  return tid(page, 'settings-autosave');
+  return byTestId(page, 'settings-autosave');
 }
 
 export async function gotoProjects(page: Page, url = PERSIST_URL): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(url);
-  await expect(tid(page, 'create-project')).toBeVisible();
+  await expect(byTestId(page, 'create-project')).toBeVisible();
 }
 
 /**
@@ -123,11 +131,11 @@ export async function gotoProjects(page: Page, url = PERSIST_URL): Promise<void>
  * возвращается к нему явно — `backToProjects`.
  */
 export async function createProject(page: Page, name: string): Promise<void> {
-  await tid(page, 'create-project').click();
+  await byTestId(page, 'create-project').click();
   await page.getByRole('dialog').locator('input').fill(name);
   await page.keyboard.press('Enter');
-  await expect(tid(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
-  await expect(tid(page, 'create-project')).toHaveCount(0);
+  await expect(byTestId(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
+  await expect(byTestId(page, 'create-project')).toHaveCount(0);
 }
 
 /** Открывает проект строкой списка; если в нём нет схем — создаёт первую. Ждёт лист. */
@@ -138,55 +146,61 @@ export async function openProject(page: Page, rowLocator: Locator): Promise<void
 
 /** В уже открытом проекте: ждёт лист; если схем нет — создаёт первую. */
 export async function openSheet(page: Page): Promise<void> {
-  await expect(tid(page, 'title-block').or(tid(page, 'create-first-schema'))).toBeVisible();
+  await expect(
+    byTestId(page, 'title-block').or(byTestId(page, 'create-first-schema')),
+  ).toBeVisible();
 
-  if (await tid(page, 'create-first-schema').isVisible()) {
-    await tid(page, 'create-first-schema').click();
+  if (await byTestId(page, 'create-first-schema').isVisible()) {
+    await byTestId(page, 'create-first-schema').click();
   }
 
-  await expect(tid(page, 'title-block')).toBeVisible();
-  await expect(tid(page, 'canvas')).toBeVisible();
-  const active = tid(page, 'schema-item').and(page.locator('[data-active=true]'));
+  await expect(byTestId(page, 'title-block')).toBeVisible();
+  await expect(byTestId(page, 'canvas')).toBeVisible();
+  const active = byTestId(page, 'schema-item').and(page.locator('[data-active=true]'));
 
   await expect(active).toHaveCount(1);
 }
 
 /** Два узла с именами и связь между ними; ждёт, пока связь появится на листе. */
 export async function drawPair(page: Page, left: string, right: string): Promise<void> {
-  const na = await place(page, 'client', 120, 140, left);
-  const nb = await place(page, 'service', 480, 140, right);
+  const nodeA = await place(page, 'client', 120, 140, left);
+  const noteBox = await place(page, 'service', 480, 140, right);
 
-  await connect(page, na, 'right', nb, 'left');
+  await connect(page, nodeA, 'right', noteBox, 'left');
   await expect(edges(page)).toHaveCount(1);
 }
 
-export async function backToProjects(page: Page, lang: Lang = 'en'): Promise<void> {
+export async function backToProjects(page: Page, language: Language = 'en'): Promise<void> {
   // UX-07: в пустом проекте имя «К проектам» у двух кнопок (шапка и пустое состояние) — берём кнопку шапки.
-  await page.getByRole('banner').getByRole('button', { name: TEXT[lang].back }).click();
-  await expect(tid(page, 'create-project')).toBeVisible();
+  await page.getByRole('banner').getByRole('button', { name: TEXT[language].back }).click();
+  await expect(byTestId(page, 'create-project')).toBeVisible();
 }
 
-export async function openSettings(page: Page, lang: Lang = 'en'): Promise<void> {
-  await page.getByRole('button', { name: TEXT[lang].settings, exact: true }).click();
+export async function openSettings(page: Page, language: Language = 'en'): Promise<void> {
+  await page.getByRole('button', { name: TEXT[language].settings, exact: true }).click();
   await expect(settingsDialog(page)).toBeVisible();
 }
 
 export async function closeSettings(page: Page): Promise<void> {
-  await tid(page, 'settings-done').click();
+  await byTestId(page, 'settings-done').click();
   await expect(settingsDialog(page)).toBeHidden();
 }
 
 /** Выбирает язык в выпадающем списке окна настроек (названия языков не переводятся). */
-export async function chooseLanguage(page: Page, lang: Lang): Promise<void> {
-  await langBox(page).click();
-  await page.getByRole('option', { name: TEXT[lang].langName, exact: true }).click();
+export async function chooseLanguage(page: Page, language: Language): Promise<void> {
+  await languageBox(page).click();
+  await page.getByRole('option', { name: TEXT[language].languageName, exact: true }).click();
 }
 
-export async function chooseTheme(page: Page, lang: Lang, theme: Theme | 'system'): Promise<void> {
+export async function chooseTheme(
+  page: Page,
+  language: Language,
+  theme: Theme | 'system',
+): Promise<void> {
   const labels: Record<Theme | 'system', string> = {
-    dark: TEXT[lang].themeDark,
-    light: TEXT[lang].themeLight,
-    system: TEXT[lang].themeSystem,
+    dark: TEXT[language].themeDark,
+    light: TEXT[language].themeLight,
+    system: TEXT[language].themeSystem,
   };
   const label = labels[theme];
 
@@ -194,7 +208,7 @@ export async function chooseTheme(page: Page, lang: Lang, theme: Theme | 'system
 }
 
 /** Признак темы на документе. */
-export function themeAttr(page: Page): Promise<string | null> {
+export function themeAttribute(page: Page): Promise<string | null> {
   return page.evaluate(() => document.documentElement.getAttribute('data-theme'));
 }
 
@@ -208,18 +222,18 @@ export function appBackground(page: Page): Promise<string> {
   return page.evaluate(() => {
     const isOpaque = (color: string): boolean =>
       color !== 'transparent' && !/^rgba\(.*,\s*0\)$/.test(color);
-    const find = (el: Element): string | null => {
-      const cs = getComputedStyle(el);
+    const find = (element: Element): string | null => {
+      const computed = getComputedStyle(element);
 
-      if (cs.display === 'none') {
+      if (computed.display === 'none') {
         return null;
       }
 
-      if (isOpaque(cs.backgroundColor)) {
-        return cs.backgroundColor;
+      if (isOpaque(computed.backgroundColor)) {
+        return computed.backgroundColor;
       }
 
-      for (const child of Array.from(el.children)) {
+      for (const child of Array.from(element.children)) {
         const found = find(child);
 
         if (found) {
@@ -237,7 +251,7 @@ export function appBackground(page: Page): Promise<string> {
 }
 
 export async function expectTheme(page: Page, theme: Theme): Promise<void> {
-  await expect.poll(() => themeAttr(page)).toBe(theme);
+  await expect.poll(() => themeAttribute(page)).toBe(theme);
 }
 
 export async function axeScan(page: Page) {

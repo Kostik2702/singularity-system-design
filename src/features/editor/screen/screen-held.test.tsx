@@ -79,15 +79,15 @@ function holdManifest(storage: ScriptedStorage) {
 }
 
 function rows() {
-  return screen.getAllByTestId('schema-item').map((el) => el.textContent);
+  return screen.getAllByTestId('schema-item').map((element) => element.textContent);
 }
 
 function row(name: string) {
-  return screen.getAllByTestId('schema-item').find((el) => el.textContent === name)!;
+  return screen.getAllByTestId('schema-item').find((element) => element.textContent === name)!;
 }
 
 function activeRow() {
-  return screen.getAllByTestId('schema-item').find((el) => el.dataset.active === 'true')
+  return screen.getAllByTestId('schema-item').find((element) => element.dataset.active === 'true')
     ?.textContent;
 }
 

@@ -30,7 +30,12 @@ async function setup() {
     await createSchema({ adapter: storage, project: created }, 'Orders', at(T0)),
   );
 
-  return { storage, project, schema, cPath: '/projects/chat-app/schemas/orders.contracts.json' };
+  return {
+    storage,
+    project,
+    schema,
+    contractsPath: '/projects/chat-app/schemas/orders.contracts.json',
+  };
 }
 
 function docOf(schemaId: string, tag: string, count: number): ContractsFile {
@@ -58,7 +63,7 @@ function everyEntryFillsASlice(): void {
 
 describe('T517-S saveContracts in slices', () => {
   it('T517-S1 the yield fails after two slices: io error, no writeText at all, the previous file stays', async () => {
-    const { storage, project, schema, cPath } = await setup();
+    const { storage, project, schema, contractsPath } = await setup();
     const first = docOf(schema.id, 'v0', 4);
     const saved = unwrap(
       await saveContracts(
@@ -67,7 +72,7 @@ describe('T517-S saveContracts in slices', () => {
         at(T0),
       ),
     );
-    const before = await storage.readText(cPath);
+    const before = await storage.readText(contractsPath);
 
     expect(before).toBe(serializeContracts(first));
     const writesBefore = storage.log.filter((call) => call.op === 'writeText').length;
@@ -90,13 +95,13 @@ describe('T517-S saveContracts in slices', () => {
     );
 
     expect(count).toBe(3);
-    expect(result).toMatchObject({ ok: false, error: { code: 'io', path: cPath } });
+    expect(result).toMatchObject({ ok: false, error: { code: 'io', path: contractsPath } });
     expect(storage.log.filter((call) => call.op === 'writeText').length).toBe(writesBefore);
-    expect(await storage.readText(cPath)).toBe(before);
+    expect(await storage.readText(contractsPath)).toBe(before);
   });
 
   it('T517-S2 control for S1: the same call with a working yield writes the new text', async () => {
-    const { storage, project, schema, cPath } = await setup();
+    const { storage, project, schema, contractsPath } = await setup();
     const first = docOf(schema.id, 'v0', 4);
     const saved = unwrap(
       await saveContracts(
@@ -121,18 +126,18 @@ describe('T517-S saveContracts in slices', () => {
       ),
     );
     expect(count).toBe(6);
-    expect(await storage.readText(cPath)).toBe(serializeContracts(next));
+    expect(await storage.readText(contractsPath)).toBe(serializeContracts(next));
   });
 
   it('T517-S3 without scheduler.yield (WebKit of Tauri): a zero timeout lets a page task run before the write', async () => {
-    const { storage, project, schema, cPath } = await setup();
+    const { storage, project, schema, contractsPath } = await setup();
 
     everyEntryFillsASlice();
     const order: string[] = [];
     const write = storage.writeText.bind(storage);
 
     vi.spyOn(storage, 'writeText').mockImplementation((path, text) => {
-      if (path === cPath) {
+      if (path === contractsPath) {
         order.push('write');
       }
 

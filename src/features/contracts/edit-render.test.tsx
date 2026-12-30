@@ -87,7 +87,7 @@ beforeEach(() => {
   built.list.mockClear();
 });
 
-const sel: ContractSelection = { kind: 'edge', edgeId: 'e1' };
+const selection: ContractSelection = { kind: 'edge', edgeId: 'e1' };
 const ROWS = 30;
 
 function fieldsOf(count: number) {
@@ -123,7 +123,7 @@ async function openBig(extra = 3) {
     },
   );
 
-  mount(store, sel);
+  mount(store, selection);
   const rows = await screen.findAllByTestId('contract-row');
 
   await user.click(rowButton(rows[0]!));
@@ -263,7 +263,7 @@ describe('деталь не строит список (NFR-06)', () => {
       { e1: [bigContract('c_big', 5), http('c_2', { title: 'second' })] },
     );
 
-    mount(store, sel);
+    mount(store, selection);
     const rows = await screen.findAllByTestId('contract-row');
 
     expect(built.list).toHaveBeenCalled();

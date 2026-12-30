@@ -2,12 +2,12 @@
 // выбор языка в «Настройках». Ожидаемые строки читаются из файлов переводов на диске, а не из загрузчика.
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page } from '@playwright/test';
-import { EDGE_LABEL, NODE_LABEL, tid } from '@tests/e2e/editor/support';
-import { langBox, settingsDialog } from '@tests/e2e/projects/support';
+import { EDGE_LABEL, NODE_LABEL, byTestId } from '@tests/e2e/editor/support';
+import { languageBox, settingsDialog } from '@tests/e2e/projects/support';
 
-export type Lang = 'en' | 'ru' | 'uk';
-const LANGS: Lang[] = ['en', 'ru', 'uk'];
-const NAMES: Record<Lang, string> = { en: 'English', ru: 'Русский', uk: 'Українська' };
+export type Language = 'en' | 'ru' | 'uk';
+const LANGUAGES: Language[] = ['en', 'ru', 'uk'];
+const NAMES: Record<Language, string> = { en: 'English', ru: 'Русский', uk: 'Українська' };
 
 type Tree = { [key: string]: string | Tree };
 
@@ -17,10 +17,13 @@ function read(path: string): Tree {
   ) as Tree;
 }
 
-const main = Object.fromEntries(LANGS.map((lang) => [lang, read(lang)])) as Record<Lang, Tree>;
+const main = Object.fromEntries(LANGUAGES.map((language) => [language, read(language)])) as Record<
+  Language,
+  Tree
+>;
 const contracts = Object.fromEntries(
-  LANGS.map((lang) => [lang, read(`contracts/${lang}`)]),
-) as Record<Lang, Tree>;
+  LANGUAGES.map((language) => [language, read(`contracts/${language}`)]),
+) as Record<Language, Tree>;
 
 function at(tree: Tree, key: string): string {
   return key
@@ -29,12 +32,12 @@ function at(tree: Tree, key: string): string {
 }
 
 /** Строка основного перевода и перевода контрактов, как она записана в файле языка. */
-export function mainText(lang: Lang, key: string): string {
-  return at(main[lang], key);
+export function mainText(language: Language, key: string): string {
+  return at(main[language], key);
 }
 
-export function contractsText(lang: Lang, key: string): string {
-  return at(contracts[lang], key);
+export function contractsText(language: Language, key: string): string {
+  return at(contracts[language], key);
 }
 
 /** Не перевод: названия типов английские во всех языках, а название схемы - данные человека. */
@@ -45,25 +48,25 @@ const NOT_TEXT = new Set<string>([
 ]);
 
 /** Каждая строка без подстановок -> языки, в файлах которых она есть. */
-function dictionary(): Record<string, Lang[]> {
-  const found = new Map<string, Set<Lang>>();
-  const walk = (lang: Lang, node: string | Tree): void => {
+function dictionary(): Record<string, Language[]> {
+  const found = new Map<string, Set<Language>>();
+  const walk = (language: Language, node: string | Tree): void => {
     if (typeof node !== 'string') {
-      return Object.values(node).forEach((next) => walk(lang, next));
+      return Object.values(node).forEach((next) => walk(language, next));
     }
 
     if (node.includes('{{') || NOT_TEXT.has(node)) {
       return;
     }
 
-    found.set(node, (found.get(node) ?? new Set()).add(lang));
+    found.set(node, (found.get(node) ?? new Set()).add(language));
   };
 
-  for (const lang of LANGS) {
-    [main[lang], contracts[lang]].forEach((tree) => walk(lang, tree));
+  for (const language of LANGUAGES) {
+    [main[language], contracts[language]].forEach((tree) => walk(language, tree));
   }
 
-  return Object.fromEntries([...found].map(([text, langs]) => [text, [...langs]]));
+  return Object.fromEntries([...found].map(([text, languages]) => [text, [...languages]]));
 }
 
 export interface Gate {
@@ -73,7 +76,11 @@ export interface Gate {
   set(mode: 'hold' | 'abort' | 'pass'): void;
 }
 /** Файл перевода стоит до `release()`; `abort` - отказывает, `pass` - приходит сразу. */
-export async function gate(page: Page, kind: 'main' | 'contracts', lang: Lang): Promise<Gate> {
+export async function gate(
+  page: Page,
+  kind: 'main' | 'contracts',
+  language: Language,
+): Promise<Gate> {
   let mode: 'hold' | 'abort' | 'pass' = 'hold';
   let reads = 0;
   let release!: () => void;
@@ -82,7 +89,7 @@ export async function gate(page: Page, kind: 'main' | 'contracts', lang: Lang): 
   });
   const folder = kind === 'main' ? 'i18n/locales' : 'locales/contracts';
 
-  await page.route(new RegExp(`/${folder}/${lang}\\.json`), async (route) => {
+  await page.route(new RegExp(`/${folder}/${language}\\.json`), async (route) => {
     reads += 1;
 
     if (mode === 'abort') {
@@ -106,7 +113,7 @@ export async function gate(page: Page, kind: 'main' | 'contracts', lang: Lang): 
 }
 
 export interface Frame {
-  lang: string;
+  language: string;
   /** Языки текстов экрана, которых нет в языке `lang`: «текст» и его языки. */
   foreign: string[];
   /** Сколько текстов экрана узнано по файлам переводов. */
@@ -117,7 +124,7 @@ export interface Frame {
 }
 interface Watch {
   frames: Frame[];
-  langs: string[];
+  languages: string[];
   focused: string[];
 }
 type Watched = Window & { __watch?: Watch };
@@ -128,7 +135,7 @@ type Watched = Window & { __watch?: Watch };
  */
 export async function watch(page: Page): Promise<void> {
   await page.evaluate((dict) => {
-    const log: Watch = { frames: [], langs: [], focused: [] };
+    const log: Watch = { frames: [], languages: [], focused: [] };
 
     (window as Watched).__watch = log;
     const root = document.documentElement;
@@ -140,8 +147,8 @@ export async function watch(page: Page): Promise<void> {
         out.push(walker.currentNode.textContent!.trim());
       }
 
-      for (const el of document.body.querySelectorAll('[aria-label]')) {
-        out.push(el.getAttribute('aria-label')!);
+      for (const element of document.body.querySelectorAll('[aria-label]')) {
+        out.push(element.getAttribute('aria-label')!);
       }
 
       return out;
@@ -169,7 +176,7 @@ export async function watch(page: Page): Promise<void> {
       const all = texts();
       const known = all.filter((text) => Object.hasOwn(dict, text));
       const now: Frame = {
-        lang: root.lang,
+        language: root.lang,
         foreign: known.filter((text) => !(dict[text] as string[]).includes(root.lang)),
         known: known.length,
         said: document.querySelector('[data-testid=contracts-announcement]')?.textContent ?? null,
@@ -186,15 +193,15 @@ export async function watch(page: Page): Promise<void> {
     };
 
     frame();
-    new MutationObserver((records) => records.forEach(() => log.langs.push(root.lang))).observe(
+    new MutationObserver((records) => records.forEach(() => log.languages.push(root.lang))).observe(
       root,
       { attributeFilter: ['lang'] },
     );
     document.addEventListener('focusin', (event) => {
-      const el = event.target as HTMLElement;
-      const place = el.closest('[data-testid=contracts-view]') ? 'view' : 'elsewhere';
+      const element = event.target as HTMLElement;
+      const place = element.closest('[data-testid=contracts-view]') ? 'view' : 'elsewhere';
 
-      log.focused.push(`${place}: ${el.dataset.testid ?? el.tagName}`);
+      log.focused.push(`${place}: ${element.dataset.testid ?? element.tagName}`);
     });
   }, dictionary());
 }
@@ -232,11 +239,11 @@ export function settle(page: Page): Promise<void> {
 }
 
 export function view(page: Page): Locator {
-  return tid(page, 'contracts-view');
+  return byTestId(page, 'contracts-view');
 }
 
 export function said(page: Page): Locator {
-  return tid(page, 'contracts-announcement');
+  return byTestId(page, 'contracts-announcement');
 }
 
 /** Кнопка возврата вида: первая в нём. */
@@ -244,41 +251,46 @@ export function backButton(page: Page): Locator {
   return view(page).locator('[data-focus=back]').first();
 }
 
-export function settingsButton(page: Page, lang: Lang): Locator {
-  return page.locator(`button[aria-label="${mainText(lang, 'settings.title')}"]:visible`).first();
+export function settingsButton(page: Page, language: Language): Locator {
+  return page
+    .locator(`button[aria-label="${mainText(language, 'settings.title')}"]:visible`)
+    .first();
 }
 
-export async function openSettings(page: Page, shown: Lang): Promise<void> {
+export async function openSettings(page: Page, shown: Language): Promise<void> {
   await settingsButton(page, shown).click();
   await expect(settingsDialog(page)).toBeVisible();
 }
 
 export async function closeSettings(page: Page): Promise<void> {
-  await tid(page, 'settings-done').click();
+  await byTestId(page, 'settings-done').click();
   await expect(settingsDialog(page)).toHaveCount(0);
 }
 
-export async function pick(page: Page, lang: Lang): Promise<void> {
-  await langBox(page).click();
-  await page.getByRole('option', { name: NAMES[lang], exact: true }).click();
-  await expect(langBox(page)).toHaveText(NAMES[lang]);
+export async function pick(page: Page, language: Language): Promise<void> {
+  await languageBox(page).click();
+  await page.getByRole('option', { name: NAMES[language], exact: true }).click();
+  await expect(languageBox(page)).toHaveText(NAMES[language]);
 }
 
-export function htmlLang(page: Page): Locator {
+export function htmlLanguage(page: Page): Locator {
   return page.locator('html');
 }
 
-export async function expectLang(page: Page, lang: Lang): Promise<void> {
-  await expect(htmlLang(page)).toHaveAttribute('lang', lang);
+export async function expectLanguage(page: Page, language: Language): Promise<void> {
+  await expect(htmlLanguage(page)).toHaveAttribute('lang', language);
 }
 
 /** Записи консоли о файле языка и необработанные отказы. */
-export function complaints(page: Page, lang: Lang): { told: string[]; unhandled: string[] } {
+export function complaints(
+  page: Page,
+  language: Language,
+): { told: string[]; unhandled: string[] } {
   const out = { told: [] as string[], unhandled: [] as string[] };
 
   page.on('pageerror', (error) => out.unhandled.push(error.message));
   page.on('console', (message) => {
-    if (message.type() === 'error' && message.text().includes(`"${lang}"`)) {
+    if (message.type() === 'error' && message.text().includes(`"${language}"`)) {
       out.told.push(message.text());
     }
   });
@@ -309,8 +321,8 @@ export async function rawKeys(page: Page): Promise<string[]> {
       shown.push(walker.currentNode.textContent!.trim());
     }
 
-    for (const el of document.body.querySelectorAll('[aria-label]')) {
-      shown.push(el.getAttribute('aria-label')!);
+    for (const element of document.body.querySelectorAll('[aria-label]')) {
+      shown.push(element.getAttribute('aria-label')!);
     }
 
     return shown.filter((text) => all.includes(text));

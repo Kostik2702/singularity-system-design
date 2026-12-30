@@ -15,15 +15,19 @@ import {
 // Берутся примеры «normal»: у примеров «focus» контур нарисован всегда и ничего не доказывает.
 
 /** Фокус пришёл по Tab, контур был невиден до этого и виден после (контроль: «до» красное при неверной выборке). */
-async function expectFocusRingByTab(page: Page, el: Locator, from?: Locator): Promise<void> {
+async function expectFocusRingByTab(
+  page: Page,
+  focusTarget: Locator,
+  from?: Locator,
+): Promise<void> {
   expect(
-    await outlineVisible(el),
+    await outlineVisible(focusTarget),
     'до фокуса контур уже виден: проверка ничего не доказывает',
   ).toBe(false);
-  await tabTo(page, el, { from });
-  await expect(el).toBeFocused();
-  expect(await el.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
-  expect(await outlineVisible(el), 'фокус не виден').toBe(true);
+  await tabTo(page, focusTarget, { from });
+  await expect(focusTarget).toBeFocused();
+  expect(await focusTarget.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
+  expect(await outlineVisible(focusTarget), 'фокус не виден').toBe(true);
 }
 
 /**
@@ -226,14 +230,14 @@ for (const theme of THEMES) {
       page,
     }) => {
       // ожидаемое: всё, что по руками написанному списку должно быть в порядке Tab
-      const expected = await page.evaluate((sel) => {
-        const visible = (el: Element) => {
-          const rect = el.getBoundingClientRect();
+      const expected = await page.evaluate((selection) => {
+        const visible = (element: Element) => {
+          const rect = element.getBoundingClientRect();
 
           return rect.width > 0 && rect.height > 0;
         };
 
-        const direct = Array.from(document.querySelectorAll(sel)).filter(visible);
+        const direct = Array.from(document.querySelectorAll(selection)).filter(visible);
         const groups = Array.from(
           document.querySelectorAll('[role="radiogroup"]:has([role="radio"]:not([disabled]))'),
         ).map(
@@ -256,17 +260,17 @@ for (const theme of THEMES) {
       for (let i = 0; i < limit; i++) {
         await page.keyboard.press('Tab');
         const info = await page.evaluate(() => {
-          const el = document.activeElement;
+          const element = document.activeElement;
 
-          if (!el || el === document.body) {
+          if (!element || element === document.body) {
             return null;
           }
 
           return {
-            tag: el.tagName,
-            role: el.getAttribute('role') ?? '',
-            disabled: (el as HTMLButtonElement).disabled === true,
-            where: el.closest('[data-gallery-item]')?.getAttribute('data-gallery-item') ?? '',
+            tag: element.tagName,
+            role: element.getAttribute('role') ?? '',
+            disabled: (element as HTMLButtonElement).disabled === true,
+            where: element.closest('[data-gallery-item]')?.getAttribute('data-gallery-item') ?? '',
           };
         });
 

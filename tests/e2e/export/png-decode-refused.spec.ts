@@ -13,7 +13,7 @@ import {
   runExport,
   schemaText,
   seedProjects,
-  tid,
+  byTestId,
   writtenFiles,
   type SeedProject,
   type SeedSchema,
@@ -151,10 +151,10 @@ test.beforeEach(async ({ page }) => {
       probe.decodedAt = performance.now();
     };
 
-    const src = Object.getOwnPropertyDescriptor(proto, 'src')!;
+    const sourceProperty = Object.getOwnPropertyDescriptor(proto, 'src')!;
 
     Object.defineProperty(proto, 'src', {
-      ...src,
+      ...sourceProperty,
       set(this: HTMLImageElement, url: string) {
         const ofSheet = url.startsWith('data:image/svg+xml');
         const broken = ofSheet && probe.refuseLoad.includes(probe.loads);
@@ -163,7 +163,7 @@ test.beforeEach(async ({ page }) => {
           probe.loads += 1;
         }
 
-        src.set!.call(this, broken ? 'data:image/svg+xml,<svg' : url);
+        sourceProperty.set!.call(this, broken ? 'data:image/svg+xml,<svg' : url);
       },
     });
 
@@ -233,25 +233,27 @@ function entries(page: Page, folder: string) {
 type ScopeName = 'Текущая схема' | 'Весь проект';
 
 async function press(page: Page, scope: ScopeName) {
-  await tid(page, 'export-scope').getByText(scope, { exact: true }).click();
-  await tid(page, 'export-format-png').click();
-  await tid(page, 'export-run').click();
+  await byTestId(page, 'export-scope').getByText(scope, { exact: true }).click();
+  await byTestId(page, 'export-format-png').click();
+  await byTestId(page, 'export-run').click();
 }
 
 async function folderOf(page: Page) {
-  return (await tid(page, 'export-folder').textContent())!;
+  return (await byTestId(page, 'export-folder').textContent())!;
 }
 
 async function expectFailure(page: Page, path: string) {
-  await expect(tid(page, 'export-error')).toHaveText(`Не удалось выполнить экспорт. ${path}`, {
+  await expect(byTestId(page, 'export-error')).toHaveText(`Не удалось выполнить экспорт. ${path}`, {
     timeout: 15_000,
   });
-  await expect(tid(page, 'export-success')).toHaveCount(0);
+  await expect(byTestId(page, 'export-success')).toHaveCount(0);
 }
 
 async function expectReady(page: Page) {
-  await expect(tid(page, 'export-success')).toContainText('Экспорт готов', { timeout: 20_000 });
-  await expect(tid(page, 'export-error')).toHaveCount(0);
+  await expect(byTestId(page, 'export-success')).toContainText('Экспорт готов', {
+    timeout: 20_000,
+  });
+  await expect(byTestId(page, 'export-error')).toHaveCount(0);
 }
 
 for (const [step, which, scope, file, refusal, decodes] of [
@@ -279,7 +281,7 @@ for (const [step, which, scope, file, refusal, decodes] of [
 
     // контроль: тот же запрос находит папку и файлы, когда отказа нет
     await answer(page);
-    await tid(page, 'export-run').click();
+    await byTestId(page, 'export-run').click();
     await expectReady(page);
     const names = scope === 'Весь проект' ? ['alpha', 'bravo', 'gamma'] : ['alpha'];
 
@@ -291,7 +293,7 @@ for (const [step, which, scope, file, refusal, decodes] of [
 }
 
 for (const [way, close] of [
-  ['«Отмена»', (page: Page) => tid(page, 'export-cancel').click()],
+  ['«Отмена»', (page: Page) => byTestId(page, 'export-cancel').click()],
   ['Escape', (page: Page) => page.keyboard.press('Escape')],
   ['нажатие мимо окна', (page: Page) => page.mouse.click(8, 450)],
 ] as const) {
@@ -309,8 +311,8 @@ for (const [way, close] of [
     await expectFailure(page, `${folder}/alpha.png`);
     expect((await probed(page)).sheets, 'контроль: при разборе лист в документе был').toEqual([1]);
     await close(page);
-    await expect(tid(page, 'export-dialog')).toHaveCount(0);
-    await expect(tid(page, 'export-sheet')).toHaveCount(0);
+    await expect(byTestId(page, 'export-dialog')).toHaveCount(0);
+    await expect(byTestId(page, 'export-sheet')).toHaveCount(0);
     expect(await entries(page, folder)).toEqual(before);
   });
 }
@@ -334,10 +336,10 @@ for (const [where, reopen] of [
     await expectFailure(page, `${folder}/alpha.png`);
 
     if (reopen) {
-      await tid(page, 'export-cancel').click();
-      await expect(tid(page, 'export-dialog')).toHaveCount(0);
+      await byTestId(page, 'export-cancel').click();
+      await expect(byTestId(page, 'export-dialog')).toHaveCount(0);
       await openExportDialog(page);
-      await expect(tid(page, 'export-error')).toHaveCount(0);
+      await expect(byTestId(page, 'export-error')).toHaveCount(0);
     }
 
     await answer(page);
@@ -349,10 +351,10 @@ for (const [where, reopen] of [
 }
 
 async function setTheme(page: Page, name: 'Тёмная' | 'Светлая') {
-  await tid(page, 'btn-settings').click();
-  await tid(page, 'settings-theme').getByRole('radio', { name, exact: true }).click();
-  await tid(page, 'settings-done').click();
-  await expect(tid(page, 'settings-dialog')).toHaveCount(0);
+  await byTestId(page, 'btn-settings').click();
+  await byTestId(page, 'settings-theme').getByRole('radio', { name, exact: true }).click();
+  await byTestId(page, 'settings-done').click();
+  await expect(byTestId(page, 'settings-dialog')).toHaveCount(0);
 }
 
 /** Рисует SVG-экспорт на холсте заданного размера и отдаёт байты PNG: образец, который не идёт через код экспорта. */
@@ -455,21 +457,21 @@ for (const [name, file, long] of [
   });
 }
 
-for (const [format, ext] of [
+for (const [format, extension] of [
   ['svg', '.svg'],
   ['markdown', '.md'],
 ] as const) {
   test(`S-6: ${format}: отказ разбора картинок файл не меняет`, async ({ page }) => {
     await openSeeded(page, 'Sheets', 'Кириллица');
     await runExport(page, 'Текущая схема', format);
-    const usual = await writtenFiles(page, ext);
+    const usual = await writtenFiles(page, extension);
 
     expect(usual).toHaveLength(1);
     expect(asText(usual[0]!)).toContain('База данных заказов');
 
     await answer(page, { refuseDecode: [0, 1, 2, 3] });
     await runExport(page, 'Текущая схема', format);
-    expect(await writtenFiles(page, ext)).toEqual(usual);
+    expect(await writtenFiles(page, extension)).toEqual(usual);
 
     // контроль: отказ был включён, PNG той же схемы не выходит
     await openExportDialog(page);
@@ -495,9 +497,9 @@ test('S-8: разбор отвечает через 40 секунд - экспо
           requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 50))),
         ),
     );
-    await expect(tid(page, 'export-error')).toHaveCount(0);
-    await expect(tid(page, 'export-success')).toHaveCount(0);
-    await expect(tid(page, 'export-run')).toBeDisabled();
+    await expect(byTestId(page, 'export-error')).toHaveCount(0);
+    await expect(byTestId(page, 'export-success')).toHaveCount(0);
+    await expect(byTestId(page, 'export-run')).toBeDisabled();
   }
 
   expect((await probed(page)).log, 'до ответа ничего не нарисовано').toEqual([]);
@@ -528,7 +530,7 @@ for (const [scope, count] of [
     expect(after.framesStopped, 'контроль: кадры остановлены').toBe(true);
     expect(after.decodes, 'каждая картинка нарисована заново').toBe(count);
     expect(after.sinceDecode, 'AC-4: не позже 5 с после разбора').toBeLessThan(5_000);
-    await expect(tid(page, 'export-sheet')).toHaveCount(0);
+    await expect(byTestId(page, 'export-sheet')).toHaveCount(0);
     expect(await writtenFiles(page, '.png')).toEqual(usual);
   });
 }
@@ -541,7 +543,7 @@ test('экспорты подряд дают одни и те же файлы, �
   for (const scope of ['Текущая схема', 'Весь проект', 'Весь проект'] as const) {
     await press(page, scope);
     await expectReady(page);
-    await expect(tid(page, 'export-sheet')).toHaveCount(0);
+    await expect(byTestId(page, 'export-sheet')).toHaveCount(0);
     seen.push(await writtenFiles(page, '/alpha.png'));
   }
 

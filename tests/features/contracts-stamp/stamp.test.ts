@@ -34,7 +34,7 @@ function now() {
   return new Date(2020, 0, 2, 12);
 }
 
-const BAK = /\.contracts\.\d{8}T\d{6}Z\.bak\.json$/;
+const BACKUP = /\.contracts\.\d{8}T\d{6}Z\.bak\.json$/;
 const temps: string[] = [];
 
 afterEach(async () => {
@@ -94,23 +94,23 @@ async function createWorld(
   });
 
   project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now }));
-  const cRel = contractsFileOf(project.manifest.schemas[0]!.file);
-  const cPath = storage.join(dir, cRel);
+  const contractsRelativePath = contractsFileOf(project.manifest.schemas[0]!.file);
+  const contractsPath = storage.join(dir, contractsRelativePath);
   const manifest = storage.join(dir, 'project.json');
   const schemasDir = storage.join(dir, 'schemas');
 
   if (contract !== null) {
     await storage.writeText(
-      cPath,
+      contractsPath,
       typeof contract === 'string' ? contract : serializeContracts(contract),
     );
   }
 
   const raw = (path: string) => storage.inner.readText(path);
-  const baks = async () =>
+  const backups = async () =>
     (await storage.inner.list(schemasDir))
       .map((entry) => entry.name)
-      .filter((name) => BAK.test(name))
+      .filter((name) => BACKUP.test(name))
       .sort()
       .map((name) => storage.join(schemasDir, name));
   /**
@@ -118,18 +118,18 @@ async function createWorld(
    * project.json by the schema part (index) is not touched.
    */
   const failStamp = (times = 1, error?: Error) => {
-    let afterC = false;
+    let isAfterContracts = false;
 
     storage.failOn('writeText', {
       match: (path) => {
-        if (path === cPath) {
-          afterC = true;
+        if (path === contractsPath) {
+          isAfterContracts = true;
 
           return false;
         }
 
-        if (path === manifest && afterC) {
-          afterC = false;
+        if (path === manifest && isAfterContracts) {
+          isAfterContracts = false;
 
           return true;
         }
@@ -162,7 +162,17 @@ async function createWorld(
     return { session, open, phase: () => open().store.getState().contracts };
   };
 
-  return { storage, project, alphaId, cPath, manifest, raw, baks, failStamp, openSession };
+  return {
+    storage,
+    project,
+    alphaId,
+    contractsPath,
+    manifest,
+    raw,
+    backups,
+    failStamp,
+    openSession,
+  };
 }
 
 function addContract(
@@ -180,7 +190,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const world = await createWorld(kind, null);
       const appeared = serializeContracts(docOf(world.alphaId, { e2: [http('z')] }));
 
-      await world.storage.writeText(world.cPath, appeared);
+      await world.storage.writeText(world.contractsPath, appeared);
       const before = await world.raw(world.manifest);
 
       world.failStamp();
@@ -189,19 +199,19 @@ for (const kind of ['memory', 'disk'] as const) {
         { adapter: world.storage, project: world.project },
         { schemaId: world.alphaId, doc: ours, base: { kind: 'absent' } },
       );
-      const baks = await world.baks();
+      const backups = await world.backups();
 
-      expect(baks).toHaveLength(1);
-      expect(result).toMatchObject({ ok: false, isWritten: true, aside: baks[0] });
-      expect(await world.raw(baks[0]!)).toBe(appeared);
-      expect(JSON.parse(await world.raw(world.cPath))).toEqual(ours);
+      expect(backups).toHaveLength(1);
+      expect(result).toMatchObject({ ok: false, isWritten: true, aside: backups[0] });
+      expect(await world.raw(backups[0]!)).toBe(appeared);
+      expect(JSON.parse(await world.raw(world.contractsPath))).toEqual(ours);
       expect(await world.raw(world.manifest)).toBe(before);
     });
 
     it('ST2 saveContracts, base ours: written=true, aside=null, no copy', async () => {
       const world = await createWorld(kind, null);
 
-      await world.storage.writeText(world.cPath, serializeContracts(docOf(world.alphaId)));
+      await world.storage.writeText(world.contractsPath, serializeContracts(docOf(world.alphaId)));
       world.failStamp();
       const result = await saveContracts(
         { adapter: world.storage, project: world.project },
@@ -215,15 +225,15 @@ for (const kind of ['memory', 'disk'] as const) {
       );
 
       expect(result).toMatchObject({ ok: false, isWritten: true, aside: null });
-      expect(await world.baks()).toEqual([]);
+      expect(await world.backups()).toEqual([]);
     });
 
     it('ST3 saveContracts, C itself failed after the copy: written=false, aside = the copy, C as it was', async () => {
       const world = await createWorld(kind, null);
       const appeared = serializeContracts(docOf(world.alphaId, { e2: [http('z')] }));
 
-      await world.storage.writeText(world.cPath, appeared);
-      world.storage.failOn('writeText', { match: (path) => path === world.cPath });
+      await world.storage.writeText(world.contractsPath, appeared);
+      world.storage.failOn('writeText', { match: (path) => path === world.contractsPath });
       const result = await saveContracts(
         { adapter: world.storage, project: world.project },
         {
@@ -234,10 +244,10 @@ for (const kind of ['memory', 'disk'] as const) {
           },
         },
       );
-      const baks = await world.baks();
+      const backups = await world.backups();
 
-      expect(result).toMatchObject({ ok: false, isWritten: false, aside: baks[0] });
-      expect(await world.raw(world.cPath)).toBe(appeared);
+      expect(result).toMatchObject({ ok: false, isWritten: false, aside: backups[0] });
+      expect(await world.raw(world.contractsPath)).toBe(appeared);
     });
 
     it('ST5 setAsideContracts with a file: written=true, aside = copy of the old bytes, C empty', async () => {
@@ -248,12 +258,12 @@ for (const kind of ['memory', 'disk'] as const) {
         { adapter: world.storage, project: world.project },
         world.alphaId,
       );
-      const baks = await world.baks();
+      const backups = await world.backups();
 
-      expect(baks).toHaveLength(1);
-      expect(result).toMatchObject({ ok: false, isWritten: true, aside: baks[0] });
-      expect(await world.raw(baks[0]!)).toBe('not json');
-      expect(JSON.parse(await world.raw(world.cPath))).toEqual({
+      expect(backups).toHaveLength(1);
+      expect(result).toMatchObject({ ok: false, isWritten: true, aside: backups[0] });
+      expect(await world.raw(backups[0]!)).toBe('not json');
+      expect(JSON.parse(await world.raw(world.contractsPath))).toEqual({
         formatVersion: 1,
         schemaId: world.alphaId,
         edges: {},
@@ -270,22 +280,22 @@ for (const kind of ['memory', 'disk'] as const) {
       );
 
       expect(result).toMatchObject({ ok: false, isWritten: true, aside: null });
-      expect(await world.baks()).toEqual([]);
-      expect(JSON.parse(await world.raw(world.cPath)).edges).toEqual({});
+      expect(await world.backups()).toEqual([]);
+      expect(JSON.parse(await world.raw(world.contractsPath)).edges).toEqual({});
     });
 
     it('ST7 setAsideContracts, C itself failed after the copy: written=false, aside named, C as it was', async () => {
       const world = await createWorld(kind, 'not json');
 
-      world.storage.failOn('writeText', { match: (path) => path === world.cPath });
+      world.storage.failOn('writeText', { match: (path) => path === world.contractsPath });
       const result = await setAsideContracts(
         { adapter: world.storage, project: world.project },
         world.alphaId,
       );
-      const baks = await world.baks();
+      const backups = await world.backups();
 
-      expect(result).toMatchObject({ ok: false, isWritten: false, aside: baks[0] });
-      expect(await world.raw(world.cPath)).toBe('not json');
+      expect(result).toMatchObject({ ok: false, isWritten: false, aside: backups[0] });
+      expect(await world.raw(world.contractsPath)).toBe('not json');
     });
 
     it('ST8 without a failure the result has only ok and value (the success form unchanged), and project.json is stamped', async () => {
@@ -325,29 +335,29 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(session.phase().kind).toBe('ready');
       const appeared = serializeContracts(docOf(world.alphaId, { e2: [http('z')] }));
 
-      await world.storage.inner.writeText(world.cPath, appeared);
+      await world.storage.inner.writeText(world.contractsPath, appeared);
       addContract(session.open, 'n1');
       world.failStamp();
       const before = await world.raw(world.manifest);
 
       await session.open().persistence.save();
       expect(session.open().persistence.lastError).toBeInstanceOf(ProjectOpError);
-      const baks = await world.baks();
+      const backups = await world.backups();
 
-      expect(baks).toHaveLength(1);
-      expect(await world.raw(baks[0]!)).toBe(appeared);
+      expect(backups).toHaveLength(1);
+      expect(await world.raw(backups[0]!)).toBe(appeared);
       expect(session.session.getSnapshot().notice).toEqual({
         kind: 'contractsAside',
-        path: baks[0],
+        path: backups[0],
       });
-      expect(JSON.parse(await world.raw(world.cPath)).edges).toHaveProperty('e1');
+      expect(JSON.parse(await world.raw(world.contractsPath)).edges).toHaveProperty('e1');
       // the repeat
       await session.open().persistence.save();
       expect(session.open().persistence.lastError).toBeNull();
-      expect(await world.baks()).toEqual(baks);
+      expect(await world.backups()).toEqual(backups);
       expect(session.session.getSnapshot().notice).toEqual({
         kind: 'contractsAside',
-        path: baks[0],
+        path: backups[0],
       });
       expect(await world.raw(world.manifest)).not.toBe(before);
     });
@@ -358,24 +368,24 @@ for (const kind of ['memory', 'disk'] as const) {
 
       await session.open().contracts.enter();
       await world.storage.inner.writeText(
-        world.cPath,
+        world.contractsPath,
         serializeContracts(docOf(world.alphaId, { e2: [http('z')] })),
       );
       addContract(session.open, 'n1');
       world.failStamp(2);
       await session.open().persistence.save();
-      const baks = await world.baks();
+      const backups = await world.backups();
 
       await session.open().persistence.save();
       expect(session.open().persistence.lastError).toBeInstanceOf(ProjectOpError);
-      expect(await world.baks()).toEqual(baks);
+      expect(await world.backups()).toEqual(backups);
       expect(session.session.getSnapshot().notice).toEqual({
         kind: 'contractsAside',
-        path: baks[0],
+        path: backups[0],
       });
       await session.open().persistence.save();
       expect(session.open().persistence.lastError).toBeNull();
-      expect(await world.baks()).toEqual(baks);
+      expect(await world.backups()).toEqual(backups);
     });
 
     it('SE2 the stamp error carries the folder path (kindOf): still counted as written — notice once, the repeat makes no copy', async () => {
@@ -384,23 +394,23 @@ for (const kind of ['memory', 'disk'] as const) {
 
       await session.open().contracts.enter();
       await world.storage.inner.writeText(
-        world.cPath,
+        world.contractsPath,
         serializeContracts(docOf(world.alphaId, { e2: [http('z')] })),
       );
       addContract(session.open, 'n1');
       world.failStamp(1, new StorageError('io', 'parent', { path: world.project.dir }));
       await session.open().persistence.save();
-      const baks = await world.baks();
+      const backups = await world.backups();
 
-      expect(baks).toHaveLength(1);
+      expect(backups).toHaveLength(1);
       expect(session.session.getSnapshot().notice).toEqual({
         kind: 'contractsAside',
-        path: baks[0],
+        path: backups[0],
       });
       session.session.report(null);
       await session.open().persistence.save();
       expect(session.open().persistence.lastError).toBeNull();
-      expect(await world.baks()).toEqual(baks);
+      expect(await world.backups()).toEqual(backups);
       // no false second «file appeared» about our own C
       expect(session.session.getSnapshot().notice).toBeNull();
     });
@@ -412,22 +422,22 @@ for (const kind of ['memory', 'disk'] as const) {
       await session.open().contracts.enter();
       const appeared = serializeContracts(docOf(world.alphaId, { e2: [http('z')] }));
 
-      await world.storage.inner.writeText(world.cPath, appeared);
+      await world.storage.inner.writeText(world.contractsPath, appeared);
       addContract(session.open, 'n1');
-      world.storage.failOn('writeBytes', { match: (path) => BAK.test(path) });
+      world.storage.failOn('writeBytes', { match: (path) => BACKUP.test(path) });
       await session.open().persistence.save();
       expect(session.open().persistence.lastError).toBeInstanceOf(ProjectOpError);
-      expect(await world.raw(world.cPath)).toBe(appeared);
+      expect(await world.raw(world.contractsPath)).toBe(appeared);
       expect(session.session.getSnapshot().notice).toBeNull();
       await session.open().persistence.save();
       expect(session.open().persistence.lastError).toBeNull();
-      const baks = await world.baks();
+      const backups = await world.backups();
 
-      expect(baks).toHaveLength(1);
-      expect(await world.raw(baks[0]!)).toBe(appeared);
+      expect(backups).toHaveLength(1);
+      expect(await world.raw(backups[0]!)).toBe(appeared);
       expect(session.session.getSnapshot().notice).toEqual({
         kind: 'contractsAside',
-        path: baks[0],
+        path: backups[0],
       });
     });
 
@@ -437,17 +447,17 @@ for (const kind of ['memory', 'disk'] as const) {
 
       await session.open().contracts.enter();
       await world.storage.inner.writeText(
-        world.cPath,
+        world.contractsPath,
         serializeContracts(docOf(world.alphaId, { e2: [http('z')] })),
       );
       addContract(session.open, 'n1');
       await session.open().persistence.save();
       expect(session.open().persistence.lastError).toBeNull();
-      const baks = await world.baks();
+      const backups = await world.backups();
 
       expect(session.session.getSnapshot().notice).toEqual({
         kind: 'contractsAside',
-        path: baks[0],
+        path: backups[0],
       });
     });
   });
@@ -461,16 +471,16 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(session.phase()).toMatchObject({ kind: 'blocked', block: { code: 'corrupt' } });
       world.failStamp();
       const started = await session.open().contracts.startOver();
-      const baks = await world.baks();
+      const backups = await world.backups();
 
-      expect(baks).toHaveLength(1);
-      expect(started).toEqual({ copy: baks[0] });
-      expect(await world.raw(baks[0]!)).toBe('not json');
+      expect(backups).toHaveLength(1);
+      expect(started).toEqual({ copy: backups[0] });
+      expect(await world.raw(backups[0]!)).toBe('not json');
       expect(session.phase()).toEqual({
         kind: 'ready',
         doc: { formatVersion: 1, schemaId: world.alphaId, edges: {} },
       });
-      expect(JSON.parse(await world.raw(world.cPath))).toEqual({
+      expect(JSON.parse(await world.raw(world.contractsPath))).toEqual({
         formatVersion: 1,
         schemaId: world.alphaId,
         edges: {},
@@ -494,16 +504,16 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(session.phase()).toMatchObject({ kind: 'blocked', block: { code: 'missing' } });
       const appeared = serializeContracts(docOf(world.alphaId, { e2: [http('z')] }));
 
-      await world.storage.inner.writeText(world.cPath, appeared);
+      await world.storage.inner.writeText(world.contractsPath, appeared);
       world.failStamp();
       const started = await session.open().contracts.startOver();
-      const baks = await world.baks();
+      const backups = await world.backups();
 
-      expect(started).toEqual({ copy: baks[0] });
-      expect(await world.raw(baks[0]!)).toBe(appeared);
+      expect(started).toEqual({ copy: backups[0] });
+      expect(await world.raw(backups[0]!)).toBe(appeared);
       expect(session.session.getSnapshot().notice).toEqual({
         kind: 'contractsAside',
-        path: baks[0],
+        path: backups[0],
       });
       expect(session.phase().kind).toBe('ready');
     });
@@ -515,10 +525,10 @@ for (const kind of ['memory', 'disk'] as const) {
       await session.open().contracts.enter();
       const before = session.phase();
 
-      world.storage.failOn('writeText', { match: (path) => path === world.cPath });
+      world.storage.failOn('writeText', { match: (path) => path === world.contractsPath });
       expect(await session.open().contracts.startOver()).toBeNull();
       expect(session.phase()).toBe(before);
-      expect(await world.raw(world.cPath)).toBe('not json');
+      expect(await world.raw(world.contractsPath)).toBe('not json');
       expect(session.session.getSnapshot().notice).toBeNull();
     });
 
@@ -529,14 +539,14 @@ for (const kind of ['memory', 'disk'] as const) {
       await session.open().contracts.enter();
       world.failStamp();
       await session.open().contracts.startOver();
-      const baks = await world.baks();
+      const backups = await world.backups();
       const before = await world.raw(world.manifest);
 
       addContract(session.open, 'n1');
       await session.open().persistence.save();
       expect(session.open().persistence.lastError).toBeNull();
-      expect(await world.baks()).toEqual(baks);
-      expect(JSON.parse(await world.raw(world.cPath)).edges.e1).toHaveLength(1);
+      expect(await world.backups()).toEqual(backups);
+      expect(JSON.parse(await world.raw(world.contractsPath)).edges.e1).toHaveLength(1);
       expect(await world.raw(world.manifest)).not.toBe(before);
     });
   });

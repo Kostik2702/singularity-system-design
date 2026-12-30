@@ -23,17 +23,17 @@ import {
 
 test.use({ locale: 'ru-RU' });
 
-type Pt = { x: number; y: number };
+type Point = { x: number; y: number };
 interface Case {
   id: string;
   name: string;
-  nodes: Pt[]; // A, B — левый верхний угол узлов
-  waypoints: Pt[];
+  nodes: Point[]; // A, B — левый верхний угол узлов
+  waypoints: Point[];
   // ожидание, посчитанное руками (в px листа, масштаб 1)
-  W: number;
-  H: number;
+  width: number;
+  height: number;
   // дальний отрезок между двумя изломами: ось, координата на листе картинки, начало и конец
-  seg: { axis: 'row' | 'col'; at: number; from: number; to: number } | null;
+  segment: { axis: 'row' | 'col'; at: number; from: number; to: number } | null;
 }
 
 // Горизонтальная раскладка: A(0,0), B(480,0) → рамка узлов x 0..664, y 0..64, центр (332,32), W = 664*1.25+96 = 926.
@@ -51,9 +51,9 @@ const CASES: Case[] = [
       { x: 424, y: -600 },
     ],
     // дальность по y: |−600 − 32| = 632 → H = 1264*1.25+96 = 1676; строка 838 − 632 = 206; x: 463−92=371 .. 463+92=555
-    W: 926,
-    H: 1676,
-    seg: { axis: 'row', at: 206, from: 371, to: 555 },
+    width: 926,
+    height: 1676,
+    segment: { axis: 'row', at: 206, from: 371, to: 555 },
   },
   {
     id: 'W2',
@@ -67,9 +67,9 @@ const CASES: Case[] = [
       { x: 424, y: 700 },
     ],
     // |700 − 32| = 668 → H = 1336*1.25+96 = 1766; строка 883 + 668 = 1551
-    W: 926,
-    H: 1766,
-    seg: { axis: 'row', at: 1551, from: 371, to: 555 },
+    width: 926,
+    height: 1766,
+    segment: { axis: 'row', at: 1551, from: 371, to: 555 },
   },
   {
     id: 'W3',
@@ -83,9 +83,9 @@ const CASES: Case[] = [
       { x: -600, y: 304 },
     ],
     // |−600 − 92| = 692 → W = 1384*1.25+96 = 1826; столбец 913 − 692 = 221; y: 338−72=266 .. 338+72=410
-    W: 1826,
-    H: 676,
-    seg: { axis: 'col', at: 221, from: 266, to: 410 },
+    width: 1826,
+    height: 676,
+    segment: { axis: 'col', at: 221, from: 266, to: 410 },
   },
   {
     id: 'W4',
@@ -99,9 +99,9 @@ const CASES: Case[] = [
       { x: 800, y: 304 },
     ],
     // |800 − 92| = 708 → W = 1416*1.25+96 = 1866; столбец 933 + 708 = 1641
-    W: 1866,
-    H: 676,
-    seg: { axis: 'col', at: 1641, from: 266, to: 410 },
+    width: 1866,
+    height: 676,
+    segment: { axis: 'col', at: 1641, from: 266, to: 410 },
   },
   {
     id: 'W5',
@@ -115,9 +115,9 @@ const CASES: Case[] = [
       { x: 424, y: 64 },
     ],
     // рамка как без изломов: W = 926, H = max(64*1.25+96 = 176, 192) = 192
-    W: 926,
-    H: 192,
-    seg: null,
+    width: 926,
+    height: 192,
+    segment: null,
   },
   {
     id: 'W6',
@@ -127,9 +127,9 @@ const CASES: Case[] = [
       { x: 480, y: 0 },
     ],
     waypoints: [],
-    W: 926,
-    H: 192,
-    seg: null,
+    width: 926,
+    height: 192,
+    segment: null,
   },
 ];
 
@@ -182,34 +182,36 @@ interface Scan {
  */
 async function scanSegment(
   page: Page,
-  src: { png?: number[]; svg?: string },
+  source: { png?: number[]; svg?: string },
   scale: number,
-  seg: { axis: 'row' | 'col'; at: number; ctl: number; from: number; to: number },
+  segment: { axis: 'row' | 'col'; at: number; ctl: number; from: number; to: number },
 ): Promise<Scan> {
   return page.evaluate(
-    async ({ src, scale, seg }) => {
-      let img: CanvasImageSource & { width: number; height: number };
+    async ({ source, scale, segment }) => {
+      let image: CanvasImageSource & { width: number; height: number };
 
-      if (src.png) {
-        img = await createImageBitmap(new Blob([Uint8Array.from(src.png)], { type: 'image/png' }));
+      if (source.png) {
+        image = await createImageBitmap(
+          new Blob([Uint8Array.from(source.png)], { type: 'image/png' }),
+        );
       } else {
-        const el = new Image();
+        const element = new Image();
 
-        el.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src.svg!);
-        await el.decode();
-        img = el;
+        element.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(source.svg!);
+        await element.decode();
+        image = element;
       }
 
-      const width = Math.round(img.width * scale) || img.width;
-      const height = Math.round(img.height * scale) || img.height;
+      const width = Math.round(image.width * scale) || image.width;
+      const height = Math.round(image.height * scale) || image.height;
       const canvas = document.createElement('canvas');
 
-      canvas.width = src.png ? img.width : width;
-      canvas.height = src.png ? img.height : height;
-      const ctx = canvas.getContext('2d')!;
+      canvas.width = source.png ? image.width : width;
+      canvas.height = source.png ? image.height : height;
+      const context = canvas.getContext('2d')!;
 
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const px = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const px = context.getImageData(0, 0, canvas.width, canvas.height).data;
       const key = (i: number) => (px[i]! << 16) | (px[i + 1]! << 8) | px[i + 2]!;
       const counts = new Map<number, number>();
 
@@ -217,12 +219,12 @@ async function scanSegment(
         counts.set(key(i), (counts.get(key(i)) ?? 0) + 1);
       }
 
-      let bg = 0;
+      let background = 0;
       let most = -1;
 
       for (const [color, count] of counts) {
         if (count > most) {
-          [bg, most] = [color, count];
+          [background, most] = [color, count];
         }
       }
 
@@ -230,23 +232,23 @@ async function scanSegment(
         const i = (y * canvas.width + x) * 4;
         const color = key(i);
         const distance =
-          Math.abs(((color >> 16) & 255) - ((bg >> 16) & 255)) +
-          Math.abs(((color >> 8) & 255) - ((bg >> 8) & 255)) +
-          Math.abs((color & 255) - (bg & 255));
+          Math.abs(((color >> 16) & 255) - ((background >> 16) & 255)) +
+          Math.abs(((color >> 8) & 255) - ((background >> 8) & 255)) +
+          Math.abs((color & 255) - (background & 255));
 
         return distance > 40;
       };
 
-      const ratio = src.png ? scale : scale; // px картинки на px листа
+      const ratio = source.png ? scale : scale; // px картинки на px листа
       // По каждой строке/столбцу окна: первый и последний пиксель «чернил» и доля чернил между ними
       // на отрезке [from−20, to+20] (подпись связи стоит на середине ломаной и разрывает сплошной отрезок).
       const longest = (at: number): { start: number; end: number; line: number; cover: number } => {
         let best = { start: 0, end: -1, line: -1, cover: 0 };
         const center = Math.round(at * ratio);
-        const lim = seg.axis === 'row' ? canvas.height : canvas.width;
-        const len = seg.axis === 'row' ? canvas.width : canvas.height;
-        const lo = Math.max(0, Math.round((seg.from - 20) * ratio));
-        const hi = Math.min(len - 1, Math.round((seg.to + 20) * ratio));
+        const lim = segment.axis === 'row' ? canvas.height : canvas.width;
+        const length = segment.axis === 'row' ? canvas.width : canvas.height;
+        const low = Math.max(0, Math.round((segment.from - 20) * ratio));
+        const high = Math.min(length - 1, Math.round((segment.to + 20) * ratio));
 
         for (
           let line = Math.max(0, center - 6 * ratio);
@@ -257,8 +259,8 @@ async function scanSegment(
           let last = -1;
           let inkCount = 0;
 
-          for (let offset = lo; offset <= hi; offset++) {
-            if (seg.axis === 'row' ? ink(offset, line) : ink(line, offset)) {
+          for (let offset = low; offset <= high; offset++) {
+            if (segment.axis === 'row' ? ink(offset, line) : ink(line, offset)) {
               if (first < 0) {
                 first = offset;
               }
@@ -268,7 +270,7 @@ async function scanSegment(
             }
           }
 
-          const span = (seg.to - seg.from) * ratio;
+          const span = (segment.to - segment.from) * ratio;
           const cover = span > 0 ? inkCount / span : 0;
 
           if (cover > best.cover) {
@@ -287,11 +289,11 @@ async function scanSegment(
       return {
         width: canvas.width,
         height: canvas.height,
-        best: longest(seg.at),
-        control: longest(seg.ctl),
+        best: longest(segment.at),
+        control: longest(segment.ctl),
       };
     },
-    { src, scale, seg },
+    { source, scale, segment },
   );
 }
 
@@ -299,7 +301,7 @@ async function scanSegment(
 async function paneOf(
   page: Page,
   svgText: string,
-): Promise<{ w: number; h: number; svgW: number }> {
+): Promise<{ width: number; height: number; svgWidth: number }> {
   return page.evaluate((text) => {
     const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
     const sheet = doc.querySelector('[data-testid="export-sheet"]') as HTMLElement | null;
@@ -317,13 +319,13 @@ async function paneOf(
 
     // html-to-image вписывает вычисленные стили в атрибут style; ширину/высоту берём оттуда
     const style = pane.getAttribute('style') ?? '';
-    const prop = (name: string) =>
+    const readProperty = (name: string) =>
       parseFloat(new RegExp(`(?:^|;)\\s*${name}:\\s*([\\d.]+)px`).exec(style)?.[1] ?? 'NaN');
 
     return {
-      w: prop('width'),
-      h: prop('height'),
-      svgW: parseFloat(doc.documentElement.getAttribute('width') ?? 'NaN'),
+      width: readProperty('width'),
+      height: readProperty('height'),
+      svgWidth: parseFloat(doc.documentElement.getAttribute('width') ?? 'NaN'),
     };
   }, svgText);
 }
@@ -334,7 +336,7 @@ test.beforeEach(async ({ page }) => {
 
 test.describe('Экспорт: связь с изломами за пределами узлов', () => {
   for (const testCase of CASES) {
-    test(`${testCase.id}: ${testCase.name} — рамка ${testCase.W}×${testCase.H}${testCase.seg ? ', дальний отрезок целиком в PNG и SVG' : ''}`, async ({
+    test(`${testCase.id}: ${testCase.name} — рамка ${testCase.width}×${testCase.height}${testCase.segment ? ', дальний отрезок целиком в PNG и SVG' : ''}`, async ({
       page,
     }) => {
       await openSeeded(page, 'Bends', testCase.name);
@@ -358,34 +360,34 @@ test.describe('Экспорт: связь с изломами за предел�
       // рамка: оракул — числа выше
       const pane = await paneOf(page, svgText);
 
-      expect(pane.w, `${testCase.id}: ширина листа`).toBe(testCase.W);
-      expect(pane.h, `${testCase.id}: высота над штампом`).toBe(testCase.H);
-      expect(pane.svgW, `${testCase.id}: ширина SVG`).toBe(testCase.W);
+      expect(pane.width, `${testCase.id}: ширина листа`).toBe(testCase.width);
+      expect(pane.height, `${testCase.id}: высота над штампом`).toBe(testCase.height);
+      expect(pane.svgWidth, `${testCase.id}: ширина SVG`).toBe(testCase.width);
 
       // где искать «пустоту» для контроля: на 300 px дальше от узлов, чем отрезок (или там, где был бы W1)
-      const seg = testCase.seg ?? { axis: 'row' as const, at: 40, from: 371, to: 555 };
-      const span = seg.axis === 'row' ? testCase.H : testCase.W;
-      const away = seg.at < span / 2 ? -1 : 1;
-      const ctl = Math.min(Math.max(seg.at + away * 300, 10), span - 10);
+      const segment = testCase.segment ?? { axis: 'row' as const, at: 40, from: 371, to: 555 };
+      const span = segment.axis === 'row' ? testCase.height : testCase.width;
+      const away = segment.at < span / 2 ? -1 : 1;
+      const ctl = Math.min(Math.max(segment.at + away * 300, 10), span - 10);
 
       const pngScan = await scanSegment(page, { png: png[0]!.bytes }, 2, {
-        axis: seg.axis,
-        at: seg.at,
+        axis: segment.axis,
+        at: segment.at,
         ctl,
-        from: seg.from,
-        to: seg.to,
+        from: segment.from,
+        to: segment.to,
       });
 
-      expect(pngScan.width, `${testCase.id}: ширина PNG = 2×W`).toBe(2 * testCase.W);
+      expect(pngScan.width, `${testCase.id}: ширина PNG = 2×W`).toBe(2 * testCase.width);
       const svgScan = await scanSegment(page, { svg: svgText }, 1, {
-        axis: seg.axis,
-        at: seg.at,
+        axis: segment.axis,
+        at: segment.at,
         ctl,
-        from: seg.from,
-        to: seg.to,
+        from: segment.from,
+        to: segment.to,
       });
 
-      if (testCase.seg) {
+      if (testCase.segment) {
         for (const [kind, scan] of [
           ['PNG', pngScan],
           ['SVG', svgScan],
@@ -395,23 +397,23 @@ test.describe('Экспорт: связь с изломами за предел�
           // концы отрезка (углы ломаной) на своих местах ±8 px, а чернила покрывают не меньше 60% его длины
           // (подпись «HTTP» ~48 px из 144–184 стоит на середине и чернилами не считается)
           expect(scan.best.start, `${kind} ${testCase.id}: начало отрезка`).toBeGreaterThanOrEqual(
-            seg.from - 8,
+            segment.from - 8,
           );
           expect(scan.best.start, `${kind} ${testCase.id}: начало отрезка`).toBeLessThanOrEqual(
-            seg.from + 8,
+            segment.from + 8,
           );
           expect(scan.best.end, `${kind} ${testCase.id}: конец отрезка`).toBeGreaterThanOrEqual(
-            seg.to - 8,
+            segment.to - 8,
           );
           expect(scan.best.end, `${kind} ${testCase.id}: конец отрезка`).toBeLessThanOrEqual(
-            seg.to + 8,
+            segment.to + 8,
           );
           expect(
             scan.best.cover,
             `${kind} ${testCase.id}: доля линии на отрезке`,
           ).toBeGreaterThanOrEqual(0.6);
           expect(
-            Math.abs(scan.best.line - seg.at),
+            Math.abs(scan.best.line - segment.at),
             `${kind} ${testCase.id}: линия на месте`,
           ).toBeLessThanOrEqual(3);
         }

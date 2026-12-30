@@ -7,7 +7,15 @@
 import { describe, expect, it } from 'vitest';
 import { isLostBarShown } from '@/features/editor/screen/project-session';
 import { StorageError } from '@/storage/errors';
-import { SCHEMA_D, SCHEMA_X, XC, SCHEMA_Z as fixtureY, comesBack, lose, createRoom } from './loss';
+import {
+  SCHEMA_D,
+  SCHEMA_X,
+  CONTRACTS_PATH_X,
+  SCHEMA_Z as fixtureY,
+  comesBack,
+  lose,
+  createRoom,
+} from './loss';
 import type { Stage } from './loss';
 import { MANIFEST, cancelQuestion, docOf, guardOf } from './move';
 import { until } from './stage';
@@ -35,7 +43,7 @@ async function lost(autosave = false): Promise<Stage> {
   expect(stage.session.getSnapshot().removed.has(SCHEMA_X.id)).toBe(true);
   expect(isLostBarShown(stage.session.getSnapshot(), autosave)).toBe(true);
   expect(stage.open().persistence.hasUnsavedChanges()).toBe(false);
-  stage.st.log = [];
+  stage.storage.log = [];
 
   return stage;
 }
@@ -45,12 +53,12 @@ function go(stage: Stage, way: Way, act: () => void = () => {}): { done: () => u
   let done: unknown = 'under way';
 
   if (way === 'create') {
-    stage.st.before('writeText', SHEET_PATH_N, 1, act);
+    stage.storage.before('writeText', SHEET_PATH_N, 1, act);
     void stage.session.create('N').then((result) => {
       done = result;
     });
   } else {
-    stage.st.before('readText', fixtureY.file, 1, act);
+    stage.storage.before('readText', fixtureY.file, 1, act);
     stage.session.select(fixtureY.id);
   }
 
@@ -58,7 +66,7 @@ function go(stage: Stage, way: Way, act: () => void = () => {}): { done: () => u
 }
 
 /** The next write of the file stands until it is let go: well, or refused. */
-function stand(stage: Stage, file = XC) {
+function stand(stage: Stage, file = CONTRACTS_PATH_X) {
   let reach = () => {};
   let letGo: (ok: boolean) => void = () => {};
   const reached = new Promise<void>((resolve) => {
@@ -68,7 +76,7 @@ function stand(stage: Stage, file = XC) {
     letGo = resolve;
   });
 
-  stage.st.before('writeText', file, 1, async () => {
+  stage.storage.before('writeText', file, 1, async () => {
     reach();
 
     if (!(await gate)) {
@@ -106,7 +114,7 @@ function names(stage: Stage) {
 }
 
 async function files(stage: Stage) {
-  return (await stage.w.entries()).map((entry) => entry.file);
+  return (await stage.world.entries()).map((entry) => entry.file);
 }
 
 /** Which schema is open: X is the very session the test began with. */
@@ -126,8 +134,8 @@ const NEXT = { create: SHEET_PATH_N, select: fixtureY.file };
 
 /** X is in the project with its sheet and the contracts of the window. */
 async function onDisk(stage: Stage, title = 'loaded') {
-  expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
-  expect(await stage.w.has(SCHEMA_X.file)).toBe(true);
+  expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+  expect(await stage.world.has(SCHEMA_X.file)).toBe(true);
   expect(await stage.titleOnDisk()).toBe(title);
 }
 
@@ -191,20 +199,25 @@ describe('S-1 the way waits for the return and then ends', () => {
 });
 
 const REFUSALS: Record<string, (stage: Stage) => void> = {
-  'the write of the contracts, once': (stage) => stage.st.before('writeText', XC, 1, refuse),
-  'the write of the contracts': (stage) => stage.st.break('writeText', XC),
+  'the write of the contracts, once': (stage) =>
+    stage.storage.before('writeText', CONTRACTS_PATH_X, 1, refuse),
+  'the write of the contracts': (stage) => stage.storage.break('writeText', CONTRACTS_PATH_X),
   'the read of project.json after the sheet is back, once': (stage) =>
-    stage.st.before('writeText', SCHEMA_X.file, 1, () =>
-      stage.st.before('readText', MANIFEST, 1, refuse),
+    stage.storage.before('writeText', SCHEMA_X.file, 1, () =>
+      stage.storage.before('readText', MANIFEST, 1, refuse),
     ),
   'the read of project.json after the sheet is back': (stage) =>
-    stage.st.before('writeText', SCHEMA_X.file, 1, () => stage.st.break('readText', MANIFEST)),
+    stage.storage.before('writeText', SCHEMA_X.file, 1, () =>
+      stage.storage.break('readText', MANIFEST),
+    ),
   'the write of project.json after the sheet is back': (stage) =>
-    stage.st.before('writeText', SCHEMA_X.file, 1, () => stage.st.break('writeText', MANIFEST)),
-  'the write of the sheet': (stage) => stage.st.break('writeText', SCHEMA_X.file),
+    stage.storage.before('writeText', SCHEMA_X.file, 1, () =>
+      stage.storage.break('writeText', MANIFEST),
+    ),
+  'the write of the sheet': (stage) => stage.storage.break('writeText', SCHEMA_X.file),
   'the write of the sheet and of the contracts': (stage) => {
-    stage.st.break('writeText', SCHEMA_X.file);
-    stage.st.break('writeText', XC);
+    stage.storage.break('writeText', SCHEMA_X.file);
+    stage.storage.break('writeText', CONTRACTS_PATH_X);
   },
 };
 
@@ -229,11 +242,11 @@ describe('S-2 the return is refused: X stays open', () => {
     if (way === 'create') {
       expect(done()).toEqual({ ok: true });
       expect(names(stage)).toContain('N');
-      stage.st.mend();
+      stage.storage.mend();
       expect(await files(stage)).toContain(SHEET_PATH_N);
     }
 
-    stage.st.mend();
+    stage.storage.mend();
     await stage.save();
     expect(stage.status()).toBe('saved');
     await onDisk(stage);
@@ -247,7 +260,7 @@ describe('S-3 a way out before or after the refusal does not let out silently', 
     kept(stage, old);
     expect(stage.onLeave).not.toHaveBeenCalled();
     await cancelQuestion(stage);
-    stage.st.mend();
+    stage.storage.mend();
     await stage.save();
     await onDisk(stage);
   };
@@ -264,7 +277,7 @@ describe('S-3 a way out before or after the refusal does not let out silently', 
     out(stage);
 
     if (always) {
-      stage.st.break('writeText', XC);
+      stage.storage.break('writeText', CONTRACTS_PATH_X);
     }
 
     write.fail();
@@ -305,7 +318,7 @@ describe('S-3 a way out before or after the refusal does not let out silently', 
     const stage = await lost(true);
     const { write, old } = await standing(stage, way);
 
-    stage.st.break('writeText', XC);
+    stage.storage.break('writeText', CONTRACTS_PATH_X);
     write.fail();
     await idle(stage);
     stage.session.leave();
@@ -327,7 +340,7 @@ describe('S-4 "Don\'t save" lets out of X whatever its error is', () => {
       const old = stage.open();
 
       stage.retitle('t1');
-      stage.st.break('writeText', XC);
+      stage.storage.break('writeText', CONTRACTS_PATH_X);
       await stage.save();
       expect(stage.status()).toBe('error');
       go(stage, way);
@@ -344,7 +357,7 @@ describe('S-4 "Don\'t save" lets out of X whatever its error is', () => {
       const old = stage.open();
 
       go(stage, way, () => {
-        stage.st.break('writeText', XC);
+        stage.storage.break('writeText', CONTRACTS_PATH_X);
         void stage.save();
       });
       await idle(stage);
@@ -360,8 +373,8 @@ describe('S-4 "Don\'t save" lets out of X whatever its error is', () => {
       await until(() => expect(openIs(stage, old)).not.toBe('X'));
       await idle(stage);
       expect(openIs(stage, old)).toBe(way === 'create' ? 'schemas/n-2.json' : fixtureY.file);
-      expect(await stage.w.has(XC)).toBe(false);
-      expect(await stage.w.has(SCHEMA_X.file)).toBe(true);
+      expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(false);
+      expect(await stage.world.has(SCHEMA_X.file)).toBe(true);
     },
   );
   it.each<[Way, boolean]>([
@@ -371,13 +384,13 @@ describe('S-4 "Don\'t save" lets out of X whatever its error is', () => {
     const stage = await lost(auto);
     const old = stage.open();
     const other = async () => {
-      const raw = JSON.parse(await stage.w.get(MANIFEST)) as object;
+      const raw = JSON.parse(await stage.world.get(MANIFEST)) as object;
 
-      await stage.w.put(MANIFEST, JSON.stringify({ ...raw, id: 'p_other', name: 'Other' }));
+      await stage.world.put(MANIFEST, JSON.stringify({ ...raw, id: 'p_other', name: 'Other' }));
     };
 
     go(stage, way, () => {
-      stage.st.before('writeText', SCHEMA_X.file, 1, other);
+      stage.storage.before('writeText', SCHEMA_X.file, 1, other);
       void stage.save();
     });
     await idle(stage);
@@ -397,7 +410,7 @@ it.each(AUTOSAVE)(
     go(stage, 'create', () => {
       expect(stage.session.addLater!({ type: 'service' })).toBe(true);
       stage.retitle('t1');
-      stage.st.break('writeText', XC);
+      stage.storage.break('writeText', CONTRACTS_PATH_X);
       void stage.save();
     });
     await idle(stage);
@@ -416,7 +429,9 @@ describe('S-6 the return and what is begun in the list during the creation', () 
     });
 
     // X stays for the name anyway: the creation does not wait, and the queue goes on
-    expect((await stage.w.entries()).find((entry) => entry.id === fixtureY.id)!.name).toBe('Y2');
+    expect((await stage.world.entries()).find((entry) => entry.id === fixtureY.id)!.name).toBe(
+      'Y2',
+    );
     expect(stage.status()).toBe('saving');
     write.pass();
     await until(() => expect(stage.status()).toBe('saved'));
@@ -431,7 +446,7 @@ describe('S-6 the return and what is begun in the list during the creation', () 
       void stage.session.remove(SCHEMA_D.id);
     });
 
-    expect(await stage.w.fileOf(SCHEMA_D.id)).toBeUndefined();
+    expect(await stage.world.fileOf(SCHEMA_D.id)).toBeUndefined();
     expect(stage.status()).toBe('saving');
     write.fail();
     await until(() => expect(stage.status()).toBe('error'));
@@ -611,7 +626,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
     const old = stage.open();
 
     go(stage, way, () => {
-      stage.st.break('writeText', XC);
+      stage.storage.break('writeText', CONTRACTS_PATH_X);
       void stage.save();
     });
     await idle(stage);
@@ -619,7 +634,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
     kept(stage, old);
     await stage.save();
     kept(stage, old);
-    stage.st.mend();
+    stage.storage.mend();
     await stage.save();
     await onDisk(stage);
 
@@ -643,10 +658,10 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
         const old = stage.open();
 
         stage.retitle('t1');
-        stage.st.break('writeText', XC);
+        stage.storage.break('writeText', CONTRACTS_PATH_X);
         await stage.save();
         expect(stage.status()).toBe('error');
-        stage.st.mend();
+        stage.storage.mend();
 
         if (end === 'written') {
           await stage.save();
@@ -784,12 +799,12 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
     await until(() => expect(removed).toEqual({ ok: true }));
     await idle(stage);
     await nap();
-    expect(await stage.w.fileOf(SCHEMA_X.id)).toBeUndefined();
-    expect(await stage.w.has(SCHEMA_X.file)).toBe(false);
-    expect(await stage.w.has(XC)).toBe(false);
+    expect(await stage.world.fileOf(SCHEMA_X.id)).toBeUndefined();
+    expect(await stage.world.has(SCHEMA_X.file)).toBe(false);
+    expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(false);
     expect(stage.open().schemaId).not.toBe(SCHEMA_X.id);
     expect(stage.session.getSnapshot().notice).toBeNull();
-    expect((await stage.w.entries()).map((entry) => entry.id)).toEqual(
+    expect((await stage.world.entries()).map((entry) => entry.id)).toEqual(
       expect.arrayContaining([fixtureY.id, SCHEMA_D.id]),
     );
   });
@@ -803,13 +818,15 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
     expect(await renamed).toEqual({ ok: true });
     await idle(stage);
     expect(openIs(stage, old)).toBe('X');
-    stage.st.mend();
+    stage.storage.mend();
     await stage.save();
     expect(stage.status()).toBe('saved');
-    expect((await stage.w.entries()).find((entry) => entry.id === SCHEMA_X.id)!.name).toBe('X1');
+    expect((await stage.world.entries()).find((entry) => entry.id === SCHEMA_X.id)!.name).toBe(
+      'X1',
+    );
     expect(
       await stage.titleOnDisk(
-        (await stage.w.fileOf(SCHEMA_X.id))!.replace('.json', '.contracts.json'),
+        (await stage.world.fileOf(SCHEMA_X.id))!.replace('.json', '.contracts.json'),
       ),
     ).toBe('loaded');
   });
@@ -818,7 +835,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
     const stage = await lost();
     const { write, old } = await standing(stage, way);
 
-    stage.st.break('writeText', XC);
+    stage.storage.break('writeText', CONTRACTS_PATH_X);
     write.fail();
     await idle(stage);
     kept(stage, old);
@@ -838,7 +855,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
     let closing: ReturnType<typeof close> | null = null;
 
     go(stage, 'select', () => {
-      stage.st.before('writeText', XC, 1, refuse);
+      stage.storage.before('writeText', CONTRACTS_PATH_X, 1, refuse);
       void stage.save();
       closing = close();
     });
@@ -856,7 +873,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
     const old = stage.open();
 
     go(stage, way, () => {
-      stage.st.before('readText', MANIFEST, way === 'create' ? 2 : 1, () => comesBack(stage));
+      stage.storage.before('readText', MANIFEST, way === 'create' ? 2 : 1, () => comesBack(stage));
       void stage.save();
     });
     await until(() => expect(openIs(stage, old)).toBe(NEXT[way]));

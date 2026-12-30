@@ -57,7 +57,7 @@ describe('S-1 the user already edits another schema when X has been read', () =>
     expect(chosen).not.toBe(CONTRACTS_PATH_X.id);
     const before = app.names();
 
-    app.addN();
+    app.addServiceNode();
     const session = app.session.getSnapshot().session;
 
     await app.xEnds();
@@ -79,7 +79,7 @@ it('S-2 X has been read while the user is asked about the unsaved Y', async () =
   const app = await open({ autosave: false });
 
   await app.choose(CONTRACTS_PATH_Y.id);
-  app.addN();
+  app.addServiceNode();
   app.session.leave();
   await calm();
   expect(app.session.getSnapshot().leaveQuestion?.name).toBe('Y');
@@ -111,7 +111,7 @@ describe('S-4 X is already open by another read while the first one still runs',
       }
 
       expect(app.now()).toEqual(quiet(CONTRACTS_PATH_X.id));
-      app.addN();
+      app.addServiceNode();
       const session = app.session.getSnapshot().session;
 
       await app.xEnds();
@@ -128,17 +128,17 @@ describe('S-4 X is already open by another read while the first one still runs',
 
 describe('S-5 X has been read while Y is being read', () => {
   it.each([
-    ['X, and Y later', (x: Held, y: Held) => [x, null, y]],
-    ['X and Y in one tick, X first', (x: Held, y: Held) => [x, y]],
-    ['X and Y in one tick, Y first', (x: Held, y: Held) => [y, x]],
+    ['X, and Y later', (heldX: Held, heldY: Held) => [heldX, null, heldY]],
+    ['X and Y in one tick, X first', (heldX: Held, heldY: Held) => [heldX, heldY]],
+    ['X and Y in one tick, Y first', (heldX: Held, heldY: Held) => [heldY, heldX]],
   ] as const)('%s', async (_order, order) => {
     const app = await open();
-    const y = app.disk.late('/y.json');
+    const heldY = app.disk.late('/y.json');
 
     app.session.select(CONTRACTS_PATH_Y.id);
-    await arrive(y, 'the read of Y');
+    await arrive(heldY, 'the read of Y');
 
-    for (const read of order(app.x, y)) {
+    for (const read of order(app.heldX, heldY)) {
       if (read !== null) {
         read.release();
       } else {
@@ -161,11 +161,11 @@ describe('S-6 the action of the user failed, X opens after it', () => {
     'choosing Y, its file cannot be read': {
       notice: 'load Y',
       begin: (app) => {
-        const y = app.disk.hold('readText', '/y.json');
+        const heldY = app.disk.hold('readText', '/y.json');
 
         app.session.select(CONTRACTS_PATH_Y.id);
 
-        return y;
+        return heldY;
       },
     },
     'creating Z': {
@@ -298,7 +298,7 @@ it('S-10 X was clicked twice while it is being read', async () => {
   expect(app.now()).toEqual({ open: null, loading: true, notice: null });
   await app.xEnds();
   expect(app.now()).toEqual(quiet(CONTRACTS_PATH_X.id));
-  app.addN();
+  app.addServiceNode();
   await calm();
 
   expect(app.disk.readsOf('/x.json')).toBe(1);
@@ -311,17 +311,17 @@ it('S-10 X was clicked twice while it is being read', async () => {
 it('S-11 X was deleted from the list while a third schema is open (G-13)', async () => {
   const app = await open({ schemas: 'XYW' });
 
-  await app.choose(app.w.id);
+  await app.choose(app.world.id);
   const before = app.names();
 
-  app.addN();
+  app.addServiceNode();
   const session = app.session.getSnapshot().session;
 
   expect(await app.session.remove(CONTRACTS_PATH_X.id)).toEqual({ ok: true });
   await app.xFails();
 
   expect(app.session.getSnapshot().session).toBe(session);
-  expect(app.now()).toEqual(quiet(app.w.id));
+  expect(app.now()).toEqual(quiet(app.world.id));
   expect(app.names()).toEqual([...before, 'N']);
   app.undo();
   expect(app.names()).toEqual(before);
@@ -417,13 +417,13 @@ describe('S-14 X could not be read', () => {
     'X failed while Y was being read, then Y failed': {
       notice: 'load Y',
       go: async (app) => {
-        const y = app.disk.hold('readText', '/y.json');
+        const heldY = app.disk.hold('readText', '/y.json');
 
         app.session.select(CONTRACTS_PATH_Y.id);
-        await arrive(y, 'the read of Y');
+        await arrive(heldY, 'the read of Y');
         await app.xFails();
         expect(app.now()).toEqual({ open: null, loading: true, notice: null });
-        y.fail();
+        heldY.fail();
         await calm();
       },
     },

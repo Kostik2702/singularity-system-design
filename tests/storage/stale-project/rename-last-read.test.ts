@@ -11,7 +11,7 @@ import type { Seed, Tap, World } from './support';
 
 afterEach(cleanup);
 
-const XC = 'schemas/x.contracts.json';
+const CONTRACTS_PATH_X = 'schemas/x.contracts.json';
 
 function drop(world: World, ...gone: Seed[]) {
   return world.edit((all) => all.filter((entry) => !gone.some((one) => one.id === entry.id)));
@@ -35,11 +35,11 @@ const CONTENT: Record<string, () => string | null> = {
 };
 
 /** After the first reading: right before the second, when project.json was looked at. */
-function afterRead(st: Tap, file: string, nth: number, act: () => Promise<unknown>) {
+function afterRead(storage: Tap, file: string, nth: number, act: () => Promise<unknown>) {
   let left = nth;
 
   if (nth === 1) {
-    st.before('readBytes', file, 2, async () => {
+    storage.before('readBytes', file, 2, async () => {
       left = 0;
       await act();
     });
@@ -47,9 +47,9 @@ function afterRead(st: Tap, file: string, nth: number, act: () => Promise<unknow
     return () => left <= 0;
   }
 
-  const read = st.readBytes.bind(st);
+  const read = storage.readBytes.bind(storage);
 
-  st.readBytes = async (path) => {
+  storage.readBytes = async (path) => {
     const bytes = await read(path);
 
     if (path.endsWith(file) && (left -= 1) === 0) {
@@ -62,36 +62,36 @@ function afterRead(st: Tap, file: string, nth: number, act: () => Promise<unknow
   return () => left <= 0;
 }
 
-function writes(st: Tap) {
-  return st.log.filter((call) => /^(write|remove)/.test(call.op));
+function writes(storage: Tap) {
+  return storage.log.filter((call) => /^(write|remove)/.test(call.op));
 }
 
 /** The entry of X is gone; `act` runs after the reading `nth` of `file` while X is renamed. */
 async function rename(
   kind: Kind,
   nth: number,
-  act: (world: World, st: Tap) => Promise<unknown>,
+  act: (world: World, storage: Tap) => Promise<unknown>,
   { file = 'schemas/x.json', who = SCHEMA_X }: { file?: string; who?: Seed } = {},
   before: (world: World) => Promise<unknown> = (world) => drop(world, SCHEMA_X),
 ) {
   const world = await shop(kind, [SCHEMA_X, SCHEMA_Z, SCHEMA_D]);
-  const { st, project } = await world.open();
+  const { storage, project } = await world.open();
 
   await before(world);
   let lay: Record<string, string> = {};
-  const fired = afterRead(st, file, nth, async () => {
-    await act(world, st);
+  const fired = afterRead(storage, file, nth, async () => {
+    await act(world, storage);
     lay = await world.snap();
   });
   const result = await renameSchema(
-    { adapter: st, project },
+    { adapter: storage, project },
     { schemaId: who.id, name: 'New' },
     at,
   );
 
   expect(fired()).toBe(true);
 
-  return { w: world, st, result, lay, now: await world.snap() };
+  return { w: world, storage, result, lay, now: await world.snap() };
 }
 
 function errorOf(result: { ok: boolean }) {
@@ -102,9 +102,9 @@ function errorOf(result: { ok: boolean }) {
 
 describe.each(KINDS)('S-3 the file is judged by the last reading (%s)', (kind) => {
   it.each([1, 2])('Y with its entry comes after the reading %i: untouched', async (nth) => {
-    const { result, lay, now, st } = await rename(kind, nth, async (world) => {
+    const { result, lay, now, storage } = await rename(kind, nth, async (world) => {
       await world.put(SCHEMA_X.file, yOf());
-      await world.put(XC, toJsonText(contractsOf('sch_y')));
+      await world.put(CONTRACTS_PATH_X, toJsonText(contractsOf('sch_y')));
       await world.edit((all) => [...all, { id: 'sch_y', file: SCHEMA_X.file, name: 'y' }]);
     });
 
@@ -114,7 +114,7 @@ describe.each(KINDS)('S-3 the file is judged by the last reading (%s)', (kind) =
       isRemoved: true,
       gone: [SCHEMA_X.id],
     });
-    expect(writes(st)).toEqual([]);
+    expect(writes(storage)).toEqual([]);
   });
 
   it.each([
@@ -128,7 +128,7 @@ describe.each(KINDS)('S-3 the file is judged by the last reading (%s)', (kind) =
     [2, 'an empty file', 'corrupt', false],
     [2, 'X of a newer version', 'newer_version', false],
   ] as const)('after the reading %i lies %s: %s, X is lost: %s', async (nth, what, code, lost) => {
-    const { result, lay, now, st } = await rename(kind, nth, async (world) => {
+    const { result, lay, now, storage } = await rename(kind, nth, async (world) => {
       const content = CONTENT[what]!();
 
       if (content === null) {
@@ -149,18 +149,18 @@ describe.each(KINDS)('S-3 the file is judged by the last reading (%s)', (kind) =
       expect(error).not.toHaveProperty('isRemoved');
     }
 
-    expect(writes(st)).toEqual([]);
+    expect(writes(storage)).toEqual([]);
   });
 
   it('after the reading 2 the file cannot be read: `io`, nothing is written', async () => {
-    const { result, lay, now, st } = await rename(kind, 2, async (_w, tap) =>
+    const { result, lay, now, storage } = await rename(kind, 2, async (_, tap) =>
       tap.break('readBytes', 'schemas/x.json'),
     );
 
     expect(now).toEqual(lay);
     expect(errorOf(result)).toMatchObject({ code: 'io' });
     expect(errorOf(result)).not.toHaveProperty('isRemoved');
-    expect(writes(st)).toEqual([]);
+    expect(writes(storage)).toEqual([]);
   });
 
   it('another sheet of X itself comes after the reading 2: it is that one that gets the name', async () => {
@@ -179,7 +179,7 @@ describe.each(KINDS)('S-3 the file is judged by the last reading (%s)', (kind) =
 describe.each(KINDS)('S-4 not X alone is lost (%s)', (kind) => {
   it('X, Z and D are, Y comes while z.json is looked for: untouched, all three are named', async () => {
     const world = await shop(kind, [SCHEMA_X, SCHEMA_Z, SCHEMA_D]);
-    const { st, project } = await world.open();
+    const { storage, project } = await world.open();
 
     await drop(world, SCHEMA_X, SCHEMA_Z, SCHEMA_D);
 
@@ -189,13 +189,13 @@ describe.each(KINDS)('S-4 not X alone is lost (%s)', (kind) => {
 
     let lay: Record<string, string> = {};
 
-    st.before('readBytes', SCHEMA_Z.file, 1, async () => {
+    storage.before('readBytes', SCHEMA_Z.file, 1, async () => {
       await world.put(SCHEMA_X.file, yOf());
       await world.edit((all) => [...all, { id: 'sch_y', file: SCHEMA_X.file, name: 'y' }]);
       lay = await world.snap();
     });
     const result = await renameSchema(
-      { adapter: st, project },
+      { adapter: storage, project },
       { schemaId: SCHEMA_X.id, name: 'New' },
       at,
     );
@@ -206,10 +206,10 @@ describe.each(KINDS)('S-4 not X alone is lost (%s)', (kind) => {
 
     expect(error).toMatchObject({ code: 'schema_not_found', isRemoved: true });
     expect([...error.gone].sort()).toEqual([SCHEMA_D.id, SCHEMA_X.id, SCHEMA_Z.id]);
-    expect(writes(st)).toEqual([]);
+    expect(writes(storage)).toEqual([]);
   });
   it('Z is, X stays: Y comes after the reading 2 of z.json: untouched, Z alone is named', async () => {
-    const { result, lay, now, st } = await rename(
+    const { result, lay, now, storage } = await rename(
       kind,
       2,
       (world) => world.put(SCHEMA_Z.file, yOf()),
@@ -219,24 +219,30 @@ describe.each(KINDS)('S-4 not X alone is lost (%s)', (kind) => {
 
     expect(now).toEqual(lay);
     expect(errorOf(result)).toMatchObject({ code: 'schema_not_found', gone: [SCHEMA_Z.id] });
-    expect(writes(st)).toEqual([]);
+    expect(writes(storage)).toEqual([]);
   });
 });
 
 describe('S-9 the calls of a rename (NFR-1)', () => {
   const calls = async (lost: boolean) => {
     const world = await shop('memory', [SCHEMA_X, SCHEMA_Z, SCHEMA_D]);
-    const { st, project } = await world.open();
+    const { storage, project } = await world.open();
 
     if (lost) {
       await drop(world, SCHEMA_X);
     }
 
     expect(
-      (await renameSchema({ adapter: st, project }, { schemaId: SCHEMA_X.id, name: 'New' }, at)).ok,
+      (
+        await renameSchema(
+          { adapter: storage, project },
+          { schemaId: SCHEMA_X.id, name: 'New' },
+          at,
+        )
+      ).ok,
     ).toBe(true);
 
-    return st.log.map((call) => `${call.op} ${call.path.slice(world.dir.length + 1)}`);
+    return storage.log.map((call) => `${call.op} ${call.path.slice(world.dir.length + 1)}`);
   };
 
   const [read, write] = ['readBytes schemas/x.json', 'writeText schemas/x.json'];

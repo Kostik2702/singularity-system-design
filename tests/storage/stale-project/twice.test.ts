@@ -278,7 +278,7 @@ async function trial(op: OpName, gone: boolean, steps: readonly Step[]) {
   for (const [i, { when, act }] of steps.entries()) {
     const go = async () => {
       if (when === 'before the write') {
-        const last = one.st.log[one.st.log.length - 1]!.path;
+        const last = one.storage.log[one.storage.log.length - 1]!.path;
 
         // the write of project.json itself: nothing is read after it, that window is not closed (architecture.md)
         if (last.endsWith('project.json')) {
@@ -293,9 +293,9 @@ async function trial(op: OpName, gone: boolean, steps: readonly Step[]) {
     };
 
     if (when === 'before the write') {
-      one.st.before('writeText', '', i + 1, go);
+      one.storage.before('writeText', '', i + 1, go);
     } else {
-      one.st.before('readText', 'project.json', 2 * (i + 1), go);
+      one.storage.before('readText', 'project.json', 2 * (i + 1), go);
     }
   }
 
@@ -305,7 +305,7 @@ async function trial(op: OpName, gone: boolean, steps: readonly Step[]) {
     isWritten?: boolean;
     isLost?: boolean;
   };
-  const log = one.st.log.map((call) => ({
+  const log = one.storage.log.map((call) => ({
     op: call.op,
     path: call.path.slice(world.dir.length + 1),
   }));
@@ -450,7 +450,7 @@ async function trial(op: OpName, gone: boolean, steps: readonly Step[]) {
       )
       .map((call) => call.path),
   );
-  const lastC = log.findLast(
+  const lastContractsPath = log.findLast(
     (call) => call.op === 'writeText' && call.path.endsWith('.contracts.json'),
   )?.path;
 
@@ -471,7 +471,7 @@ async function trial(op: OpName, gone: boolean, steps: readonly Step[]) {
 
     if (result.isWritten !== undefined && reads > 2) {
       // SSD-864: the contracts file project.json names for X now (without an entry, the one written last) has the text
-      const name = mine?.file ?? lastC?.replace('.contracts.json', '.json') ?? '';
+      const name = mine?.file ?? lastContractsPath?.replace('.contracts.json', '.json') ?? '';
       const there = name.startsWith('schemas/') && after[contractsFileOf(name)] === SENT[op];
 
       if (result.isWritten !== there) {

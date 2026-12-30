@@ -6,10 +6,10 @@ import { somethingBegun } from '@/features/editor/screen/project-session';
 import {
   ALL_WAYS,
   DIRECT,
-  READ_C,
+  READ_CONTRACTS,
   REVERSED,
-  WRITE_C,
-  WRITE_S,
+  WRITE_CONTRACTS,
+  WRITE_SCHEMA,
   calm,
   contractsText,
   holdWrite,
@@ -52,7 +52,7 @@ describe('S-1: the way out waits for the read, then goes once and unasked', () =
     expect(rig.questions).toEqual([]);
     expect(rig.notices).toEqual([]);
     const calls = rig.calls();
-    const [contractsAt, schemaAt] = [calls.indexOf(WRITE_C), calls.indexOf(WRITE_S)];
+    const [contractsAt, schemaAt] = [calls.indexOf(WRITE_CONTRACTS), calls.indexOf(WRITE_SCHEMA)];
 
     expect(contractsAt).toBeGreaterThan(-1);
     expect(schemaAt).toBeGreaterThan(contractsAt);
@@ -64,12 +64,12 @@ describe('S-1: the way out waits for the read, then goes once and unasked', () =
       const next =
         way === 'open Beta' ? 'readText schemas/beta.json' : 'writeText schemas/delta.json';
 
-      expect(calls.filter((x) => x === next)).toHaveLength(1);
+      expect(calls.filter((call) => call === next)).toHaveLength(1);
       expect(calls.indexOf(next)).toBeGreaterThan(schemaAt);
       expect(rig.onLeave).not.toHaveBeenCalled();
     }
 
-    expect(calls.filter((x) => x === READ_C)).toHaveLength(1);
+    expect(calls.filter((call) => call === READ_CONTRACTS)).toHaveLength(1);
   });
 });
 
@@ -112,9 +112,9 @@ describe('S-2: autosave off, one question and only after the read', () => {
 
     expect(rig.openId()).toBe(rig.ids.alpha);
     rig.box.commands.undo();
-    expect([rig.from(), rig.nameOfA()]).toEqual(['a', 'Z']);
+    expect([rig.from(), rig.nameOfSchemaA()]).toEqual(['a', 'Z']);
     rig.box.commands.undo();
-    expect([rig.from(), rig.nameOfA()]).toEqual(['a', 'A']);
+    expect([rig.from(), rig.nameOfSchemaA()]).toEqual(['a', 'A']);
   });
 });
 
@@ -155,35 +155,35 @@ describe('S-3: a save runs or autosave is switched while the reversal waits', ()
 
       still();
 
-      return { t: rig, held, write, still };
+      return { rig, held, write, still };
     }
 
     const named = async (rig: Stand) => expect((await rig.schemaOnDisk()).nodes[0]!.name).toBe('Z');
 
     it('the save ends first: it has no reversal in it, one question after the read', async () => {
-      const { t, held, write, still } = await saving();
+      const { rig, held, write, still } = await saving();
 
-      await t.release(write);
+      await rig.release(write);
       still();
-      await t.release(held);
-      expect(t.questions).toHaveLength(1);
-      expect(t.question()).not.toBeNull();
-      expect(t.onLeave).not.toHaveBeenCalled();
-      expect(t.from()).toBe('b');
-      expect(await t.pair()).toEqual(DIRECT);
-      await named(t);
+      await rig.release(held);
+      expect(rig.questions).toHaveLength(1);
+      expect(rig.question()).not.toBeNull();
+      expect(rig.onLeave).not.toHaveBeenCalled();
+      expect(rig.from()).toBe('b');
+      expect(await rig.pair()).toEqual(DIRECT);
+      await named(rig);
     });
     it('the read ends first: the save under way takes the reversal, nothing is left to ask about', async () => {
-      const { t, held, write, still } = await saving();
+      const { rig, held, write, still } = await saving();
 
-      await t.release(held);
-      expect(t.from()).toBe('b');
+      await rig.release(held);
+      expect(rig.from()).toBe('b');
       still();
-      await t.release(write);
-      expect(t.questions).toEqual([]);
-      expect(t.onLeave).toHaveBeenCalledTimes(1);
-      expect(await t.pair()).toEqual(REVERSED);
-      await named(t);
+      await rig.release(write);
+      expect(rig.questions).toEqual([]);
+      expect(rig.onLeave).toHaveBeenCalledTimes(1);
+      expect(await rig.pair()).toEqual(REVERSED);
+      await named(rig);
     });
   });
   it('control: an ordinary edit made while "Save" writes is taken by the same save', async () => {
@@ -225,7 +225,7 @@ describe('S-3: a save runs or autosave is switched while the reversal waits', ()
     expect(rig.questions).toEqual([]);
     expect(rig.openId()).toBe(rig.ids.beta);
     expect(await rig.pair()).toEqual(REVERSED);
-    const { layout } = await rig.doc<{ layout: { nodes: { a: object } } }>(rig.paths.schema);
+    const { layout } = await rig.doc<{ layout: { nodes: Record<'a', object> } }>(rig.paths.schema);
 
     expect(layout.nodes.a).toEqual({ x: 48, y: 96 });
   });
@@ -280,12 +280,12 @@ async function refusing(what: string, autosave: boolean, edit = false) {
     await rig.press();
     expect(rig.box.commands.isReversePending).toBe(true);
 
-    return { t: rig, end: async () => (finish(), await calm()) };
+    return { rig, end: async () => (finish(), await calm()) };
   }
 
   const held = await rig.wait();
 
-  return { t: rig, end: async () => (end === 'io' ? held.fail() : held.release(), await calm()) };
+  return { rig, end: async () => (end === 'io' ? held.fail() : held.release(), await calm()) };
 }
 
 describe('S-5: a refused reversal keeps the user here with the reason; the next way out goes', () => {
@@ -299,45 +299,45 @@ describe('S-5: a refused reversal keeps the user here with the reason; the next 
     ['no chunk', 'to the projects', 'rejected'],
     ['thrown', 'open Beta', 'rejected'],
   ] as const)('%s, %s: %s', async (what, way, kind) => {
-    const { t, end } = await refusing(what, false, true);
+    const { rig, end } = await refusing(what, false, true);
 
-    await t.go(way);
+    await rig.go(way);
     await end();
-    expect(t.taken(way)).toBe(false);
-    expect(t.openId()).toBe(t.ids.alpha);
-    expect(t.notice()?.kind).toBe(kind);
-    expect(t.questions).toEqual([]);
-    expect(t.from()).toBe('a');
-    expect(await t.files()).toEqual(t.initial);
-    expect(await t.schemas()).toEqual(['Alpha', 'Beta', 'Gamma']);
-    expect(t.box.commands.isReversePending).toBe(false);
-    const reads = t.reads();
+    expect(rig.taken(way)).toBe(false);
+    expect(rig.openId()).toBe(rig.ids.alpha);
+    expect(rig.notice()?.kind).toBe(kind);
+    expect(rig.questions).toEqual([]);
+    expect(rig.from()).toBe('a');
+    expect(await rig.files()).toEqual(rig.initial);
+    expect(await rig.schemas()).toEqual(['Alpha', 'Beta', 'Gamma']);
+    expect(rig.box.commands.isReversePending).toBe(false);
+    const reads = rig.reads();
 
     // in the same call
     if (way === 'open Beta') {
-      t.session.select(t.ids.beta);
+      rig.session.select(rig.ids.beta);
     } else if (way === 'create') {
-      void t.session.create('Delta');
+      void rig.session.create('Delta');
     } else {
-      t.session.leave();
+      rig.session.leave();
     }
 
-    expect(t.question()).toEqual({ name: 'Alpha', error: null });
+    expect(rig.question()).toEqual({ name: 'Alpha', error: null });
     await calm();
-    expect(t.reads()).toBe(reads);
+    expect(rig.reads()).toBe(reads);
   });
 });
 
 describe('S-7: a refusal leaves nothing behind', () => {
   async function refused() {
-    const { t, end } = await refusing('corrupt', true);
+    const { rig, end } = await refusing('corrupt', true);
 
-    await t.go('open Beta');
+    await rig.go('open Beta');
     await end();
-    expect(t.openId()).toBe(t.ids.alpha);
-    expect(t.notice()?.kind).toBe('reverseBlocked');
+    expect(rig.openId()).toBe(rig.ids.alpha);
+    expect(rig.notice()?.kind).toBe('reverseBlocked');
 
-    return t;
+    return rig;
   }
 
   it('Beta opens at once and shows no bar of the reversal', async () => {
@@ -390,57 +390,57 @@ describe('S-8, S-25: a way out postponed behind another operation', () => {
     await write.reached;
     await calm();
 
-    return { t: rig, held, write, result: () => result };
+    return { rig, held, write, result: () => result };
   }
 
   const renamed = async (rig: Stand) =>
     expect(await rig.schemas()).toEqual(['Renamed', 'Beta', 'Gamma']);
 
   it('renamed, then refused: Alpha stays with the reason', async () => {
-    const { t, held, write, result } = await renaming('{ not json');
+    const { rig, held, write, result } = await renaming('{ not json');
 
-    await t.go('open Beta');
-    await t.release(write);
+    await rig.go('open Beta');
+    await rig.release(write);
     expect(result()).toEqual({ ok: true });
-    expect(t.openId()).toBe(t.ids.alpha);
-    await t.release(held);
-    expect(t.openId()).toBe(t.ids.alpha);
-    expect(t.notice()?.kind).toBe('reverseBlocked');
-    await renamed(t);
+    expect(rig.openId()).toBe(rig.ids.alpha);
+    await rig.release(held);
+    expect(rig.openId()).toBe(rig.ids.alpha);
+    expect(rig.notice()?.kind).toBe('reverseBlocked');
+    await renamed(rig);
   });
   it('reversed, then renamed: Beta opens, both are on the disk', async () => {
-    const { t, held, write } = await renaming();
+    const { rig, held, write } = await renaming();
 
-    await t.go('open Beta');
-    await t.release(held);
-    expect(t.openId()).toBe(t.ids.alpha);
-    await t.release(write);
-    expect(t.openId()).toBe(t.ids.beta);
-    await renamed(t);
-    expect((await t.schemaOnDisk()).name).toBe('Renamed');
-    expect(await t.pair()).toEqual(REVERSED);
+    await rig.go('open Beta');
+    await rig.release(held);
+    expect(rig.openId()).toBe(rig.ids.alpha);
+    await rig.release(write);
+    expect(rig.openId()).toBe(rig.ids.beta);
+    await renamed(rig);
+    expect((await rig.schemaOnDisk()).name).toBe('Renamed');
+    expect(await rig.pair()).toEqual(REVERSED);
   });
   it('refused, then Beta chosen, then renamed: Beta opens without a bar', async () => {
-    const { t, held, write } = await renaming('{ not json');
+    const { rig, held, write } = await renaming('{ not json');
 
-    await t.release(held);
-    expect(t.notice()?.kind).toBe('reverseBlocked');
-    await t.go('open Beta');
-    await t.release(write);
-    await renamed(t);
-    expect(t.openId()).toBe(t.ids.beta);
-    expect(t.notice()).toBeNull();
+    await rig.release(held);
+    expect(rig.notice()?.kind).toBe('reverseBlocked');
+    await rig.go('open Beta');
+    await rig.release(write);
+    await renamed(rig);
+    expect(rig.openId()).toBe(rig.ids.beta);
+    expect(rig.notice()).toBeNull();
   });
   it('Beta chosen, then refused, then renamed: Alpha stays with the reason', async () => {
-    const { t, held, write } = await renaming('{ not json');
+    const { rig, held, write } = await renaming('{ not json');
 
-    await t.go('open Beta');
-    await t.release(held);
-    await t.release(write);
-    await renamed(t);
-    expect(t.openId()).toBe(t.ids.alpha);
-    expect(t.notice()?.kind).toBe('reverseBlocked');
-    expect(t.reads(t.paths.beta)).toBe(0);
+    await rig.go('open Beta');
+    await rig.release(held);
+    await rig.release(write);
+    await renamed(rig);
+    expect(rig.openId()).toBe(rig.ids.alpha);
+    expect(rig.notice()?.kind).toBe('reverseBlocked');
+    expect(rig.reads(rig.paths.beta)).toBe(0);
   });
   // Nothing has told the reason by then: the read threw, or gave no result when the sheet was gone. The second is kept
   // on the session only: in the app a chunk that does not come leaves the contracts view shut and the sheet in place.
@@ -450,27 +450,27 @@ describe('S-8, S-25: a way out postponed behind another operation', () => {
   ])(
     'Beta chosen, then refused untold (%s), then renamed: the reason is told',
     async (what, gone) => {
-      const { t, end } = await refusing(what, true);
-      const write = t.storage.hold('writeText');
+      const { rig, end } = await refusing(what, true);
+      const write = rig.storage.hold('writeText');
 
-      void t.session.rename(t.ids.alpha, 'Renamed');
+      void rig.session.rename(rig.ids.alpha, 'Renamed');
       await write.reached;
-      await t.go('open Beta');
+      await rig.go('open Beta');
 
       if (gone) {
-        t.view.unmount();
+        rig.view.unmount();
       }
 
       await end();
-      expect(t.notices).toEqual([]);
-      await t.release(write);
-      await renamed(t);
-      expect(t.openId()).toBe(t.ids.alpha);
-      expect(t.notice()?.kind).toBe('rejected');
-      expect(t.reads(t.paths.beta)).toBe(0);
-      await t.go('open Beta');
-      expect(t.openId()).toBe(t.ids.beta);
-      expect(t.notice()).toBeNull();
+      expect(rig.notices).toEqual([]);
+      await rig.release(write);
+      await renamed(rig);
+      expect(rig.openId()).toBe(rig.ids.alpha);
+      expect(rig.notice()?.kind).toBe('rejected');
+      expect(rig.reads(rig.paths.beta)).toBe(0);
+      await rig.go('open Beta');
+      expect(rig.openId()).toBe(rig.ids.beta);
+      expect(rig.notice()).toBeNull();
     },
   );
   it.each([

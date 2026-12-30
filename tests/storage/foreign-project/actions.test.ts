@@ -23,7 +23,7 @@ import {
   MANIFEST,
   NEW_ID,
   SCHEMA_V,
-  XC,
+  CONTRACTS_PATH_X,
   SCHEMA_Y,
   callsOf,
   cleanup,
@@ -72,10 +72,10 @@ it('S-1 on a real disk not one file of the other project is even written anew', 
   const stamps = async () => {
     const out: Record<string, string> = {};
 
-    for (const rel of ['', ...Object.keys(scene.theirs)]) {
-      const { ino, mtimeNs } = await fs.stat(path.join(scene.dir, rel), { bigint: true });
+    for (const relativePath of ['', ...Object.keys(scene.theirs)]) {
+      const { ino, mtimeNs } = await fs.stat(path.join(scene.dir, relativePath), { bigint: true });
 
-      out[rel] = `${ino} ${mtimeNs}`;
+      out[relativePath] = `${ino} ${mtimeNs}`;
     }
 
     return out;
@@ -128,7 +128,7 @@ describe('S-3 the refusals that need no disk stay first', () => {
       'writes contracts whose path is the file of a schema',
       'contracts_path_conflict',
       (one) => {
-        held(one, (entry) => (entry.id === SCHEMA_Z.id ? { file: XC } : {}));
+        held(one, (entry) => (entry.id === SCHEMA_Z.id ? { file: CONTRACTS_PATH_X } : {}));
 
         return one.contracts(SCHEMA_X.id, '/edit');
       },
@@ -138,7 +138,7 @@ describe('S-3 the refusals that need no disk stay first', () => {
       'schema_mismatch',
       (one) =>
         saveContracts(
-          { adapter: one.st, project: one.project },
+          { adapter: one.storage, project: one.project },
           { schemaId: SCHEMA_X.id, doc: contractsOf(SCHEMA_Z.id), base: { kind: 'absent' } },
           at,
         ),
@@ -176,7 +176,7 @@ describe('S-4 the state of the schema file does not hide the reason', () => {
     await scene.swap();
 
     if (content === null) {
-      scene.one.st.break('readBytes', SCHEMA_X.file);
+      scene.one.storage.break('readBytes', SCHEMA_X.file);
     }
 
     for (const label of ['saves X', 'renames X', 'writes the contracts of X']) {
@@ -205,12 +205,12 @@ describe.each(KINDS)('S-6 the same id is the same project: %s', (kind) => {
   const schemaQ: Seed = { id: 'sch_q', name: 'q', file: 'schemas/q.json' };
   const arrange: Record<string, (scene: Scene) => Promise<void>> = {
     async 'a copy with another name and one schema more'(scene) {
-      await scene.w.put(schemaQ.file, toJsonText(schemaOf(schemaQ.id, schemaQ.name)));
-      const raw = await scene.w.raw();
+      await scene.world.put(schemaQ.file, toJsonText(schemaOf(schemaQ.id, schemaQ.name)));
+      const raw = await scene.world.raw();
       const schemas = [...raw.schemas, { id: schemaQ.id, file: schemaQ.file, name: schemaQ.name }];
       const createdAt = '2020-01-01T00:00:00.000Z';
 
-      await scene.w.put(MANIFEST, toJsonText({ ...raw, name: 'Copy', createdAt, schemas }));
+      await scene.world.put(MANIFEST, toJsonText({ ...raw, name: 'Copy', createdAt, schemas }));
       // another folder with another number, the same bytes
       const tree = await treeOf(scene.inner, scene.dir);
 
@@ -243,37 +243,39 @@ describe.each(KINDS)('S-6 the same id is the same project: %s', (kind) => {
     ok(await scene.one.save(SCHEMA_X.id, 'edit'));
     const made = ok(await scene.one.create('w'));
 
-    expect(await scene.w.markIn(SCHEMA_X.id)).toBe('edit');
-    expect(JSON.parse(await scene.w.get('schemas/w.json'))).toMatchObject({ id: made.schema.id });
-    const ids = (await scene.w.entries()).map((entry) => entry.id);
+    expect(await scene.world.markIn(SCHEMA_X.id)).toBe('edit');
+    expect(JSON.parse(await scene.world.get('schemas/w.json'))).toMatchObject({
+      id: made.schema.id,
+    });
+    const ids = (await scene.world.entries()).map((entry) => entry.id);
 
     expect(ids).toEqual(expect.arrayContaining([SCHEMA_X.id, SCHEMA_Z.id, made.schema.id]));
 
     if (what.startsWith('a copy')) {
       expect(ids).toContain(schemaQ.id);
-      expect(markOf(JSON.parse(await scene.w.get(schemaQ.file)) as never)).toBeUndefined();
-      expect((await scene.w.raw()).name).toBe('Copy');
+      expect(markOf(JSON.parse(await scene.world.get(schemaQ.file)) as never)).toBeUndefined();
+      expect((await scene.world.raw()).name).toBe('Copy');
     }
 
-    expect((await scene.w.raw()).id).toBe('prj_1');
-    await scene.w.healthy();
+    expect((await scene.world.raw()).id).toBe('prj_1');
+    await scene.world.healthy();
   });
 });
 
 describe('S-7 project.json is not there or cannot be read: the rules of before', () => {
   const ofY = { ...theirTree() };
   const without = (tree: Tree): Tree =>
-    Object.fromEntries(Object.entries(tree).filter(([rel]) => rel !== MANIFEST));
+    Object.fromEntries(Object.entries(tree).filter(([relativePath]) => relativePath !== MANIFEST));
   const withManifest = (content: string): Tree => ({ ...ofY, [MANIFEST]: latin(content) });
   const bare = JSON.parse(theirs([SCHEMA_Y])) as Record<string, unknown>;
 
   it('the own folder without project.json: it is created with the id of the window', async () => {
     const scene = await createScene();
 
-    await scene.w.remove(MANIFEST);
+    await scene.world.remove(MANIFEST);
     ok(await scene.one.save(SCHEMA_X.id, 'edit'));
-    expect(await scene.w.raw()).toMatchObject({ id: 'prj_1', updatedAt: T9 });
-    expect(await scene.w.markIn(SCHEMA_X.id)).toBe('edit');
+    expect(await scene.world.raw()).toMatchObject({ id: 'prj_1', updatedAt: T9 });
+    expect(await scene.world.markIn(SCHEMA_X.id)).toBe('edit');
   });
 
   it.each(KINDS)('there is no folder at all, and none is made: %s', async (kind) => {

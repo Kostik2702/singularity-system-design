@@ -21,7 +21,7 @@ function settleAll() {
   return new Promise<void>((resolve) => setTimeout(resolve, 0));
 }
 
-function isC(path: string) {
+function isContractsPath(path: string) {
   return path.endsWith('.contracts.json');
 }
 
@@ -33,7 +33,7 @@ function docOf(schemaId: string): ContractsFile {
   } as ContractsFile;
 }
 
-async function createWorld(options: { second?: boolean; c?: string | null } = {}) {
+async function createWorld(options: { second?: boolean; contracts?: string | null } = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
   let project: Project = unwrap(
     await createProject(storage, { root: '/p', name: 'Chat' }, { now }),
@@ -66,11 +66,15 @@ async function createWorld(options: { second?: boolean; c?: string | null } = {}
   });
 
   project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now }));
-  const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
-  const given = options.c === undefined ? serializeContracts(docOf(alphaId)) : options.c;
+  const contractsPath = storage.join(
+    project.dir,
+    contractsFileOf(project.manifest.schemas[0]!.file),
+  );
+  const given =
+    options.contracts === undefined ? serializeContracts(docOf(alphaId)) : options.contracts;
 
   if (given !== null) {
-    await storage.writeText(cPath, given);
+    await storage.writeText(contractsPath, given);
   }
 
   const session = createProjectSession({
@@ -88,13 +92,14 @@ async function createWorld(options: { second?: boolean; c?: string | null } = {}
   return {
     storage,
     session,
-    cPath,
+    contractsPath,
     alphaId,
     betaId,
     open,
     phase: () => open().store.getState().contracts,
     reads: () =>
-      storage.log.slice(mark).filter((call) => call.op === 'readText' && isC(call.path)).length,
+      storage.log.slice(mark).filter((call) => call.op === 'readText' && isContractsPath(call.path))
+        .length,
   };
 }
 
@@ -147,13 +152,13 @@ describe('withContracts: the load and the phase it hands to run', () => {
   });
 
   it('a blocked file: run gets blocked; a later call reads again (blocked -> loading)', async () => {
-    const world = await createWorld({ c: '{ not json' });
+    const world = await createWorld({ contracts: '{ not json' });
     const first = await world.open().contracts.withContracts((phase) => phase.kind);
 
     expect(first).toBe('blocked');
     expect(world.reads()).toBe(1);
     expect(world.phase().kind).toBe('blocked');
-    await world.storage.writeText(world.cPath, serializeContracts(docOf(world.alphaId)));
+    await world.storage.writeText(world.contractsPath, serializeContracts(docOf(world.alphaId)));
     const second = await world.open().contracts.withContracts((phase) => phase.kind);
 
     expect(second).toBe('ready');
@@ -161,7 +166,7 @@ describe('withContracts: the load and the phase it hands to run', () => {
   });
 
   it('no file while the index promises contracts: run gets blocked missing (С-07), as at the entry', async () => {
-    const world = await createWorld({ c: null });
+    const world = await createWorld({ contracts: null });
     const block = await world
       .open()
       .contracts.withContracts((phase) => (phase.kind === 'blocked' ? phase.block.code : null));
@@ -226,52 +231,52 @@ describe('withContracts: what happens to the document after run', () => {
     store.getState().undo();
     moveNode(world);
     expect(store.getState().hasUnsavedContracts).toBe(true);
-    const held = world.storage.hold('writeText', (path) => isC(path));
+    const held = world.storage.hold('writeText', (path) => isContractsPath(path));
     const saving = persistence.save();
 
     await held.reached;
     expect(persistence.hasSettledContracts()).toBe(false);
     expect(world.phase().kind).toBe('ready');
 
-    return { w: world, contracts, held, saving };
+    return { world, contracts, held, saving };
   }
 
   it('unsettled: the release is armed and happens when the write settles', async () => {
-    const { w, contracts, held, saving } = await unsettled();
+    const { world, contracts, held, saving } = await unsettled();
 
     await contracts.withContracts(() => undefined);
-    expect(w.phase().kind).toBe('ready');
+    expect(world.phase().kind).toBe('ready');
     held.release();
     await saving;
     await settleAll();
-    expect(w.phase().kind).toBe('unloaded');
+    expect(world.phase().kind).toBe('unloaded');
   });
 
   it('control: without the loader the same settled write releases nothing', async () => {
-    const { w, held, saving } = await unsettled();
+    const { world, held, saving } = await unsettled();
 
     held.release();
     await saving;
     await settleAll();
-    expect(w.phase().kind).toBe('ready');
+    expect(world.phase().kind).toBe('ready');
   });
 
   it('unsettled, then the entry before the write ends: the document in the view is not released', async () => {
-    const { w, contracts, held, saving } = await unsettled();
+    const { world, contracts, held, saving } = await unsettled();
 
     await contracts.withContracts(() => undefined);
     await contracts.enter();
     held.release();
     await saving;
     await settleAll();
-    expect(w.phase().kind).toBe('ready');
+    expect(world.phase().kind).toBe('ready');
   });
 });
 
 describe('withContracts and the entry share one load; the leave cancels only the entry (С-22)', () => {
   it('an enter while the loader reads joins the same read, and the view is then entered', async () => {
     const world = await createWorld();
-    const held = world.storage.hold('readText', (path) => isC(path));
+    const held = world.storage.hold('readText', (path) => isContractsPath(path));
     const { contracts } = world.open();
     const kinds: string[] = [];
     const linked = contracts.withContracts((phase) => kinds.push(phase.kind));
@@ -290,7 +295,7 @@ describe('withContracts and the entry share one load; the leave cancels only the
 
   it('a withContracts while the entry reads joins that read', async () => {
     const world = await createWorld();
-    const held = world.storage.hold('readText', (path) => isC(path));
+    const held = world.storage.hold('readText', (path) => isContractsPath(path));
     const { contracts } = world.open();
     const entering = contracts.enter();
 
@@ -306,7 +311,7 @@ describe('withContracts and the entry share one load; the leave cancels only the
 
   it('a leave while the loader reads does not cancel it: run is called, then the document is released', async () => {
     const world = await createWorld();
-    const held = world.storage.hold('readText', (path) => isC(path));
+    const held = world.storage.hold('readText', (path) => isContractsPath(path));
     const { contracts } = world.open();
     const linked = contracts.withContracts((phase) => phase.kind);
 
@@ -321,7 +326,7 @@ describe('withContracts and the entry share one load; the leave cancels only the
 
   it('the entry, the loader that joined it, then a leave: the load is not cancelled', async () => {
     const world = await createWorld();
-    const held = world.storage.hold('readText', (path) => isC(path));
+    const held = world.storage.hold('readText', (path) => isContractsPath(path));
     const { contracts } = world.open();
     const entering = contracts.enter();
 
@@ -338,7 +343,7 @@ describe('withContracts and the entry share one load; the leave cancels only the
 
   it('control: the leave cancels the load that only the entry made', async () => {
     const world = await createWorld();
-    const held = world.storage.hold('readText', (path) => isC(path));
+    const held = world.storage.hold('readText', (path) => isContractsPath(path));
     const { contracts } = world.open();
     const entering = contracts.enter();
 
@@ -353,7 +358,7 @@ describe('withContracts and the entry share one load; the leave cancels only the
 
   it('two loaders on one read: both run, the document is released once, after the last', async () => {
     const world = await createWorld();
-    const held = world.storage.hold('readText', (path) => isC(path));
+    const held = world.storage.hold('readText', (path) => isContractsPath(path));
     const { contracts } = world.open();
     const seen: string[] = [];
     const first = contracts.withContracts((phase) => seen.push(`1:${phase.kind}`));
@@ -372,7 +377,7 @@ describe('withContracts and the entry share one load; the leave cancels only the
 describe('withContracts: no result', () => {
   it('a session that went away while it read: run is not called, null; the old store is untouched', async () => {
     const world = await createWorld({ second: true });
-    const held = world.storage.hold('readText', (path) => isC(path));
+    const held = world.storage.hold('readText', (path) => isContractsPath(path));
     const old = world.open();
     const run = vi.fn();
     const linked = old.contracts.withContracts(run);
@@ -402,12 +407,12 @@ describe('withContracts: no result', () => {
   });
 
   it('a "Start over" that is writing: null, no second read', async () => {
-    const world = await createWorld({ c: '{ not json' });
+    const world = await createWorld({ contracts: '{ not json' });
 
     await world.open().contracts.enter();
     expect(world.phase().kind).toBe('blocked');
     const reads = world.reads();
-    const held = world.storage.hold('writeText', (path) => isC(path));
+    const held = world.storage.hold('writeText', (path) => isContractsPath(path));
     const starting = world.open().contracts.startOver();
 
     await held.reached;

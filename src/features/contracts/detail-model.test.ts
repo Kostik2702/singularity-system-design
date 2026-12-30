@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import { detailSections } from './detail-model';
 
-function ws(extra: Record<string, unknown>) {
+function webSocket(extra: Record<string, unknown>) {
   return {
     id: 'c1',
     form: 'websocket',
@@ -21,7 +21,7 @@ function first(contract: Contract, section: string) {
 
 describe('путь WebSocket и сервис gRPC в чтении (SSD-816)', () => {
   it('путь - первая строка раздела «Сообщения»', () => {
-    expect(first(ws({ path: '/ws/chat' }), 'messages')).toEqual({
+    expect(first(webSocket({ path: '/ws/chat' }), 'messages')).toEqual({
       kind: 'text',
       label: 'form.wsPath',
       text: '/ws/chat',
@@ -31,7 +31,7 @@ describe('путь WebSocket и сервис gRPC в чтении (SSD-816)', ()
   });
 
   it.each([undefined, '', '   '])('путь %j не показывается: первым идёт сообщение', (path) => {
-    expect(first(ws({ path }), 'messages')?.kind).toBe('outcome');
+    expect(first(webSocket({ path }), 'messages')?.kind).toBe('outcome');
   });
 
   it('сервис - первая строка «Запроса», раздел есть и с одной этой строкой', () => {

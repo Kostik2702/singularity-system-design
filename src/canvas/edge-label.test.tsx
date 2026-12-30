@@ -26,19 +26,19 @@ describe('EdgeLabel: a long name', () => {
   }
 
   it('is held to 240 px of the sheet and wraps instead of running on one line', () => {
-    const el = label();
+    const element = label();
 
     expect(EDGE_LABEL_MAX_WIDTH).toBe(240);
-    expect(el.style.maxWidth).toBe('240px');
-    expect(el.className).toContain('wrap-anywhere');
-    expect(el.className).not.toContain('whitespace-nowrap');
+    expect(element.style.maxWidth).toBe('240px');
+    expect(element.className).toContain('wrap-anywhere');
+    expect(element.className).not.toContain('whitespace-nowrap');
   });
 
   it('carries the whole text in a title', () => {
-    const el = label();
+    const element = label();
 
-    expect(el.textContent).toBe(LONG);
-    expect(el.getAttribute('title')).toBe(LONG);
+    expect(element.textContent).toBe(LONG);
+    expect(element.getAttribute('title')).toBe(LONG);
   });
 });
 
@@ -51,14 +51,14 @@ describe('EdgeLabel: its size is watched only where somebody reads it (SSD-427)'
       'ResizeObserver',
       class {
         private own = new Set<Element>();
-        observe(el: Element) {
-          this.own.add(el);
-          watched.add(el);
+        observe(element: Element) {
+          this.own.add(element);
+          watched.add(element);
         }
         unobserve() {}
         disconnect() {
-          for (const el of this.own) {
-            watched.delete(el);
+          for (const element of this.own) {
+            watched.delete(element);
           }
 
           this.own.clear();
@@ -78,7 +78,7 @@ describe('EdgeLabel: its size is watched only where somebody reads it (SSD-427)'
   });
 
   const named = (id: string) =>
-    screen.getAllByTestId('canvas-edge-label').find((el) => el.dataset['edgeId'] === id)!;
+    screen.getAllByTestId('canvas-edge-label').find((element) => element.dataset['edgeId'] === id)!;
   const pairOf = (ids: string[]) =>
     blankSchema({
       nodes: [
@@ -104,9 +104,9 @@ describe('EdgeLabel: its size is watched only where somebody reads it (SSD-427)'
 
     schema.edges[0]!.name = 'ships';
     const store = mountSheet(createEditorStore(schema));
-    const el = screen.getByTestId('canvas-edge-label');
+    const element = screen.getByTestId('canvas-edge-label');
 
-    expect(watched.has(el)).toBe(false);
+    expect(watched.has(element)).toBe(false);
     act(() => store.getState().select({ nodes: [], edges: [schema.edges[0]!.id] }));
     expect(watched.has(screen.getByTestId('canvas-edge-label'))).toBe(true);
     act(() => store.getState().select({ nodes: [], edges: [] }));

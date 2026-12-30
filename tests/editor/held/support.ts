@@ -59,7 +59,7 @@ export async function createWorld({ autosave = true }: { autosave?: boolean } = 
     session,
     settings,
     onLeave,
-    b: listedEntry,
+    entryB: listedEntry,
     files,
     guard,
     now,

@@ -108,7 +108,8 @@ describe('addNodeCommand', () => {
 
   it('in a view too tight for a free place, six adds in a row give six different corners', () => {
     // 120 x 24 of room: every try is clamped onto places that are all covered after a few adds
-    const clamp = (value: number, lo: number, hi: number) => Math.min(Math.max(value, lo), hi);
+    const clamp = (value: number, low: number, high: number) =>
+      Math.min(Math.max(value, low), high);
     const cornerAt = (corner: { x: number; y: number }) => ({
       x: clamp(corner.x, 96, 216),
       y: clamp(corner.y, 96, 120),

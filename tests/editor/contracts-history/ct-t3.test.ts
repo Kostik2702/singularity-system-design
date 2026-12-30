@@ -92,22 +92,22 @@ function valueOf(store: EditorStore, edgeId: string, contractId: string, key: st
     throw new Error(`contracts are ${phase.kind}`);
   }
 
-  const rec = (phase.doc.edges[edgeId] ?? []).find(
+  const found = (phase.doc.edges[edgeId] ?? []).find(
     (contract) => (contract as { id: string }).id === contractId,
   );
 
-  return (rec as Record<string, unknown> | undefined)?.[key];
+  return (found as Record<string, unknown> | undefined)?.[key];
 }
 
-function ok(store: EditorStore, cmd: EditorCommand) {
-  const result = store.getState().dispatch(cmd);
+function ok(store: EditorStore, command: EditorCommand) {
+  const result = store.getState().dispatch(command);
 
   if (!result.ok) {
     throw new Error(`refused: ${result.error.code}`);
   }
 }
 
-function setDesc(
+function setDescription(
   edgeId: string,
   contractId: string,
   value: string,
@@ -162,7 +162,7 @@ describe('H1 S-14.2 / S-14.4 / S-14.5: what the contracts view of an edge may un
     ok(store, moveWeb(40));
     const afterMove = store.getState().schema;
 
-    ok(store, setDesc('e_auth', 'c_tok', 'выдаёт токен'));
+    ok(store, setDescription('e_auth', 'c_tok', 'выдаёт токен'));
     // the view of e_auth gates its Undo by scopeIn: the first press is allowed
     expect(isInScope(store.getState().undoScope, ['e_auth'])).toBe(true);
     store.getState().undo();
@@ -195,10 +195,10 @@ describe('H2 ticket scenario: undo back to the saved state makes the contracts p
     const { store } = loaded();
 
     store.getState().markSaved('contracts');
-    const s0 = store.getState();
+    const schemaBefore = store.getState();
     const text0 = docText(store);
 
-    ok(store, setDesc('e_auth', 'c_tok', 'новое описание'));
+    ok(store, setDescription('e_auth', 'c_tok', 'новое описание'));
     expect(store.getState().hasUnsavedContracts).toBe(true);
     expect(store.getState().hasUnsavedSchema).toBe(false);
     store.getState().undo();
@@ -208,15 +208,15 @@ describe('H2 ticket scenario: undo back to the saved state makes the contracts p
     expect(s2.hasUnsavedContracts).toBe(false);
     expect(s2.isDirty).toBe(false);
     expect(s2.hasUnsavedSchema).toBe(false);
-    expect(s2.schema).toBe(s0.schema);
-    expect(s2.schemaRevision).toBe(s0.schemaRevision);
-    expect(s2.contractsRevision).toBe(s0.contractsRevision);
+    expect(s2.schema).toBe(schemaBefore.schema);
+    expect(s2.schemaRevision).toBe(schemaBefore.schemaRevision);
+    expect(s2.contractsRevision).toBe(schemaBefore.contractsRevision);
   });
 
   it('H2.2 negative: saved AFTER the edit, then undo -> the part is dirty (the disk holds the edit)', () => {
     const { store } = loaded();
 
-    ok(store, setDesc('e_auth', 'c_tok', 'новое описание'));
+    ok(store, setDescription('e_auth', 'c_tok', 'новое описание'));
     store.getState().markSaved('contracts');
     expect(store.getState().hasUnsavedContracts).toBe(false);
     store.getState().undo();
@@ -229,14 +229,14 @@ describe('H3 С-11 / S-15.1 / S-15.2: removing an edge with contracts and undoin
   it('H3.1 the contracts document is not touched by the removal; undo brings the edge back with its index', () => {
     const { store } = loaded();
     const text0 = docText(store);
-    const c0 = store.getState().contractsRevision;
+    const contractsRevisionBefore = store.getState().contractsRevision;
 
     ok(store, { type: 'removeEdges', ids: ['e_auth'] });
     let state = store.getState();
 
     expect(state.schema.edges.map((edge) => edge.id)).toEqual(['e_bill']);
     expect(docText(store)).toBe(text0);
-    expect(state.contractsRevision).toBe(c0);
+    expect(state.contractsRevision).toBe(contractsRevisionBefore);
     expect(state.hasUnsavedContracts).toBe(false);
     expect(state.undoScope).toEqual({ kind: 'schema' });
     store.getState().undo();
@@ -259,7 +259,7 @@ describe('H4 FR-31 input merge boundaries (MERGE_WINDOW_MS)', () => {
       ok(
         store,
         contract
-          ? setDesc('e_auth', 'c_tok', `v${i}`)
+          ? setDescription('e_auth', 'c_tok', `v${i}`)
           : { type: 'updateNode', id: 'web', patch: { name: `v${i}` } },
       );
     });
@@ -294,11 +294,11 @@ describe('H4 FR-31 input merge boundaries (MERGE_WINDOW_MS)', () => {
   it(`H4.1 a gap of ${MERGE_WINDOW_MS} ms merges (as in the panel), a gap of ${MERGE_WINDOW_MS + 1} ms is a new entry`, () => {
     const { store, clock } = loaded();
 
-    ok(store, setDesc('e_auth', 'c_tok', 'a'));
+    ok(store, setDescription('e_auth', 'c_tok', 'a'));
     clock.advance(MERGE_WINDOW_MS);
-    ok(store, setDesc('e_auth', 'c_tok', 'ab'));
+    ok(store, setDescription('e_auth', 'c_tok', 'ab'));
     clock.advance(MERGE_WINDOW_MS + 1);
-    ok(store, setDesc('e_auth', 'c_tok', 'abc'));
+    ok(store, setDescription('e_auth', 'c_tok', 'abc'));
     store.getState().undo();
     expect(valueOf(store, 'e_auth', 'c_tok', 'description')).toBe('ab');
     store.getState().undo();
@@ -310,7 +310,7 @@ describe('H4 FR-31 input merge boundaries (MERGE_WINDOW_MS)', () => {
     const { store, clock } = loaded();
 
     for (let i = 1; i <= 10; i += 1) {
-      ok(store, setDesc('e_auth', 'c_tok', 'x'.repeat(i)));
+      ok(store, setDescription('e_auth', 'c_tok', 'x'.repeat(i)));
       clock.advance(900);
     }
 
@@ -322,9 +322,9 @@ describe('H4 FR-31 input merge boundaries (MERGE_WINDOW_MS)', () => {
   it('H4.3 another field, another contract, or an undo in between: a new entry inside the window', () => {
     const { store } = loaded();
 
-    ok(store, setDesc('e_auth', 'c_tok', 'a'));
-    ok(store, setDesc('e_auth', 'c_tok', 'T', 'title'));
-    ok(store, setDesc('e_bill', 'c_bill', 'b'));
+    ok(store, setDescription('e_auth', 'c_tok', 'a'));
+    ok(store, setDescription('e_auth', 'c_tok', 'T', 'title'));
+    ok(store, setDescription('e_bill', 'c_bill', 'b'));
     store.getState().undo();
     expect(valueOf(store, 'e_bill', 'c_bill', 'description')).toBeUndefined();
     expect(valueOf(store, 'e_auth', 'c_tok', 'title')).toBe('T');
@@ -339,7 +339,7 @@ describe(`H5 eviction by HISTORY_LIMIT (${HISTORY_LIMIT})`, () => {
     const { store, clock } = loaded();
 
     for (let i = 0; i <= HISTORY_LIMIT; i += 1) {
-      ok(store, setDesc('e_auth', 'c_tok', `v${i}`));
+      ok(store, setDescription('e_auth', 'c_tok', `v${i}`));
       clock.advance(MERGE_WINDOW_MS + 1); // never merges
     }
 
@@ -365,7 +365,7 @@ describe(`H5 eviction by HISTORY_LIMIT (${HISTORY_LIMIT})`, () => {
     const text0 = docText(store);
 
     for (let i = 0; i < HISTORY_LIMIT; i += 1) {
-      ok(store, setDesc('e_auth', 'c_tok', `v${i}`));
+      ok(store, setDescription('e_auth', 'c_tok', `v${i}`));
       clock.advance(MERGE_WINDOW_MS + 1);
     }
 
@@ -380,7 +380,7 @@ describe(`H5 eviction by HISTORY_LIMIT (${HISTORY_LIMIT})`, () => {
 
 // ---- Р-14 extension: random typing with gaps around the window, schema renames, undo/redo, long enough to evict.
 
-function rng(seed: number) {
+function seededRandom(seed: number) {
   let state = seed >>> 0;
 
   return () => {
@@ -395,7 +395,7 @@ function rng(seed: number) {
 }
 
 type Snap = Record<string, string | undefined>;
-interface MEntry {
+interface ModelEntry {
   key: string | null;
   time: number;
   before: Snap;
@@ -429,11 +429,11 @@ describe('H6 Р-14 extended (review SSD-512 F7): merge window and HISTORY_LIMIT 
     const stats = { merged: 0, splitAtWindow: 0, evicted: 0, undos: 0, redos: 0, nonMergeable: 0 };
 
     for (let seed = 1; seed <= 60; seed += 1) {
-      const random = rng(seed);
+      const random = seededRandom(seed);
       const { store, clock } = loaded();
-      let cur = snapOf(store);
-      const undo: MEntry[] = [];
-      let redo: MEntry[] = [];
+      let current = snapOf(store);
+      const undo: ModelEntry[] = [];
+      let redo: ModelEntry[] = [];
       let open = false; // the top entry may still take a merge
       let count = 0;
 
@@ -447,7 +447,7 @@ describe('H6 Р-14 extended (review SSD-512 F7): merge window and HISTORY_LIMIT 
 
           if (entry) {
             redo.push(entry);
-            cur = entry.before;
+            current = entry.before;
             stats.undos += 1;
             open = false;
           }
@@ -457,7 +457,7 @@ describe('H6 Р-14 extended (review SSD-512 F7): merge window and HISTORY_LIMIT 
 
           if (entry) {
             undo.push(entry);
-            cur = entry.after;
+            current = entry.after;
             stats.redos += 1;
             // a redo does not reopen the entry; a redo with nothing to redo leaves the merge as it was
             open = false;
@@ -488,7 +488,7 @@ describe('H6 Р-14 extended (review SSD-512 F7): merge window and HISTORY_LIMIT 
               store,
               edgeId === 'schema'
                 ? { type: 'renameSchema', name: value }
-                : setDesc(edgeId, contractId, value, field),
+                : setDescription(edgeId, contractId, value, field),
             );
             key = keyName;
           }
@@ -511,7 +511,7 @@ describe('H6 Р-14 extended (review SSD-512 F7): merge window and HISTORY_LIMIT 
               stats.splitAtWindow += 1;
             }
 
-            undo.push({ key, time: now, before: cur, after });
+            undo.push({ key, time: now, before: current, after });
 
             if (undo.length > HISTORY_LIMIT) {
               undo.shift();
@@ -521,10 +521,10 @@ describe('H6 Р-14 extended (review SSD-512 F7): merge window and HISTORY_LIMIT 
 
           redo = [];
           open = true;
-          cur = after;
+          current = after;
         }
 
-        expect(snapOf(store), where).toEqual(cur);
+        expect(snapOf(store), where).toEqual(current);
         expect(store.getState().canUndo, where).toBe(undo.length > 0);
         expect(store.getState().canRedo, where).toBe(redo.length > 0);
       }

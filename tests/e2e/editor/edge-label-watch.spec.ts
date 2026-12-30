@@ -2,14 +2,14 @@
 // SSD-427: размер подписи не устаревает у связи, ставшей выделенной, и после смены текста или шрифта.
 // Ожидание — геометрия: заготовки излома у выделенной связи не пересекаются с подписью по её ТЕКУЩЕМУ размеру.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { blank, connect, edges, openEmptySheet, place, tid } from './support';
+import { blank, connect, edges, openEmptySheet, place, byTestId } from './support';
 
 function ghosts(page: Page): Locator {
-  return tid(page, 'canvas-waypoint-ghost');
+  return byTestId(page, 'canvas-waypoint-ghost');
 }
 
 function labelOf(page: Page): Locator {
-  return tid(page, 'canvas-edge-label').first();
+  return byTestId(page, 'canvas-edge-label').first();
 }
 
 const LONG =
@@ -43,8 +43,8 @@ async function selectEdge(page: Page): Promise<void> {
     .first()
     .locator('.react-flow__edge-path')
     .first()
-    .evaluate((el) => {
-      const path = el as unknown as SVGPathElement;
+    .evaluate((element) => {
+      const path = element as unknown as SVGPathElement;
       const matrix = path.getScreenCTM()!;
       const point = path.getPointAtLength(path.getTotalLength() * 0.2);
 
@@ -60,17 +60,18 @@ async function selectEdge(page: Page): Promise<void> {
 
 async function expectGhostsClear(page: Page, what: string): Promise<Box> {
   await expect(ghosts(page)).toHaveCount(3);
-  const lb = (await labelOf(page).boundingBox())!;
+  const labelBox = (await labelOf(page).boundingBox())!;
 
   for (let i = 0; i < 3; i++) {
-    const gb = (await ghosts(page).nth(i).boundingBox())!;
+    const ghostBox = (await ghosts(page).nth(i).boundingBox())!;
 
-    expect(overlap(gb, lb), `${what}: заготовка ${i} не под подписью ${JSON.stringify(lb)}`).toBe(
-      false,
-    );
+    expect(
+      overlap(ghostBox, labelBox),
+      `${what}: заготовка ${i} не под подписью ${JSON.stringify(labelBox)}`,
+    ).toBe(false);
   }
 
-  return lb;
+  return labelBox;
 }
 
 test.describe('SSD-427 размер подписи и заготовки изломов', () => {
@@ -84,7 +85,7 @@ test.describe('SSD-427 размер подписи и заготовки изл�
       return expectGhostsClear(page, 'до переименования');
     })();
 
-    await tid(page, 'inspector-name').fill(LONG);
+    await byTestId(page, 'inspector-name').fill(LONG);
     await expect(labelOf(page)).toHaveText(LONG);
     await blank(page);
     await expect(ghosts(page)).toHaveCount(0);
@@ -99,7 +100,7 @@ test.describe('SSD-427 размер подписи и заготовки изл�
   }) => {
     await twoNodes(page);
     await selectEdge(page);
-    await tid(page, 'inspector-name').fill(LONG);
+    await byTestId(page, 'inspector-name').fill(LONG);
     await expect(labelOf(page)).toHaveText(LONG);
     await blank(page);
     await page.keyboard.press('ControlOrMeta+z');
@@ -118,7 +119,7 @@ test.describe('SSD-427 размер подписи и заготовки изл�
     test(`W3: размер подписи меняется без смены текста (стиль) — ${when}`, async ({ page }) => {
       await twoNodes(page);
       await selectEdge(page);
-      await tid(page, 'inspector-name').fill(LONG);
+      await byTestId(page, 'inspector-name').fill(LONG);
       await expect(labelOf(page)).toHaveText(LONG);
 
       if (when === 'пока связь снята, затем выделена') {
@@ -154,7 +155,7 @@ test.describe('SSD-427 размер подписи и заготовки изл�
   }) => {
     await twoNodes(page);
     await selectEdge(page);
-    await tid(page, 'inspector-name').fill(LONG);
+    await byTestId(page, 'inspector-name').fill(LONG);
     await blank(page);
     // имя переустанавливается при снятой связи: эффект подписи идёт заново уже без наблюдателя
     await page.keyboard.press('ControlOrMeta+z');

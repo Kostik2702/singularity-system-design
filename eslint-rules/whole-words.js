@@ -5,15 +5,20 @@ import { declaredNames } from './declared-names.js';
 /** Two letters say something in these words only: the everyday ones ... */
 const EVERYDAY_PAIRS = 'am an as at be by do go he if in is it me my no of ok on or so to up us we';
 /** ... and the agreed ones: units, operations, the screen and its axes, languages, libraries `fs` and `ts`. */
-const AGREED_PAIRS = 'dx dy en fs id io kb ms op px ru ts ui uk vi xs ys';
+const AGREED_PAIRS = 'dx dy en fs id io kb ms op os px ru ts ui uk vi xs ys';
 const TWO_LETTERS = new Set(`${EVERYDAY_PAIRS} ${AGREED_PAIRS}`.split(' '));
 
-/** Fields somebody else named: the attribute of HTML, the address of an image, an option of i18next. */
-const FOREIGN_FIELDS = new Set(['lang', 'src', 'defaultNS']);
+/** Fields somebody else named: of HTML, of an image, of i18next, `fs.Stats`, zod. */
+const FOREIGN_FIELDS = new Set(['lang', 'src', 'defaultNS', 'mtimeNs', 'def']);
 /** A number inside is a part of the word: a hash, a percentile, an encoding, the instants of a measure. */
 const WHOLE_WITH_DIGITS = new Set(['md5', 'p95', 'b64', 't0', 't1', 't2']);
-/** Words that hold digits and would fall apart into letters. */
-const NUMBERED_WORDS = /i18n|a11y/gi;
+/** Words that hold digits or capitals and would fall apart into letters. */
+const NUMBERED_WORDS = /i18n|a11y|cp1251|utf16le/gi;
+const NAN_SPELLING = /NaN/g;
+/** After one of these nouns a capital letter is the label of a sample: `schemaZ`, `ctrlZ`. */
+const LABELLED_NOUNS = new Set(
+  'ctrl edge entry file id label line meta name node path point schema sheet shift text'.split(' '),
+);
 /** `x` and `y` are the axes; the other one-letter names are the ones `id-length` allows too. */
 const AXES = /^[xy]$/i;
 const ALONE = /^([xyit]|_)$/;
@@ -22,7 +27,8 @@ const ANY_TYPE = /^Any[A-Z]/;
 
 function partsOf(name) {
   return name
-    .replace(NUMBERED_WORDS, 'word')
+    .replace(NUMBERED_WORDS, 'Word')
+    .replace(NAN_SPELLING, 'Word')
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
     .split(/[\s_$]+/)
@@ -40,17 +46,23 @@ function isUnknownPair(word) {
   return /^[a-z]{2}$/.test(word) && !TWO_LETTERS.has(word);
 }
 
-/** `schemaA` and `nameB` mark like samples, and `A` in the middle of a name is the article. */
-function isLabelOrArticle(part, place, count) {
-  const isLastB = part === 'B' && place === count - 1;
-
-  return place > 0 && (part === 'A' || isLastB);
+/** `schemaZ` and `SCHEMA_Q` mark like samples. */
+function isLabel(part, place, parts) {
+  return /^[A-Z]$/.test(part) && LABELLED_NOUNS.has(parts[place - 1]?.toLowerCase());
 }
 
-function isLetterForWord(part, place, parts) {
-  const isLetter = /^[a-z]\d*$/i.test(part) && !WHOLE_WITH_DIGITS.has(part.toLowerCase());
+/** `A` before a word is the article: `notADirectory`. */
+function isArticle(part, place, parts) {
+  return part === 'A' && place > 0 && /^[A-Z][a-z]/.test(parts[place + 1] ?? '');
+}
 
-  return isLetter && !AXES.test(part) && !isLabelOrArticle(part, place, parts.length);
+/** A letter with a number is an identifier of the data: `e1`, `n_1`. */
+function isLetterForWord(part, place, parts) {
+  const isAlone = /^[a-z]$/i.test(part) && !/^\d+$/.test(parts[place + 1] ?? '');
+
+  const isMark = isLabel(part, place, parts) || isArticle(part, place, parts);
+
+  return isAlone && !AXES.test(part) && !isMark;
 }
 
 /** A field of a type and `{ s }`: elsewhere a lone letter is for `id-length` to report. */

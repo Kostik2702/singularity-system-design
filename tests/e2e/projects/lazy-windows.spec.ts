@@ -35,8 +35,8 @@ import {
   openSheet,
   PERSIST_URL,
   TEXT,
-  tid,
-  type Lang,
+  byTestId,
+  type Language,
 } from './support';
 
 test.use({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
@@ -95,27 +95,29 @@ function settle(page: Page) {
 }
 
 function exportButton(page: Page) {
-  return tid(page, 'btn-export');
+  return byTestId(page, 'btn-export');
 }
 
 function settingsButton(page: Page) {
-  return tid(page, 'btn-settings').or(page.getByRole('button', { name: 'Settings', exact: true }));
+  return byTestId(page, 'btn-settings').or(
+    page.getByRole('button', { name: 'Settings', exact: true }),
+  );
 }
 
 function exportWindow(page: Page) {
-  return tid(page, 'export-dialog');
+  return byTestId(page, 'export-dialog');
 }
 
 function settingsWindow(page: Page) {
-  return tid(page, 'settings-dialog');
+  return byTestId(page, 'settings-dialog');
 }
 
 function failed(page: Page) {
-  return tid(page, 'window-failed');
+  return byTestId(page, 'window-failed');
 }
 
 function pending(page: Page) {
-  return tid(page, 'window-pending');
+  return byTestId(page, 'window-pending');
 }
 
 function dialogs(page: Page) {
@@ -171,26 +173,26 @@ for (const screen of screens) {
 
     await screen.arrange(page);
     const button = screen.window === 'export' ? exportButton(page) : settingsButton(page);
-    const win = screen.window === 'export' ? exportWindow(page) : settingsWindow(page);
+    const testWindow = screen.window === 'export' ? exportWindow(page) : settingsWindow(page);
 
     expect(file.count, 'до первого открытия файл окна не читали').toBe(0);
     await button.click();
-    await expect(win).toBeVisible();
+    await expect(testWindow).toBeVisible();
     await expect(dialogs(page)).toHaveCount(1);
     await expect.poll(() => focusInDialog(page)).toBe(true);
     await page.keyboard.press('Escape');
     await expect(dialogs(page)).toHaveCount(0);
     await expect(button).toBeFocused();
     // второе окно стоит в том же кадре, что и щелчок: ни слоя, ни ожидания
-    const sameFrame = await button.evaluate(async (el, id) => {
-      (el as HTMLElement).click();
+    const sameFrame = await button.evaluate(async (element, id) => {
+      (element as HTMLElement).click();
       await Promise.resolve();
 
       return document.querySelector(`[data-testid=${id}]`) !== null;
     }, `${screen.window}-dialog`);
 
     expect(sameFrame).toBe(true);
-    await expect(win).toBeVisible();
+    await expect(testWindow).toBeVisible();
     expect(file.count).toBe(1);
   });
 }
@@ -198,7 +200,7 @@ for (const screen of screens) {
 test('S-2: окна помнят выбранное, язык меняется в открытом окне', async ({ page }) => {
   await sheet(page);
   await exportButton(page).click();
-  const scope = tid(page, 'export-scope').getByRole('radio');
+  const scope = byTestId(page, 'export-scope').getByRole('radio');
   const format = exportWindow(page).getByRole('radiogroup').nth(1).getByRole('radio');
 
   await scope.last().click();
@@ -206,7 +208,7 @@ test('S-2: окна помнят выбранное, язык меняется �
   const state = () =>
     exportWindow(page)
       .getByRole('radio')
-      .evaluateAll((els) => els.map((el) => el.getAttribute('aria-checked')));
+      .evaluateAll((elements) => elements.map((element) => element.getAttribute('aria-checked')));
   const chosen = await state();
 
   await page.keyboard.press('Escape');
@@ -232,19 +234,19 @@ async function twoNodes(page: Page): Promise<void> {
   await nodeByName(page, 'Web').click();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
-  await tid(page, 'btn-undo').click();
+  await byTestId(page, 'btn-undo').click();
   await nodeByName(page, 'Web').click();
   await expect(nodeByName(page, 'Web')).toHaveAttribute('data-selected', 'true');
-  await expect(tid(page, 'btn-redo')).toBeEnabled();
+  await expect(byTestId(page, 'btn-redo')).toBeEnabled();
 }
 
 function picture(page: Page) {
   return page.evaluate(() => ({
-    nodes: [...document.querySelectorAll('[data-testid=canvas-node]')].map((el) => {
-      const box = el.getBoundingClientRect();
+    nodes: [...document.querySelectorAll('[data-testid=canvas-node]')].map((element) => {
+      const box = element.getBoundingClientRect();
 
       return [
-        el.getAttribute('data-selected'),
+        element.getAttribute('data-selected'),
         Math.round(box.x),
         Math.round(box.y),
         Math.round(box.width),
@@ -258,7 +260,7 @@ function picture(page: Page) {
   }));
 }
 
-async function centre(page: Page, locator: ReturnType<typeof tid>) {
+async function centre(page: Page, locator: ReturnType<typeof byTestId>) {
   const box = (await locator.boundingBox())!;
 
   return [box.x + box.width / 2, box.y + box.height / 2] as const;
@@ -330,38 +332,38 @@ test('S-3: пока окно загружается - Esc отменяет от�
 
 // S-4 --------------------------------------------------------------------------------------------------
 
-const FAIL_TEXT: Record<Lang, { close: string; retry: string; exportTitle: string }> = {
+const FAIL_TEXT: Record<Language, { close: string; retry: string; exportTitle: string }> = {
   en: { close: 'Close', retry: 'Try again', exportTitle: 'Export' },
   ru: { close: 'Закрыть', retry: 'Повторить', exportTitle: 'Экспорт' },
   uk: { close: 'Закрити', retry: 'Повторити', exportTitle: 'Експорт' },
 };
 
-async function inLanguage(page: Page, lang: Lang): Promise<void> {
+async function inLanguage(page: Page, language: Language): Promise<void> {
   await gotoProjects(page);
 
-  if (lang === 'en') {
+  if (language === 'en') {
     return;
   }
 
   await openSettings(page);
-  await chooseLanguage(page, lang);
+  await chooseLanguage(page, language);
   await closeSettings(page);
   await page.goto(PERSIST_URL);
-  await expect(tid(page, 'create-project')).toBeVisible();
+  await expect(byTestId(page, 'create-project')).toBeVisible();
 }
 
 for (const row of [
-  { lang: 'ru', window: 'export', how: '«Закрыть»' },
-  { lang: 'en', window: 'settings', how: 'Esc' },
-  { lang: 'uk', window: 'settings', how: 'щелчок мимо' },
+  { language: 'ru', window: 'export', how: '«Закрыть»' },
+  { language: 'en', window: 'settings', how: 'Esc' },
+  { language: 'uk', window: 'settings', how: 'щелчок мимо' },
 ] as const) {
-  test(`S-4: отказ, ${row.lang}, ${row.window}, ${row.how}`, async ({ page }) => {
-    await inLanguage(page, row.lang);
-    const text = FAIL_TEXT[row.lang];
-    let button = page.getByRole('button', { name: TEXT[row.lang].settings, exact: true });
+  test(`S-4: отказ, ${row.language}, ${row.window}, ${row.how}`, async ({ page }) => {
+    await inLanguage(page, row.language);
+    const text = FAIL_TEXT[row.language];
+    let button = page.getByRole('button', { name: TEXT[row.language].settings, exact: true });
 
     if (row.window === 'export') {
-      await tid(page, 'create-project').click();
+      await byTestId(page, 'create-project').click();
       await page.getByRole('dialog').locator('input').fill('Alpha');
       await page.keyboard.press('Enter');
       await openSheet(page);
@@ -372,7 +374,7 @@ for (const row of [
     const listed = await nodes(page).count();
 
     await button.click();
-    const title = row.window === 'export' ? text.exportTitle : TEXT[row.lang].settings;
+    const title = row.window === 'export' ? text.exportTitle : TEXT[row.language].settings;
 
     await expect(failed(page)).toBeVisible();
     await expect(page.getByRole('dialog', { name: title, exact: true })).toHaveCount(1);
@@ -381,7 +383,7 @@ for (const row of [
     const body = await failed(page).locator('p').first().innerText();
 
     expect(body.length).toBeGreaterThan(10);
-    expect(/[а-яіїє]/i.test(body)).toBe(row.lang !== 'en');
+    expect(/[а-яіїє]/i.test(body)).toBe(row.language !== 'en');
 
     if (row.how === 'Esc') {
       await page.keyboard.press('Escape');
@@ -491,7 +493,7 @@ for (const key of ['Enter', 'Space']) {
     await hold(page, key, 30, [15, () => file.release()]);
     await expect(exportWindow(page)).toBeVisible();
     await expect(dialogs(page)).toHaveCount(1);
-    await expect(tid(page, 'export-success')).toHaveCount(0);
+    await expect(byTestId(page, 'export-success')).toHaveCount(0);
     expect(file.count).toBe(1);
   });
 }
@@ -536,12 +538,12 @@ test.describe('S-7: приложение просят закрыть, пока �
       await page.goto(APP_URL);
       await createProject(page, 'Alpha');
       await openSheet(page);
-      await tid(page, 'palette-item').first().click();
+      await byTestId(page, 'palette-item').first().click();
       await expect(nodes(page)).toHaveCount(1);
-      await tid(page, 'btn-settings').click();
+      await byTestId(page, 'btn-settings').click();
       await expect(pending(page)).toHaveCount(1);
       await requestClose(page);
-      const question = tid(page, 'close-guard-dialog');
+      const question = byTestId(page, 'close-guard-dialog');
 
       await expect(question).toBeVisible();
       await file.release(how);
@@ -568,19 +570,19 @@ test('S-7: пропавшая схема ждёт, пока «Настройки
     };
   });
   const file = await installGate(page, SETTINGS_FILE, 'hold');
-  const { cPath } = await openWorld(page, QUEUE_WORLD);
+  const { contractsPath } = await openWorld(page, QUEUE_WORLD);
 
   await createSchema(page, 'Delivery');
   await expectState(page, 'saved');
   await schemaItem(page, FIRST_SCHEMA).click();
   await expect(nodes(page)).toHaveCount(6);
   await setAutosave(page, true);
-  const sPath = cPath.replace(/\.contracts\.json$/, '.json');
-  const manifest = cPath.replace(/\/schemas\/.*$/, '/project.json');
+  const schemaPath = contractsPath.replace(/\.contracts\.json$/, '.json');
+  const manifest = contractsPath.replace(/\/schemas\/.*$/, '/project.json');
   const raw = JSON.parse((await fileText(page, manifest))!) as {
     schemas: { file: string }[];
   };
-  const left = raw.schemas.filter((schema) => !sPath.endsWith(schema.file));
+  const left = raw.schemas.filter((schema) => !schemaPath.endsWith(schema.file));
 
   await page.evaluate(
     async ([path, text, gone]) => {
@@ -590,18 +592,18 @@ test('S-7: пропавшая схема ждёт, пока «Настройки
         map.delete(gone);
       }
     },
-    [manifest, JSON.stringify({ ...raw, schemas: left }), sPath],
+    [manifest, JSON.stringify({ ...raw, schemas: left }), schemaPath],
   );
   // правка, потом сразу «Настройки»: запись начнётся уже под слоем
   await nodeByName(page, 'Order Service').click();
   await page.keyboard.press('ArrowRight');
-  await tid(page, 'btn-settings').click();
+  await byTestId(page, 'btn-settings').click();
   await expect(pending(page)).toHaveCount(1);
   const entries = async () =>
     (JSON.parse((await fileText(page, manifest))!) as { schemas: unknown[] }).schemas.length;
 
   await expect.poll(entries, { message: 'схема сохранена отдельно' }).toBe(2);
-  await expect(tid(page, 'save-status')).toHaveAttribute('data-state', 'saved');
+  await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', 'saved');
   await page.evaluate(() => new Promise((done) => setTimeout(done, 1000)));
   const apart = page.getByRole('dialog', { name: 'Diagram saved separately' });
 

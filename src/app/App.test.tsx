@@ -433,7 +433,7 @@ describe('closing the window with unsaved work', () => {
     await screen.findByTestId('title-block');
     const palette = screen
       .getAllByTestId('palette-item')
-      .find((el) => el.getAttribute('data-node-type') === 'service') as HTMLElement;
+      .find((element) => element.getAttribute('data-node-type') === 'service') as HTMLElement;
 
     palette.focus();
     await userEvent.keyboard('{Enter}');
@@ -554,7 +554,7 @@ describe('closing the window with unsaved work', () => {
       expect(unload()).toBe(false);
       const palette = screen
         .getAllByTestId('palette-item')
-        .find((el) => el.getAttribute('data-node-type') === 'service') as HTMLElement;
+        .find((element) => element.getAttribute('data-node-type') === 'service') as HTMLElement;
 
       palette.focus();
       await userEvent.keyboard('{Enter}');
@@ -921,7 +921,7 @@ describe('closing the window around the end of an editor screen', () => {
     sheet.crash = true;
     const palette = screen
       .getAllByTestId('palette-item')
-      .find((el) => el.getAttribute('data-node-type') === 'service') as HTMLElement;
+      .find((element) => element.getAttribute('data-node-type') === 'service') as HTMLElement;
 
     palette.focus();
     await userEvent.keyboard('{Enter}');
@@ -1145,12 +1145,12 @@ describe('retry after the editor screen failed', () => {
   }
 
   const schemaNames = () =>
-    screen.getAllByTestId('schema-item').map((el) => el.textContent?.trim() ?? '');
+    screen.getAllByTestId('schema-item').map((element) => element.textContent?.trim() ?? '');
 
   async function addServiceNode() {
     const palette = screen
       .getAllByTestId('palette-item')
-      .find((el) => el.getAttribute('data-node-type') === 'service') as HTMLElement;
+      .find((element) => element.getAttribute('data-node-type') === 'service') as HTMLElement;
 
     palette.focus();
     await userEvent.keyboard('{Enter}');
@@ -1220,7 +1220,7 @@ describe('retry after the editor screen failed', () => {
     const row = (name: string) =>
       screen
         .getAllByTestId('schema-item')
-        .find((el) => el.textContent?.includes(name)) as HTMLElement;
+        .find((element) => element.textContent?.includes(name)) as HTMLElement;
 
     await userEvent.click(within(row('Alpha')).getByRole('button', { name: 'Rename' }));
     const field = screen.getByLabelText('Diagram name');

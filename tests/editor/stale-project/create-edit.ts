@@ -49,13 +49,13 @@ export function openName(stage: Stage) {
 export async function listed(stage: Stage): Promise<string[]> {
   const shown = stage.session.getSnapshot().project.manifest.schemas.map((entry) => entry.name);
 
-  expect((await stage.w.entries()).map((entry) => entry.name)).toEqual(shown);
+  expect((await stage.world.entries()).map((entry) => entry.name)).toEqual(shown);
 
   return shown;
 }
 
 export async function onDisk(stage: Stage) {
-  const file = JSON.parse(await stage.w.get(SCHEMA_X.file)) as {
+  const file = JSON.parse(await stage.world.get(SCHEMA_X.file)) as {
     nodes: { id: string; name: string }[];
     layout: { nodes: { n_1: { x: number; y: number } } };
   };

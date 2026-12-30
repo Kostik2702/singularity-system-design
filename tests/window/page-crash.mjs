@@ -46,7 +46,7 @@ function pageHtml(page) {
 
 // Подписка тем же вызовом, что и getCurrentWindow().onCloseRequested из @tauri-apps/api: пока она есть,
 // Tauri отказывает закрытию.
-const PAGE_JS = `
+const PAGE_SCRIPT = `
 const page = document.currentScript.dataset.page;
 const report = (kind, text = '') =>
   fetch('/report?' + new URLSearchParams({ kind, page, text }), { cache: 'no-store' });
@@ -91,7 +91,11 @@ function command(file, args, options = {}) {
     throw new Error(`${file}: ${result.error.message}`);
   }
 
-  return { status: result.status, out: `${result.stdout}`.trim(), err: `${result.stderr}`.trim() };
+  return {
+    status: result.status,
+    out: `${result.stdout}`.trim(),
+    error: `${result.stderr}`.trim(),
+  };
 }
 
 function powershell(script) {
@@ -99,7 +103,7 @@ function powershell(script) {
   const result = command('powershell.exe', [...args, `$ErrorActionPreference = 'Stop'; ${script}`]);
 
   if (result.status !== 0) {
-    throw new Error(`powershell: ${result.err || result.out}`);
+    throw new Error(`powershell: ${result.error || result.out}`);
   }
 
   return result.out;
@@ -198,7 +202,7 @@ const linux = {
     const result = command('wmctrl', ['-i', '-c', window]);
 
     if (result.status !== 0) {
-      throw new Error(`wmctrl -i -c ${window}: ${result.err}`);
+      throw new Error(`wmctrl -i -c ${window}: ${result.error}`);
     }
 
     return `wmctrl -ic ${window}`;
@@ -238,7 +242,7 @@ const windows = {
     const result = command('taskkill', ['/F', '/PID', String(pid)]);
 
     if (result.status !== 0) {
-      throw new Error(`taskkill ${pid}: ${result.err || result.out}`);
+      throw new Error(`taskkill ${pid}: ${result.error || result.out}`);
     }
   },
   windows(pid) {
@@ -315,7 +319,7 @@ async function main() {
       note('load', loads);
       send('text/html; charset=utf-8', pageHtml(loads));
     } else if (url.pathname === '/page.js') {
-      send('text/javascript; charset=utf-8', PAGE_JS);
+      send('text/javascript; charset=utf-8', PAGE_SCRIPT);
     } else if (url.pathname === '/report') {
       const query = url.searchParams;
 

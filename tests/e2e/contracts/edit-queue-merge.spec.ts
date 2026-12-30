@@ -2,7 +2,7 @@
 // черновик при переходах и закрытии окна (FR-98). Ожидания — из критериев SSD-578 и review-epic.md «R3-1», не из кода.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import {
   AUTH_WORLD,
   QUEUE_WORLD,
@@ -15,19 +15,19 @@ import {
 
 test.use({ locale: 'en-US' });
 
-type Rec = Record<string, unknown> & { id: string };
-type CFile = { edges: Record<string, Rec[]> };
+type UnknownRecord = Record<string, unknown> & { id: string };
+type ContractsFile = { edges: Record<string, UnknownRecord[]> };
 
 function rows(page: Page) {
-  return tid(page, 'contract-row');
+  return byTestId(page, 'contract-row');
 }
 
 function editor(page: Page) {
-  return tid(page, 'contract-editor');
+  return byTestId(page, 'contract-editor');
 }
 
 function announcement(page: Page) {
-  return tid(page, 'contracts-announcement');
+  return byTestId(page, 'contracts-announcement');
 }
 
 function behavior(page: Page) {
@@ -37,23 +37,23 @@ function behavior(page: Page) {
 const MERGED = 'The message matched the message on 1 connection and is now shared';
 const USED_ON_2 = 'This message is used on 2 connections';
 
-async function diskC(
+async function contractsOnDisk(
   page: Page,
-  cPath: string,
-  until: (contractsFile: CFile) => boolean,
-): Promise<CFile> {
-  let last: CFile = { edges: {} };
+  contractsPath: string,
+  until: (contractsFile: ContractsFile) => boolean,
+): Promise<ContractsFile> {
+  let last: ContractsFile = { edges: {} };
 
   await expect
     .poll(
       async () => {
-        const text = await fileText(page, cPath);
+        const text = await fileText(page, contractsPath);
 
         if (text === null) {
           return false;
         }
 
-        last = JSON.parse(text) as CFile;
+        last = JSON.parse(text) as ContractsFile;
 
         return until(last);
       },
@@ -64,12 +64,12 @@ async function diskC(
   return last;
 }
 
-function desc(contractsFile: CFile, edgeId: string): unknown {
+function description(contractsFile: ContractsFile, edgeId: string): unknown {
   return contractsFile.edges[edgeId]?.[0]?.['description'];
 }
 
-function payloadNames(contractsFile: CFile, edgeId: string): unknown[] {
-  return ((contractsFile.edges[edgeId]?.[0]?.['payload'] as Rec[] | undefined) ?? []).map(
+function payloadNames(contractsFile: ContractsFile, edgeId: string): unknown[] {
+  return ((contractsFile.edges[edgeId]?.[0]?.['payload'] as UnknownRecord[] | undefined) ?? []).map(
     (field) => field['name'],
   );
 }
@@ -103,7 +103,7 @@ const SHARED2: World = {
 };
 
 async function openFirst(page: Page, world: World, edgeId: string): Promise<string> {
-  const { cPath } = await openWorld(page, world);
+  const { contractsPath } = await openWorld(page, world);
 
   await clickEdge(page, edgeId);
   await enterContracts(page);
@@ -111,7 +111,7 @@ async function openFirst(page: Page, world: World, edgeId: string): Promise<stri
   await page.getByRole('button', { name: 'Edit' }).click();
   await expect(editor(page)).toBeVisible();
 
-  return cPath;
+  return contractsPath;
 }
 
 /** Стереть поле и набрать текст по нажатию (как пользователь). */
@@ -133,7 +133,7 @@ test.describe('R3-1: совпадение на время набора', () => {
   test('M1 описание: стереть до «Order», набрать «Order placed», Tab — копия на in не тронута, слияния нет', async ({
     page,
   }) => {
-    const cPath = await openFirst(page, CONFLICT, 'e_oq');
+    const contractsPath = await openFirst(page, CONFLICT, 'e_oq');
     const field = behavior(page);
 
     await field.click();
@@ -149,13 +149,13 @@ test.describe('R3-1: совпадение на время набора', () => {
     await expect(field).toHaveValue('Order placed');
     await expect(page.getByText(MERGED)).toHaveCount(0);
     await page.keyboard.press('Tab');
-    const contractsFile = await diskC(
+    const contractsFile = await contractsOnDisk(
       page,
-      cPath,
-      (contractsFile) => desc(contractsFile, 'e_oq') === 'Order placed',
+      contractsPath,
+      (contractsFile) => description(contractsFile, 'e_oq') === 'Order placed',
     );
 
-    expect(desc(contractsFile, 'e_qb')).toBe('Order');
+    expect(description(contractsFile, 'e_qb')).toBe('Order');
     await expect(page.getByText(MERGED)).toHaveCount(0);
     await expect(page.getByText(USED_ON_2)).toHaveCount(0);
   });
@@ -170,7 +170,7 @@ test.describe('R3-1: совпадение на время набора', () => {
         e_qb: [message('m3', { payload: [{ id: 'p1', name: 'orderId', type: 'string' }] })],
       },
     };
-    const cPath = await openFirst(page, world, 'e_oq');
+    const contractsPath = await openFirst(page, world, 'e_oq');
     const cell = editor(page).locator('[data-field-name="p1"]');
 
     await cell.click();
@@ -181,9 +181,9 @@ test.describe('R3-1: совпадение на время набора', () => {
     await page.keyboard.type('Ref');
     await expect(cell).toHaveValue('orderIdRef');
     await page.keyboard.press('Tab');
-    const contractsFile = await diskC(
+    const contractsFile = await contractsOnDisk(
       page,
-      cPath,
+      contractsPath,
       (contractsFile) => payloadNames(contractsFile, 'e_oq')[0] === 'orderIdRef',
     );
 
@@ -194,7 +194,7 @@ test.describe('R3-1: совпадение на время набора', () => {
   test('M1d данные R3-1 (без проверки объявлений): после Tab описание in = «Order»', async ({
     page,
   }) => {
-    const cPath = await openFirst(page, CONFLICT, 'e_oq');
+    const contractsPath = await openFirst(page, CONFLICT, 'e_oq');
 
     await behavior(page).click();
     await page.keyboard.press('End');
@@ -205,13 +205,13 @@ test.describe('R3-1: совпадение на время набора', () => {
 
     await page.keyboard.type(' placed');
     await page.keyboard.press('Tab');
-    const contractsFile = await diskC(
+    const contractsFile = await contractsOnDisk(
       page,
-      cPath,
-      (contractsFile) => desc(contractsFile, 'e_oq') === 'Order placed',
+      contractsPath,
+      (contractsFile) => description(contractsFile, 'e_oq') === 'Order placed',
     );
 
-    expect(desc(contractsFile, 'e_qb')).toBe('Order');
+    expect(description(contractsFile, 'e_qb')).toBe('Order');
   });
 
   test('M2d данные поля блока (без проверки объявлений): после Tab поле in = «orderId»', async ({
@@ -224,7 +224,7 @@ test.describe('R3-1: совпадение на время набора', () => {
         e_qb: [message('m3', { payload: [{ id: 'p1', name: 'orderId', type: 'string' }] })],
       },
     };
-    const cPath = await openFirst(page, world, 'e_oq');
+    const contractsPath = await openFirst(page, world, 'e_oq');
     const cell = editor(page).locator('[data-field-name="p1"]');
 
     await cell.click();
@@ -232,9 +232,9 @@ test.describe('R3-1: совпадение на время набора', () => {
     await page.keyboard.press('Backspace');
     await page.keyboard.type('Ref');
     await page.keyboard.press('Tab');
-    const contractsFile = await diskC(
+    const contractsFile = await contractsOnDisk(
       page,
-      cPath,
+      contractsPath,
       (contractsFile) => payloadNames(contractsFile, 'e_oq')[0] === 'orderIdRef',
     );
 
@@ -246,49 +246,54 @@ test.describe('совпало при уходе: слияние одним ша�
   test('M3 Tab на «Order»: объявление и «used on 2», «Undo» в объявлении возвращает «Order created»', async ({
     page,
   }) => {
-    const cPath = await openFirst(page, CONFLICT, 'e_oq');
+    const contractsPath = await openFirst(page, CONFLICT, 'e_oq');
 
     await retype(page, behavior(page), 'Order');
     await expect(page.getByText(MERGED)).toHaveCount(0);
     await page.keyboard.press('Tab');
     await expect(announcement(page)).toContainText(MERGED);
     await expect(editor(page)).toContainText(USED_ON_2);
-    await diskC(
+    await contractsOnDisk(
       page,
-      cPath,
+      contractsPath,
       (contractsFile) =>
-        desc(contractsFile, 'e_oq') === 'Order' && desc(contractsFile, 'e_qb') === 'Order',
+        description(contractsFile, 'e_oq') === 'Order' &&
+        description(contractsFile, 'e_qb') === 'Order',
     );
     await announcement(page).getByRole('button', { name: 'Undo' }).click();
     await expect(behavior(page)).toHaveValue('Order created');
-    const contractsFile = await diskC(
+    const contractsFile = await contractsOnDisk(
       page,
-      cPath,
-      (contractsFile) => desc(contractsFile, 'e_oq') === 'Order created',
+      contractsPath,
+      (contractsFile) => description(contractsFile, 'e_oq') === 'Order created',
     );
 
-    expect(desc(contractsFile, 'e_qb')).toBe('Order');
+    expect(description(contractsFile, 'e_qb')).toBe('Order');
     await expect(editor(page)).not.toContainText(USED_ON_2);
   });
 
   test('M4 Ctrl+Z после ухода с поля: один шаг отменяет и слияние, и весь набор', async ({
     page,
   }) => {
-    const cPath = await openFirst(page, CONFLICT, 'e_oq');
+    const contractsPath = await openFirst(page, CONFLICT, 'e_oq');
 
     await retype(page, behavior(page), 'Order');
     await behavior(page).blur();
     await expect(announcement(page)).toContainText(MERGED);
-    await diskC(page, cPath, (contractsFile) => desc(contractsFile, 'e_oq') === 'Order');
+    await contractsOnDisk(
+      page,
+      contractsPath,
+      (contractsFile) => description(contractsFile, 'e_oq') === 'Order',
+    );
     await page.keyboard.press('ControlOrMeta+Z');
     await expect(behavior(page)).toHaveValue('Order created');
-    const contractsFile = await diskC(
+    const contractsFile = await contractsOnDisk(
       page,
-      cPath,
-      (contractsFile) => desc(contractsFile, 'e_oq') === 'Order created',
+      contractsPath,
+      (contractsFile) => description(contractsFile, 'e_oq') === 'Order created',
     );
 
-    expect(desc(contractsFile, 'e_qb')).toBe('Order');
+    expect(description(contractsFile, 'e_qb')).toBe('Order');
     await expect(editor(page)).not.toContainText(USED_ON_2);
     // Повтор возвращает слияние целиком (один шаг в обе стороны)
     await page.keyboard.press('ControlOrMeta+Shift+Z');
@@ -301,99 +306,103 @@ test.describe('черновик не теряется (FR-98)', () => {
   test('M5 Ctrl+S во время набора: текст в файле, поле в фокусе, значение то же', async ({
     page,
   }) => {
-    const cPath = await openFirst(page, CONFLICT, 'e_oq');
+    const contractsPath = await openFirst(page, CONFLICT, 'e_oq');
 
     await behavior(page).click();
     await page.keyboard.press('End');
     await page.keyboard.type(' now');
     await page.keyboard.press('ControlOrMeta+S');
-    const contractsFile = await diskC(
+    const contractsFile = await contractsOnDisk(
       page,
-      cPath,
-      (contractsFile) => desc(contractsFile, 'e_oq') === 'Order created now',
+      contractsPath,
+      (contractsFile) => description(contractsFile, 'e_oq') === 'Order created now',
     );
 
-    expect(desc(contractsFile, 'e_qb')).toBe('Order');
+    expect(description(contractsFile, 'e_qb')).toBe('Order');
     await expect(behavior(page)).toBeFocused();
     await expect(behavior(page)).toHaveValue('Order created now');
   });
 
   test('M6 «Back to list» во время набора: текст в файле и в детали', async ({ page }) => {
-    const cPath = await openFirst(page, CONFLICT, 'e_oq');
+    const contractsPath = await openFirst(page, CONFLICT, 'e_oq');
 
     await behavior(page).click();
     await page.keyboard.press('End');
     await page.keyboard.type(' L');
     await page.getByRole('button', { name: 'Back to list' }).click();
     await expect(rows(page)).toHaveCount(1);
-    const contractsFile = await diskC(
+    const contractsFile = await contractsOnDisk(
       page,
-      cPath,
-      (contractsFile) => desc(contractsFile, 'e_oq') === 'Order created L',
+      contractsPath,
+      (contractsFile) => description(contractsFile, 'e_oq') === 'Order created L',
     );
 
-    expect(desc(contractsFile, 'e_qb')).toBe('Order');
+    expect(description(contractsFile, 'e_qb')).toBe('Order');
     await rows(page).nth(0).locator('[data-row-key]').click();
-    await expect(tid(page, 'contract-detail')).toContainText('Order created L');
+    await expect(byTestId(page, 'contract-detail')).toContainText('Order created L');
   });
 
   test('M7 «Back to schema» во время набора: текст в файле', async ({ page }) => {
-    const cPath = await openFirst(page, CONFLICT, 'e_oq');
+    const contractsPath = await openFirst(page, CONFLICT, 'e_oq');
 
     await behavior(page).click();
     await page.keyboard.press('End');
     await page.keyboard.type(' S');
     await page.getByRole('button', { name: 'Back to list' }).click();
     await page.getByRole('button', { name: 'Back to schema' }).click();
-    await expect(tid(page, 'contracts-view')).toHaveCount(0);
-    const contractsFile = await diskC(
+    await expect(byTestId(page, 'contracts-view')).toHaveCount(0);
+    const contractsFile = await contractsOnDisk(
       page,
-      cPath,
-      (contractsFile) => desc(contractsFile, 'e_oq') === 'Order created S',
+      contractsPath,
+      (contractsFile) => description(contractsFile, 'e_oq') === 'Order created S',
     );
 
-    expect(desc(contractsFile, 'e_qb')).toBe('Order');
+    expect(description(contractsFile, 'e_qb')).toBe('Order');
   });
 
   test('M8 закрытие окна (beforeunload) во время набора, дважды: второй черновик тоже вносится', async ({
     page,
   }) => {
-    const cPath = await openFirst(page, CONFLICT, 'e_oq');
+    const contractsPath = await openFirst(page, CONFLICT, 'e_oq');
 
     await behavior(page).click();
     await page.keyboard.press('End');
     await page.keyboard.type(' W1');
     await beforeUnload(page);
-    await diskC(page, cPath, (contractsFile) => desc(contractsFile, 'e_oq') === 'Order created W1');
+    await contractsOnDisk(
+      page,
+      contractsPath,
+      (contractsFile) => description(contractsFile, 'e_oq') === 'Order created W1',
+    );
     await expect(behavior(page)).toBeFocused();
     await page.keyboard.type('W2');
     await expect(behavior(page)).toHaveValue('Order created W1W2');
     await beforeUnload(page);
-    const contractsFile = await diskC(
+    const contractsFile = await contractsOnDisk(
       page,
-      cPath,
-      (contractsFile) => desc(contractsFile, 'e_oq') === 'Order created W1W2',
+      contractsPath,
+      (contractsFile) => description(contractsFile, 'e_oq') === 'Order created W1W2',
     );
 
-    expect(desc(contractsFile, 'e_qb')).toBe('Order');
+    expect(description(contractsFile, 'e_qb')).toBe('Order');
   });
 
   test('M9 группа 2, Ctrl+S во время набора описания: общее содержимое на обеих связях (Р-03), без потери', async ({
     page,
   }) => {
-    const cPath = await openFirst(page, SHARED2, 'e_oq');
+    const contractsPath = await openFirst(page, SHARED2, 'e_oq');
 
     await behavior(page).click();
     await page.keyboard.press('End');
     await page.keyboard.type(' G');
     await page.keyboard.press('ControlOrMeta+S');
-    const contractsFile = await diskC(
+    const contractsFile = await contractsOnDisk(
       page,
-      cPath,
-      (contractsFile) => desc(contractsFile, 'e_oq') === 'Same G',
+      contractsPath,
+      (contractsFile) => description(contractsFile, 'e_oq') === 'Same G',
     );
 
-    expect(desc(contractsFile, 'e_qb')).toBe('Same G');
+    expect(description(contractsFile, 'e_qb')).toBe('Same G');
     await expect(behavior(page)).toHaveValue('Same G');
   });
 });
@@ -402,14 +411,14 @@ test.describe('обычный контракт — прежнее поведен
   test('M10 HTTP: описание пишется на нажатие — в файле без ухода с поля, поле в фокусе', async ({
     page,
   }) => {
-    const cPath = await openFirst(page, AUTH_WORLD, AUTH_WORLD.edges[0]!.id);
+    const contractsPath = await openFirst(page, AUTH_WORLD, AUTH_WORLD.edges[0]!.id);
     const edgeId = AUTH_WORLD.edges[0]!.id;
 
     await behavior(page).click();
     await page.keyboard.press('End');
     await page.keyboard.type('zq');
-    await diskC(page, cPath, (contractsFile) =>
-      String(desc(contractsFile, edgeId) ?? '').endsWith('zq'),
+    await contractsOnDisk(page, contractsPath, (contractsFile) =>
+      String(description(contractsFile, edgeId) ?? '').endsWith('zq'),
     );
     await expect(behavior(page)).toBeFocused();
   });
@@ -422,13 +431,13 @@ test.describe('доступность', () => {
     await openFirst(page, CONFLICT, 'e_oq');
     await behavior(page).click();
     await page.keyboard.type('x');
-    const res = await new AxeBuilder({ page }).analyze();
-    const bad = res.violations.filter(
+    const result = await new AxeBuilder({ page }).analyze();
+    const bad = result.violations.filter(
       (violation) => violation.impact === 'serious' || violation.impact === 'critical',
     );
 
     expect(bad.map((violation) => `${violation.id}: ${violation.nodes.length}`)).toEqual([]);
-    expect(res.passes.length, 'контроль: axe проверил страницу').toBeGreaterThan(5);
+    expect(result.passes.length, 'контроль: axe проверил страницу').toBeGreaterThan(5);
   });
 });
 
@@ -455,7 +464,7 @@ test.describe('присоединение одним шагом (SSD-813)', () =
     test(`M12 S-1, S-11 ${way}: одна отмена возвращает имя и пустое описание, уведомления нет`, async ({
       page,
     }) => {
-      const cPath = await openFirst(page, JOIN, 'e_oq');
+      const contractsPath = await openFirst(page, JOIN, 'e_oq');
 
       await retype(page, nameBox(page), 'OrderCreated');
       await page.keyboard.press('Tab');
@@ -463,10 +472,10 @@ test.describe('присоединение одним шагом (SSD-813)', () =
       // контроль: до отмены текст стоит над полями и в строке состояния
       await expect(editor(page).getByText(JOINED)).toHaveCount(1);
       await expect(announcement(page)).toContainText(JOINED);
-      const joined = await diskC(
+      const joined = await contractsOnDisk(
         page,
-        cPath,
-        (contractsFile) => desc(contractsFile, 'e_oq') === 'Order created',
+        contractsPath,
+        (contractsFile) => description(contractsFile, 'e_oq') === 'Order created',
       );
 
       expect(payloadNames(joined, 'e_oq')).toEqual(['orderId']);
@@ -483,9 +492,9 @@ test.describe('присоединение одним шагом (SSD-813)', () =
       await expect(behavior(page)).toHaveValue('');
       await expect(page.getByText(JOINED)).toHaveCount(0);
       await expect(undoButton(page)).toBeDisabled();
-      const back = await diskC(
+      const back = await contractsOnDisk(
         page,
-        cPath,
+        contractsPath,
         (contractsFile) => contractsFile.edges['e_oq']?.[0]?.['name'] === 'New',
       );
 
@@ -502,7 +511,7 @@ test.describe('присоединение одним шагом (SSD-813)', () =
     page,
   }) => {
     const part = (id: string, name: string) => ({ id, name, type: 'string' });
-    const cPath = await openFirst(
+    const contractsPath = await openFirst(
       page,
       {
         ...QUEUE_WORLD,
@@ -518,12 +527,16 @@ test.describe('присоединение одним шагом (SSD-813)', () =
     await editor(page).getByRole('button', { name: 'Delete field note' }).click();
     await expect(announcement(page)).toContainText(MERGED);
     await expect(editor(page)).toContainText(USED_ON_2);
-    await diskC(page, cPath, (contractsFile) => payloadNames(contractsFile, 'e_oq').length === 1);
+    await contractsOnDisk(
+      page,
+      contractsPath,
+      (contractsFile) => payloadNames(contractsFile, 'e_oq').length === 1,
+    );
     await announcement(page).getByRole('button', { name: 'Undo' }).click();
     await expect(editor(page)).not.toContainText(USED_ON_2);
-    const contractsFile = await diskC(
+    const contractsFile = await contractsOnDisk(
       page,
-      cPath,
+      contractsPath,
       (contractsFile) => payloadNames(contractsFile, 'e_oq').length === 2,
     );
 

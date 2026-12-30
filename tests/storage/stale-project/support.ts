@@ -202,20 +202,20 @@ export class Folder {
   ) {
     this.dir = inner.join(root, DIR_NAME);
   }
-  path(rel: string): string {
-    return this.inner.join(this.dir, ...rel.split('/'));
+  path(relativePath: string): string {
+    return this.inner.join(this.dir, ...relativePath.split('/'));
   }
-  put(rel: string, content: string): Promise<void> {
-    return this.inner.writeText(this.path(rel), content);
+  put(relativePath: string, content: string): Promise<void> {
+    return this.inner.writeText(this.path(relativePath), content);
   }
-  get(rel: string): Promise<string> {
-    return this.inner.readText(this.path(rel));
+  get(relativePath: string): Promise<string> {
+    return this.inner.readText(this.path(relativePath));
   }
-  remove(rel: string): Promise<void> {
-    return this.inner.remove(this.path(rel));
+  remove(relativePath: string): Promise<void> {
+    return this.inner.remove(this.path(relativePath));
   }
-  async has(rel: string): Promise<boolean> {
-    return this.inner.exists(this.path(rel));
+  async has(relativePath: string): Promise<boolean> {
+    return this.inner.exists(this.path(relativePath));
   }
   async move(from: string, to: string): Promise<void> {
     await this.put(to, await this.get(from));
@@ -298,7 +298,7 @@ export class Folder {
 /** One window: the project as it was read when the window opened it, and what its operations gave back since. */
 export class Window {
   constructor(
-    readonly st: Tap,
+    readonly storage: Tap,
     public project: Project,
   ) {}
   name(id: string): string {
@@ -319,7 +319,7 @@ export class Window {
   }
   async save(id: string, mark: string) {
     const result = await saveSchema(
-      { adapter: this.st, project: this.project },
+      { adapter: this.storage, project: this.project },
       schemaOf(id, this.name(id), mark),
       at,
     );
@@ -328,7 +328,7 @@ export class Window {
   }
   async rename(id: string, name: string) {
     const result = await renameSchema(
-      { adapter: this.st, project: this.project },
+      { adapter: this.storage, project: this.project },
       { schemaId: id, name },
       at,
     );
@@ -336,12 +336,12 @@ export class Window {
     return this.keep(result, (done) => (done as unknown as { value: Project }).value);
   }
   async drop(id: string) {
-    const result = await deleteSchema({ adapter: this.st, project: this.project }, id, at);
+    const result = await deleteSchema({ adapter: this.storage, project: this.project }, id, at);
 
     return this.keep(result, (done) => (done as unknown as { value: Project }).value);
   }
   async create(name: string) {
-    const result = await createSchema({ adapter: this.st, project: this.project }, name, at);
+    const result = await createSchema({ adapter: this.storage, project: this.project }, name, at);
 
     return this.keep(
       result,
@@ -354,7 +354,7 @@ export class Window {
   }
   async contracts(id: string, path: string, base = this.ours(id)) {
     const result = await saveContracts(
-      { adapter: this.st, project: this.project },
+      { adapter: this.storage, project: this.project },
       { schemaId: id, doc: contractsOf(id, path), base },
       at,
     );
@@ -366,7 +366,7 @@ export class Window {
   }
   /** `file`: the contracts file the user was told about (G-51). */
   async startOver(id: string, file?: string) {
-    const result = await setAsideContracts({ adapter: this.st, project: this.project }, id, {
+    const result = await setAsideContracts({ adapter: this.storage, project: this.project }, id, {
       ...at,
       ...(file === undefined ? {} : { file }),
     });
@@ -377,10 +377,10 @@ export class Window {
     );
   }
   load(id: string) {
-    return loadSchema(this.st, this.project, id);
+    return loadSchema(this.storage, this.project, id);
   }
   loadContracts(id: string) {
-    return loadContracts({ adapter: this.st, project: this.project }, id);
+    return loadContracts({ adapter: this.storage, project: this.project }, id);
   }
 }
 
@@ -459,18 +459,18 @@ export async function memoryWorld(
  * The second window deletes X and makes Y of the same name, fills it and writes its contracts: Y has `x.json`.
  * Returns the id of Y and the second window.
  */
-export async function namesake(world: World): Promise<{ y: string; two: Window }> {
+export async function namesake(world: World): Promise<{ idY: string; two: Window }> {
   const two = await world.open();
 
   ok(await two.drop(SCHEMA_X.id));
   const made = ok(await two.create('x'));
-  const y = made.schema.id;
+  const idY = made.schema.id;
 
-  ok(await two.save(y, 'of Y'));
-  ok(await two.contracts(y, '/y'));
-  expect(await world.fileOf(y)).toBe('schemas/x.json');
+  ok(await two.save(idY, 'of Y'));
+  ok(await two.contracts(idY, '/y'));
+  expect(await world.fileOf(idY)).toBe('schemas/x.json');
 
-  return { y, two };
+  return { idY, two };
 }
 
 /** What `snap` holds under the names given. */

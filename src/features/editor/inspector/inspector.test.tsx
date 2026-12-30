@@ -68,16 +68,16 @@ const schema: SchemaFile = {
 const none: EditorSelection = { nodes: [], edges: [] };
 
 function setup(selection: EditorSelection, over: Partial<InspectorProps> = {}) {
-  const fns = {
+  const handlers = {
     onUpdateNode: vi.fn(),
     onUpdateEdge: vi.fn(),
     onDelete: vi.fn(),
     onSelect: vi.fn(),
   };
-  const props: InspectorProps = { schema, selection, ...fns, ...over };
+  const props: InspectorProps = { schema, selection, ...handlers, ...over };
   const view = render(<Inspector {...props} />);
 
-  return { ...fns, ...view, props };
+  return { ...handlers, ...view, props };
 }
 
 function node(id: string): EditorSelection {

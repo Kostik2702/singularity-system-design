@@ -7,11 +7,11 @@ import { CLOSE_WAIT_LIMIT_MS, createCloseGuard } from './close-guard';
  * Unsaved work whose writes can be made to fail; counts the calls. Like the real one, `flush` writes
  * only while autosave is on (`setup` connects `autosaveOn`).
  */
-function makeWork(opts: { dirty?: boolean; failWrites?: boolean } = {}) {
-  let dirty = opts.dirty ?? true;
+function makeWork(options: { dirty?: boolean; failWrites?: boolean } = {}) {
+  let dirty = options.dirty ?? true;
   let error: Error | null = null;
   const work = {
-    fail: opts.failWrites ?? false,
+    fail: options.failWrites ?? false,
     autosaveOn: () => false,
     written: 0,
     flush: vi.fn(async () => {
@@ -476,9 +476,9 @@ describe('close guard: the wait for the writes has a limit', () => {
   });
 
   /** Fake timers, and a flush that never settles until the test lets it. */
-  function hung(opts: { dirty?: boolean } = {}) {
+  function hung(options: { dirty?: boolean } = {}) {
     vi.useFakeTimers();
-    const work = makeWork({ dirty: opts.dirty ?? false });
+    const work = makeWork({ dirty: options.dirty ?? false });
     const gate = deferred();
 
     work.flush.mockImplementation(() => gate.promise);
@@ -640,8 +640,8 @@ describe('close guard: the wait for the writes has a limit', () => {
 
 describe('close guard: an operation that failed after the request', () => {
   /** Work that also reports operation failures; `fail()` makes a new one. */
-  function withOperations(opts: { dirty?: boolean } = {}) {
-    const work = Object.assign(makeWork({ dirty: opts.dirty ?? false }), {
+  function withOperations(options: { dirty?: boolean } = {}) {
+    const work = Object.assign(makeWork({ dirty: options.dirty ?? false }), {
       failure: null as Error | null,
       operationError: () => work.failure,
     });
@@ -735,9 +735,9 @@ describe('close guard: the work is frozen when the close is decided', () => {
   });
 
   /** Work that logs `freeze` with the writes around it, so the order is visible. */
-  function freezable(opts: { dirty?: boolean } = {}) {
+  function freezable(options: { dirty?: boolean } = {}) {
     const calls: string[] = [];
-    const work = makeWork(opts);
+    const work = makeWork(options);
     const flush = work.flush.getMockImplementation()!;
     const save = work.save.getMockImplementation()!;
 
@@ -1104,8 +1104,8 @@ describe('close guard: a request after the decision to close', () => {
 
 describe('close guard: the draft of a field while the question is open (FR-98, SSD-587)', () => {
   /** The work of the session: it keeps the order of the calls that concern the draft. */
-  function makeDraftWork(opts: { dirty?: boolean } = {}) {
-    const work = makeWork(opts);
+  function makeDraftWork(options: { dirty?: boolean } = {}) {
+    const work = makeWork(options);
     const calls: string[] = [];
 
     return Object.assign(work, {

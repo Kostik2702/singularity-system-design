@@ -4,7 +4,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { blockOf, editor, REDO, rows, saved, UNDO } from '@tests/fixtures/contracts/two-files';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import {
   AUTH_WORLD,
   clickEdge,
@@ -40,12 +40,12 @@ function field(name: string) {
 }
 
 function view(page: Page) {
-  return tid(page, 'contracts-view');
+  return byTestId(page, 'contracts-view');
 }
 
 function order(page: Page) {
-  return rows(page).evaluateAll((els) =>
-    els.map((el) => (el as HTMLElement).dataset['contractId']),
+  return rows(page).evaluateAll((elements) =>
+    elements.map((element) => (element as HTMLElement).dataset['contractId']),
   );
 }
 
@@ -200,7 +200,7 @@ test.describe('S-10 край списка: фокус на той же кноп�
     const codes = () =>
       editor(page)
         .getByRole('textbox', { name: 'Code' })
-        .evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value));
+        .evaluateAll((elements) => elements.map((element) => (element as HTMLInputElement).value));
     const at = async () => (await codes()).indexOf('401') + 1;
 
     expect(await at()).toBe(2);
@@ -243,7 +243,7 @@ test.describe('S-11 отмена и повтор слышны диктору и 
 
       (window as unknown as { heard: string[] }).heard = heard;
       const line = [...document.querySelectorAll('[data-testid=frame-status]')].find(
-        (el) => el.getClientRects().length > 0,
+        (element) => element.getClientRects().length > 0,
       )!;
 
       new MutationObserver((list) =>
@@ -314,7 +314,7 @@ test.describe('S-11 отмена и повтор слышны диктору и 
     await page.keyboard.press('Escape');
     await expect(view(page)).toHaveAttribute('data-level', 'list');
     await page.keyboard.press('Escape');
-    await expect(tid(page, 'title-block')).toBeVisible();
+    await expect(byTestId(page, 'title-block')).toBeVisible();
     await clickEdge(page, 'e_oq');
     await clickEdge(page, 'e_qb', 'Shift');
     await enterContracts(page);
@@ -369,11 +369,11 @@ for (const theme of ['light', 'dark'] as const) {
     // закрытое окно возвращает фокус на свою кнопку не сразу: иначе Delete придётся на неё, а не на строку
     await expect(button(page, 'Settings')).toBeFocused();
     const scan = async () => {
-      const res = await new AxeBuilder({ page }).analyze();
+      const result = await new AxeBuilder({ page }).analyze();
 
-      expect(res.passes.length, 'контроль: axe проверил страницу').toBeGreaterThan(5);
+      expect(result.passes.length, 'контроль: axe проверил страницу').toBeGreaterThan(5);
 
-      return res.violations
+      return result.violations
         .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
         .map(
           (violation) =>

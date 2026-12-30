@@ -43,8 +43,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-type Lang = 'ru' | 'en' | 'uk';
-const CLOSE: Record<Lang, string> = { ru: 'Закрыть', en: 'Dismiss', uk: 'Закрити' };
+type Language = 'ru' | 'en' | 'uk';
+const CLOSE: Record<Language, string> = { ru: 'Закрыть', en: 'Dismiss', uk: 'Закрити' };
 
 /** What one schema file holds besides two nodes and an edge. */
 interface Extra {
@@ -104,7 +104,7 @@ function body(raw: Record<string, unknown>, extra: Extra): string {
 const TWO: Extra = { nodes: ['gone'], edges: ['lost'] };
 
 interface Options {
-  language?: Lang;
+  language?: Language;
   autosave?: boolean;
   /** Before the project is entered. */
   before?: (tap: Tap) => void;
@@ -204,7 +204,7 @@ function red() {
     .map((one) => one.textContent!);
 }
 
-async function close(stage: Stage, match: RegExp, language: Lang = 'ru') {
+async function close(stage: Stage, match: RegExp, language: Language = 'ru') {
   const bar = yellow().find((one) => match.test(one.textContent!))!;
 
   await stage.user.click(within(bar).getByRole('button', { name: CLOSE[language] }));
@@ -264,7 +264,7 @@ describe('S-1 the bar names the number of entries', () => {
   const ids = (count: number, prefix: string) =>
     Array.from({ length: count }, (_, i) => `${prefix}${i}`);
 
-  it.each<[number, number, Lang, string]>([
+  it.each<[number, number, Language, string]>([
     [1, 0, 'ru', 'убрана 1 запись '],
     [1, 1, 'ru', 'убраны 2 записи '],
     [3, 2, 'ru', 'убрано 5 записей '],
@@ -586,7 +586,7 @@ it.each(['a node is moved and saved', 'X is renamed, no edits'])(
 );
 
 describe('S-9 no bar when there is nothing to tell', () => {
-  const fixtureC: Extra = { nodes: ['gone'] };
+  const fixtureSchemaC: Extra = { nodes: ['gone'] };
   const control = async (stage: Stage) => {
     await pick(stage, 'C');
     expect(records()).toEqual([expect.stringContaining('убрана 1 запись')]);
@@ -597,7 +597,7 @@ describe('S-9 no bar when there is nothing to tell', () => {
     ['a node without an entry', { unplaced: true }],
     ['an empty schema', { empty: true }],
   ])('%s', async (_, extra) => {
-    const stage = await open({ X: extra, C: fixtureC });
+    const stage = await open({ X: extra, C: fixtureSchemaC });
 
     await active('X');
     expect(records()).toEqual([]);
@@ -605,7 +605,7 @@ describe('S-9 no bar when there is nothing to tell', () => {
   });
 
   it('the export of the whole project, and a renaming of the closed X', async () => {
-    const stage = await open({ Y: {}, X: TWO, C: fixtureC });
+    const stage = await open({ Y: {}, X: TWO, C: fixtureSchemaC });
 
     await active('Y');
     await stage.user.click(screen.getByRole('button', { name: /Экспорт/ }));

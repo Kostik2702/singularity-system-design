@@ -14,7 +14,7 @@ import {
   contractsOfEdge,
   contractsSchema,
   http,
-  msg,
+  messageContract,
   readyDoc as readyDocOf,
   readyStore,
   written,
@@ -99,17 +99,17 @@ describe('a reversal with records in the contracts (one step of both parts)', ()
 
   it('moves schemaRev and contractsRev together, and back with the undo', () => {
     const { store } = readyStore();
-    const { schemaRevision: schemaRev, contractsRevision: contractsRev } = store.getState();
+    const { schemaRevision, contractsRevision } = store.getState();
 
     run(store, reverse('in'));
     const moved = store.getState();
 
-    expect(moved.schemaRevision).not.toBe(schemaRev);
-    expect(moved.contractsRevision).not.toBe(contractsRev);
+    expect(moved.schemaRevision).not.toBe(schemaRevision);
+    expect(moved.contractsRevision).not.toBe(contractsRevision);
     store.getState().undo();
     expect(store.getState()).toMatchObject({
-      schemaRevision: schemaRev,
-      contractsRevision: contractsRev,
+      schemaRevision,
+      contractsRevision,
     });
   });
 
@@ -156,11 +156,11 @@ describe('a reversal with records in the contracts (one step of both parts)', ()
   });
 
   it('a reversal after a reversal does not merge, and the double one returns both documents byte for byte', () => {
-    const { store, c } = readyStore();
+    const { store, clock } = readyStore();
     const before = written(store);
 
     run(store, reverse('in'));
-    c.advance(1);
+    clock.advance(1);
     run(store, reverse('in'));
     expect(written(store)).toEqual(before);
     store.getState().undo();
@@ -187,7 +187,7 @@ describe('a reversal of an edge with no records in the contracts (a step of the 
   it('is a step of the schema alone: scope schema, contracts untouched, no linked sign', () => {
     const { store } = readyStore();
     const doc = store.getState().contracts;
-    const { contractsRevision: contractsRev } = store.getState();
+    const { contractsRevision } = store.getState();
 
     run(store, reverse('plain'));
     expect(edgeOf(store, 'plain').from.node).toBe('billing');
@@ -197,7 +197,7 @@ describe('a reversal of an edge with no records in the contracts (a step of the 
       hasUnsavedContracts: false,
       hasUnsavedLink: false,
       hasHalfSavedLink: false,
-      contractsRevision: contractsRev,
+      contractsRevision,
     });
     expect(store.getState().contracts).toBe(doc);
     store.getState().undo();
@@ -307,7 +307,12 @@ describe('the errors of the model refuse the whole step', () => {
       edges: {
         ...contractsDoc().edges,
         in: [
-          msg({ id: 'b', name: 'M', direction: 'forward', extra: { channel: 'orders' } }),
+          messageContract({
+            id: 'b',
+            name: 'M',
+            direction: 'forward',
+            extra: { channel: 'orders' },
+          }),
           { id: 'z', form: 'telepathy' } as never,
         ],
       },

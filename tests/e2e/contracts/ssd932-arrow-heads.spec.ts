@@ -5,7 +5,7 @@
 // Режим эмулирует Chromium. `screenshot({ fullPage: true })` эмуляцию сбрасывает, поэтому снимается только область.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { item, openGallery } from '@tests/e2e/design-system/support';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import { clickEdge, enterContracts, http, openWorld, setTheme, type World } from './support/world';
 
 const SCALE = 4;
@@ -106,8 +106,8 @@ interface Arrow {
 /** Стрелки внутри `root` по порядку: линия - элемент нулевой высоты с рамкой сверху, наконечники - `::before` и `::after`. */
 async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
   await root.scrollIntoViewIfNeeded();
-  const found = await root.evaluate((el) =>
-    [...el.querySelectorAll('*')].flatMap((line) => {
+  const found = await root.evaluate((element) =>
+    [...element.querySelectorAll('*')].flatMap((line) => {
       const own = getComputedStyle(line);
       const px = (value: string) => parseFloat(value);
       const rect = line.getBoundingClientRect();
@@ -187,15 +187,15 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
           };
 
           const common = (all: Rgb[]): Rgb => {
-            const count = new Map<string, { n: number; c: Rgb }>();
+            const count = new Map<string, { counts: number; color: Rgb }>();
 
             for (const color of all) {
               const was = count.get(text(color));
 
-              count.set(text(color), { n: (was?.n ?? 0) + 1, c: color });
+              count.set(text(color), { counts: (was?.counts ?? 0) + 1, color });
             }
 
-            return [...count.values()].sort((left, right) => right.n - left.n)[0]!.c;
+            return [...count.values()].sort((left, right) => right.counts - left.counts)[0]!.color;
           };
 
           // фон: самый частый цвет вокруг линии вдали от наконечников
@@ -260,13 +260,13 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
 
 function colorOf(page: Page, name: string): Promise<string> {
   return page.evaluate((name) => {
-    const i = document.createElement('i');
+    const probe = document.createElement('i');
 
-    i.style.cssText = `forced-color-adjust:none;background-color:${name}`;
-    document.body.append(i);
-    const got = getComputedStyle(i).backgroundColor;
+    probe.style.cssText = `forced-color-adjust:none;background-color:${name}`;
+    document.body.append(probe);
+    const got = getComputedStyle(probe).backgroundColor;
 
-    i.remove();
+    probe.remove();
 
     return got;
   }, name);
@@ -321,12 +321,12 @@ for (const theme of THEMES) {
   test(`S-1, S-3 HTTP: шапка, строка и контракт, палитра ${theme}`, async ({ page }) => {
     const row = await openHttp(page, theme);
     // отправитель слева, получатель справа
-    const cards = tid(page, 'contracts-sides').locator('[data-end]');
+    const cards = byTestId(page, 'contracts-sides').locator('[data-end]');
 
     expect(
       await cards.evaluateAll((all) => all.map((element) => element.getAttribute('data-end'))),
     ).toEqual(['a', 'b']);
-    await expectArrows(page, tid(page, 'contracts-sides'), 'шапка', [RIGHT]);
+    await expectArrows(page, byTestId(page, 'contracts-sides'), 'шапка', [RIGHT]);
     await expectArrows(page, row, 'строка', [RIGHT, LEFT]);
     // в эмуляции цвет текста кнопки и окна один, в палитре пользователя они бывают разные
     await page.addStyleTag({ content: '[data-row-key] { color: LinkText; }' });
@@ -335,9 +335,9 @@ for (const theme of THEMES) {
 
     expect(inRow.map((arrow) => arrow.line[0])).toEqual([link, link]);
     await row.click();
-    await expect(tid(page, 'contract-detail')).toBeVisible();
+    await expect(byTestId(page, 'contract-detail')).toBeVisible();
     await page.mouse.move(0, 0);
-    const inDetail = await expectArrows(page, tid(page, 'contract-detail'), 'контракт', [
+    const inDetail = await expectArrows(page, byTestId(page, 'contract-detail'), 'контракт', [
       RIGHT,
       LEFT,
     ]);
@@ -351,14 +351,17 @@ for (const theme of THEMES) {
     const row = await openChain(page, theme);
 
     await expectArrows(page, row, 'строка', [DASHED_RIGHT, DASHED_RIGHT]);
-    await expectArrows(page, tid(page, 'contracts-sides'), 'шапка', [DASHED_RIGHT, DASHED_RIGHT]);
+    await expectArrows(page, byTestId(page, 'contracts-sides'), 'шапка', [
+      DASHED_RIGHT,
+      DASHED_RIGHT,
+    ]);
   });
 
   test(`S-2 WebSocket: у линии в шапке два наконечника, палитра ${theme}`, async ({ page }) => {
     await openSheet(page, theme);
     await clickEdge(page, 'ew');
     await enterContracts(page);
-    await expectArrows(page, tid(page, 'contracts-sides'), 'шапка', [
+    await expectArrows(page, byTestId(page, 'contracts-sides'), 'шапка', [
       { ends: ['left', 'right'], dashed: false },
     ]);
   });

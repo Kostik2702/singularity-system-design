@@ -113,18 +113,18 @@ async function put(storage: StorageAdapter, files: Record<string, string>) {
 async function setup() {
   const storage = new Swapping();
   const old = await chat(storage, ['X', 'Z']);
-  const [x, secondId] = old.ids as [string, string];
+  const [idX, secondId] = old.ids as [string, string];
   const other = new MemoryStorage();
   const made = await chat(other, ['X']);
   const theirs = await tree(other);
   const swap = () => put(storage, theirs);
 
-  return { storage, project: old.project, x, z: secondId, theirs, swap, y: made.ids[0]! };
+  return { storage, project: old.project, x: idX, z: secondId, theirs, swap, y: made.ids[0]! };
 }
 
-type Ctx = Awaited<ReturnType<typeof setup>>;
+type Context = Awaited<ReturnType<typeof setup>>;
 
-const writers: Record<string, (context: Ctx) => Promise<{ ok: boolean }>> = {
+const writers: Record<string, (context: Context) => Promise<{ ok: boolean }>> = {
   'save X': async (context) =>
     saveSchema(
       { adapter: context.storage, project: context.project },
@@ -160,7 +160,7 @@ const writers: Record<string, (context: Ctx) => Promise<{ ok: boolean }>> = {
 /** The schemas the window holds, read before the swap, by id. */
 const held = new Map<string, Awaited<ReturnType<typeof loadSchema>>>();
 
-async function loadedBefore(_: Ctx, id: string) {
+async function loadedBefore(_: Context, id: string) {
   return held.get(id)!;
 }
 
@@ -256,7 +256,7 @@ describe('another project in the folder (SSD-799)', () => {
 });
 
 describe('the folder is swapped between two reads of project.json (SSD-799)', () => {
-  const between: [string, (context: Ctx) => Promise<{ ok: boolean }>][] = [
+  const between: [string, (context: Context) => Promise<{ ok: boolean }>][] = [
     ['save X', writers['save X']!],
     ['rename X', writers['rename X']!],
     ['create', writers['create']!],

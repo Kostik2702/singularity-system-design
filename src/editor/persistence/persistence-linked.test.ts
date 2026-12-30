@@ -63,32 +63,32 @@ function flushMicrotasks() {
 
 function setup() {
   const { store } = readyStore();
-  const fn = saves();
+  const mocks = saves();
   const writer = createWriter({
     store,
-    saveSchema: fn.saveSchema,
-    saveContracts: fn.saveContracts,
+    saveSchema: mocks.saveSchema,
+    saveContracts: mocks.saveContracts,
   });
   const afterWrite = vi.fn();
 
-  return { store, fn, writer, afterWrite };
+  return { store, mocks, writer, afterWrite };
 }
 
 describe('a linked step: the contracts first, the schema only after them', () => {
   it('writes the contracts, then the schema, and marks both saved', async () => {
-    const { store, fn, writer, afterWrite } = setup();
+    const { store, mocks, writer, afterWrite } = setup();
 
     reverse(store);
     expect(store.getState().hasUnsavedLink).toBe(true);
 
     writer.start(afterWrite);
-    expect(fn.log).toEqual(['contracts']);
-    expect(fn.saveSchema).not.toHaveBeenCalled();
-    fn.finish();
+    expect(mocks.log).toEqual(['contracts']);
+    expect(mocks.saveSchema).not.toHaveBeenCalled();
+    mocks.finish();
     await flushMicrotasks();
-    expect(fn.log).toEqual(['contracts', 'schema']);
+    expect(mocks.log).toEqual(['contracts', 'schema']);
     expect(store.getState().hasHalfSavedLink).toBe(true);
-    fn.finish();
+    mocks.finish();
 
     await expect(writer.inFlight).resolves.toBe(true);
     expect(store.getState()).toMatchObject({
@@ -100,15 +100,15 @@ describe('a linked step: the contracts first, the schema only after them', () =>
   });
 
   it('a refused contracts write: the schema is not called, stays dirty, the error is that of the contracts', async () => {
-    const { store, fn, writer, afterWrite } = setup();
+    const { store, mocks, writer, afterWrite } = setup();
 
     reverse(store);
 
     writer.start(afterWrite);
-    fn.fail('disk full');
+    mocks.fail('disk full');
     await expect(writer.inFlight).resolves.toBe(false);
 
-    expect(fn.saveSchema).not.toHaveBeenCalled();
+    expect(mocks.saveSchema).not.toHaveBeenCalled();
     expect(afterWrite).toHaveBeenCalledWith(false);
     expect(writer.lastError?.message).toBe('disk full');
     expect(store.getState()).toMatchObject({
@@ -120,47 +120,47 @@ describe('a linked step: the contracts first, the schema only after them', () =>
   });
 
   it('the repeat goes the contracts, then the schema again', async () => {
-    const { store, fn, writer, afterWrite } = setup();
+    const { store, mocks, writer, afterWrite } = setup();
 
     reverse(store);
     writer.start(afterWrite);
-    fn.fail('disk full');
+    mocks.fail('disk full');
     await writer.inFlight;
 
     writer.start(afterWrite);
-    expect(fn.log).toEqual(['contracts', 'contracts']);
-    fn.finish();
+    expect(mocks.log).toEqual(['contracts', 'contracts']);
+    mocks.finish();
     await flushMicrotasks();
-    expect(fn.log).toEqual(['contracts', 'contracts', 'schema']);
-    fn.finish();
+    expect(mocks.log).toEqual(['contracts', 'contracts', 'schema']);
+    mocks.finish();
     await expect(writer.inFlight).resolves.toBe(true);
     expect(writer.lastError).toBeNull();
     expect(store.getState().isDirty).toBe(false);
   });
 
   it('a manifest that cannot be read refuses the contracts: not a byte of either part', async () => {
-    const { store, fn, writer, afterWrite } = setup();
+    const { store, mocks, writer, afterWrite } = setup();
 
     reverse(store);
 
     writer.start(afterWrite);
-    fn.fail('manifest_unreadable');
+    mocks.fail('manifest_unreadable');
     await expect(writer.inFlight).resolves.toBe(false);
 
-    expect(fn.log).toEqual(['contracts']);
+    expect(mocks.log).toEqual(['contracts']);
     expect(writer.lastError?.message).toBe('manifest_unreadable');
     expect(store.getState().isDirty).toBe(true);
   });
 
   it('contracts written, schema refused: the contracts are saved, the schema is not, half is saved until the schema is written', async () => {
-    const { store, fn, writer, afterWrite } = setup();
+    const { store, mocks, writer, afterWrite } = setup();
 
     reverse(store);
 
     writer.start(afterWrite);
-    fn.finish();
+    mocks.finish();
     await flushMicrotasks();
-    fn.fail('no space');
+    mocks.fail('no space');
     await expect(writer.inFlight).resolves.toBe(false);
 
     expect(writer.lastError?.message).toBe('no space');
@@ -173,8 +173,8 @@ describe('a linked step: the contracts first, the schema only after them', () =>
 
     // the repeat has nothing of the contracts to write: only the schema
     writer.start(afterWrite);
-    expect(fn.log).toEqual(['contracts', 'schema', 'schema']);
-    fn.finish();
+    expect(mocks.log).toEqual(['contracts', 'schema', 'schema']);
+    mocks.finish();
     await expect(writer.inFlight).resolves.toBe(true);
     expect(writer.lastError).toBeNull();
     expect(store.getState()).toMatchObject({
@@ -185,53 +185,53 @@ describe('a linked step: the contracts first, the schema only after them', () =>
   });
 
   it('the schema edits made after the reversal wait for it and are written with it', async () => {
-    const { store, fn, writer, afterWrite } = setup();
+    const { store, mocks, writer, afterWrite } = setup();
 
     reverse(store);
     renameSchema(store, 'R2');
     const schema = store.getState().schema;
 
     writer.start(afterWrite);
-    fn.fail('disk full');
+    mocks.fail('disk full');
     await writer.inFlight;
-    expect(fn.saveSchema).not.toHaveBeenCalled();
+    expect(mocks.saveSchema).not.toHaveBeenCalled();
     expect(store.getState().schema).toBe(schema);
     expect(store.getState().hasUnsavedSchema).toBe(true);
   });
 
   it('a contracts edit during the contracts write: the schema waits for the next cycle, which writes the contracts first', async () => {
-    const { store, fn, writer, afterWrite } = setup();
+    const { store, mocks, writer, afterWrite } = setup();
 
     reverse(store);
 
     writer.start(afterWrite);
     editContracts(store, 'Edited');
-    fn.finish();
+    mocks.finish();
     await expect(writer.inFlight).resolves.toBe(true);
-    expect(fn.log).toEqual(['contracts']);
+    expect(mocks.log).toEqual(['contracts']);
     expect(writer.isDiskStale).toBe(true);
     expect(store.getState()).toMatchObject({ hasUnsavedContracts: true, hasUnsavedSchema: true });
 
     writer.start(afterWrite);
-    expect(fn.log).toEqual(['contracts', 'contracts']);
-    fn.finish();
+    expect(mocks.log).toEqual(['contracts', 'contracts']);
+    mocks.finish();
     await flushMicrotasks();
-    expect(fn.log).toEqual(['contracts', 'contracts', 'schema']);
-    fn.finish();
+    expect(mocks.log).toEqual(['contracts', 'contracts', 'schema']);
+    mocks.finish();
     await expect(writer.inFlight).resolves.toBe(true);
     expect(store.getState().isDirty).toBe(false);
   });
 
   it('a schema edit during the schema write: the schema is not marked saved, the disk is stale', async () => {
-    const { store, fn, writer, afterWrite } = setup();
+    const { store, mocks, writer, afterWrite } = setup();
 
     reverse(store);
 
     writer.start(afterWrite);
-    fn.finish();
+    mocks.finish();
     await flushMicrotasks();
     renameSchema(store, 'R2');
-    fn.finish();
+    mocks.finish();
     await writer.inFlight;
 
     expect(writer.isDiskStale).toBe(true);
@@ -242,24 +242,24 @@ describe('a linked step: the contracts first, the schema only after them', () =>
 
 describe('what the disk holds is known to the store (С-27)', () => {
   it('F2: the reversal undone during the contracts write: the disk holds it, linkedHalfSaved is set until the next cycle', async () => {
-    const { store, fn, writer, afterWrite } = setup();
+    const { store, mocks, writer, afterWrite } = setup();
 
     reverse(store);
 
     writer.start(afterWrite);
     store.getState().undo();
-    fn.finish();
+    mocks.finish();
     await expect(writer.inFlight).resolves.toBe(true);
 
-    expect(fn.log).toEqual(['contracts']);
+    expect(mocks.log).toEqual(['contracts']);
     expect(store.getState()).toMatchObject({ hasHalfSavedLink: true, hasUnsavedLink: true });
     expect(writer.isDiskStale).toBe(true);
 
     // the next cycle writes the contracts without the reversal and the pair agrees again
     writer.start(afterWrite);
-    fn.finish();
+    mocks.finish();
     await expect(writer.inFlight).resolves.toBe(true);
-    expect(fn.log).toEqual(['contracts', 'contracts']);
+    expect(mocks.log).toEqual(['contracts', 'contracts']);
     expect(store.getState()).toMatchObject({
       hasHalfSavedLink: false,
       hasUnsavedLink: false,
@@ -269,37 +269,37 @@ describe('what the disk holds is known to the store (С-27)', () => {
   });
 
   it('F2: a contracts edit during the contracts write also leaves linkedHalfSaved set', async () => {
-    const { store, fn, writer, afterWrite } = setup();
+    const { store, mocks, writer, afterWrite } = setup();
 
     reverse(store);
     writer.start(afterWrite);
     editContracts(store, 'Edited');
-    fn.finish();
+    mocks.finish();
     await writer.inFlight;
     expect(store.getState()).toMatchObject({ hasHalfSavedLink: true, hasUnsavedContracts: true });
   });
 
   it('F2: without a reversal nothing is half saved after an edit during the write', async () => {
-    const { store, fn, writer, afterWrite } = setup();
+    const { store, mocks, writer, afterWrite } = setup();
 
     editContracts(store, 'One');
     writer.start(afterWrite);
     editContracts(store, 'Two');
-    fn.finish();
+    mocks.finish();
     await writer.inFlight;
     expect(store.getState()).toMatchObject({ hasHalfSavedLink: false, hasUnsavedLink: false });
   });
 
   it('F1: the contracts file written and only the stamp failed: half saved, the schema not written, the stamp repeated by the next cycle', async () => {
-    const { store, fn, writer, afterWrite } = setup();
+    const { store, mocks, writer, afterWrite } = setup();
 
     reverse(store);
 
     writer.start(afterWrite);
-    fn.calls[0]!.reject(Object.assign(new Error('stamp'), { hasWrittenContracts: true }));
+    mocks.calls[0]!.reject(Object.assign(new Error('stamp'), { hasWrittenContracts: true }));
     await expect(writer.inFlight).resolves.toBe(false);
 
-    expect(fn.saveSchema).not.toHaveBeenCalled();
+    expect(mocks.saveSchema).not.toHaveBeenCalled();
     expect(writer.lastError?.message).toBe('stamp');
     expect(store.getState()).toMatchObject({
       hasHalfSavedLink: true,
@@ -309,11 +309,11 @@ describe('what the disk holds is known to the store (С-27)', () => {
     });
 
     writer.start(afterWrite);
-    expect(fn.log).toEqual(['contracts', 'contracts']);
-    fn.finish();
+    expect(mocks.log).toEqual(['contracts', 'contracts']);
+    mocks.finish();
     await flushMicrotasks();
-    expect(fn.log).toEqual(['contracts', 'contracts', 'schema']);
-    fn.finish();
+    expect(mocks.log).toEqual(['contracts', 'contracts', 'schema']);
+    mocks.finish();
     await expect(writer.inFlight).resolves.toBe(true);
     expect(store.getState()).toMatchObject({
       hasHalfSavedLink: false,
@@ -323,11 +323,11 @@ describe('what the disk holds is known to the store (С-27)', () => {
   });
 
   it('F1: a refusal that wrote nothing (no contractsWritten) leaves linkedHalfSaved unset', async () => {
-    const { store, fn, writer, afterWrite } = setup();
+    const { store, mocks, writer, afterWrite } = setup();
 
     reverse(store);
     writer.start(afterWrite);
-    fn.calls[0]!.reject(Object.assign(new Error('refused'), { hasWrittenContracts: false }));
+    mocks.calls[0]!.reject(Object.assign(new Error('refused'), { hasWrittenContracts: false }));
     await writer.inFlight;
     expect(store.getState().hasHalfSavedLink).toBe(false);
   });
@@ -358,19 +358,19 @@ describe('what the disk holds is known to the store (С-27)', () => {
 
 describe('a cycle begun before the reversal', () => {
   it('a reversal during the schema write: the contracts are not written in this cycle, the next goes contracts first', async () => {
-    const { store, fn, writer, afterWrite } = setup();
+    const { store, mocks, writer, afterWrite } = setup();
 
     renameSchema(store, 'R1');
     editContracts(store, 'Edited');
     expect(store.getState().hasUnsavedLink).toBe(false);
 
     writer.start(afterWrite);
-    expect(fn.log).toEqual(['schema']);
+    expect(mocks.log).toEqual(['schema']);
     reverse(store);
-    fn.finish();
+    mocks.finish();
     await expect(writer.inFlight).resolves.toBe(true);
-    expect(fn.log).toEqual(['schema']);
-    expect(fn.saveContracts).not.toHaveBeenCalled();
+    expect(mocks.log).toEqual(['schema']);
+    expect(mocks.saveContracts).not.toHaveBeenCalled();
     expect(store.getState()).toMatchObject({
       hasUnsavedContracts: true,
       hasUnsavedSchema: true,
@@ -378,11 +378,11 @@ describe('a cycle begun before the reversal', () => {
     });
 
     writer.start(afterWrite);
-    expect(fn.log).toEqual(['schema', 'contracts']);
-    fn.finish();
+    expect(mocks.log).toEqual(['schema', 'contracts']);
+    mocks.finish();
     await flushMicrotasks();
-    expect(fn.log).toEqual(['schema', 'contracts', 'schema']);
-    fn.finish();
+    expect(mocks.log).toEqual(['schema', 'contracts', 'schema']);
+    mocks.finish();
     await expect(writer.inFlight).resolves.toBe(true);
     expect(store.getState()).toMatchObject({
       isDirty: false,
@@ -392,29 +392,29 @@ describe('a cycle begun before the reversal', () => {
   });
 
   it('with no reversal the old order stays: the schema, then the contracts of the same cycle', async () => {
-    const { store, fn, writer, afterWrite } = setup();
+    const { store, mocks, writer, afterWrite } = setup();
 
     renameSchema(store, 'R1');
     writer.start(afterWrite);
     editContracts(store, 'Edited');
-    fn.finish();
+    mocks.finish();
     await flushMicrotasks();
-    expect(fn.log).toEqual(['schema', 'contracts']);
-    fn.finish();
+    expect(mocks.log).toEqual(['schema', 'contracts']);
+    mocks.finish();
     await expect(writer.inFlight).resolves.toBe(true);
   });
 
   it('a failed schema does not stop the contracts when nothing is linked', async () => {
-    const { store, fn, writer, afterWrite } = setup();
+    const { store, mocks, writer, afterWrite } = setup();
 
     renameSchema(store, 'R1');
     editContracts(store, 'Edited');
 
     writer.start(afterWrite);
-    fn.fail('no space');
+    mocks.fail('no space');
     await flushMicrotasks();
-    expect(fn.log).toEqual(['schema', 'contracts']);
-    fn.finish();
+    expect(mocks.log).toEqual(['schema', 'contracts']);
+    mocks.finish();
     await expect(writer.inFlight).resolves.toBe(false);
     expect(writer.lastError?.message).toBe('no space');
     expect(store.getState()).toMatchObject({ hasUnsavedSchema: true, hasUnsavedContracts: false });
@@ -428,8 +428,8 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
     const dir = await fsp.mkdtemp(path.join(tmpdir(), 'ssd729-f5-'));
 
     try {
-      const sFile = path.join(dir, 'schema.json');
-      const cFile = path.join(dir, 'schema.contracts.json');
+      const schemaFile = path.join(dir, 'schema.json');
+      const contractsFile = path.join(dir, 'schema.contracts.json');
       let failStamp = false;
       const calls: string[] = [];
       const { store } = readyStore();
@@ -437,11 +437,11 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
         store,
         saveSchema: async (schema) => {
           calls.push('schema');
-          await fsp.writeFile(sFile, JSON.stringify(schema));
+          await fsp.writeFile(schemaFile, JSON.stringify(schema));
         },
         saveContracts: async (doc) => {
           calls.push('contracts');
-          await fsp.writeFile(cFile, JSON.stringify(doc));
+          await fsp.writeFile(contractsFile, JSON.stringify(doc));
 
           if (failStamp) {
             throw stampFailure();
@@ -451,15 +451,18 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
       // the disk before the reversal: the pair as the store holds it
       const state0 = store.getState();
 
-      await fsp.writeFile(sFile, JSON.stringify(state0.schema));
-      await fsp.writeFile(cFile, JSON.stringify((state0.contracts as { doc: unknown }).doc));
-      const s0 = await fsp.readFile(sFile, 'utf8');
-      const c0 = await fsp.readFile(cFile, 'utf8');
+      await fsp.writeFile(schemaFile, JSON.stringify(state0.schema));
+      await fsp.writeFile(
+        contractsFile,
+        JSON.stringify((state0.contracts as { doc: unknown }).doc),
+      );
+      const schemaBefore = await fsp.readFile(schemaFile, 'utf8');
+      const contractsBefore = await fsp.readFile(contractsFile, 'utf8');
       const direction = async () => {
-        const schema = JSON.parse(await fsp.readFile(sFile, 'utf8')) as {
+        const schema = JSON.parse(await fsp.readFile(schemaFile, 'utf8')) as {
           edges: { id: string; from: { node: string } }[];
         };
-        const contracts = JSON.parse(await fsp.readFile(cFile, 'utf8')) as {
+        const contracts = JSON.parse(await fsp.readFile(contractsFile, 'utf8')) as {
           edges: Record<string, { direction?: string }[]>;
         };
 
@@ -493,8 +496,8 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
 
       expect(calls).toEqual(['contracts']);
       expect(await direction()).toEqual(before);
-      expect(await fsp.readFile(sFile, 'utf8')).toBe(s0);
-      expect(await fsp.readFile(cFile, 'utf8')).toBe(c0);
+      expect(await fsp.readFile(schemaFile, 'utf8')).toBe(schemaBefore);
+      expect(await fsp.readFile(contractsFile, 'utf8')).toBe(contractsBefore);
       expect(store.getState()).toMatchObject({
         isDirty: false,
         hasUnsavedSchema: false,
@@ -508,22 +511,22 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
   });
 
   it('F5: the reversal undone during the write whose stamp then failed: the part is dirty, the next cycle writes it back', async () => {
-    const { store, fn, writer, afterWrite } = setup();
+    const { store, mocks, writer, afterWrite } = setup();
 
     reverse(store);
     writer.start(afterWrite);
     store.getState().undo();
     expect(store.getState().hasUnsavedContracts).toBe(false);
-    fn.calls[0]!.reject(stampFailure());
+    mocks.calls[0]!.reject(stampFailure());
     await expect(writer.inFlight).resolves.toBe(false);
 
     expect(store.getState()).toMatchObject({ hasUnsavedContracts: true, isDirty: true });
 
     writer.start(afterWrite);
-    expect(fn.log).toEqual(['contracts', 'contracts']);
-    fn.finish();
+    expect(mocks.log).toEqual(['contracts', 'contracts']);
+    mocks.finish();
     await expect(writer.inFlight).resolves.toBe(true);
-    expect(fn.saveSchema).not.toHaveBeenCalled();
+    expect(mocks.saveSchema).not.toHaveBeenCalled();
     expect(store.getState()).toMatchObject({
       isDirty: false,
       hasHalfSavedLink: false,
@@ -532,41 +535,41 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
   });
 
   it('after the stamp failed and no undo the part stays dirty: the next save repeats the contracts and then writes the schema', async () => {
-    const { store, fn, writer, afterWrite } = setup();
+    const { store, mocks, writer, afterWrite } = setup();
 
     reverse(store);
     writer.start(afterWrite);
-    fn.calls[0]!.reject(stampFailure());
+    mocks.calls[0]!.reject(stampFailure());
     await writer.inFlight;
     expect(store.getState()).toMatchObject({ hasUnsavedContracts: true, hasHalfSavedLink: true });
 
     writer.start(afterWrite);
-    fn.finish();
+    mocks.finish();
     await flushMicrotasks();
-    fn.finish();
+    mocks.finish();
     await expect(writer.inFlight).resolves.toBe(true);
-    expect(fn.log).toEqual(['contracts', 'contracts', 'schema']);
+    expect(mocks.log).toEqual(['contracts', 'contracts', 'schema']);
     expect(store.getState()).toMatchObject({ isDirty: false, hasHalfSavedLink: false });
   });
 
   it('a refusal that wrote nothing does not move the saved position: an undo leaves the part clean', async () => {
-    const { store, fn, writer, afterWrite } = setup();
+    const { store, mocks, writer, afterWrite } = setup();
 
     reverse(store);
     writer.start(afterWrite);
-    fn.calls[0]!.reject(Object.assign(new Error('refused'), { hasWrittenContracts: false }));
+    mocks.calls[0]!.reject(Object.assign(new Error('refused'), { hasWrittenContracts: false }));
     await writer.inFlight;
     store.getState().undo();
     expect(store.getState()).toMatchObject({ isDirty: false, hasUnsavedContracts: false });
   });
 
   it('F6: the schema replaced during the contracts write that then failed after the file: the new schema has no linked flags', async () => {
-    const { store, fn, writer, afterWrite } = setup();
+    const { store, mocks, writer, afterWrite } = setup();
 
     reverse(store);
     writer.start(afterWrite);
     store.getState().replaceSchema({ ...contractsSchema(), name: 'Other' });
-    fn.calls[0]!.reject(stampFailure());
+    mocks.calls[0]!.reject(stampFailure());
     await writer.inFlight;
 
     expect(store.getState()).toMatchObject({
@@ -582,8 +585,8 @@ describe('the saved halves of a linked step on a real disk, in either direction 
 
   async function createHarness(prefix: string) {
     const dir = await fsp.mkdtemp(path.join(tmpdir(), prefix));
-    const sFile = path.join(dir, 'schema.json');
-    const cFile = path.join(dir, 'schema.contracts.json');
+    const schemaFile = path.join(dir, 'schema.json');
+    const contractsFile = path.join(dir, 'schema.contracts.json');
     const fail = { schema: false };
     const calls: string[] = [];
     const { store } = readyStore();
@@ -596,22 +599,22 @@ describe('the saved halves of a linked step on a real disk, in either direction 
           throw new Error('schema refused');
         }
 
-        await fsp.writeFile(sFile, JSON.stringify(schema));
+        await fsp.writeFile(schemaFile, JSON.stringify(schema));
       },
       saveContracts: async (doc) => {
         calls.push('contracts');
-        await fsp.writeFile(cFile, JSON.stringify(doc));
+        await fsp.writeFile(contractsFile, JSON.stringify(doc));
       },
     });
     const state0 = store.getState();
 
-    await fsp.writeFile(sFile, JSON.stringify(state0.schema));
-    await fsp.writeFile(cFile, JSON.stringify((state0.contracts as { doc: unknown }).doc));
+    await fsp.writeFile(schemaFile, JSON.stringify(state0.schema));
+    await fsp.writeFile(contractsFile, JSON.stringify((state0.contracts as { doc: unknown }).doc));
     const pair = async (): Promise<Pair> => {
-      const schema = JSON.parse(await fsp.readFile(sFile, 'utf8')) as {
+      const schema = JSON.parse(await fsp.readFile(schemaFile, 'utf8')) as {
         edges: { id: string; from: { node: string } }[];
       };
-      const contracts = JSON.parse(await fsp.readFile(cFile, 'utf8')) as {
+      const contracts = JSON.parse(await fsp.readFile(contractsFile, 'utf8')) as {
         edges: Record<string, { direction?: string }[]>;
       };
 
@@ -727,30 +730,30 @@ describe('the persistence over a linked step', () => {
 
   it('the autosave writes the contracts, then the schema; a refused contracts write is repeated in the same order', async () => {
     const { store } = readyStore();
-    const fn = saves();
+    const mocks = saves();
     const persistence = createPersistence({
       store,
-      saveSchema: fn.saveSchema,
-      saveContracts: fn.saveContracts,
+      saveSchema: mocks.saveSchema,
+      saveContracts: mocks.saveContracts,
       isAutosaveOn: () => true,
     });
 
     reverse(store);
     await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
-    expect(fn.log).toEqual(['contracts']);
-    fn.fail('disk full');
+    expect(mocks.log).toEqual(['contracts']);
+    mocks.fail('disk full');
     await vi.advanceTimersByTimeAsync(0);
     expect(persistence.status).toBe('error');
     expect(persistence.lastError?.message).toBe('disk full');
-    expect(fn.saveSchema).not.toHaveBeenCalled();
+    expect(mocks.saveSchema).not.toHaveBeenCalled();
 
     const saving = persistence.save();
 
-    expect(fn.log).toEqual(['contracts', 'contracts']);
-    fn.finish();
+    expect(mocks.log).toEqual(['contracts', 'contracts']);
+    mocks.finish();
     await vi.advanceTimersByTimeAsync(0);
-    expect(fn.log).toEqual(['contracts', 'contracts', 'schema']);
-    fn.finish();
+    expect(mocks.log).toEqual(['contracts', 'contracts', 'schema']);
+    mocks.finish();
     await saving;
     expect(persistence.status).toBe('saved');
     expect(persistence.lastError).toBeNull();
@@ -760,31 +763,31 @@ describe('the persistence over a linked step', () => {
 
   it('a reversal during the schema write of the autosave: the next cycle starts after the quiet period and goes contracts first', async () => {
     const { store } = readyStore();
-    const fn = saves();
+    const mocks = saves();
     const persistence = createPersistence({
       store,
-      saveSchema: fn.saveSchema,
-      saveContracts: fn.saveContracts,
+      saveSchema: mocks.saveSchema,
+      saveContracts: mocks.saveContracts,
       isAutosaveOn: () => true,
     });
 
     renameSchema(store, 'R1');
     editContracts(store, 'Edited');
     await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
-    expect(fn.log).toEqual(['schema']);
+    expect(mocks.log).toEqual(['schema']);
     reverse(store);
-    fn.finish();
+    mocks.finish();
     await vi.advanceTimersByTimeAsync(0);
-    expect(fn.log).toEqual(['schema']);
+    expect(mocks.log).toEqual(['schema']);
     expect(persistence.hasUnsavedChanges()).toBe(true);
 
     await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
-    expect(fn.log).toEqual(['schema', 'contracts']);
-    fn.finish();
+    expect(mocks.log).toEqual(['schema', 'contracts']);
+    mocks.finish();
     await vi.advanceTimersByTimeAsync(0);
-    fn.finish();
+    mocks.finish();
     await vi.advanceTimersByTimeAsync(0);
-    expect(fn.log).toEqual(['schema', 'contracts', 'schema']);
+    expect(mocks.log).toEqual(['schema', 'contracts', 'schema']);
     expect(persistence.status).toBe('saved');
     expect(store.getState().isDirty).toBe(false);
     persistence.dispose();

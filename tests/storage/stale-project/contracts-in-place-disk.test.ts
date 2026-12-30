@@ -17,16 +17,16 @@ afterEach(async () => {
     await fs.rm(root, { recursive: true, force: true });
   }
 });
-const XC = 'schemas/x.contracts.json';
-const BAK = 'schemas/x.contracts.20260101T000000Z.bak.json';
+const CONTRACTS_PATH_X = 'schemas/x.contracts.json';
+const BACKUP = 'schemas/x.contracts.20260101T000000Z.bak.json';
 
-async function createWorld(): Promise<{ w: World; at: (rel: string) => string }> {
+async function createWorld(): Promise<{ world: World; at: (relativePath: string) => string }> {
   const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ssd-798-')));
 
   roots.push(root);
   const world = await makeWorld(new NodeFsAdapter(), root, [SCHEMA_X, SCHEMA_Z]);
 
-  return { w: world, at: (rel) => path.join(world.dir, rel) };
+  return { world, at: (relativePath) => path.join(world.dir, relativePath) };
 }
 
 async function dropEntry(file: string) {
@@ -41,26 +41,30 @@ async function listed(dir: string) {
 }
 
 describe('F5 on a real disk', () => {
-  it.each<[string, (at: (rel: string) => string) => Promise<void>, string[]]>([
-    ['the contracts are erased', (at) => fs.unlink(at(XC)), []],
-    ['the contracts are renamed to a copy', (at) => fs.rename(at(XC), at(BAK)), [BAK]],
+  it.each<[string, (at: (relativePath: string) => string) => Promise<void>, string[]]>([
+    ['the contracts are erased', (at) => fs.unlink(at(CONTRACTS_PATH_X)), []],
+    [
+      'the contracts are renamed to a copy',
+      (at) => fs.rename(at(CONTRACTS_PATH_X), at(BACKUP)),
+      [BACKUP],
+    ],
     [
       'the contracts of a schema that is not in the project are put there',
-      (at) => fs.writeFile(at(XC), toJsonText(contractsOf('sch_gone'))),
+      (at) => fs.writeFile(at(CONTRACTS_PATH_X), toJsonText(contractsOf('sch_gone'))),
       [],
     ],
   ])('%s with the entry, right after they were written', async (label, act, more) => {
-    const { w, at } = await createWorld();
-    const one = await w.open();
+    const { world, at } = await createWorld();
+    const one = await world.open();
     const sheet = await fs.readFile(at(SCHEMA_X.file));
     let copy: Buffer | null = null;
 
-    one.st.before('readText', 'project.json', 2, async () => {
+    one.storage.before('readText', 'project.json', 2, async () => {
       await dropEntry(at('project.json'));
       await act(at);
 
       if (more.length > 0) {
-        copy = await fs.readFile(at(BAK));
+        copy = await fs.readFile(at(BACKUP));
       }
     });
     const written = ok(await one.contracts(SCHEMA_X.id, '/edit'));
@@ -70,14 +74,14 @@ describe('F5 on a real disk', () => {
     };
 
     expect(raw.schemas.find((schema) => schema.id === SCHEMA_X.id)?.file).toBe(SCHEMA_X.file);
-    expect(JSON.parse(await fs.readFile(at(XC), 'utf8'))).toMatchObject({
+    expect(JSON.parse(await fs.readFile(at(CONTRACTS_PATH_X), 'utf8'))).toMatchObject({
       schemaId: SCHEMA_X.id,
       edges: { e_1: [{ path: '/edit' }] },
     });
     expect((await fs.readFile(at(SCHEMA_X.file))).equals(sheet)).toBe(true);
 
     if (copy !== null) {
-      expect((await fs.readFile(at(BAK))).equals(copy)).toBe(true);
+      expect((await fs.readFile(at(BACKUP))).equals(copy)).toBe(true);
     }
 
     const names = await listed(at('schemas'));
@@ -94,7 +98,7 @@ describe('F5 on a real disk', () => {
 
     // a new start of the application: the project opens and shows the edit, and the copy is still there
     const anew = new Tap(new NodeFsAdapter());
-    const project = ok(await openProject(anew, w.dir));
+    const project = ok(await openProject(anew, world.dir));
 
     expect(ok(await loadContracts({ adapter: anew, project }, SCHEMA_X.id))).toMatchObject({
       kind: 'ours',
@@ -104,13 +108,13 @@ describe('F5 on a real disk', () => {
   });
 
   it('erased in the repeat too: refused, and the entry is not there', async () => {
-    const { w, at } = await createWorld();
-    const one = await w.open();
+    const { world, at } = await createWorld();
+    const one = await world.open();
 
     for (const nth of [2, 4]) {
-      one.st.before('readText', 'project.json', nth, async () => {
+      one.storage.before('readText', 'project.json', nth, async () => {
         await dropEntry(at('project.json'));
-        await fs.unlink(at(XC));
+        await fs.unlink(at(CONTRACTS_PATH_X));
       });
     }
 
@@ -122,6 +126,6 @@ describe('F5 on a real disk', () => {
     expect(await fs.readFile(at('project.json'), 'utf8')).not.toContain(SCHEMA_X.id);
     expect(await listed(at('schemas'))).toEqual(['x.json', 'z.contracts.json', 'z.json']);
     ok(await one.contracts(SCHEMA_X.id, '/edit', { kind: 'unsure' }));
-    expect(await fs.readFile(at(XC), 'utf8')).toContain('/edit');
+    expect(await fs.readFile(at(CONTRACTS_PATH_X), 'utf8')).toContain('/edit');
   });
 });

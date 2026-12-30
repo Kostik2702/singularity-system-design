@@ -1,13 +1,13 @@
 // SSD-816, чтение контракта: S-1, S-2, S-14 и AC-8. Подписи набраны руками из согласованного макета (SSD-847, вопрос 11).
 import { expect, test, type Page } from '@playwright/test';
 import { rows } from '@tests/fixtures/contracts/two-files';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import { TYPES_WORLD, enterContracts, openWorld, selectEdge } from './support/world';
 import { section, sideways } from './support/ssd816';
 
-type Lang = 'en' | 'ru' | 'uk';
-const LOCALE: Record<Lang, string> = { en: 'en-US', ru: 'ru-RU', uk: 'uk-UA' };
-const LANGS: Lang[] = ['en', 'ru', 'uk'];
+type Language = 'en' | 'ru' | 'uk';
+const LOCALE: Record<Language, string> = { en: 'en-US', ru: 'ru-RU', uk: 'uk-UA' };
+const LANGUAGES: Language[] = ['en', 'ru', 'uk'];
 const WORDS = {
   path: { en: 'Connection path', ru: 'Путь подключения', uk: 'Шлях підключення' },
   service: { en: 'Service', ru: 'Сервис', uk: 'Сервіс' },
@@ -16,7 +16,7 @@ const WORDS = {
   request: { en: 'Request', ru: 'Запрос', uk: 'Запит' },
 };
 
-function ws(extra: object) {
+function webSocket(extra: object) {
   return {
     id: 'w1',
     form: 'websocket',
@@ -50,15 +50,15 @@ async function read(page: Page, key: 'websocket' | 'grpc' | 'http', contract: ob
   await selectEdge(page, `A ${key}`, `B ${key}`);
   await enterContracts(page);
   await rows(page).first().locator('[data-row-key]').click();
-  await expect(tid(page, 'contract-detail')).toBeVisible();
+  await expect(byTestId(page, 'contract-detail')).toBeVisible();
 }
 
 /** Прямые части раздела: заголовок, затем строки по порядку. */
 async function parts(page: Page, key: string) {
   await expect(section(page, key), 'раздел есть').toHaveCount(1);
 
-  return section(page, key).evaluate((el) =>
-    Array.from(el.children, (element) => element.textContent),
+  return section(page, key).evaluate((holder) =>
+    Array.from(holder.children, (element) => element.textContent),
   );
 }
 
@@ -67,12 +67,12 @@ async function tagLook(page: Page, key: string) {
 
   await expect(tag, 'строка с меткой есть').toBeVisible();
 
-  return tag.evaluate((el) => {
-    const style = getComputedStyle(el);
+  return tag.evaluate((element) => {
+    const style = getComputedStyle(element);
 
     return {
-      height: el.getBoundingClientRect().height,
-      line: el.closest('p')!.getBoundingClientRect().height,
+      height: element.getBoundingClientRect().height,
+      line: element.closest('p')!.getBoundingClientRect().height,
       font: `${style.fontFamily} ${style.fontSize} ${style.fontWeight}`,
       box: `${style.borderTopWidth} ${style.borderTopColor} ${style.borderTopLeftRadius} ${style.paddingLeft} ${style.backgroundColor}`,
       color: style.color,
@@ -80,14 +80,14 @@ async function tagLook(page: Page, key: string) {
   });
 }
 
-const ROWS: [string, 'websocket' | 'grpc', object, (lang: Lang) => string[]][] = [
+const ROWS: [string, 'websocket' | 'grpc', object, (language: Language) => string[]][] = [
   [
     'WebSocket с путём и двумя ответными сообщениями',
     'websocket',
-    ws({ path: '/ws/chat' }),
-    (lang) => [
-      WORDS.messages[lang],
-      `${WORDS.path[lang]}: /ws/chat`,
+    webSocket({ path: '/ws/chat' }),
+    (language) => [
+      WORDS.messages[language],
+      `${WORDS.path[language]}: /ws/chat`,
       'subscribe',
       'subscribed',
       'refused',
@@ -97,39 +97,39 @@ const ROWS: [string, 'websocket' | 'grpc', object, (lang: Lang) => string[]][] =
     'gRPC с названием, сервисом и сообщением запроса',
     'grpc',
     grpc({ title: 'Sign in', service: AUTH, request: { message: 'LoginRequest' } }),
-    (lang) => [
-      WORDS.request[lang],
-      `${WORDS.service[lang]}: ${AUTH}`,
-      `${WORDS.message[lang]}: LoginRequest`,
+    (language) => [
+      WORDS.request[language],
+      `${WORDS.service[language]}: ${AUTH}`,
+      `${WORDS.message[language]}: LoginRequest`,
     ],
   ],
   [
     'gRPC без названия',
     'grpc',
     grpc({ service: AUTH, request: { message: 'LoginRequest' } }),
-    (lang) => [
-      WORDS.request[lang],
-      `${WORDS.service[lang]}: ${AUTH}`,
-      `${WORDS.message[lang]}: LoginRequest`,
+    (language) => [
+      WORDS.request[language],
+      `${WORDS.service[language]}: ${AUTH}`,
+      `${WORDS.message[language]}: LoginRequest`,
     ],
   ],
   [
     'gRPC, где есть только сервис и метод',
     'grpc',
     grpc({ service: AUTH }),
-    (lang) => [WORDS.request[lang], `${WORDS.service[lang]}: ${AUTH}`],
+    (language) => [WORDS.request[language], `${WORDS.service[language]}: ${AUTH}`],
   ],
 ];
 
-for (const lang of LANGS) {
-  test.describe(`чтение, ${lang}`, () => {
-    test.use({ locale: LOCALE[lang] });
+for (const language of LANGUAGES) {
+  test.describe(`чтение, ${language}`, () => {
+    test.use({ locale: LOCALE[language] });
 
     for (const [name, key, contract, want] of ROWS) {
       test(`S-1 ${name}: строка первая в разделе`, async ({ page }) => {
         await read(page, key, contract);
         const got = await parts(page, key === 'grpc' ? 'request' : 'messages');
-        const expected = want(lang);
+        const expected = want(language);
 
         expect(got).toHaveLength(expected.length);
         expected.forEach((text, i) =>
@@ -144,8 +144,8 @@ test.describe('чтение, вид и пустые значения', () => {
   test.use({ locale: 'en-US' });
 
   const BLANK: [string, 'websocket' | 'grpc', object][] = [
-    ['путь: нет ключа', 'websocket', ws({})],
-    ['путь: три пробела', 'websocket', ws({ path: '   ' })],
+    ['путь: нет ключа', 'websocket', webSocket({})],
+    ['путь: три пробела', 'websocket', webSocket({ path: '   ' })],
     ['сервис: пусто', 'grpc', grpc({ title: 'Sign in', service: '' })],
     ['сервис: три пробела', 'grpc', grpc({ title: 'Sign in', service: '   ' })],
   ];
@@ -153,7 +153,7 @@ test.describe('чтение, вид и пустые значения', () => {
   for (const [name, key, contract] of BLANK) {
     test(`S-2 ${name}: строки и пустого раздела нет`, async ({ page }) => {
       await read(page, key, contract);
-      const detail = tid(page, 'contract-detail');
+      const detail = byTestId(page, 'contract-detail');
 
       await expect(detail.locator('h2')).not.toBeEmpty(); // контроль: деталь показана
       await expect(detail).not.toContainText(key === 'grpc' ? 'Service:' : 'Connection path');
@@ -180,7 +180,7 @@ test.describe('чтение, вид и пустые значения', () => {
 
     expect(sample.font).toContain('Mono');
     await page.evaluate(() => window.sessionStorage.clear());
-    await read(page, 'websocket', ws({ path: '/ws/chat' }));
+    await read(page, 'websocket', webSocket({ path: '/ws/chat' }));
     expect(await tagLook(page, 'messages')).toEqual(sample);
   });
 
@@ -197,15 +197,15 @@ test.describe('чтение, вид и пустые значения', () => {
     });
 
     for (const text of [/^application/, /^200$/]) {
-      const tags = tid(page, 'contract-detail').locator('[data-section] [data-tone]');
+      const tags = byTestId(page, 'contract-detail').locator('[data-section] [data-tone]');
       const tag = tags.filter({ hasText: text }).first();
 
       await expect(tag).toBeVisible();
-      const look = await tag.evaluate((el) => {
-        const style = getComputedStyle(el);
+      const look = await tag.evaluate((element) => {
+        const style = getComputedStyle(element);
 
         return [
-          el.getBoundingClientRect().height,
+          element.getBoundingClientRect().height,
           style.whiteSpace,
           style.flexShrink,
           style.overflowWrap,
@@ -219,7 +219,7 @@ test.describe('чтение, вид и пустые значения', () => {
   const LONG_PATH = `/${'a'.repeat(199)}`;
   const LONG_SERVICE = `${'abcdefghi.'.repeat(19)}abcdefghij`;
   const LONG: [string, 'websocket' | 'grpc', object, string][] = [
-    ['путь в 200 знаков', 'websocket', ws({ path: LONG_PATH }), LONG_PATH],
+    ['путь в 200 знаков', 'websocket', webSocket({ path: LONG_PATH }), LONG_PATH],
     [
       'сервис в 200 знаков, есть название',
       'grpc',
@@ -244,7 +244,7 @@ test.describe('чтение, вид и пустые значения', () => {
       await expect(tag, 'значение показано').toHaveCount(1);
 
       if (name.startsWith('AC-8')) {
-        await expect(tid(page, 'contracts-announcement')).toContainText(value);
+        await expect(byTestId(page, 'contracts-announcement')).toContainText(value);
       }
 
       const [tagBox, placeBox] = [(await tag.boundingBox())!, (await place.boundingBox())!];
@@ -252,11 +252,11 @@ test.describe('чтение, вид и пустые значения', () => {
       expect(tagBox.x + tagBox.width).toBeLessThanOrEqual(placeBox.x + placeBox.width + 0.5);
       expect(tagBox.height).toBeGreaterThan(18 + 10); // перенесено: выше однострочной метки на строку
       // каждый знак внутри рамки метки
-      const outside = await tag.evaluate((el) => {
+      const outside = await tag.evaluate((element) => {
         const range = document.createRange();
 
-        range.selectNodeContents(el);
-        const bounds = el.getBoundingClientRect();
+        range.selectNodeContents(element);
+        const bounds = element.getBoundingClientRect();
 
         return Array.from(range.getClientRects()).filter(
           (rect) =>
@@ -279,24 +279,24 @@ test.describe('чтение, вид и пустые значения', () => {
       page.evaluate(() => {
         const element = document.querySelector('[data-testid=contract-detail] h2')!;
         const target = document.querySelector('[data-testid=contracts-announcement]')!;
-        const box = (el: Element) => {
-          const rect = el.getBoundingClientRect();
+        const box = (holder: Element) => {
+          const rect = holder.getBoundingClientRect();
 
-          return { text: el.textContent, height: rect.height, right: rect.right };
+          return { text: holder.textContent, height: rect.height, right: rect.right };
         };
 
         return { title: box(element), said: box(target), quiet: target.className === 'sr-only' };
       });
 
     await read(page, 'grpc', grpc({ service: AUTH }));
-    await expect(tid(page, 'contracts-announcement')).toContainText(AUTH);
+    await expect(byTestId(page, 'contracts-announcement')).toContainText(AUTH);
     const short = await look();
 
     expect(short.title.text).toBe(`${AUTH}.Login`);
     expect(short.title.height).toBeCloseTo(21, 0); // высота строки заголовка до правки
     await page.evaluate(() => window.sessionStorage.clear());
     await read(page, 'grpc', grpc({ service: LONG_SERVICE }));
-    await expect(tid(page, 'contracts-announcement')).toContainText(LONG_SERVICE);
+    await expect(byTestId(page, 'contracts-announcement')).toContainText(LONG_SERVICE);
     const long = await look();
 
     expect(long.title.text).toBe(`${LONG_SERVICE}.Login`);

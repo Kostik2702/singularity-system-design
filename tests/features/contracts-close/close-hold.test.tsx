@@ -196,10 +196,13 @@ async function setup(autosave: boolean, peer: string) {
   });
 
   project = unwrap(await saveSchema({ adapter: storage, project }, schema));
-  const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
+  const contractsPath = storage.join(
+    project.dir,
+    contractsFileOf(project.manifest.schemas[0]!.file),
+  );
 
   await storage.writeText(
-    cPath,
+    contractsPath,
     serializeContracts({
       formatVersion: 1,
       schemaId: added.schema.id,
@@ -224,7 +227,7 @@ async function setup(autosave: boolean, peer: string) {
   await vi.waitFor(() => expect(tauri.listener).not.toBeNull());
   const user = userEvent.setup();
   const namesOnDisk = async () => {
-    const file = JSON.parse(await storage.readText(cPath)) as {
+    const file = JSON.parse(await storage.readText(contractsPath)) as {
       edges: Record<string, { name: string }[]>;
     };
 
@@ -256,7 +259,7 @@ async function setup(autosave: boolean, peer: string) {
     expect(name.value).toBe(expected);
   };
 
-  const cWrites = () => writes.filter((path) => path === cPath).length;
+  const contractsWrites = () => writes.filter((path) => path === contractsPath).length;
   /** A second unsaved change (schema), so that the close asks; made on the sheet before the contracts view. */
   const dirtySchema = async () => {
     await user.click(await screen.findByTestId('dirty-schema'));
@@ -268,9 +271,9 @@ async function setup(autosave: boolean, peer: string) {
     enter,
     typeX,
     typeMore,
-    cWrites,
+    cWrites: contractsWrites,
     storage,
-    cPath,
+    cPath: contractsPath,
     writes,
     dirtySchema,
   };
@@ -293,7 +296,7 @@ function requestClose() {
   return { settled, prevented: () => prevented };
 }
 
-const RENAME_Q = /Rename the message on 2 connections/;
+const RENAME_QUESTION = /Rename the message on 2 connections/;
 
 function nameField() {
   return screen.getByLabelText('Message name') as HTMLInputElement;
@@ -308,7 +311,7 @@ async function typedWithQuestion() {
   const field = await rig.typeX();
 
   expect(document.activeElement).toBe(field);
-  expect(screen.queryByText(RENAME_Q)).toBeNull();
+  expect(screen.queryByText(RENAME_QUESTION)).toBeNull();
 
   return rig;
 }
@@ -328,12 +331,12 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
     expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
     expect(nameField().value).toBe('OrderCreatedX');
     await waitFor(() => expect(document.activeElement).toBe(nameField()));
-    expect(screen.queryByText(RENAME_Q)).toBeNull();
+    expect(screen.queryByText(RENAME_QUESTION)).toBeNull();
     expect(await rig.namesOnDisk()).toEqual(['OrderCreated', 'OrderCreated']);
     expect(rig.writes).toEqual([]);
     // the hold is let go: leaving the field asks as before
     await rig.user.tab();
-    expect(await screen.findByText(RENAME_Q)).toBeTruthy();
+    expect(await screen.findByText(RENAME_QUESTION)).toBeTruthy();
     expect(nameField().value).toBe('OrderCreatedX');
   });
 
@@ -354,7 +357,7 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
     const rig = await typedWithQuestion();
 
     await rig.user.tab();
-    expect(await screen.findByText(RENAME_Q)).toBeTruthy();
+    expect(await screen.findByText(RENAME_QUESTION)).toBeTruthy();
     const close = requestClose();
 
     await screen.findByTestId('close-guard-dialog');
@@ -362,7 +365,7 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
     await close.settled;
     expect(close.prevented()).toBe(true);
     expect(nameField().value).toBe('OrderCreatedX');
-    expect(screen.getByText(RENAME_Q)).toBeTruthy();
+    expect(screen.getByText(RENAME_QUESTION)).toBeTruthy();
     expect(await rig.namesOnDisk()).toEqual(['OrderCreated', 'OrderCreated']);
   });
 
@@ -379,7 +382,7 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
     // the screen still lives until the window is gone: leaving the field neither asks nor writes
     await rig.user.tab();
     await act(async () => {});
-    expect(screen.queryByText(RENAME_Q)).toBeNull();
+    expect(screen.queryByText(RENAME_QUESTION)).toBeNull();
     expect(rig.writes).toEqual([]);
   });
 
@@ -416,7 +419,7 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
     expect(await rig.namesOnDisk()).toEqual(['OrderCreated', 'OrderCreated']);
     await rig.user.click(nameField());
     await rig.user.tab();
-    expect(await screen.findByText(RENAME_Q)).toBeTruthy();
+    expect(await screen.findByText(RENAME_QUESTION)).toBeTruthy();
   });
 
   it('H7 a second close request while the question is open: refused at once; "Cancel" on the first keeps the text and lets the hold go', async () => {
@@ -442,7 +445,7 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
     expect(nameField().value).toBe('OrderCreatedX');
     await waitFor(() => expect(document.activeElement).toBe(nameField()));
     await rig.user.tab();
-    expect(await screen.findByText(RENAME_Q)).toBeTruthy();
+    expect(await screen.findByText(RENAME_QUESTION)).toBeTruthy();
   });
 
   it('H8 destroy() refused after "Don\'t save" (onCloseFailed): the window stays; the hold is let go, Tab asks "Rename?"', async () => {
@@ -460,7 +463,7 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
     expect(await rig.namesOnDisk()).toEqual(['OrderCreated', 'OrderCreated']);
     await rig.user.click(nameField());
     await rig.user.tab();
-    expect(await screen.findByText(RENAME_Q)).toBeTruthy();
+    expect(await screen.findByText(RENAME_QUESTION)).toBeTruthy();
   });
 });
 

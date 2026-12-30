@@ -72,10 +72,10 @@ const base: SchemaFile = {
 
 function Harness({ selection }: { selection: EditorSelection }) {
   const [schema, setSchema] = useState(base);
-  const apply = (fn: (draft: SchemaFile) => void) => {
+  const apply = (change: (draft: SchemaFile) => void) => {
     const next = structuredClone(schema);
 
-    fn(next);
+    change(next);
     setSchema(next);
   };
 
@@ -103,26 +103,26 @@ function block() {
   return screen.queryByRole('region', { name: 'Прочие свойства' });
 }
 
-function pairs(el: HTMLElement) {
-  return [...el.querySelectorAll('dt')].map((dt) => [
-    dt.textContent,
-    dt.nextElementSibling?.textContent,
+function pairs(element: HTMLElement) {
+  return [...element.querySelectorAll('dt')].map((term) => [
+    term.textContent,
+    term.nextElementSibling?.textContent,
   ]);
 }
 
 describe('Inspector: прочие свойства узла', () => {
   it('показывает props вне полей типа и незнакомый ключ узла, в порядке файла; tech не попадает', () => {
     render(<Harness selection={selectNode('n1')} />);
-    const el = block()!;
+    const element = block()!;
 
-    expect(el).toBeTruthy();
-    expect(el.querySelector('dl')).toBeTruthy();
-    expect(within(el).getByRole('heading', { level: 3 }).textContent).toBe('Прочие свойства');
-    expect(pairs(el).map(([key]) => key)).toEqual(['owner', 'meta', 'flag', 'none', 'future']);
-    expect(pairs(el)[0]).toEqual(['owner', 'team-a']);
-    expect(pairs(el)[4]).toEqual(['future', '42']);
-    expect(el.textContent).not.toContain('tech');
-    expect(el.textContent).toContain('только чтение');
+    expect(element).toBeTruthy();
+    expect(element.querySelector('dl')).toBeTruthy();
+    expect(within(element).getByRole('heading', { level: 3 }).textContent).toBe('Прочие свойства');
+    expect(pairs(element).map(([key]) => key)).toEqual(['owner', 'meta', 'flag', 'none', 'future']);
+    expect(pairs(element)[0]).toEqual(['owner', 'team-a']);
+    expect(pairs(element)[4]).toEqual(['future', '42']);
+    expect(element.textContent).not.toContain('tech');
+    expect(element.textContent).toContain('только чтение');
   });
 
   it('значения не строки показаны как JSON', () => {
@@ -136,10 +136,10 @@ describe('Inspector: прочие свойства узла', () => {
 
   it('строка с разметкой показана дословно как текст', () => {
     render(<Harness selection={selectNode('n4')} />);
-    const el = block()!;
+    const element = block()!;
 
-    expect(pairs(el)[0]![1]).toBe('<b>bold</b>\nsecond line');
-    expect(el.querySelector('b')).toBeNull();
+    expect(pairs(element)[0]![1]).toBe('<b>bold</b>\nsecond line');
+    expect(element.querySelector('b')).toBeNull();
   });
 
   it('без незнакомых данных блока нет', () => {
@@ -189,9 +189,9 @@ describe('Inspector: прочие свойства связи', () => {
   // У типов связей в реестре нет полей, поэтому все props связи - «прочие».
   it('показывает props и незнакомый ключ связи; известные ключи связи не попадают', () => {
     render(<Harness selection={edge('e1')} />);
-    const el = block()!;
+    const element = block()!;
 
-    expect(pairs(el)).toEqual([
+    expect(pairs(element)).toEqual([
       ['tech', 'REST'],
       ['sla', '99.9'],
       ['weight', '3'],
@@ -214,8 +214,8 @@ describe('Inspector: прочие свойства связи', () => {
 
 describe('срез панели с незнакомыми ключами', () => {
   it('узел в срезе - тот же объект, а правка чужого узла не даёт новый срез', () => {
-    const sel = selectNode('n1');
-    const first = inspectorView(base, sel);
+    const selection = selectNode('n1');
+    const first = inspectorView(base, selection);
 
     expect(first.schema.nodes[0]).toBe(base.nodes[0]);
     const other = {
@@ -223,7 +223,7 @@ describe('срез панели с незнакомыми ключами', () =>
       nodes: base.nodes.map((node) => (node.id === 'n4' ? { ...node, name: 'x' } : node)),
     };
 
-    expect(inspectorView(other, sel, first)).toBe(first);
+    expect(inspectorView(other, selection, first)).toBe(first);
   });
 });
 

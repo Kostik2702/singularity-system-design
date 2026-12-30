@@ -126,13 +126,13 @@ describe('Select', () => {
   it('триггер, сфокусированный клавишей, в :focus-visible и несёт общее кольцо focusRing', async () => {
     render(<Select label="Type" options={options} />);
     await userEvent.tab();
-    const el = screen.getByLabelText('Type');
+    const element = screen.getByLabelText('Type');
 
-    expect(document.activeElement).toBe(el);
-    expect(el.matches(':focus-visible')).toBe(true);
+    expect(document.activeElement).toBe(element);
+    expect(element.matches(':focus-visible')).toBe(true);
 
     for (const token of focusRing.split(' ')) {
-      expect(el.classList.contains(token), token).toBe(true);
+      expect(element.classList.contains(token), token).toBe(true);
     }
   });
 });
@@ -157,10 +157,10 @@ describe('Select layout', () => {
 
   it('triggerWidth="fixed" ограничивает кнопку 220px (w-55) и не шире окна', () => {
     render(<Select label="Type" options={options} defaultValue="a" triggerWidth="fixed" />);
-    const cls = screen.getByRole('combobox').className;
+    const className = screen.getByRole('combobox').className;
 
-    expect(cls).toContain('w-55');
-    expect(cls).toContain('max-w-full');
+    expect(className).toContain('w-55');
+    expect(className).toContain('max-w-full');
   });
 
   it('hideLabel: триггер находится по подписи, подпись скрыта, раскладка «слева» не ломается', () => {
@@ -188,8 +188,8 @@ describe('Select layout', () => {
 });
 
 describe('Select: высокая контрастность', () => {
-  const forced = (el: Element) =>
-    [...el.classList].filter((className) => className.startsWith('forced-colors:'));
+  const forced = (element: Element) =>
+    [...element.classList].filter((className) => className.startsWith('forced-colors:'));
 
   it('пункт под клавиатурой или мышью залит Highlight, галочка на нём HighlightText', () => {
     render(

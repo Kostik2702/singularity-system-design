@@ -11,7 +11,7 @@ import {
   place,
   selectNode,
   setType,
-  tid,
+  byTestId,
   type NodeType,
 } from './support';
 
@@ -48,7 +48,7 @@ function alert(page: Page) {
 }
 
 async function edgeCount(page: Page) {
-  return Number(((await tid(page, 'edge-count').textContent()) ?? '').replace(/\D/g, ''));
+  return Number(((await byTestId(page, 'edge-count').textContent()) ?? '').replace(/\D/g, ''));
 }
 
 function item(page: Page, type: NodeType) {
@@ -65,7 +65,7 @@ test.describe('B-13: after creation the node is selected', () => {
       await expect(selected(page)).toHaveCount(1);
       await expect(node).toHaveAttribute('data-selected', 'true');
       await expect(first).toHaveAttribute('data-selected', 'false');
-      await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'node');
+      await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'node');
     });
   }
 
@@ -75,7 +75,7 @@ test.describe('B-13: after creation the node is selected', () => {
     await page.keyboard.press('Enter');
     await expect(nodes(page)).toHaveCount(1);
     await expect(selected(page)).toHaveCount(1);
-    await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'node');
+    await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'node');
     await item(page, 'cache').focus();
     await page.keyboard.press('Enter');
     await expect(nodes(page)).toHaveCount(2);
@@ -90,7 +90,7 @@ test.describe('B-13: after creation the node is selected', () => {
     await expect(nodes(page)).toHaveCount(1);
     await expect(nodes(page).first()).toHaveAttribute('data-node-type', 'cache');
     await expect(selected(page)).toHaveCount(1);
-    await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'node');
+    await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'node');
     await item(page, 'queue').click();
     await expect(nodes(page)).toHaveCount(2);
     await expect(selected(page)).toHaveCount(1);
@@ -101,18 +101,18 @@ test.describe('B-13: after creation the node is selected', () => {
     await openEmptySheet(page);
     await dropNode(page, 'service', 400, 300);
     await expect(nodes(page)).toHaveCount(1);
-    await expect(tid(page, 'node-count')).toHaveText('1 node');
+    await expect(byTestId(page, 'node-count')).toHaveText('1 node');
   });
 
   test('+ Ctrl+Z after a drop removes the node and the selection', async ({ page }) => {
     await openEmptySheet(page);
     await dropNode(page, 'service', 300, 300);
     await expect(selected(page)).toHaveCount(1);
-    await tid(page, 'btn-undo').click();
+    await byTestId(page, 'btn-undo').click();
     await expect(nodes(page)).toHaveCount(0);
     await expect(selected(page)).toHaveCount(0);
-    await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'empty');
-    await expect(tid(page, 'inspector')).toContainText('Nothing selected');
+    await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'empty');
+    await expect(byTestId(page, 'inspector')).toContainText('Nothing selected');
   });
 
   test('- a rejected/neutral state: before any drop nothing is selected (control)', async ({
@@ -120,7 +120,7 @@ test.describe('B-13: after creation the node is selected', () => {
   }) => {
     await openEmptySheet(page);
     await expect(selected(page)).toHaveCount(0);
-    await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'empty');
+    await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'empty');
   });
 });
 
@@ -136,28 +136,32 @@ test.describe('B-14: target highlight while a connection is dragged', () => {
 
     // control: a selected node's border colour
     await selectNode(page, third);
-    const sel = await third.evaluate((el) => getComputedStyle(el).borderTopColor);
+    const selection = await third.evaluate((element) => getComputedStyle(element).borderTopColor);
 
     await blankClick(page);
     await expect(targets(page)).toHaveCount(0);
 
     await first.hover();
     const box = (await first.locator('.react-flow__handle-right').first().boundingBox())!;
-    const bb = (await second.boundingBox())!;
-    const nb = (await note.boundingBox())!;
+    const bounds = (await second.boundingBox())!;
+    const noteBox = (await note.boundingBox())!;
 
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
-    await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2, { steps: 8 });
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, { steps: 8 });
     await expect(targets(page)).toHaveCount(1);
     await expect(second).toHaveAttribute('data-connect-target', 'true');
-    expect(await second.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(sel);
+    expect(await second.evaluate((element) => getComputedStyle(element).borderTopColor)).toBe(
+      selection,
+    );
     await expect(first).not.toHaveAttribute('data-connect-target', 'true');
     // over the note: nothing
-    await page.mouse.move(nb.x + nb.width / 2, nb.y + nb.height / 2, { steps: 8 });
+    await page.mouse.move(noteBox.x + noteBox.width / 2, noteBox.y + noteBox.height / 2, {
+      steps: 8,
+    });
     await expect(targets(page)).toHaveCount(0);
     // back over Beta, then leave it for empty space
-    await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2, { steps: 8 });
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, { steps: 8 });
     await expect(targets(page)).toHaveCount(1);
     const sheet = (await canvasOf(page).boundingBox())!;
 
@@ -170,7 +174,7 @@ test.describe('B-14: target highlight while a connection is dragged', () => {
     await first.hover();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
-    await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2, { steps: 8 });
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, { steps: 8 });
     await expect(second).toHaveAttribute('data-connect-target', 'true');
     await page.mouse.up();
     await expect(targets(page)).toHaveCount(0);
@@ -198,21 +202,21 @@ test.describe('B-10: a dropped node does not cover another', () => {
   }) => {
     await openEmptySheet(page);
     const first = await dropNode(page, 'service', 300, 300);
-    const ab = (await first.boundingBox())!;
-    const cx = 300 + 5;
-    const second = await dropNode(page, 'cache', cx, 300);
-    const bb = (await second.boundingBox())!;
+    const firstBox = (await first.boundingBox())!;
+    const centerX = 300 + 5;
+    const second = await dropNode(page, 'cache', centerX, 300);
+    const bounds = (await second.boundingBox())!;
 
-    expect(overlap((await first.boundingBox())!, bb)).toBe(false);
-    expect(bb.x).toBeGreaterThan(ab.x); // moved right-down
-    expect(bb.y).toBeGreaterThan(ab.y);
+    expect(overlap((await first.boundingBox())!, bounds)).toBe(false);
+    expect(bounds.x).toBeGreaterThan(firstBox.x); // moved right-down
+    expect(bounds.y).toBeGreaterThan(firstBox.y);
     // free place: node is centred on the drop point
     const third = await dropNode(page, 'queue', 800, 150);
     const sheet = (await canvasOf(page).boundingBox())!;
-    const cb = (await third.boundingBox())!;
+    const contentBounds = (await third.boundingBox())!;
 
-    expect(Math.abs(cb.x + cb.width / 2 - (sheet.x + 800))).toBeLessThan(16);
-    expect(Math.abs(cb.y + cb.height / 2 - (sheet.y + 150))).toBeLessThan(16);
+    expect(Math.abs(contentBounds.x + contentBounds.width / 2 - (sheet.x + 800))).toBeLessThan(16);
+    expect(Math.abs(contentBounds.y + contentBounds.height / 2 - (sheet.y + 150))).toBeLessThan(16);
   });
 
   test('+ many drops on the same point never overlap pairwise', async ({ page }) => {
@@ -228,9 +232,9 @@ test.describe('B-10: a dropped node does not cover another', () => {
       boxes.push((await locator.boundingBox())!);
     }
 
-    for (const [i, x] of boxes.entries()) {
-      for (const y of boxes.slice(i + 1)) {
-        expect(overlap(x, y)).toBe(false);
+    for (const [i, box] of boxes.entries()) {
+      for (const other of boxes.slice(i + 1)) {
+        expect(overlap(box, other)).toBe(false);
       }
     }
   });
@@ -239,12 +243,12 @@ test.describe('B-10: a dropped node does not cover another', () => {
     await openEmptySheet(page);
     const first = await dropNode(page, 'service', 200, 200);
     const second = await dropNode(page, 'cache', 600, 200);
-    const ab = (await first.boundingBox())!;
-    const bb = (await second.boundingBox())!;
+    const firstBox = (await first.boundingBox())!;
+    const bounds = (await second.boundingBox())!;
 
-    await page.mouse.move(bb.x + 20, bb.y + 20);
+    await page.mouse.move(bounds.x + 20, bounds.y + 20);
     await page.mouse.down();
-    await page.mouse.move(ab.x + 20, ab.y + 20, { steps: 10 });
+    await page.mouse.move(firstBox.x + 20, firstBox.y + 20, { steps: 10 });
     await page.mouse.up();
     expect(overlap((await first.boundingBox())!, (await second.boundingBox())!)).toBe(true);
   });
@@ -269,14 +273,14 @@ test.describe('B-09: exact duplicate edge', () => {
       'This edge already exists: Client → Service, type “Generic”. Change the type of the existing edge before adding a second one.',
     );
     await expect(edges(page)).toHaveCount(1);
-    await expect(tid(page, 'edge-count')).toHaveText('1 edge');
+    await expect(byTestId(page, 'edge-count')).toHaveText('1 edge');
     // retype the first to HTTP
     await edges(page).first().locator('.react-flow__edge-path').first().click({ force: true });
-    await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
+    await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
     await setType(page, 'HTTP');
     await link(page, first, second);
     await expect(edges(page)).toHaveCount(2);
-    await expect(tid(page, 'edge-count')).toHaveText('2 edges');
+    await expect(byTestId(page, 'edge-count')).toHaveText('2 edges');
     // reverse direction is allowed
     await link(page, second, first);
     await expect(edges(page)).toHaveCount(3);
@@ -295,14 +299,14 @@ test.describe('B-09: exact duplicate edge', () => {
     // select the generic one via the node's edge rows and make it HTTP
     await blankClick(page);
     await selectNode(page, first);
-    const rows = tid(page, 'inspector-edge-row');
+    const rows = byTestId(page, 'inspector-edge-row');
 
     await expect(rows).toHaveCount(2);
 
     for (const i of [0, 1]) {
       await rows.nth(i).click();
 
-      if (!((await tid(page, 'inspector-type').textContent()) ?? '').includes('HTTP')) {
+      if (!((await byTestId(page, 'inspector-type').textContent()) ?? '').includes('HTTP')) {
         break;
       }
 
@@ -314,7 +318,7 @@ test.describe('B-09: exact duplicate edge', () => {
       'Nodes Client and Service now have two identical edges of type “HTTP”.',
     );
     await expect(edges(page)).toHaveCount(2);
-    await expect(tid(page, 'inspector-type')).toContainText('HTTP');
+    await expect(byTestId(page, 'inspector-type')).toContainText('HTTP');
   });
 
   test('+/- self-loop: first allowed, exact duplicate refused; other type between same pair allowed', async ({

@@ -94,8 +94,8 @@ export function expectPageStill(place: Place): void {
 
 /** Элемент виден целиком: его четыре края внутри окна и ни одна прокручиваемая область его не обрезает. */
 export async function expectWhole(what: Locator): Promise<void> {
-  const cut = await what.evaluate((el) => {
-    const box = el.getBoundingClientRect();
+  const cut = await what.evaluate((element) => {
+    const box = element.getBoundingClientRect();
     const out: string[] = [];
     const check = (name: string, top: number, bottom: number) => {
       if (box.top < top - 1 || box.bottom > bottom + 1) {
@@ -105,7 +105,7 @@ export async function expectWhole(what: Locator): Promise<void> {
 
     check('окно', 0, window.innerHeight);
 
-    for (let up = el.parentElement; up !== null; up = up.parentElement) {
+    for (let up = element.parentElement; up !== null; up = up.parentElement) {
       if (/auto|scroll/.test(getComputedStyle(up).overflowY)) {
         const rect = up.getBoundingClientRect();
 

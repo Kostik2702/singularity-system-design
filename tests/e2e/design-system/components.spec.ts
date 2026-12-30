@@ -34,8 +34,8 @@ for (const theme of THEMES) {
       page,
     }) => {
       expect(await itemsOf(page, 'NoSuchComponent').count()).toBe(0);
-      const labels = await itemsOf(page, 'Icon').evaluateAll((els) =>
-        els.map((el) => el.getAttribute('data-gallery-item') ?? ''),
+      const labels = await itemsOf(page, 'Icon').evaluateAll((elements) =>
+        elements.map((element) => element.getAttribute('data-gallery-item') ?? ''),
       );
 
       expect(labels.length).toBeGreaterThan(0);
@@ -53,8 +53,10 @@ test('С1: все данные галереи принадлежат тольк�
   await openGallery(page, 'dark');
   const titles = await page
     .locator('[data-gallery-item]')
-    .evaluateAll((els) =>
-      els.map((el) => (el.getAttribute('data-gallery-item') ?? '').split(' / ')[0] ?? ''),
+    .evaluateAll((elements) =>
+      elements.map(
+        (element) => (element.getAttribute('data-gallery-item') ?? '').split(' / ')[0] ?? '',
+      ),
     );
 
   expect(titles.length).toBeGreaterThan(0);

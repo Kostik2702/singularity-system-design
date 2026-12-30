@@ -17,18 +17,18 @@ import {
   setName,
   setType,
   takeSnapshot,
-  tid,
+  byTestId,
   type EdgeType,
 } from './support';
 
 test.use({ locale: 'en-US' });
 
 function undo(page: Page) {
-  return tid(page, 'btn-undo');
+  return byTestId(page, 'btn-undo');
 }
 
 function redo(page: Page) {
-  return tid(page, 'btn-redo');
+  return byTestId(page, 'btn-redo');
 }
 
 /** Положение узла на листе, в пикселях экрана. */
@@ -40,7 +40,7 @@ async function edgeDash(page: Page, type: EdgeType): Promise<string> {
   return page
     .locator(`[data-testid=canvas-edge][data-edge-type=${type}] .react-flow__edge-path`)
     .first()
-    .evaluate((el) => getComputedStyle(el).strokeDasharray);
+    .evaluate((element) => getComputedStyle(element).strokeDasharray);
 }
 
 test.describe('Редактор: операции на листе', () => {
@@ -105,7 +105,9 @@ test.describe('Редактор: операции на листе', () => {
     await openEmptySheet(page);
     const items = await page
       .locator('[data-testid=palette-item]')
-      .evaluateAll((els) => els.map((element) => (element as HTMLElement).dataset.nodeType ?? ''));
+      .evaluateAll((elements) =>
+        elements.map((element) => (element as HTMLElement).dataset.nodeType ?? ''),
+      );
 
     expect(items).toHaveLength(8);
     let i = 0;
@@ -122,7 +124,7 @@ test.describe('Редактор: операции на листе', () => {
       i += 1;
     }
 
-    await expect(tid(page, 'node-count')).toContainText('8');
+    await expect(byTestId(page, 'node-count')).toContainText('8');
   });
 
   test('E6, П3: соединение двух узлов создаёт ровно одну связь', async ({ page }) => {
@@ -133,7 +135,7 @@ test.describe('Редактор: операции на листе', () => {
     expect((await counts(page)).edges).toBe(0);
     await connect(page, first, 'right', second, 'left');
     await expect(edges(page)).toHaveCount(1);
-    await expect(tid(page, 'edge-count')).toContainText('1');
+    await expect(byTestId(page, 'edge-count')).toContainText('1');
     // и это ровно одна связь, а не две
     await page.waitForTimeout(150);
     expect((await counts(page)).edges).toBe(1);
@@ -149,7 +151,7 @@ test.describe('Редактор: операции на листе', () => {
     await selectNode(page, node);
     await setName(page, 'Billing API');
     // без потери фокуса и без нажатия Enter
-    await expect(tid(page, 'inspector-name')).toBeFocused();
+    await expect(byTestId(page, 'inspector-name')).toBeFocused();
     await expect(nodeByName(page, 'Billing API')).toHaveCount(1);
     await expect(nodeByName(page, 'Billing API')).toContainText('Billing API');
 
@@ -157,17 +159,17 @@ test.describe('Редактор: операции на листе', () => {
     await expect(nodes(page).first()).toHaveAttribute('data-node-type', 'database');
     await expect(nodes(page).first()).toContainText('database');
 
-    await tid(page, 'inspector-description').fill('Хранит счета и платежи');
+    await byTestId(page, 'inspector-description').fill('Хранит счета и платежи');
     await blank(page);
-    await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'empty');
+    await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'empty');
     await nodes(page).first().click();
-    await expect(tid(page, 'inspector-description')).toHaveValue('Хранит счета и платежи');
-    await expect(tid(page, 'inspector-name')).toHaveValue('Billing API');
+    await expect(byTestId(page, 'inspector-description')).toHaveValue('Хранит счета и платежи');
+    await expect(byTestId(page, 'inspector-name')).toHaveValue('Billing API');
     // контроль: у другого узла описание другое
     const other = await dropNode(page, 'cache', 300, 450);
 
     await selectNode(page, other);
-    await expect(tid(page, 'inspector-description')).toHaveValue('');
+    await expect(byTestId(page, 'inspector-description')).toHaveValue('');
   });
 
   test('E8b: пустое имя не принимается, лист сохраняет прежнее', async ({ page }) => {
@@ -176,7 +178,7 @@ test.describe('Редактор: операции на листе', () => {
 
     await selectNode(page, node);
     await setName(page, 'Keep me');
-    await tid(page, 'inspector-name').fill('');
+    await byTestId(page, 'inspector-name').fill('');
     await expect(nodeByName(page, 'Keep me')).toHaveCount(1);
   });
 
@@ -202,10 +204,10 @@ test.describe('Редактор: операции на листе', () => {
         .first()
         .locator('.react-flow__edge-path')
         .first()
-        .evaluate((el) => ({
-          dash: getComputedStyle(el).strokeDasharray,
-          start: !!el.getAttribute('marker-start'),
-          end: !!el.getAttribute('marker-end'),
+        .evaluate((element) => ({
+          dash: getComputedStyle(element).strokeDasharray,
+          start: !!element.getAttribute('marker-start'),
+          end: !!element.getAttribute('marker-end'),
         }));
 
       looks.set(type, look);
@@ -254,15 +256,15 @@ test.describe('Редактор: операции на листе', () => {
     expect(before.edges.map((edge) => edge.type).sort()).toHaveLength(3);
 
     await selectNode(page, second);
-    await tid(page, 'inspector-delete').click();
+    await byTestId(page, 'inspector-delete').click();
     await expect(nodes(page)).toHaveCount(3);
     await expect(edges(page)).toHaveCount(1); // остаётся только D-A
-    await expect(tid(page, 'node-count')).toContainText('3');
-    await expect(tid(page, 'edge-count')).toContainText('1');
+    await expect(byTestId(page, 'node-count')).toContainText('3');
+    await expect(byTestId(page, 'edge-count')).toContainText('1');
     await expect(nodeByName(page, 'Beta')).toHaveCount(0);
     await selectNode(page, first);
-    await expect(tid(page, 'inspector-edge-row')).toHaveCount(1);
-    await expect(tid(page, 'inspector-edge-row')).toContainText('Delta');
+    await expect(byTestId(page, 'inspector-edge-row')).toHaveCount(1);
+    await expect(byTestId(page, 'inspector-edge-row')).toContainText('Delta');
     const after = await takeSnapshot(page);
 
     await undo(page).click();
@@ -270,7 +272,7 @@ test.describe('Редактор: операции на листе', () => {
     await expect(edges(page)).toHaveCount(3);
     expect(await takeSnapshot(page)).toEqual(before); // те же id, типы, места и линии
     await nodeByName(page, 'Beta').click();
-    await expect(tid(page, 'inspector-edge-row')).toHaveCount(2);
+    await expect(byTestId(page, 'inspector-edge-row')).toHaveCount(2);
 
     await redo(page).click();
     await expect(nodes(page)).toHaveCount(3);
@@ -290,11 +292,11 @@ test.describe('Редактор: операции на листе', () => {
     const id = await first.getAttribute('data-node-id');
     const same = page.locator(`[data-testid=canvas-node][data-node-id="${id}"]`);
 
-    await tid(page, 'inspector-name').focus();
+    await byTestId(page, 'inspector-name').focus();
     await page.keyboard.press('Delete');
     await page.keyboard.press('Backspace');
     await expect(nodes(page)).toHaveCount(2);
-    await expect(tid(page, 'inspector-name')).toHaveValue('Alph');
+    await expect(byTestId(page, 'inspector-name')).toHaveValue('Alph');
     await blank(page);
     await selectNode(page, same);
     await page.keyboard.press('Delete');
@@ -309,22 +311,22 @@ test.describe('Редактор: операции на листе', () => {
     const first = await place(page, 'client', 100, 200, 'Alpha');
     const second = await place(page, 'service', 500, 200, 'Beta');
 
-    await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'empty');
+    await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'empty');
     await selectNode(page, first);
-    await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'node');
-    await expect(tid(page, 'inspector-name')).toHaveValue('Alpha');
+    await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'node');
+    await expect(byTestId(page, 'inspector-name')).toHaveValue('Alpha');
     await expect(second).toHaveAttribute('data-selected', 'false');
     await selectNode(page, second);
     await expect(first).toHaveAttribute('data-selected', 'false');
-    await expect(tid(page, 'inspector-name')).toHaveValue('Beta');
+    await expect(byTestId(page, 'inspector-name')).toHaveValue('Beta');
     await blank(page);
     await expect(second).toHaveAttribute('data-selected', 'false');
-    await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'empty');
+    await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'empty');
   });
 
   test('E21: масштаб — кнопки меняют zoom-level в нужную сторону', async ({ page }) => {
     await openEmptySheet(page);
-    const level = tid(page, 'zoom-level');
+    const level = byTestId(page, 'zoom-level');
     const start = await numberIn(level);
 
     expect(start).toBeGreaterThan(10);

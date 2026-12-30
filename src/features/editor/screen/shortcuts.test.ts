@@ -560,11 +560,11 @@ describe('useEditorShortcuts', () => {
   it('calls the handlers of the latest draw, not of the first', () => {
     const first = createHandlers();
     const second = createHandlers();
-    const { rerender } = renderHook(({ h }) => useEditorShortcuts(h), {
-      initialProps: { h: first },
+    const { rerender } = renderHook(({ handlers }) => useEditorShortcuts(handlers), {
+      initialProps: { handlers: first },
     });
 
-    rerender({ h: second });
+    rerender({ handlers: second });
     key({ key: 's', metaKey: true });
     expect(first.save).not.toHaveBeenCalled();
     expect(second.save).toHaveBeenCalledTimes(1);
@@ -720,11 +720,11 @@ describe('useEditorShortcuts: the contracts view has no sheet', () => {
   it('a handler set later is used: the hook reads the latest ones', () => {
     const first = vi.fn();
     const second = vi.fn();
-    const { rerender } = renderHook(({ h }) => useEditorShortcuts(h), {
-      initialProps: { h: { undo: first } as Partial<Record<'undo', () => void>> },
+    const { rerender } = renderHook(({ handlers }) => useEditorShortcuts(handlers), {
+      initialProps: { handlers: { undo: first } as Partial<Record<'undo', () => void>> },
     });
 
-    rerender({ h: { undo: second } });
+    rerender({ handlers: { undo: second } });
     key({ key: 'z', ctrlKey: true });
     expect(first).not.toHaveBeenCalled();
     expect(second).toHaveBeenCalledTimes(1);

@@ -60,11 +60,11 @@ function arrows(root: Element) {
 
 /** Подсказки внутри стрелки: своя у подписи и, если есть, у метки «+N». */
 function titles(arrow: Element) {
-  return [...arrow.querySelectorAll('[title]')].map((el) => el.getAttribute('title'));
+  return [...arrow.querySelectorAll('[title]')].map((element) => element.getAttribute('title'));
 }
 
-function text(el: Element) {
-  return el.textContent.replace(/\s+/g, ' ').trim();
+function text(element: Element) {
+  return element.textContent.replace(/\s+/g, ' ').trim();
 }
 
 const PATH = '/v1/customers/current/orders/latest/shipments/undelivered/labels/print';

@@ -55,7 +55,7 @@ async function swapped(open: 'Orders' | 'Stock') {
   await storage.writeText(first, textB);
   await storage.writeText(second, textA);
 
-  return { session, ids, a: first, state: () => session.getSnapshot() };
+  return { session, ids, firstPath: first, state: () => session.getSnapshot() };
 }
 
 describe('the message about a kept file (SSD-790)', () => {
@@ -72,7 +72,7 @@ describe('the message about a kept file (SSD-790)', () => {
 
     expect(notice).toMatchObject({ kind: 'deletedFileKept', ownerId: stage.ids.Payments });
     expect(noticeText(i18n.t.bind(i18n), notice!)).toBe(
-      `Схема «Orders» удалена, а файл ${stage.a} оставлен: в нём лежит схема «Payments». Если схема «Payments» не открывается, верните этому файлу имя payments.json.`,
+      `Схема «Orders» удалена, а файл ${stage.firstPath} оставлен: в нём лежит схема «Payments». Если схема «Payments» не открывается, верните этому файлу имя payments.json.`,
     );
     // the neighbour of the open one is the owner, and it does not open: its own refusal does not replace this
     expect(stage.state().session?.schemaId).toBe(open === 'Orders' ? undefined : stage.ids.Stock);

@@ -258,7 +258,7 @@ it('SSD-803 S-1: one unusual row in a schema that is not open does not lose the 
     ).not.toBeNull(),
   );
   expect(screen.queryByTestId('export-error')?.textContent ?? null, 'the export error').toBeNull();
-  const listed = screen.getAllByTestId('export-result-file').map((el) => el.textContent);
+  const listed = screen.getAllByTestId('export-result-file').map((element) => element.textContent);
 
   expect(listed).toHaveLength(3);
   expect(listed[2]).toContain('index.md');

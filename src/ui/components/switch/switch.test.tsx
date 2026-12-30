@@ -8,8 +8,10 @@ import { Switch } from './switch';
 afterEach(cleanup);
 
 /** Классы режима высокой контрастности, по алфавиту. */
-function forcedColorsOf(el: Element) {
-  return [...el.classList].filter((className) => className.startsWith('forced-colors:')).sort();
+function forcedColorsOf(element: Element) {
+  return [...element.classList]
+    .filter((className) => className.startsWith('forced-colors:'))
+    .sort();
 }
 
 function Controlled({ onChange }: { onChange?: (value: boolean) => void }) {
@@ -30,11 +32,11 @@ function Controlled({ onChange }: { onChange?: (value: boolean) => void }) {
 describe('Switch', () => {
   it('роль switch и aria-checked отражают значение', async () => {
     render(<Controlled />);
-    const el = screen.getByRole('switch', { name: 'Snap' });
+    const element = screen.getByRole('switch', { name: 'Snap' });
 
-    expect(el.getAttribute('aria-checked')).toBe('false');
-    await userEvent.click(el);
-    expect(el.getAttribute('aria-checked')).toBe('true');
+    expect(element.getAttribute('aria-checked')).toBe('false');
+    await userEvent.click(element);
+    expect(element.getAttribute('aria-checked')).toBe('true');
   });
 
   it('меняет значение пробелом', async () => {
@@ -53,59 +55,59 @@ describe('Switch', () => {
     const onCheckedChange = vi.fn();
 
     render(<Switch aria-label="Snap" disabled checked={false} onCheckedChange={onCheckedChange} />);
-    const el = screen.getByRole('switch');
+    const element = screen.getByRole('switch');
 
-    await userEvent.click(el);
-    el.focus();
+    await userEvent.click(element);
+    element.focus();
     await userEvent.keyboard(' ');
     expect(onCheckedChange).not.toHaveBeenCalled();
-    expect(el.getAttribute('aria-checked')).toBe('false');
-    expect((el as HTMLButtonElement).disabled).toBe(true);
+    expect(element.getAttribute('aria-checked')).toBe('false');
+    expect((element as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('сфокусированный клавишей переключатель в :focus-visible и несёт общее кольцо focusRing', async () => {
     render(<Switch aria-label="Snap" />);
     await userEvent.tab();
-    const el = screen.getByRole('switch');
+    const element = screen.getByRole('switch');
 
-    expect(document.activeElement).toBe(el);
-    expect(el.matches(':focus-visible')).toBe(true);
+    expect(document.activeElement).toBe(element);
+    expect(element.matches(':focus-visible')).toBe(true);
 
     for (const token of focusRing.split(' ')) {
-      expect(el.classList.contains(token), token).toBe(true);
+      expect(element.classList.contains(token), token).toBe(true);
     }
   });
 
   it('обычный размер 36x20 с ползунком 16 и сдвигом 18', () => {
     render(<Switch aria-label="Snap" />);
-    const el = screen.getByRole('switch');
+    const element = screen.getByRole('switch');
 
     for (const className of ['h-5', 'w-9']) {
-      expect(el.classList.contains(className), className).toBe(true);
+      expect(element.classList.contains(className), className).toBe(true);
     }
 
-    const thumb = el.firstElementChild as HTMLElement;
+    const thumb = element.firstElementChild as HTMLElement;
 
     for (const className of ['size-4', 'data-[state=checked]:translate-x-4.5']) {
       expect(thumb.classList.contains(className), className).toBe(true);
     }
 
-    expect(el.classList.contains('h-4')).toBe(false);
+    expect(element.classList.contains('h-4')).toBe(false);
   });
 
   it('малый размер 30x16 с ползунком 12 и сдвигом 16, остальное как у обычного', () => {
     render(<Switch aria-label="Snap" size="sm" />);
-    const el = screen.getByRole('switch');
+    const element = screen.getByRole('switch');
 
     for (const className of ['h-4', 'w-7.5']) {
-      expect(el.classList.contains(className), className).toBe(true);
+      expect(element.classList.contains(className), className).toBe(true);
     }
 
     for (const className of ['h-5', 'w-9']) {
-      expect(el.classList.contains(className), className).toBe(false);
+      expect(element.classList.contains(className), className).toBe(false);
     }
 
-    const thumb = el.firstElementChild as HTMLElement;
+    const thumb = element.firstElementChild as HTMLElement;
 
     for (const className of ['size-3', 'data-[state=checked]:translate-x-4']) {
       expect(thumb.classList.contains(className), className).toBe(true);
@@ -116,7 +118,7 @@ describe('Switch', () => {
     }
 
     for (const token of focusRing.split(' ')) {
-      expect(el.classList.contains(token), token).toBe(true);
+      expect(element.classList.contains(token), token).toBe(true);
     }
   });
 
@@ -126,27 +128,27 @@ describe('Switch', () => {
     render(
       <Switch aria-label="Snap" size="sm" className="extra" onCheckedChange={onCheckedChange} />,
     );
-    const el = screen.getByRole('switch');
+    const element = screen.getByRole('switch');
 
-    expect(el.classList.contains('extra')).toBe(true);
-    await userEvent.click(el);
+    expect(element.classList.contains('extra')).toBe(true);
+    await userEvent.click(element);
     expect(onCheckedChange).toHaveBeenCalledWith(true);
   });
 
   it('у малого есть невидимая область нажатия 24 px по высоте, у обычного нет', () => {
     const { unmount } = render(<Switch aria-label="Snap" size="sm" />);
-    const sm = screen.getByRole('switch');
+    const smallSwitch = screen.getByRole('switch');
 
     for (const className of ['relative', 'after:absolute', 'after:inset-x-0', 'after:-inset-y-1']) {
-      expect(sm.classList.contains(className), className).toBe(true);
+      expect(smallSwitch.classList.contains(className), className).toBe(true);
     }
 
     unmount();
     render(<Switch aria-label="Snap" />);
-    const md = screen.getByRole('switch');
+    const mediumSwitch = screen.getByRole('switch');
 
     for (const className of ['relative', 'after:absolute', 'after:inset-x-0', 'after:-inset-y-1']) {
-      expect(md.classList.contains(className), className).toBe(false);
+      expect(mediumSwitch.classList.contains(className), className).toBe(false);
     }
   });
 
@@ -173,9 +175,9 @@ describe('Switch', () => {
     'высокая контрастность, %s: рамка, дорожка и кружок системными цветами',
     (size) => {
       render(<Switch aria-label="Snap" size={size} />);
-      const el = screen.getByRole('switch');
+      const element = screen.getByRole('switch');
 
-      expect(forcedColorsOf(el)).toEqual(
+      expect(forcedColorsOf(element)).toEqual(
         [
           // выключен
           'forced-colors:bg-[Canvas]!',
@@ -195,7 +197,7 @@ describe('Switch', () => {
           'forced-colors:before:-outline-offset-1',
         ].sort(),
       );
-      expect(forcedColorsOf(el.firstElementChild!)).toEqual(
+      expect(forcedColorsOf(element.firstElementChild!)).toEqual(
         [
           'forced-colors:bg-[ButtonText]',
           'forced-colors:data-[state=checked]:not-data-disabled:bg-[HighlightText]',
@@ -214,12 +216,12 @@ describe('Switch', () => {
     'кнопка и кружок несут атрибуты своего состояния: checked $checked, disabled $disabled',
     ({ checked, disabled }) => {
       render(<Switch aria-label="Snap" checked={checked} disabled={disabled} />);
-      const el = screen.getByRole('switch') as HTMLButtonElement;
+      const element = screen.getByRole('switch') as HTMLButtonElement;
       const state = checked ? 'checked' : 'unchecked';
 
-      expect(el.disabled).toBe(disabled);
+      expect(element.disabled).toBe(disabled);
 
-      for (const node of [el, el.firstElementChild!]) {
+      for (const node of [element, element.firstElementChild!]) {
         expect(node.getAttribute('data-state')).toBe(state);
         expect(node.hasAttribute('data-disabled')).toBe(disabled);
       }

@@ -7,7 +7,7 @@ import type { ContractsBlock } from '@/common/types/editor/store';
 import type { Translate } from '@/common/types/features/contracts/translate';
 import { BlockedPanel } from '@/features/contracts/blocked-panel';
 import { ensureContractsNamespace, i18n, initI18n, setLanguage } from '@/i18n';
-import { LANGS, say } from './ssd968-texts';
+import { LANGUAGES, say } from './ssd968-texts';
 
 beforeAll(async () => {
   await initI18n('en');
@@ -21,14 +21,14 @@ afterAll(async () => {
 const PATH = '/p/schemas/b.contracts.json';
 const block = { code: 'foreign', path: PATH, ownerId: 'sch_a' } as ContractsBlock;
 
-describe.each(LANGS)('the panel, %s', (lang) => {
+describe.each(LANGUAGES)('the panel, %s', (language) => {
   it.each([
     ['its name is «Заказы»', 'Заказы', 'contracts:blocked.foreign.text'],
     ['its name is empty', '', 'contracts:blocked.foreign.textNoOwner'],
     ['its name is spaces', ' \n ', 'contracts:blocked.foreign.textNoOwner'],
     ['it has left the list of the window', undefined, 'contracts:blocked.foreign.textNoOwner'],
   ] as const)('%s', async (_, owner, key) => {
-    await setLanguage(lang);
+    await setLanguage(language);
     const t = ((keyName: string, options?: Record<string, unknown>) =>
       i18n.t(keyName, { ns: 'contracts', ...options } as never)) as unknown as Translate;
 
@@ -48,7 +48,7 @@ describe.each(LANGS)('the panel, %s', (lang) => {
     const text = screen.getByTestId('contracts-block-text');
 
     expect(text.querySelector('p')?.textContent).toBe(
-      say(key, lang, { path: PATH, owner: owner ?? '' }),
+      say(key, language, { path: PATH, owner: owner ?? '' }),
     );
     expect(text.querySelector('code')?.textContent).toBe(PATH);
     expect(document.body.textContent).not.toContain('sch_a');

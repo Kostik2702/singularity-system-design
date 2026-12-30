@@ -18,7 +18,7 @@ import {
 } from './support';
 import type { Window, World } from './support';
 
-const XC = 'schemas/x.contracts.json';
+const CONTRACTS_PATH_X = 'schemas/x.contracts.json';
 const TWO = 'schemas/x-2.json';
 
 type When = 'before the write' | 'after the write';
@@ -33,33 +33,33 @@ function during(one: Window, when: When, file: string, act: () => Promise<unknow
   };
 
   if (when === 'before the write') {
-    one.st.before('writeText', file, 1, run);
+    one.storage.before('writeText', file, 1, run);
   } else {
-    one.st.before('readText', 'project.json', 2, run);
+    one.storage.before('readText', 'project.json', 2, run);
   }
 
   return () => fired;
 }
 
 /** Window 2 deletes X and makes Y, which takes x.json; Y has contracts. Everything through the application. */
-async function takeOver(world: World, box: { y: string; two?: Window; manifest: string }) {
+async function takeOver(world: World, box: { idY: string; two?: Window; manifest: string }) {
   const two = await world.open();
 
   ok(await two.drop(SCHEMA_X.id));
-  box.y = ok(await two.create('x')).schema.id;
+  box.idY = ok(await two.create('x')).schema.id;
   box.two = two;
   box.manifest = await world.get('project.json');
 }
 
-function boxOf(): { y: string; two?: Window; manifest: string } {
-  return { y: '', manifest: '' };
+function boxOf(): { idY: string; two?: Window; manifest: string } {
+  return { idY: '', manifest: '' };
 }
 
-async function yIsWritable(world: World, box: { y: string; two?: Window }) {
-  ok(await box.two!.save(box.y, 'of Y'));
-  expect(await world.fileOf(box.y)).toBe(SCHEMA_X.file);
+async function yIsWritable(world: World, box: { idY: string; two?: Window }) {
+  ok(await box.two!.save(box.idY, 'of Y'));
+  expect(await world.fileOf(box.idY)).toBe(SCHEMA_X.file);
   expect(markOf(JSON.parse(await world.get(SCHEMA_X.file)))).toBe('of Y');
-  expect(await world.markIn(box.y)).toBe('of Y');
+  expect(await world.markIn(box.idY)).toBe('of Y');
 }
 
 it.each(['W', 'Y'])(
@@ -67,15 +67,15 @@ it.each(['W', 'Y'])(
   async (inside) => {
     const world = await memoryWorld([SCHEMA_Z]);
     const one = await world.open();
-    const y = 'sch_y';
+    const idY = 'sch_y';
     const fired = during(one, 'after the write', SCHEMA_X.file, async () => {
       expect(await world.has(SCHEMA_X.file)).toBe(true);
 
       if (inside === 'Y') {
-        await world.put(SCHEMA_X.file, toJsonText(schemaOf(y, 'x')));
+        await world.put(SCHEMA_X.file, toJsonText(schemaOf(idY, 'x')));
       }
 
-      await world.edit((all) => [...all, { id: y, file: SCHEMA_X.file, name: 'x' }]);
+      await world.edit((all) => [...all, { id: idY, file: SCHEMA_X.file, name: 'x' }]);
     });
 
     const made = ok(await one.create('x'));
@@ -83,20 +83,20 @@ it.each(['W', 'Y'])(
     expect(fired()).toBe(true);
     expect(await world.places()).toEqual([
       [SCHEMA_Z.id, SCHEMA_Z.file],
-      [y, SCHEMA_X.file],
+      [idY, SCHEMA_X.file],
       [made.schema.id, TWO],
     ]);
     expect(await world.has(SCHEMA_X.file)).toBe(inside === 'Y');
 
     if (inside === 'Y') {
-      expect(JSON.parse(await world.get(SCHEMA_X.file)).id).toBe(y);
+      expect(JSON.parse(await world.get(SCHEMA_X.file)).id).toBe(idY);
     }
 
     const two = await world.open();
 
-    ok(await two.save(y, 'of Y'));
+    ok(await two.save(idY, 'of Y'));
     await world.healthy();
-    expect(await world.markIn(y)).toBe('of Y');
+    expect(await world.markIn(idY)).toBe('of Y');
     expect(JSON.parse(await world.get(TWO)).id).toBe(made.schema.id);
   },
 );
@@ -113,14 +113,14 @@ it.each(WHEN)('S-40 the path of X is taken %s of a save: X moves to a free name'
   expect(new Map(await world.places())).toEqual(
     new Map([
       [SCHEMA_Z.id, SCHEMA_Z.file],
-      [box.y, SCHEMA_X.file],
+      [box.idY, SCHEMA_X.file],
       [SCHEMA_X.id, TWO],
     ]),
   );
   expect(await world.has(SCHEMA_X.file)).toBe(when === 'after the write');
 
   if (when === 'after the write') {
-    expect(JSON.parse(await world.get(SCHEMA_X.file)).id).toBe(box.y);
+    expect(JSON.parse(await world.get(SCHEMA_X.file)).id).toBe(box.idY);
   }
 
   expect(markOf(JSON.parse(await world.get(TWO)))).toBe('edit');
@@ -145,7 +145,7 @@ it.each(WHEN)('S-41 the path of X is taken %s of a rename: refused', async (when
   expect(await world.has(SCHEMA_X.file)).toBe(when === 'after the write');
 
   if (when === 'after the write') {
-    expect(JSON.parse(await world.get(SCHEMA_X.file)).id).toBe(box.y);
+    expect(JSON.parse(await world.get(SCHEMA_X.file)).id).toBe(box.idY);
   }
 
   expect(
@@ -166,18 +166,18 @@ describe('S-42 the path of X is taken in the middle of a write of its contracts'
     'the contracts are %s, %s of the file: refused, written false, no file next to Y',
     async (name, when, act) => {
       const world = await memoryWorld();
-      const previous = await world.get(XC);
+      const previous = await world.get(CONTRACTS_PATH_X);
       const one = await world.open();
       const box = boxOf();
-      const fired = during(one, when, XC, () => takeOver(world, box));
+      const fired = during(one, when, CONTRACTS_PATH_X, () => takeOver(world, box));
 
       const result = (await act(one)) as { aside: string | null };
 
       expect(fired()).toBe(true);
       expect(result).toMatchObject({ ok: false, error: { code: 'contracts_path_conflict' } });
       expect(await world.get('project.json')).toBe(box.manifest);
-      expect(JSON.parse(await world.get(SCHEMA_X.file)).id).toBe(box.y);
-      expect(await world.has(XC)).toBe(false);
+      expect(JSON.parse(await world.get(SCHEMA_X.file)).id).toBe(box.idY);
+      expect(await world.has(CONTRACTS_PATH_X)).toBe(false);
 
       if (name === 'written') {
         expect(result.aside).toBeNull();
@@ -195,14 +195,14 @@ describe('S-42 the path of X is taken in the middle of a write of its contracts'
     const world = await memoryWorld();
     const one = await world.open();
 
-    during(one, 'before the write', XC, () => takeOver(world, boxOf()));
-    one.st.break('remove', XC);
+    during(one, 'before the write', CONTRACTS_PATH_X, () => takeOver(world, boxOf()));
+    one.storage.break('remove', CONTRACTS_PATH_X);
     expect(await one.contracts(SCHEMA_X.id, '/edit')).toMatchObject({
       ok: false,
       error: { code: 'contracts_path_conflict' },
       isWritten: true,
     });
-    expect(await world.has(XC)).toBe(true);
+    expect(await world.has(CONTRACTS_PATH_X)).toBe(true);
   });
 });
 
@@ -213,8 +213,8 @@ describe('beyond the ticket: the other writer changes the entry of X itself', ()
       await world.move(SCHEMA_X.file, MOVED);
     }
 
-    if (await world.has(XC)) {
-      await world.move(XC, 'schemas/moved.contracts.json');
+    if (await world.has(CONTRACTS_PATH_X)) {
+      await world.move(CONTRACTS_PATH_X, 'schemas/moved.contracts.json');
     }
 
     await world.edit((all) =>
@@ -255,7 +255,7 @@ describe('beyond the ticket: the other writer changes the entry of X itself', ()
       const world = await memoryWorld();
       const one = await world.open();
 
-      during(one, when, XC, () => correct(world));
+      during(one, when, CONTRACTS_PATH_X, () => correct(world));
       ok(await one.contracts(SCHEMA_X.id, '/edit'));
       expect(ok(await (await world.open()).loadContracts(SCHEMA_X.id))).toEqual({
         kind: 'ours',
@@ -320,6 +320,6 @@ describe('beyond the ticket: the other writer changes the entry of X itself', ()
 });
 
 it('control: OF_Y and A name the files the scripts watch', () => {
-  expect(OF_Y).toEqual([SCHEMA_X.file, XC]);
+  expect(OF_Y).toEqual([SCHEMA_X.file, CONTRACTS_PATH_X]);
   expect(SCHEMA_A.file).not.toBe(SCHEMA_X.file);
 });

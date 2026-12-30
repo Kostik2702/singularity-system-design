@@ -16,9 +16,9 @@ import {
 async function createStage() {
   const storage = new ScriptedStorage(new MemoryStorage());
   const empty = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }));
-  const x = unwrap(await createSchema({ adapter: storage, project: empty }, 'X'));
-  const y = unwrap(await createSchema({ adapter: storage, project: x.project }, 'Y'));
-  const created = unwrap(await createSchema({ adapter: storage, project: y.project }, 'Z'));
+  const createdX = unwrap(await createSchema({ adapter: storage, project: empty }, 'X'));
+  const createdY = unwrap(await createSchema({ adapter: storage, project: createdX.project }, 'Y'));
+  const created = unwrap(await createSchema({ adapter: storage, project: createdY.project }, 'Z'));
   const project = created.project;
   const dir = project.dir;
   const manifest = `${dir}/project.json`;
@@ -43,23 +43,35 @@ async function createStage() {
     }
   };
 
-  const ids = { x: x.schema.id, y: y.schema.id, z: created.schema.id };
+  const ids = { idX: createdX.schema.id, idY: createdY.schema.id, idZ: created.schema.id };
 
-  return { storage, project, ids, x, y, z: created, manifest, file, read, edit, drop };
+  return {
+    storage,
+    project,
+    ids,
+    createdX,
+    createdY,
+    createdZ: created,
+    manifest,
+    file,
+    read,
+    edit,
+    drop,
+  };
 }
 
 describe('a write names the schemas of the copy that are lost (SSD-835, FR-9)', () => {
   it('a save of another schema names them; one whose own file is in place comes back instead', async () => {
     const stage = await createStage();
 
-    await stage.drop(stage.ids.y, 'y');
-    await stage.drop(stage.ids.z);
+    await stage.drop(stage.ids.idY, 'y');
+    await stage.drop(stage.ids.idZ);
     const saved = await saveSchema(
       { adapter: stage.storage, project: stage.project },
-      stage.x.schema,
+      stage.createdX.schema,
     );
 
-    expect(saved).toMatchObject({ ok: true, gone: [stage.ids.y], restored: [stage.ids.z] });
+    expect(saved).toMatchObject({ ok: true, gone: [stage.ids.idY], restored: [stage.ids.idZ] });
     expect(saved).not.toHaveProperty('isLost');
   });
 
@@ -67,12 +79,12 @@ describe('a write names the schemas of the copy that are lost (SSD-835, FR-9)', 
     const stage = await createStage();
 
     expect(
-      await saveSchema({ adapter: stage.storage, project: stage.project }, stage.x.schema),
+      await saveSchema({ adapter: stage.storage, project: stage.project }, stage.createdX.schema),
     ).not.toHaveProperty('gone');
     expect(
       await renameSchema(
         { adapter: stage.storage, project: stage.project },
-        { schemaId: stage.ids.y, name: 'Yy' },
+        { schemaId: stage.ids.idY, name: 'Yy' },
       ),
     ).not.toHaveProperty('gone');
   });
@@ -80,22 +92,22 @@ describe('a write names the schemas of the copy that are lost (SSD-835, FR-9)', 
   it('a failed project.json write names the saved schema too; the retry does not (G-30)', async () => {
     const stage = await createStage();
 
-    await stage.drop(stage.ids.x, 'x');
-    await stage.drop(stage.ids.y, 'y');
+    await stage.drop(stage.ids.idX, 'x');
+    await stage.drop(stage.ids.idY, 'y');
     stage.storage.failOn('writeText', { match: stage.manifest });
     const first = await saveSchema(
       { adapter: stage.storage, project: stage.project },
-      stage.x.schema,
+      stage.createdX.schema,
     );
 
     expect(first).toMatchObject({ ok: false, error: { isSchemaWritten: true } });
-    expect(first.ok ? [] : first.error.gone).toEqual([stage.ids.y, stage.ids.x]);
+    expect(first.ok ? [] : first.error.gone).toEqual([stage.ids.idY, stage.ids.idX]);
     const retry = await saveSchema(
       { adapter: stage.storage, project: stage.project },
-      stage.x.schema,
+      stage.createdX.schema,
     );
 
-    expect(retry).toMatchObject({ ok: true, restored: [stage.ids.x], gone: [stage.ids.y] });
+    expect(retry).toMatchObject({ ok: true, restored: [stage.ids.idX], gone: [stage.ids.idY] });
     expect(retry).not.toHaveProperty('isLost');
   });
 
@@ -106,7 +118,7 @@ describe('a write names the schemas of the copy that are lost (SSD-835, FR-9)', 
     stage.storage.failOn('writeText', { match: stage.manifest });
     const saved = await saveSchema(
       { adapter: stage.storage, project: stage.project },
-      stage.x.schema,
+      stage.createdX.schema,
     );
 
     expect(saved.ok ? null : saved.error).not.toHaveProperty('gone');
@@ -117,29 +129,29 @@ describe('a refusal for a lost schema says so (FR-13)', () => {
   it('open: removed, with every lost schema', async () => {
     const stage = await createStage();
 
-    await stage.drop(stage.ids.x, 'x');
-    await stage.drop(stage.ids.y, 'y');
-    const load = await loadSchema(stage.storage, stage.project, stage.ids.y);
+    await stage.drop(stage.ids.idX, 'x');
+    await stage.drop(stage.ids.idY, 'y');
+    const load = await loadSchema(stage.storage, stage.project, stage.ids.idY);
 
     expect(load).toMatchObject({
       ok: false,
-      error: { code: 'not_found', isRemoved: true, gone: [stage.ids.x, stage.ids.y] },
+      error: { code: 'not_found', isRemoved: true, gone: [stage.ids.idX, stage.ids.idY] },
     });
   });
 
   it('open: another schema at the file is a removal, a damaged file under an entry is not', async () => {
     const stage = await createStage();
 
-    await stage.drop(stage.ids.y);
+    await stage.drop(stage.ids.idY);
     await stage.storage.inner.writeText(
       stage.file('y'),
       await stage.storage.inner.readText(stage.file('z')),
     );
-    const taken = await loadSchema(stage.storage, stage.project, stage.ids.y);
+    const taken = await loadSchema(stage.storage, stage.project, stage.ids.idY);
 
     expect(taken).toMatchObject({ ok: false, error: { isRemoved: true } });
     await stage.storage.inner.writeText(stage.file('x'), 'not json');
-    const damaged = await loadSchema(stage.storage, stage.project, stage.ids.x);
+    const damaged = await loadSchema(stage.storage, stage.project, stage.ids.idX);
 
     expect(damaged.ok ? null : damaged.error).not.toHaveProperty('isRemoved');
   });
@@ -147,14 +159,14 @@ describe('a refusal for a lost schema says so (FR-13)', () => {
   it('rename: removed, nothing written', async () => {
     const stage = await createStage();
 
-    await stage.drop(stage.ids.y, 'y');
+    await stage.drop(stage.ids.idY, 'y');
     const before = await stage.storage.inner.readText(stage.manifest);
     const renamed = await renameSchema(
       { adapter: stage.storage, project: stage.project },
-      { schemaId: stage.ids.y, name: 'New' },
+      { schemaId: stage.ids.idY, name: 'New' },
     );
 
-    expect(renamed).toMatchObject({ ok: false, error: { isRemoved: true, gone: [stage.ids.y] } });
+    expect(renamed).toMatchObject({ ok: false, error: { isRemoved: true, gone: [stage.ids.idY] } });
     expect(await stage.storage.inner.readText(stage.manifest)).toBe(before);
   });
 
@@ -164,25 +176,25 @@ describe('a refusal for a lost schema says so (FR-13)', () => {
     await stage.storage.inner.remove(stage.file('x'));
     const erased = await setAsideContracts(
       { adapter: stage.storage, project: stage.project },
-      stage.ids.x,
+      stage.ids.idX,
     );
 
     expect(erased).toMatchObject({ ok: false, error: { isSchemaLost: true } });
     expect(erased.ok ? null : erased.error).not.toHaveProperty('gone');
-    await stage.drop(stage.ids.x);
+    await stage.drop(stage.ids.idX);
     const removed = await setAsideContracts(
       { adapter: stage.storage, project: stage.project },
-      stage.ids.x,
+      stage.ids.idX,
     );
 
     expect(removed).toMatchObject({
       ok: false,
-      error: { isSchemaLost: true, gone: [stage.ids.x] },
+      error: { isSchemaLost: true, gone: [stage.ids.idX] },
     });
     expect(await stage.storage.inner.exists(`${stage.project.dir}/schemas/x.contracts.json`)).toBe(
       false,
     );
-    expect(emptyContractsFile(stage.ids.x).schemaId).toBe(stage.ids.x);
+    expect(emptyContractsFile(stage.ids.idX).schemaId).toBe(stage.ids.idX);
   });
 });
 
@@ -190,7 +202,7 @@ describe('two records of one file made outside (SSD-796)', () => {
   /** Y's record is pointed at the file of X: the reading drops that record. */
   const point = async (stage: Awaited<ReturnType<typeof createStage>>) =>
     stage.edit((raw) => {
-      raw.schemas.find((entry) => entry.id === stage.ids.y)!.file = 'schemas/x.json';
+      raw.schemas.find((entry) => entry.id === stage.ids.idY)!.file = 'schemas/x.json';
     });
 
   it('y.json still there: Y is not lost, its record comes back with its own file', async () => {
@@ -199,10 +211,10 @@ describe('two records of one file made outside (SSD-796)', () => {
     await point(stage);
     const saved = await saveSchema(
       { adapter: stage.storage, project: stage.project },
-      stage.z.schema,
+      stage.createdZ.schema,
     );
 
-    expect(saved).toMatchObject({ ok: true, restored: [stage.ids.y] });
+    expect(saved).toMatchObject({ ok: true, restored: [stage.ids.idY] });
     expect(saved).not.toHaveProperty('gone');
   });
 
@@ -213,13 +225,13 @@ describe('two records of one file made outside (SSD-796)', () => {
     await stage.storage.inner.remove(stage.file('y'));
     const other = await saveSchema(
       { adapter: stage.storage, project: stage.project },
-      stage.z.schema,
+      stage.createdZ.schema,
     );
 
-    expect(other).toMatchObject({ ok: true, gone: [stage.ids.y] });
+    expect(other).toMatchObject({ ok: true, gone: [stage.ids.idY] });
     const own = await saveSchema(
       { adapter: stage.storage, project: unwrap(other) },
-      stage.y.schema,
+      stage.createdY.schema,
     );
 
     expect(own).toMatchObject({ ok: true, isLost: true });
@@ -228,28 +240,28 @@ describe('two records of one file made outside (SSD-796)', () => {
 
 describe('the unedited save of a schema held as removed writes only what is missing (SSD-835, G-53)', () => {
   const save = (stage: Awaited<ReturnType<typeof createStage>>) =>
-    saveSchema({ adapter: stage.storage, project: stage.project }, stage.x.schema, {
+    saveSchema({ adapter: stage.storage, project: stage.project }, stage.createdX.schema, {
       shouldWriteOnlyMissing: true,
     });
 
   it('its own file without an entry: the entry alone', async () => {
     const stage = await createStage();
 
-    await stage.drop(stage.ids.x);
+    await stage.drop(stage.ids.idX);
     const sheet = await stage.storage.inner.readText(stage.file('x'));
 
     await stage.storage.inner.writeText(stage.file('x'), `${sheet} `);
     const saved = await save(stage);
 
-    expect(saved).toMatchObject({ ok: true, restored: [stage.ids.x] });
+    expect(saved).toMatchObject({ ok: true, restored: [stage.ids.idX] });
     expect(await stage.storage.inner.readText(stage.file('x'))).toBe(`${sheet} `);
-    expect((await stage.read()).schemas.map((schema) => schema.id)).toContain(stage.ids.x);
+    expect((await stage.read()).schemas.map((schema) => schema.id)).toContain(stage.ids.idX);
   });
 
   it('a refusal of that entry says of no written file', async () => {
     const stage = await createStage();
 
-    await stage.drop(stage.ids.x);
+    await stage.drop(stage.ids.idX);
     stage.storage.failOn('writeText', { match: stage.manifest });
     const saved = await save(stage);
 
@@ -265,7 +277,7 @@ describe('the unedited save of a schema held as removed writes only what is miss
     await stage.storage.inner.remove(stage.manifest);
     const saved = await save(stage);
 
-    expect(saved).toMatchObject({ ok: true, restored: expect.arrayContaining([stage.ids.x]) });
+    expect(saved).toMatchObject({ ok: true, restored: expect.arrayContaining([stage.ids.idX]) });
     expect(await stage.storage.inner.readText(stage.file('x'))).toBe(sheet);
     expect((await stage.read()).schemas).toHaveLength(3);
   });
@@ -290,7 +302,7 @@ describe('rename of a schema whose entry is gone: the file read last decides (SS
     );
     const renamed = renameSchema(
       { adapter: stage.storage, project: stage.project },
-      { schemaId: stage.ids.x, name: 'New' },
+      { schemaId: stage.ids.idX, name: 'New' },
     );
     const at = await Promise.race([
       held.reached.then(() => 'reached'),
@@ -300,7 +312,7 @@ describe('rename of a schema whose entry is gone: the file read last decides (SS
     expect(at).toBe('reached');
     await change();
     const put = {
-      x: await bytes(stage, stage.file('x')),
+      idX: await bytes(stage, stage.file('x')),
       manifest: await bytes(stage, stage.manifest),
     };
     const from = stage.storage.log.length;
@@ -316,7 +328,7 @@ describe('rename of a schema whose entry is gone: the file read last decides (SS
     (await stage.storage.inner.readText(stage.file('y'))) as string;
   const untouched = async (stage: Stage, result: Awaited<ReturnType<typeof renameAround>>) => {
     expect(result.writes).toEqual([]);
-    expect(await bytes(stage, stage.file('x'))).toBe(result.put.x);
+    expect(await bytes(stage, stage.file('x'))).toBe(result.put.idX);
     expect(await bytes(stage, stage.manifest)).toBe(result.put.manifest);
   };
 
@@ -329,7 +341,7 @@ describe('rename of a schema whose entry is gone: the file read last decides (SS
   ] as const)('before read %i of x.json lies %s: refused, X removed', async (nth, what, entry) => {
     const stage = await createStage();
 
-    await stage.drop(stage.ids.x);
+    await stage.drop(stage.ids.idX);
     let text = await sheetOfY(stage);
 
     if (what === 'Y with a BOM') {
@@ -345,14 +357,14 @@ describe('rename of a schema whose entry is gone: the file read last decides (SS
 
       if (entry) {
         await stage.edit((raw) => {
-          raw.schemas.find((schema) => schema.id === stage.ids.y)!.file = 'schemas/x.json';
+          raw.schemas.find((schema) => schema.id === stage.ids.idY)!.file = 'schemas/x.json';
         });
       }
     });
 
     expect(result.result).toMatchObject({
       ok: false,
-      error: { code: 'schema_not_found', isRemoved: true, gone: [stage.ids.x] },
+      error: { code: 'schema_not_found', isRemoved: true, gone: [stage.ids.idX] },
     });
     await untouched(stage, result);
   });
@@ -360,7 +372,7 @@ describe('rename of a schema whose entry is gone: the file read last decides (SS
   it('the file is erased before the last read: not created, X removed', async () => {
     const stage = await createStage();
 
-    await stage.drop(stage.ids.x);
+    await stage.drop(stage.ids.idX);
     const result = await renameAround(stage, stage.file('x'), 3, () =>
       stage.storage.inner.remove(stage.file('x')),
     );
@@ -377,10 +389,10 @@ describe('rename of a schema whose entry is gone: the file read last decides (SS
     ['text that is no JSON', 'not json', 'corrupt'],
     ['nothing', '', 'corrupt'],
     ['X of a newer format', 'newer', 'newer_version'],
-  ])('before the last read lies %s: refused, X not told as removed', async (_n, text, code) => {
+  ])('before the last read lies %s: refused, X not told as removed', async (_, text, code) => {
     const stage = await createStage();
 
-    await stage.drop(stage.ids.x);
+    await stage.drop(stage.ids.idX);
     const put =
       text === 'newer'
         ? JSON.stringify({
@@ -400,7 +412,7 @@ describe('rename of a schema whose entry is gone: the file read last decides (SS
   it('the last read fails: refused, nothing written', async () => {
     const stage = await createStage();
 
-    await stage.drop(stage.ids.x);
+    await stage.drop(stage.ids.idX);
     let reads = 0;
 
     stage.storage.failOn('readBytes', {
@@ -409,7 +421,7 @@ describe('rename of a schema whose entry is gone: the file read last decides (SS
     const from = stage.storage.log.length;
     const renamed = await renameSchema(
       { adapter: stage.storage, project: stage.project },
-      { schemaId: stage.ids.x, name: 'New' },
+      { schemaId: stage.ids.idX, name: 'New' },
     );
 
     expect(renamed).toMatchObject({ ok: false, error: { code: 'io' } });
@@ -422,11 +434,11 @@ describe('rename of a schema whose entry is gone: the file read last decides (SS
   it('with other lost schemas: Y put at x.json while they are read stays, all are named', async () => {
     const stage = await createStage();
 
-    await stage.drop(stage.ids.x);
+    await stage.drop(stage.ids.idX);
     const text = await sheetOfY(stage);
 
-    await stage.drop(stage.ids.y, 'y');
-    await stage.drop(stage.ids.z, 'z');
+    await stage.drop(stage.ids.idY, 'y');
+    await stage.drop(stage.ids.idZ, 'z');
     const result = await renameAround(stage, stage.file('z'), 1, () =>
       stage.storage.inner.writeText(stage.file('x'), text),
     );
@@ -438,18 +450,18 @@ describe('rename of a schema whose entry is gone: the file read last decides (SS
     // the one found by the last read is named after the others
     const gone = result.result.ok ? [] : result.result.error.gone;
 
-    expect([...(gone ?? [])].sort()).toEqual([stage.ids.x, stage.ids.y, stage.ids.z].sort());
+    expect([...(gone ?? [])].sort()).toEqual([stage.ids.idX, stage.ids.idY, stage.ids.idZ].sort());
     await untouched(stage, result);
   });
 
   it.each([
     ['its entry is there', 1, false],
     ['its entry is gone', 3, true],
-  ])('%s: x.json is read %i times before it is written (NFR-1)', async (_n, reads, dropped) => {
+  ])('%s: x.json is read %i times before it is written (NFR-1)', async (_, reads, dropped) => {
     const stage = await createStage();
 
     if (dropped) {
-      await stage.drop(stage.ids.x);
+      await stage.drop(stage.ids.idX);
     }
 
     const from = stage.storage.log.length;
@@ -458,7 +470,7 @@ describe('rename of a schema whose entry is gone: the file read last decides (SS
       (
         await renameSchema(
           { adapter: stage.storage, project: stage.project },
-          { schemaId: stage.ids.x, name: 'New' },
+          { schemaId: stage.ids.idX, name: 'New' },
         )
       ).ok,
     ).toBe(true);

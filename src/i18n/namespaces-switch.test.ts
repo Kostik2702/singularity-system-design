@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18next from 'i18next';
 
-type Lang = 'en' | 'ru' | 'uk';
-const TITLE: Record<Lang, string> = { en: 'Contracts', ru: 'Контракты', uk: 'Контракти' };
-const LANGS: Lang[] = ['en', 'ru', 'uk'];
+type Language = 'en' | 'ru' | 'uk';
+const TITLE: Record<Language, string> = { en: 'Contracts', ru: 'Контракты', uk: 'Контракти' };
+const LANGUAGES: Language[] = ['en', 'ru', 'uk'];
 
-let reads: Lang[];
-let held: Partial<Record<Lang, { resolve(): void; reject(): void }>>;
-let mod: typeof import('./index');
+let reads: Language[];
+let held: Partial<Record<Language, { resolve(): void; reject(): void }>>;
+let i18nModule: typeof import('./index');
 let seen: string[];
 
 function flush() {
@@ -15,45 +15,45 @@ function flush() {
 }
 
 /** Запрос дошёл до файла: под нагрузкой `import()` занимает больше одного тика. */
-function asked(lng: Lang) {
-  return vi.waitFor(() => expect(held[lng]).toBeDefined());
+function asked(language: Language) {
+  return vi.waitFor(() => expect(held[language]).toBeDefined());
 }
 
-/** Файл контрактов языка: задерживается до `held[lng]`, остальные приходят сразу. */
-function mockFiles(delayed: readonly Lang[]): void {
-  for (const lng of LANGS) {
-    vi.doMock(`./locales/contracts/${lng}.json`, async () => {
-      reads.push(lng);
+/** Файл контрактов языка: задерживается до `held[language]`, остальные приходят сразу. */
+function mockFiles(delayed: readonly Language[]): void {
+  for (const language of LANGUAGES) {
+    vi.doMock(`./locales/contracts/${language}.json`, async () => {
+      reads.push(language);
 
-      if (delayed.includes(lng)) {
+      if (delayed.includes(language)) {
         await new Promise<void>((resolve, reject) => {
-          held[lng] = { resolve, reject: () => reject(new Error('refused')) };
+          held[language] = { resolve, reject: () => reject(new Error('refused')) };
         });
       }
 
-      return { default: { view: { title: TITLE[lng] } } };
+      return { default: { view: { title: TITLE[language] } } };
     });
   }
 }
 
 /** Свежие копии модулей: основные файлы всех языков загружены, вид контрактов открыт на en. */
-async function open(delayed: readonly Lang[], viewOpen = true): Promise<void> {
+async function open(delayed: readonly Language[], viewOpen = true): Promise<void> {
   mockFiles(delayed);
-  mod = await import('./index');
-  await mod.setLanguage('ru');
-  await mod.setLanguage('uk');
-  await mod.setLanguage('en');
+  i18nModule = await import('./index');
+  await i18nModule.setLanguage('ru');
+  await i18nModule.setLanguage('uk');
+  await i18nModule.setLanguage('en');
 
   if (viewOpen) {
-    await mod.ensureContractsNamespace();
+    await i18nModule.ensureContractsNamespace();
   }
 
   seen = [];
-  i18next.on('languageChanged', (lng) => seen.push(lng));
+  i18next.on('languageChanged', (language) => seen.push(language));
 }
 
 function title() {
-  return (mod.i18n.t as (key: string, options: object) => string)('view.title', {
+  return (i18nModule.i18n.t as (key: string, options: object) => string)('view.title', {
     ns: 'contracts',
   });
 }
@@ -69,36 +69,36 @@ afterEach(() => vi.restoreAllMocks());
 describe('смена языка и файл контрактов (SSD-900)', () => {
   it('вид не открывали: язык меняется в том же вызове, файлы контрактов не читаются', async () => {
     await open(['uk'], false);
-    void mod.setLanguage('uk');
-    expect(mod.i18n.language).toBe('uk');
+    void i18nModule.setLanguage('uk');
+    expect(i18nModule.i18n.language).toBe('uk');
     expect(reads).toEqual([]);
   });
 
   it('основной файл загружен, контрактов нет: язык прежний, пока файл не пришёл', async () => {
     await open(['uk']);
-    const done = mod.setLanguage('uk');
+    const done = i18nModule.setLanguage('uk');
 
     await asked('uk');
-    expect(mod.i18n.language).toBe('en');
+    expect(i18nModule.i18n.language).toBe('en');
     expect(document.documentElement.lang).toBe('en');
     held.uk!.resolve();
     await done;
     expect(title()).toBe('Контракти');
     expect(seen).toEqual(['uk']);
-    void mod.setLanguage('en');
-    expect(mod.i18n.language).toBe('en');
-    void mod.setLanguage('uk');
-    expect(mod.i18n.language).toBe('uk');
-    expect(reads.filter((lng) => lng === 'uk')).toHaveLength(1);
+    void i18nModule.setLanguage('en');
+    expect(i18nModule.i18n.language).toBe('en');
+    void i18nModule.setLanguage('uk');
+    expect(i18nModule.i18n.language).toBe('uk');
+    expect(reads.filter((language) => language === 'uk')).toHaveLength(1);
   });
 
-  it.each<[Lang, string[]]>([
+  it.each<[Language, string[]]>([
     ['uk', ['uk']],
     ['en', ['en']],
   ])('ru, затем %s, файлы в обратном порядке: остаётся последний', async (second, changes) => {
     await open(['ru', 'uk']);
-    const first = mod.setLanguage('ru');
-    const last = mod.setLanguage(second);
+    const first = i18nModule.setLanguage('ru');
+    const last = i18nModule.setLanguage(second);
 
     await asked('ru');
 
@@ -111,7 +111,7 @@ describe('смена языка и файл контрактов (SSD-900)', () 
     held.ru!.resolve();
     await Promise.all([first, last]);
     await flush();
-    expect(mod.i18n.language).toBe(second);
+    expect(i18nModule.i18n.language).toBe(second);
     expect(document.documentElement.lang).toBe(second);
     expect(seen).toEqual(changes);
   });
@@ -119,15 +119,15 @@ describe('смена языка и файл контрактов (SSD-900)', () 
   it('отказ файла: язык меняется, строки английские, одно чтение и одна запись', async () => {
     await open(['uk']);
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const done = mod.setLanguage('uk');
+    const done = i18nModule.setLanguage('uk');
 
     await asked('uk');
     held.uk!.reject();
     await done;
     await flush();
-    expect(mod.i18n.language).toBe('uk');
+    expect(i18nModule.i18n.language).toBe('uk');
     expect(title()).toBe('Contracts');
-    expect(reads.filter((lng) => lng === 'uk')).toHaveLength(1);
+    expect(reads.filter((language) => language === 'uk')).toHaveLength(1);
     expect(logged).toHaveBeenCalledTimes(1);
     expect(logged.mock.calls[0]![0]).toContain('"uk"');
   });
@@ -136,7 +136,7 @@ describe('смена языка и файл контрактов (SSD-900)', () 
     await open(['uk']);
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-    await mod.i18n.changeLanguage('uk');
+    await i18nModule.i18n.changeLanguage('uk');
     await asked('uk');
     held.uk!.reject();
     await flush();
@@ -145,11 +145,11 @@ describe('смена языка и файл контрактов (SSD-900)', () 
 
   it('экспорт при отказе файла языка отклоняется, когда английские строки уже есть', async () => {
     await open(['en', 'uk'], false);
-    await mod.setLanguage('uk');
+    await i18nModule.setLanguage('uk');
     let outcome = 'pending';
 
-    mod.ensureContractsNamespace().catch(() => {
-      outcome = `rejected, en=${String(mod.i18n.hasResourceBundle('en', 'contracts'))}`;
+    i18nModule.ensureContractsNamespace().catch(() => {
+      outcome = `rejected, en=${String(i18nModule.i18n.hasResourceBundle('en', 'contracts'))}`;
     });
     await asked('uk');
     held.uk!.reject();

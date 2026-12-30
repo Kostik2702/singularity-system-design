@@ -9,16 +9,16 @@ import { useSessionCommands } from '@/features/editor/screen/use-session-command
 import { createWorld, type WorldOptions } from './support';
 
 export async function setup(options: WorldOptions) {
-  let cReads = 0;
+  let contractsReads = 0;
   const world = await createWorld({
     ...options,
     before: async (paths) => {
       await options.before?.(paths);
-      const fail = paths.a.failRead;
+      const fail = paths.adapter.failRead;
 
-      paths.a.failRead = (path) => {
-        if (path === paths.cAbs) {
-          cReads += 1;
+      paths.adapter.failRead = (path) => {
+        if (path === paths.contractsAbsolutePath) {
+          contractsReads += 1;
         }
 
         return fail?.(path) ?? false;
@@ -48,5 +48,5 @@ export async function setup(options: WorldOptions) {
     });
   };
 
-  return { w: world, report, click, reads: () => cReads };
+  return { world, report, click, reads: () => contractsReads };
 }

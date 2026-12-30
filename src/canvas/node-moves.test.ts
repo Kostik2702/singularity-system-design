@@ -61,53 +61,55 @@ function nodeChangeDeps(overrides: Partial<NodeChangeDeps> = {}) {
 
 describe('handleNodeChanges: selection', () => {
   it('writes the selected nodes into the editor and leaves the selected edges alone', () => {
-    const ctx = nodeChangeDeps();
+    const context = nodeChangeDeps();
 
-    handleNodeChanges([select('n_ui', true), select('n_ext', true)], ctx.deps);
-    expect(ctx.selection()).toEqual({ nodes: ['n_ui', 'n_ext'], edges: ['e_1'] });
-    expect(ctx.commands).toEqual([]);
+    handleNodeChanges([select('n_ui', true), select('n_ext', true)], context.deps);
+    expect(context.selection()).toEqual({ nodes: ['n_ui', 'n_ext'], edges: ['e_1'] });
+    expect(context.commands).toEqual([]);
   });
 
   it('does not call select when the selection is already what the canvas reports', () => {
     const select_ = vi.fn();
-    const ctx = nodeChangeDeps({ select: select_ });
+    const context = nodeChangeDeps({ select: select_ });
 
-    handleNodeChanges([select('n_ui', false)], ctx.deps);
+    handleNodeChanges([select('n_ui', false)], context.deps);
     expect(select_).not.toHaveBeenCalled();
   });
 });
 
 describe('handleNodeChanges: drag', () => {
   it('keeps a stream of positions out of the editor', () => {
-    const ctx = nodeChangeDeps();
+    const context = nodeChangeDeps();
 
     for (let x = 12; x <= 120; x += 12) {
-      handleNodeChanges([position('n_ui', { x, y: x }, true)], ctx.deps);
+      handleNodeChanges([position('n_ui', { x, y: x }, true)], context.deps);
     }
 
-    expect(ctx.commands).toEqual([]);
-    expect(ctx.dragged().get('n_ui')).toEqual({ x: 120, y: 120 });
+    expect(context.commands).toEqual([]);
+    expect(context.dragged().get('n_ui')).toEqual({ x: 120, y: 120 });
   });
 
   it('sends one moveNodes with the final positions when the drag ends, and drops the held positions', () => {
-    const ctx = nodeChangeDeps();
+    const context = nodeChangeDeps();
 
-    handleNodeChanges([position('n_ui', { x: 12, y: 12 }, true)], ctx.deps);
-    handleNodeChanges([position('n_ui', { x: 24, y: 36 }, true)], ctx.deps);
-    handleNodeChanges([position('n_ui', { x: 24, y: 36 }, false)], ctx.deps);
-    expect(ctx.commands).toEqual([{ type: 'moveNodes', moves: [{ id: 'n_ui', x: 24, y: 36 }] }]);
-    expect(ctx.dragged().size).toBe(0);
+    handleNodeChanges([position('n_ui', { x: 12, y: 12 }, true)], context.deps);
+    handleNodeChanges([position('n_ui', { x: 24, y: 36 }, true)], context.deps);
+    handleNodeChanges([position('n_ui', { x: 24, y: 36 }, false)], context.deps);
+    expect(context.commands).toEqual([
+      { type: 'moveNodes', moves: [{ id: 'n_ui', x: 24, y: 36 }] },
+    ]);
+    expect(context.dragged().size).toBe(0);
   });
 
   it('puts all nodes of a multi-selection drag into the same command', () => {
-    const ctx = nodeChangeDeps();
+    const context = nodeChangeDeps();
 
     handleNodeChanges(
       [position('n_ui', { x: 12, y: 0 }, false), position('n_ext', { x: 252, y: 0 }, false)],
-      ctx.deps,
+      context.deps,
     );
-    expect(ctx.commands).toHaveLength(1);
-    expect(ctx.commands[0]).toEqual({
+    expect(context.commands).toHaveLength(1);
+    expect(context.commands[0]).toEqual({
       type: 'moveNodes',
       moves: [
         { id: 'n_ui', x: 12, y: 0 },
@@ -117,13 +119,15 @@ describe('handleNodeChanges: drag', () => {
   });
 
   it('leaves out a node that ended on its old place, and sends nothing when none moved', () => {
-    const ctx = nodeChangeDeps();
+    const context = nodeChangeDeps();
 
     handleNodeChanges(
       [position('n_ui', { x: 0, y: 0 }, false), position('n_ext', { x: 252, y: 0 }, false)],
-      ctx.deps,
+      context.deps,
     );
-    expect(ctx.commands).toEqual([{ type: 'moveNodes', moves: [{ id: 'n_ext', x: 252, y: 0 }] }]);
+    expect(context.commands).toEqual([
+      { type: 'moveNodes', moves: [{ id: 'n_ext', x: 252, y: 0 }] },
+    ]);
 
     const back = nodeChangeDeps();
 
@@ -134,47 +138,49 @@ describe('handleNodeChanges: drag', () => {
   });
 
   it('skips a node the schema no longer has instead of failing the whole move', () => {
-    const ctx = nodeChangeDeps();
+    const context = nodeChangeDeps();
 
     handleNodeChanges(
       [position('ghost', { x: 12, y: 12 }, false), position('n_ui', { x: 12, y: 12 }, false)],
-      ctx.deps,
+      context.deps,
     );
-    expect(ctx.commands).toEqual([{ type: 'moveNodes', moves: [{ id: 'n_ui', x: 12, y: 12 }] }]);
+    expect(context.commands).toEqual([
+      { type: 'moveNodes', moves: [{ id: 'n_ui', x: 12, y: 12 }] },
+    ]);
   });
 
   it('treats a node without a layout entry as standing at the origin', () => {
     const schema = sampleSchema();
 
     delete schema.layout.nodes['n_ui'];
-    const ctx = nodeChangeDeps({ getSchema: () => schema });
+    const context = nodeChangeDeps({ getSchema: () => schema });
 
-    handleNodeChanges([position('n_ui', { x: 0, y: 0 }, false)], ctx.deps);
-    expect(ctx.commands).toEqual([]);
+    handleNodeChanges([position('n_ui', { x: 0, y: 0 }, false)], context.deps);
+    expect(context.commands).toEqual([]);
   });
 
   it('ignores a position change that carries no position', () => {
-    const ctx = nodeChangeDeps();
+    const context = nodeChangeDeps();
 
-    handleNodeChanges([{ id: 'n_ui', type: 'position', dragging: false }], ctx.deps);
-    expect(ctx.commands).toEqual([]);
+    handleNodeChanges([{ id: 'n_ui', type: 'position', dragging: false }], context.deps);
+    expect(context.commands).toEqual([]);
   });
 
   it('reports a rejected move and still drops the held positions, so the node returns to the editor state', () => {
     const error = new ModelError('invalid_position', 'bad');
-    const ctx = nodeChangeDeps({ dispatch: () => ({ ok: false, error }) });
+    const context = nodeChangeDeps({ dispatch: () => ({ ok: false, error }) });
 
-    handleNodeChanges([position('n_ui', { x: 12, y: 12 }, true)], ctx.deps);
-    handleNodeChanges([position('n_ui', { x: 24, y: 24 }, false)], ctx.deps);
-    expect(ctx.onRejected).toHaveBeenCalledExactlyOnceWith(error);
-    expect(ctx.dragged().size).toBe(0);
+    handleNodeChanges([position('n_ui', { x: 12, y: 12 }, true)], context.deps);
+    handleNodeChanges([position('n_ui', { x: 24, y: 24 }, false)], context.deps);
+    expect(context.onRejected).toHaveBeenCalledExactlyOnceWith(error);
+    expect(context.dragged().size).toBe(0);
   });
 
   it('reports nothing when the move is accepted', () => {
-    const ctx = nodeChangeDeps();
+    const context = nodeChangeDeps();
 
-    handleNodeChanges([position('n_ui', { x: 24, y: 24 }, false)], ctx.deps);
-    expect(ctx.onRejected).not.toHaveBeenCalled();
+    handleNodeChanges([position('n_ui', { x: 24, y: 24 }, false)], context.deps);
+    expect(context.onRejected).not.toHaveBeenCalled();
   });
 });
 
@@ -384,12 +390,12 @@ function edgeSelect(id: string, selected: boolean): EdgeChange {
 describe('handleEdgeChanges', () => {
   it('a click on a node and its edge changes, reported one after the other, end in the same selection', () => {
     // what React Flow reports for a plain click on a node while an edge is selected
-    const ctx = nodeChangeDeps();
+    const context = nodeChangeDeps();
 
-    ctx.deps.select({ nodes: ['n_ext'], edges: ['e_1'] });
-    handleNodeChanges([select('n_ext', false), select('n_ui', true)], ctx.deps);
-    handleEdgeChanges([edgeSelect('e_1', false)], ctx.deps);
-    expect(ctx.selection()).toEqual({ nodes: ['n_ui'], edges: [] });
+    context.deps.select({ nodes: ['n_ext'], edges: ['e_1'] });
+    handleNodeChanges([select('n_ext', false), select('n_ui', true)], context.deps);
+    handleEdgeChanges([edgeSelect('e_1', false)], context.deps);
+    expect(context.selection()).toEqual({ nodes: ['n_ui'], edges: [] });
   });
 
   it('a click on an edge deselects the nodes, a click with a modifier keeps them', () => {
@@ -414,49 +420,53 @@ describe('handleNodeChanges: the limit of the sheet', () => {
 
     schema.layout.nodes.n_ui = { x, y: 0 };
     const resync = vi.fn();
-    const ctx = nodeChangeDeps({ getSchema: () => schema, resync });
+    const context = nodeChangeDeps({ getSchema: () => schema, resync });
 
-    return { ...ctx, resync };
+    return { ...context, resync };
   }
 
   it('shows a dragged node at the limit, and sends the same place when it is let go', () => {
-    const ctx = limited(7800);
+    const context = limited(7800);
 
-    handleNodeChanges([position('n_ui', { x: 10800, y: 0 }, true)], ctx.deps);
-    expect(ctx.dragged().get('n_ui')).toEqual({ x: 7992, y: 0 });
-    handleNodeChanges([position('n_ui', { x: 10800, y: 0 }, false)], ctx.deps);
-    expect(ctx.commands).toEqual([{ type: 'moveNodes', moves: [{ id: 'n_ui', x: 7992, y: 0 }] }]);
+    handleNodeChanges([position('n_ui', { x: 10800, y: 0 }, true)], context.deps);
+    expect(context.dragged().get('n_ui')).toEqual({ x: 7992, y: 0 });
+    handleNodeChanges([position('n_ui', { x: 10800, y: 0 }, false)], context.deps);
+    expect(context.commands).toEqual([
+      { type: 'moveNodes', moves: [{ id: 'n_ui', x: 7992, y: 0 }] },
+    ]);
   });
 
   it('brings a node from beyond to the limit when it is put back under the pointer', () => {
-    const ctx = limited(20004);
+    const context = limited(20004);
 
-    handleNodeChanges([position('n_ui', { x: 20124, y: 0 }, true)], ctx.deps);
-    handleNodeChanges([position('n_ui', { x: 20004, y: 0 }, true)], ctx.deps);
-    expect(ctx.dragged().get('n_ui')).toEqual({ x: 7992, y: 0 });
-    handleNodeChanges([position('n_ui', { x: 20004, y: 0 }, false)], ctx.deps);
-    expect(ctx.commands).toEqual([{ type: 'moveNodes', moves: [{ id: 'n_ui', x: 7992, y: 0 }] }]);
+    handleNodeChanges([position('n_ui', { x: 20124, y: 0 }, true)], context.deps);
+    handleNodeChanges([position('n_ui', { x: 20004, y: 0 }, true)], context.deps);
+    expect(context.dragged().get('n_ui')).toEqual({ x: 7992, y: 0 });
+    handleNodeChanges([position('n_ui', { x: 20004, y: 0 }, false)], context.deps);
+    expect(context.commands).toEqual([
+      { type: 'moveNodes', moves: [{ id: 'n_ui', x: 7992, y: 0 }] },
+    ]);
   });
 
   it('leaves a node beyond the limit that did not move where it is', () => {
-    const ctx = limited(20004);
+    const context = limited(20004);
 
-    handleNodeChanges([position('n_ui', { x: 20004, y: 0 }, false)], ctx.deps);
-    expect(ctx.commands).toEqual([]);
+    handleNodeChanges([position('n_ui', { x: 20004, y: 0 }, false)], context.deps);
+    expect(context.commands).toEqual([]);
   });
 
   it('sends nothing for a key at the limit, and hands the node to the canvas anew', () => {
-    const ctx = limited(7992);
+    const context = limited(7992);
 
-    handleNodeChanges([position('n_ui', { x: 8004, y: 0 }, false)], ctx.deps);
-    expect(ctx.commands).toEqual([]);
-    expect(ctx.resync).toHaveBeenCalledWith(['n_ui']);
+    handleNodeChanges([position('n_ui', { x: 8004, y: 0 }, false)], context.deps);
+    expect(context.commands).toEqual([]);
+    expect(context.resync).toHaveBeenCalledWith(['n_ui']);
   });
 
   it('does not hand a node anew when it went where it was asked', () => {
-    const ctx = limited(7800);
+    const context = limited(7800);
 
-    handleNodeChanges([position('n_ui', { x: 7812, y: 0 }, false)], ctx.deps);
-    expect(ctx.resync).not.toHaveBeenCalled();
+    handleNodeChanges([position('n_ui', { x: 7812, y: 0 }, false)], context.deps);
+    expect(context.resync).not.toHaveBeenCalled();
   });
 });

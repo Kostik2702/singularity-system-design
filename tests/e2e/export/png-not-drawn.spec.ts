@@ -10,7 +10,7 @@ import {
   runExport,
   schemaText,
   seedProjects,
-  tid,
+  byTestId,
   writtenFiles,
   type SeedProject,
 } from './support';
@@ -127,17 +127,17 @@ function entries(page: Page, folder: string) {
 }
 
 async function start(page: Page, scope: 'Текущая схема' | 'Весь проект', format: string) {
-  await tid(page, 'export-scope').getByText(scope, { exact: true }).click();
-  await tid(page, `export-format-${format}`).click();
-  await tid(page, 'export-run').click();
-  await expect(tid(page, 'export-success').or(tid(page, 'export-error'))).toBeVisible({
+  await byTestId(page, 'export-scope').getByText(scope, { exact: true }).click();
+  await byTestId(page, `export-format-${format}`).click();
+  await byTestId(page, 'export-run').click();
+  await expect(byTestId(page, 'export-success').or(byTestId(page, 'export-error'))).toBeVisible({
     timeout: 30_000,
   });
 }
 
 async function expectFailure(page: Page, path: string) {
-  await expect(tid(page, 'export-success')).toHaveCount(0);
-  await expect(tid(page, 'export-error')).toHaveText(`Не удалось выполнить экспорт. ${path}`);
+  await expect(byTestId(page, 'export-success')).toHaveCount(0);
+  await expect(byTestId(page, 'export-error')).toHaveText(`Не удалось выполнить экспорт. ${path}`);
 }
 
 function b64(bytes: number[]) {
@@ -166,16 +166,16 @@ for (const [label, bad] of BAD) {
   test(`S-1: ответ «${label}» — неудача, прежний файл цел`, async ({ page }) => {
     await openSeeded(page, 'Three', 'Первая');
     await openExportDialog(page);
-    const folder = (await tid(page, 'export-folder').textContent())!;
+    const folder = (await byTestId(page, 'export-folder').textContent())!;
 
     await start(page, 'Текущая схема', 'png');
-    await expect(tid(page, 'export-success')).toContainText('Экспорт готов');
+    await expect(byTestId(page, 'export-success')).toContainText('Экспорт готов');
     const before = await entries(page, folder);
 
     expect(before.filter((entry) => entry.kind === 'file').map((entry) => entry.path)).toEqual([
       `${folder}/alpha.png`,
     ]);
-    await tid(page, 'export-cancel').click();
+    await byTestId(page, 'export-cancel').click();
 
     await respond(page, bad);
     await openExportDialog(page);
@@ -189,7 +189,7 @@ for (const [label, bad] of BAD) {
 test('S-2: третья картинка проекта не вышла — не записано ничего, папки нет', async ({ page }) => {
   await openSeeded(page, 'Three', 'Первая');
   await openExportDialog(page);
-  const folder = (await tid(page, 'export-folder').textContent())!;
+  const folder = (await byTestId(page, 'export-folder').textContent())!;
 
   expect(await entries(page, folder)).toEqual([]);
   await respond(page, null, [null, null, 'data:,']);
@@ -250,23 +250,25 @@ for (const [schema, file, wide] of [
 test('S-4: после неудачи экспорт повторяется в том же окне', async ({ page }) => {
   await openSeeded(page, 'Three', 'Первая');
   await openExportDialog(page);
-  const folder = (await tid(page, 'export-folder').textContent())!;
+  const folder = (await byTestId(page, 'export-folder').textContent())!;
 
   await respond(page, 'data:,');
   await start(page, 'Текущая схема', 'png');
   await expectFailure(page, `${folder}/alpha.png`);
 
   await respond(page, null);
-  await tid(page, 'export-run').click();
-  await expect(tid(page, 'export-success')).toContainText('Экспорт готов', { timeout: 30_000 });
-  await expect(tid(page, 'export-error')).toHaveCount(0);
+  await byTestId(page, 'export-run').click();
+  await expect(byTestId(page, 'export-success')).toContainText('Экспорт готов', {
+    timeout: 30_000,
+  });
+  await expect(byTestId(page, 'export-error')).toHaveCount(0);
   const files = await writtenFiles(page, '.png');
 
   expect(files.map((written) => written.path)).toEqual([`${folder}/alpha.png`]);
   expect((await inspectPng(page, files[0]!.bytes)).signature).toBe(true);
 });
 
-for (const [format, ext] of [
+for (const [format, extension] of [
   ['svg', '.svg'],
   ['markdown', '.md'],
 ] as const) {
@@ -274,7 +276,7 @@ for (const [format, ext] of [
     await openSeeded(page, 'Three', 'Первая');
     await respond(page, 'data:,');
     await runExport(page, 'Текущая схема', format);
-    const files = await writtenFiles(page, ext);
+    const files = await writtenFiles(page, extension);
 
     expect(files).toHaveLength(1);
     expect(asText(files[0]!)).toContain('Alpha Node');

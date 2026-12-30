@@ -55,6 +55,13 @@ const PROBES: Probe[] = [
   ['local/letter-meaning', CODE, ["const i = 'first';", 'const i = 1;']],
   ['local/letter-meaning', SCRIPT, ["const t = 'tone';", 'const t = () => 1;']],
   ['local/letter-meaning', RULE, ["const x = 'left';", 'const x = 1;']],
+  ['local/whole-words', TEST, ['const prev = 1;', 'const previous = 1;']],
+  [
+    'local/whole-words',
+    'src/storage/adapters/contract.ts',
+    ['const ctx = 1;', 'const context = 1;'],
+  ],
+  ['local/letter-meaning', TEST, ["const i = 'first';", 'const i = 1;']],
   ['@typescript-eslint/no-magic-numbers', CODE, ['setTimeout(save, 10);', 'const DELAY_MS = 10;']],
   ['@typescript-eslint/no-magic-numbers', SCRIPT, ['send(10);', 'send(2);']],
   ['no-multi-assign', CODE, ['let a; let b; a = b = 1;', 'let a; a = 1;']],
@@ -176,10 +183,6 @@ describe('the style checks of the config', { timeout: 60_000 }, () => {
     ['max-lines', TEST, '\n'.repeat(301)],
     ['max-lines', 'src/common/types/app/platform.ts', '\n'.repeat(301)],
     ['local/max-test-lines', CODE, `it('a', () => {\n${'f();\n'.repeat(41)}});`],
-    // the names of the tests are held under a task of their own
-    ['local/whole-words', TEST, 'const prev = 1;'],
-    ['local/whole-words', 'src/storage/adapters/contract.ts', 'const ctx = 1;'],
-    ['local/letter-meaning', TEST, "const i = 'first';"],
   ])('leaves %s off in %s', async (rule, file, code) => {
     expect(await reportsOf(rule, file, code)).toBe(0);
   });

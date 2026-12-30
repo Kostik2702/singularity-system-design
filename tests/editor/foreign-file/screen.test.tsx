@@ -30,7 +30,7 @@ import {
   whole,
 } from '@tests/storage/foreign-file/support';
 import { say } from '@tests/storage/foreign-file/texts';
-import type { Lang } from '@tests/storage/foreign-file/texts';
+import type { Language } from '@tests/storage/foreign-file/texts';
 
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
@@ -42,8 +42,8 @@ afterEach(cleanup);
 
 const PATH = '/work/proj/schemas/a.json';
 
-function keptText(lang: Lang) {
-  return say('deletedFileKept', lang, {
+function keptText(language: Language) {
+  return say('deletedFileKept', language, {
     name: 'Заказы',
     owner: 'Оплата',
     path: PATH,
@@ -54,18 +54,20 @@ function keptText(lang: Lang) {
 function statuses() {
   return within(screen.getByTestId('warning-bars'))
     .queryAllByRole('status')
-    .map((el) => el.textContent);
+    .map((element) => element.textContent);
 }
 
 function alerts() {
-  return screen.queryAllByRole('alert').map((el) => el.textContent);
+  return screen.queryAllByRole('alert').map((element) => element.textContent);
 }
 
 function item(name: string) {
-  return screen.getAllByTestId('schema-item').find((el) => el.textContent?.includes(name))!;
+  return screen
+    .getAllByTestId('schema-item')
+    .find((element) => element.textContent?.includes(name))!;
 }
 
-async function start(language: Lang = 'ru') {
+async function start(language: Language = 'ru') {
   window.history.replaceState({}, '', '/');
   const world = await shop();
 
@@ -87,7 +89,7 @@ async function start(language: Lang = 'ru') {
   await user.click((await screen.findAllByTestId('project-row'))[0]!);
   await waitFor(() => expect(screen.getByTestId('title-block').textContent).toContain('Заказы'));
 
-  return { w: world, user };
+  return { world, user };
 }
 
 type Stage = Awaited<ReturnType<typeof start>>;
@@ -101,8 +103,8 @@ async function remove({ user }: Stage, name: string): Promise<void> {
 async function swappedAndDeleted() {
   const stage = await start();
 
-  await stage.w.swap(SCHEMA_A.file, SCHEMA_B.file);
-  const left = await stage.w.get(SCHEMA_A.file);
+  await stage.world.swap(SCHEMA_A.file, SCHEMA_B.file);
+  const left = await stage.world.get(SCHEMA_A.file);
 
   await remove(stage, 'Заказы');
   await waitFor(() => expect(statuses()).toContain(keptText('ru')));
@@ -132,7 +134,7 @@ describe('S-4: the bar as drawn', () => {
       await waitFor(() => expect(screen.getByTestId('title-block').textContent).toContain('Склад'));
     }
 
-    await prepare(stage.w);
+    await prepare(stage.world);
     await remove(stage, 'Заказы');
     await waitFor(() => expect(statuses()).toEqual([keptText('ru')]));
     expect(alerts()).toEqual([]);
@@ -147,23 +149,23 @@ describe('S-6: what happens to the bar afterwards', () => {
     await stage.user.click(screen.getByRole('button', { name: 'Закрыть' }));
     expect(statuses()).toEqual([]);
     expect(alerts()).toEqual([]);
-    expect(await stage.w.get(SCHEMA_A.file)).toBe(stage.left);
+    expect(await stage.world.get(SCHEMA_A.file)).toBe(stage.left);
   });
   it('another language: the same single bar in it', async () => {
     const stage = await swappedAndDeleted();
 
-    for (const lang of ['en', 'uk'] as const) {
+    for (const language of ['en', 'uk'] as const) {
       await act(async () => {
-        await setLanguage(lang);
+        await setLanguage(language);
       });
-      expect(statuses()).toEqual([keptText(lang)]);
+      expect(statuses()).toEqual([keptText(language)]);
       expect(alerts()).toEqual([]);
     }
 
     await act(async () => {
       await setLanguage('ru');
     });
-    expect(await stage.w.get(SCHEMA_A.file)).toBe(stage.left);
+    expect(await stage.world.get(SCHEMA_A.file)).toBe(stage.left);
   });
   it('B is chosen: the bar gives way to the refusal of B, which names «Заказы»', async () => {
     const stage = await swappedAndDeleted();
@@ -178,7 +180,7 @@ describe('S-6: what happens to the bar afterwards', () => {
       ]),
     );
     expect(statuses()).toEqual([]);
-    expect(await stage.w.get(SCHEMA_A.file)).toBe(stage.left);
+    expect(await stage.world.get(SCHEMA_A.file)).toBe(stage.left);
   });
   it('B is deleted afterwards: no bar is left', async () => {
     const stage = await swappedAndDeleted();
@@ -189,18 +191,19 @@ describe('S-6: what happens to the bar afterwards', () => {
 });
 
 describe('S-3: exporting the whole project', () => {
-  type Row = [string, string, 'markdown' | 'svg', Lang, string];
-  const FAILURE: Record<Lang, string> = {
+  type Row = [string, string, 'markdown' | 'svg', Language, string];
+  const FAILURE: Record<Language, string> = {
     ru: 'Не удалось выполнить экспорт.',
     en: 'Export failed.',
     uk: 'Не вдалося виконати експорт.',
   };
-  const WHOLE: Record<Lang, string> = {
+  const WHOLE: Record<Language, string> = {
     ru: 'Весь проект',
     en: 'Whole project',
     uk: 'Увесь проєкт',
   };
-  const foreign = (lang: Lang) => say('schemaFileForeign', lang, { path: PATH, owner: 'Оплата' });
+  const foreign = (language: Language) =>
+    say('schemaFileForeign', language, { path: PATH, owner: 'Оплата' });
   const rows: Row[] = [
     ['whole B', whole(SCHEMA_B.id, SCHEMA_B.name), 'markdown', 'ru', foreign('ru')],
     ['broken B', broken(SCHEMA_B.id, SCHEMA_B.name), 'svg', 'en', foreign('en')],
@@ -227,17 +230,17 @@ describe('S-3: exporting the whole project', () => {
     ],
   ];
 
-  it.each(rows)('%s, %s', async (_name, content, format, lang, told) => {
-    initI18n(lang);
+  it.each(rows)('%s, %s', async (_name, content, format, language, told) => {
+    initI18n(language);
     const world = await shop();
-    const { st, project } = await world.open();
-    const current = ok(await loadSchema(st, project, SCHEMA_D.id));
+    const { storage, project } = await world.open();
+    const current = ok(await loadSchema(storage, project, SCHEMA_D.id));
 
     await world.put(SCHEMA_A.file, content);
     const before = await world.snap();
 
     render(
-      <AppContextProvider value={fakeAppContext({ storage: st, projectsRoot: world.root })}>
+      <AppContextProvider value={fakeAppContext({ storage, projectsRoot: world.root })}>
         <ExportDialog
           open
           onClose={() => undefined}
@@ -249,14 +252,14 @@ describe('S-3: exporting the whole project', () => {
     );
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole('radio', { name: WHOLE[lang] }));
+    await user.click(await screen.findByRole('radio', { name: WHOLE[language] }));
     await user.click(screen.getByTestId(`export-format-${format}`));
-    st.log = [];
+    storage.log = [];
     await user.click(screen.getByTestId('export-run'));
     expect((await screen.findByTestId('export-error')).textContent).toBe(
-      `${FAILURE[lang]} ${told}`,
+      `${FAILURE[language]} ${told}`,
     );
     expect(await world.snap()).toEqual(before);
-    expect(st.log.filter((call) => /^(write|mkdir|remove)/.test(call.op))).toEqual([]);
+    expect(storage.log.filter((call) => /^(write|mkdir|remove)/.test(call.op))).toEqual([]);
   });
 });

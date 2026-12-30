@@ -8,7 +8,7 @@
 // HEAVY1 (500 контрактов на одной связи, SSD-517 F4) — тот же замер без порога: владелец его не задал, только числа.
 import { expect, test, type Page } from '@playwright/test';
 import { box, editor, rows, saveStatus, saved } from '@tests/fixtures/contracts/two-files';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import {
   WARMUP,
   calibrateClean,
@@ -23,7 +23,7 @@ import {
 test.use({ locale: 'en-US', actionTimeout: 30_000, navigationTimeout: 30_000 });
 
 /** Прогонов записи в серии (оператор владельца: ≥ 20). */
-const RUNS_21B = 20;
+const RUNS_IN_SERIES = 20;
 const LIMIT = { longest: 50, busy: 300 } as const;
 
 test.beforeEach(() => {
@@ -62,17 +62,17 @@ async function openList(page: Page, fixture: FixtureName, count: number) {
   await saved(page);
   await page.locator('[data-testid=canvas-node][data-node-id="n_000"]').dispatchEvent('click');
   await page.locator('[data-testid=inspector-edge-row][data-edge-id="e_000"]').click();
-  await expect(tid(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
-  await tid(page, 'contracts-entry').click();
-  await expect(tid(page, 'contracts-placeholder')).toHaveCount(0);
+  await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
+  await byTestId(page, 'contracts-entry').click();
+  await expect(byTestId(page, 'contracts-placeholder')).toHaveCount(0);
   await expect(rows(page)).toHaveCount(count);
 
   return placed;
 }
 
 /**
- * `RUNS_21B` записей правки контракта (поле «Behavior» первого контракта связи e_000) после прогрева: самая длинная
- * задача, busy и стена окна записи каждой; в каждом прогоне журнал — записан C, не записан S.
+ * `RUNS_IN_SERIES` записей правки контракта (поле «Behavior» первого контракта связи e_000) после прогрева: самая
+ * длинная задача, busy и стена окна записи каждой; в каждом прогоне журнал — записан C, не записан S.
  */
 async function writeRuns(page: Page, fixture: FixtureName, count: number): Promise<Runs> {
   const placed = await openList(page, fixture, count);
@@ -83,7 +83,7 @@ async function writeRuns(page: Page, fixture: FixtureName, count: number): Promi
   const machine = await calibrateClean(page, cdp, { label: 'NFR-21b' });
   const out: Runs = { longest: [], busy: [], wall: [], stretch: machine.stretch };
 
-  for (let index = 0; index < WARMUP + RUNS_21B; index++) {
+  for (let index = 0; index < WARMUP + RUNS_IN_SERIES; index++) {
     await takeLog(page);
     await box(editor(page), 'Behavior').fill(`NFR-21b ${fixture} run ${index}`);
     await expect(saveStatus(page)).toHaveAttribute('data-state', 'dirty');
@@ -154,21 +154,24 @@ test('SSD-893 S-12: первая и вторая запись EDGE200 с кон�
     stretch,
   }));
   const name = placed.contractsPath.split('/').pop()!;
-  const bak = name.replace(/json$/, '<time>.bak.json');
-  const added = [[`readBytes ${name}`, 'list schemas', `writeBytes ${bak}`], [`readBytes ${name}`]];
+  const backup = name.replace(/json$/, '<time>.bak.json');
+  const added = [
+    [`readBytes ${name}`, 'list schemas', `writeBytes ${backup}`],
+    [`readBytes ${name}`],
+  ];
 
-  for (let index = 0; index < WARMUP + RUNS_21B; index++) {
+  for (let index = 0; index < WARMUP + RUNS_IN_SERIES; index++) {
     await page.evaluate(([path, body]) => window.__SSD_TEST__!.putFile(path!, body!), [
       placed.contractsPath,
       text,
     ] as const);
-    await tid(page, 'btn-back').click();
-    await tid(page, 'project-row').filter({ hasText: 'Big' }).click();
-    await expect(tid(page, 'title-block')).toBeVisible();
+    await byTestId(page, 'btn-back').click();
+    await byTestId(page, 'project-row').filter({ hasText: 'Big' }).click();
+    await expect(byTestId(page, 'title-block')).toBeVisible();
     await saved(page);
     await page.locator('[data-testid=canvas-node][data-node-id="n_000"]').dispatchEvent('click');
     await page.locator('[data-testid=inspector-edge-row][data-edge-id="e_000"]').click();
-    await tid(page, 'contracts-entry').click();
+    await byTestId(page, 'contracts-entry').click();
     await rows(page).first().locator('[data-row-key]').click();
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
 
@@ -202,7 +205,7 @@ test('SSD-893 S-12: первая и вторая запись EDGE200 с кон�
 
   for (const out of series) {
     printSummary(`EDGE200, an edge the diagram lacks, ${out.name} write`, out);
-    expect(out.longest).toHaveLength(RUNS_21B);
+    expect(out.longest).toHaveLength(RUNS_IN_SERIES);
     expect
       .soft(p95(out.longest), `${out.name}: p95, мс`)
       .toBeLessThanOrEqual(LIMIT.longest * stretch);
@@ -258,9 +261,9 @@ for (const op of COUNT_OPS) {
     const cdp = await openCdp(page);
     const machine = await calibrateClean(page, cdp, { label: 'NFR-21b' });
     const out: Runs = { longest: [], busy: [], wall: [], stretch: machine.stretch };
-    const view = tid(page, 'contracts-view');
+    const view = byTestId(page, 'contracts-view');
 
-    for (let index = 0; index < WARMUP + RUNS_21B; index++) {
+    for (let index = 0; index < WARMUP + RUNS_IN_SERIES; index++) {
       await takeLog(page);
       await op.act(page);
       await expect(saveStatus(page)).toHaveAttribute('data-state', 'dirty');
@@ -282,7 +285,7 @@ for (const op of COUNT_OPS) {
         `NFR-21b ${op.id} k=${index}${index < WARMUP ? ' warm' : ''} longest=${Math.round(sample.longest)} busy=${Math.round(sample.busy)} wall=${sample.ms} longs=${JSON.stringify(sample.longs.map(Math.round))} writes=${JSON.stringify(writes)}`,
       );
       // отмена вне окна: следующий прогон снова с пятью строками и без незаписанных правок
-      await tid(page, 'btn-undo').click();
+      await byTestId(page, 'btn-undo').click();
       await expect(rows(page)).toHaveCount(5);
       await expect(view).toHaveAttribute('data-level', 'list');
       await saved(page);

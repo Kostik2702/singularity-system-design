@@ -54,7 +54,7 @@ describe('S-8 образец в пустом «Типе содержимого»
   it('виден, пока поле пустое, и не попадает ни в файл, ни в экспорт, ни в историю', async () => {
     const user = userEvent.setup();
     const world = await createWorld({
-      c: ({ alpha }) => docOf(alpha, { e1: [http('c1', { title: 'T' })], e2: [] }),
+      contracts: ({ alpha }) => docOf(alpha, { e1: [http('c1', { title: 'T' })], e2: [] }),
       index: { e1: 1 },
     });
 

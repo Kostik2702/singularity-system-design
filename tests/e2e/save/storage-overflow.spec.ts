@@ -12,7 +12,7 @@ import {
   selectNode,
   startPersistent,
   status,
-  tid,
+  byTestId,
 } from './support';
 
 test.use({ locale: 'en-US' });
@@ -27,7 +27,7 @@ function snapshotOf(page: Page) {
 
 async function describe(page: Page, name: string, length: number): Promise<void> {
   await selectNode(page, nodeByName(page, name));
-  const field = tid(page, 'inspector-description');
+  const field = byTestId(page, 'inspector-description');
 
   await field.fill('d'.repeat(length));
   await field.blur();
@@ -36,7 +36,7 @@ async function describe(page: Page, name: string, length: number): Promise<void>
 async function descriptionLength(page: Page, name: string): Promise<number> {
   await selectNode(page, nodeByName(page, name));
 
-  return (await tid(page, 'inspector-description').inputValue()).length;
+  return (await byTestId(page, 'inspector-description').inputValue()).length;
 }
 
 test.describe('a snapshot that does not fit', () => {

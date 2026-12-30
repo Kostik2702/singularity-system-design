@@ -9,10 +9,10 @@ import {
   toJsonText,
 } from '@tests/storage/stale-project/support';
 import { MANIFEST, mine, pairAt, statuses, takeOut } from './move';
-import { XC, edited } from './stage';
+import { CONTRACTS_PATH_X, edited } from './stage';
 import type { Stage } from './stage';
 
-export { SCHEMA_D, MANIFEST, SCHEMA_X, XC, SCHEMA_Z, mine };
+export { SCHEMA_D, MANIFEST, SCHEMA_X, CONTRACTS_PATH_X, SCHEMA_Z, mine };
 export type { Stage };
 
 /** `files`: both files of X are erased, its entry stays; `whole`: the entry goes too. */
@@ -23,9 +23,9 @@ export async function lose(stage: Stage, loss: Loss): Promise<void> {
     return takeOut(stage);
   }
 
-  for (const file of [SCHEMA_X.file, XC]) {
-    if (await stage.w.has(file)) {
-      await stage.w.remove(file);
+  for (const file of [SCHEMA_X.file, CONTRACTS_PATH_X]) {
+    if (await stage.world.has(file)) {
+      await stage.world.remove(file);
     }
   }
 }
@@ -46,7 +46,7 @@ export function redo(stage: Stage) {
 export function atLook(stage: Stage, act: () => unknown, nth = 1): { fired: () => boolean } {
   let fired = false;
 
-  stage.st.before('readText', MANIFEST, nth, async () => {
+  stage.storage.before('readText', MANIFEST, nth, async () => {
     fired = true;
     await act();
   });
@@ -59,7 +59,7 @@ export function atLook(stage: Stage, act: () => unknown, nth = 1): { fired: () =
  * first one: right before the second, when project.json was looked at.
  */
 export function afterRead(
-  st: Stage['st'],
+  storage: Stage['storage'],
   file: string,
   nth: number,
   act: () => Promise<unknown> | unknown,
@@ -67,7 +67,7 @@ export function afterRead(
   let left = nth;
 
   if (nth === 1) {
-    st.before('readBytes', file, 2, async () => {
+    storage.before('readBytes', file, 2, async () => {
       left = 0;
       await act();
     });
@@ -75,9 +75,9 @@ export function afterRead(
     return { fired: () => left <= 0 };
   }
 
-  const read = st.readBytes.bind(st);
+  const read = storage.readBytes.bind(storage);
 
-  st.readBytes = async (path) => {
+  storage.readBytes = async (path) => {
     const bytes = await read(path);
 
     if (path.endsWith(file) && (left -= 1) === 0) {
@@ -91,7 +91,7 @@ export function afterRead(
 }
 
 export function refuseSheet(stage: Stage) {
-  stage.st.break('writeText', SCHEMA_X.file);
+  stage.storage.break('writeText', SCHEMA_X.file);
 }
 
 /** X returned by another program: its node lies at 777, its contracts read «theirs» (none when null). */
@@ -103,14 +103,14 @@ export async function comesBack(stage: Stage, contracts: string | null = 'theirs
 
   sheet.edges = sheet.edges.map((edge) => ({ ...edge, contractCount: 1 }));
   sheet.layout.nodes.n_1.x = 777;
-  await stage.w.put(SCHEMA_X.file, toJsonText(sheet));
+  await stage.world.put(SCHEMA_X.file, toJsonText(sheet));
 
   if (contracts !== null) {
-    await stage.w.put(XC, mine(contracts));
+    await stage.world.put(CONTRACTS_PATH_X, mine(contracts));
   }
 
-  if ((await stage.w.fileOf(SCHEMA_X.id)) === undefined) {
-    await stage.w.edit((all) => [
+  if ((await stage.world.fileOf(SCHEMA_X.id)) === undefined) {
+    await stage.world.edit((all) => [
       ...all,
       { id: SCHEMA_X.id, file: SCHEMA_X.file, name: SCHEMA_X.name },
     ]);
@@ -132,7 +132,7 @@ export async function refused(stage: Stage, loss: Loss, when: When): Promise<voi
   });
 
   if (when === 'the sheet is written') {
-    stage.st.before('writeText', SCHEMA_X.file, 1, () => undo(stage));
+    stage.storage.before('writeText', SCHEMA_X.file, 1, () => undo(stage));
   }
 
   await stage.save();
@@ -142,8 +142,8 @@ export async function refused(stage: Stage, loss: Loss, when: When): Promise<voi
     undo(stage);
   }
 
-  expect(await stage.w.has(SCHEMA_X.file)).toBe(false);
-  expect(await stage.w.has(XC)).toBe(false);
+  expect(await stage.world.has(SCHEMA_X.file)).toBe(false);
+  expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(false);
 }
 
 export function owes(stage: Stage) {
@@ -163,13 +163,13 @@ export async function whole(
   }: { title?: string; x?: number; file?: string } = {},
 ): Promise<void> {
   expect(stage.status()).toBe('saved');
-  expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(file);
+  expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(file);
   const contracts = file.replace(/\.json$/, '.contracts.json');
 
   expect((await stage.nodeOnDisk(file)).x).toBe(x);
   expect(await stage.titleOnDisk(contracts)).toBe(title);
   expect(await pairAt(stage, file)).toEqual({ from: 'n_1', side: { from: 'A' } });
-  const from = stage.st.log.length;
+  const from = stage.storage.log.length;
 
   await stage.save();
   expect(stage.calls(from)).toEqual([]);
@@ -183,7 +183,7 @@ export function savedAfter(stage: Stage): { seen: string[]; at: number[] } {
 
   persistence.subscribe(() => {
     if (persistence.status === 'saved') {
-      at.push(stage.st.log.length);
+      at.push(stage.storage.log.length);
     }
   });
 

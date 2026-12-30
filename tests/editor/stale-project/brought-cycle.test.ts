@@ -5,7 +5,7 @@
 // refused. The sheet is written only when it was asked for, or when X lost it and nobody edited it (FR-2).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SCHEMA_X, SCHEMA_Z } from '@tests/storage/stale-project/support';
-import { XC, edited, until } from './stage';
+import { CONTRACTS_PATH_X, edited, until } from './stage';
 import type { Stage } from './stage';
 import {
   MANIFEST,
@@ -34,9 +34,9 @@ const acts = Object.keys(ACTS) as Act[];
 
 /** After the action wrote project.json with X, another program takes X out with its x.json; its contracts stay. */
 function loseAgain(stage: Stage) {
-  stage.st.before('writeText', MANIFEST, 1, () =>
-    stage.st.before('readText', MANIFEST, 1, async () => {
-      await stage.w.put(XC, mine('theirs'));
+  stage.storage.before('writeText', MANIFEST, 1, () =>
+    stage.storage.before('readText', MANIFEST, 1, async () => {
+      await stage.world.put(CONTRACTS_PATH_X, mine('theirs'));
       await takeOut(stage, [SCHEMA_X.file]);
     }),
   );
@@ -44,7 +44,7 @@ function loseAgain(stage: Stage) {
 
 function prepare(stage: Stage, outcome: Outcome) {
   if (outcome === 'refused') {
-    stage.st.break('writeText', XC);
+    stage.storage.break('writeText', CONTRACTS_PATH_X);
   }
 
   if (outcome === 'lost again') {
@@ -53,7 +53,7 @@ function prepare(stage: Stage, outcome: Outcome) {
 }
 
 async function hasX(stage: Stage) {
-  return (await stage.w.fileOf(SCHEMA_X.id)) !== undefined;
+  return (await stage.world.fileOf(SCHEMA_X.id)) !== undefined;
 }
 
 /** The rule of "saved": X is in the project, and both its files are what the window holds. */
@@ -64,7 +64,7 @@ async function savedIsTrue(stage: Stage) {
 
   expect(sheet.layout.nodes.n_1.x).toBe(schema.layout.nodes.n_1!.x);
   expect(sheet.edges[0]!.from.node).toBe(schema.edges[0]!.from.node);
-  expect(await jsonAt(stage, XC)).toEqual(docOf(stage));
+  expect(await jsonAt(stage, CONTRACTS_PATH_X)).toEqual(docOf(stage));
 }
 
 /** The action runs, and its write of the contracts waits for `go`. */
@@ -74,23 +74,23 @@ async function running(
 ) {
   const stage = options.stage ?? (await edited({ autosave: options.autosave ?? false }));
 
-  await takeOut(stage, [XC]);
+  await takeOut(stage, [CONTRACTS_PATH_X]);
 
   if (outcome === 'lost again') {
     loseAgain(stage);
   }
 
-  const gate = park(stage, XC);
+  const gate = park(stage, CONTRACTS_PATH_X);
   const acting = ACTS[options.act ?? 'renames Z'](stage);
 
   await parkedIn(gate, acting);
 
   return {
-    s: stage,
+    stage,
     acting,
     go: () => {
       if (outcome === 'refused') {
-        stage.st.break('writeText', XC);
+        stage.storage.break('writeText', CONTRACTS_PATH_X);
       }
 
       gate.go();
@@ -115,60 +115,60 @@ describe('a reversal while the refused write runs is not half of one (FR-5, S-38
       stage.editor().undo();
     }
 
-    const sheet = await stage.w.get(SCHEMA_X.file);
+    const sheet = await stage.world.get(SCHEMA_X.file);
 
     go();
     await acting;
-    expect(await stage.w.has(XC)).toBe(false);
+    expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(false);
     expect((await stage.leave()).hasHalfSavedLink ?? false).toBe(false);
     stage.session.answerLeave('discard');
     await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
-    expect(await stage.w.get(SCHEMA_X.file)).toBe(sheet);
+    expect(await stage.world.get(SCHEMA_X.file)).toBe(sheet);
   });
 
   it('a reversal while the write that passes runs: the disk has its half never, and both after "Save"', async () => {
-    const { s, acting, go } = await running('written');
-    const before = await s.w.get(SCHEMA_X.file);
+    const { stage, acting, go } = await running('written');
+    const before = await stage.world.get(SCHEMA_X.file);
 
-    s.reverse();
+    stage.reverse();
     go();
     await acting;
-    expect(await s.w.get(SCHEMA_X.file)).toBe(before);
-    expect(s.open().persistence.hasUnsavedChanges()).toBe(true);
-    const files = await s.pair();
+    expect(await stage.world.get(SCHEMA_X.file)).toBe(before);
+    expect(stage.open().persistence.hasUnsavedChanges()).toBe(true);
+    const files = await stage.pair();
 
     expect(files).toEqual({ from: 'n_1', responsibility: 'A' });
-    await s.save();
-    expect(s.status()).toBe('saved');
-    await savedIsTrue(s);
-    expect((await jsonAt(s, SCHEMA_X.file)).edges[0]!.from.node).toBe('n_2');
+    await stage.save();
+    expect(stage.status()).toBe('saved');
+    await savedIsTrue(stage);
+    expect((await jsonAt(stage, SCHEMA_X.file)).edges[0]!.from.node).toBe('n_2');
   });
 });
 
 describe('X is taken out once more while its contracts are written (G-26, FR-2)', () => {
   it.each(acts)('the user %s: an unedited sheet goes back with them at once', async (act) => {
     const stage = await edited();
-    const x = stage.open();
+    const opened = stage.open();
     const [doc, before] = [docOf(stage), await jsonAt(stage, SCHEMA_X.file)];
 
-    await takeOut(stage, [XC]);
+    await takeOut(stage, [CONTRACTS_PATH_X]);
     loseAgain(stage);
     expect(await ACTS[act](stage)).toEqual({ ok: true });
-    expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+    expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
     expect((await jsonAt(stage, SCHEMA_X.file)).layout).toEqual(before.layout);
-    expect(await jsonAt(stage, XC)).toEqual(doc);
-    expect(x.persistence.status).toBe('saved');
-    expect(stage.open() === x).toBe(act !== 'creates a schema');
+    expect(await jsonAt(stage, CONTRACTS_PATH_X)).toEqual(doc);
+    expect(opened.persistence.status).toBe('saved');
+    expect(stage.open() === opened).toBe(act !== 'creates a schema');
   });
 
   it.each(acts)(
     'the user %s over an unsaved sheet: it is not written unasked, and not "saved"',
     async (act) => {
       const stage = await edited();
-      const x = stage.open();
+      const opened = stage.open();
 
       stage.move(40);
-      await takeOut(stage, [XC]);
+      await takeOut(stage, [CONTRACTS_PATH_X]);
       loseAgain(stage);
       const acting = ACTS[act](stage);
 
@@ -179,10 +179,10 @@ describe('X is taken out once more while its contracts are written (G-26, FR-2)'
 
       expect(await acting).toEqual({ ok: true });
       // X is nowhere but in this window: it stays open, also after "Don’t save"
-      expect(stage.open()).toBe(x);
-      expect(await stage.w.has(SCHEMA_X.file)).toBe(false);
+      expect(stage.open()).toBe(opened);
+      expect(await stage.world.has(SCHEMA_X.file)).toBe(false);
       expect(stage.status()).not.toBe('saved');
-      expect(x.persistence.hasUnsavedChanges()).toBe(true);
+      expect(opened.persistence.hasUnsavedChanges()).toBe(true);
       await stage.save();
       expect(stage.status()).toBe('saved');
       await savedIsTrue(stage);
@@ -208,15 +208,15 @@ describe('an unsaved sheet is not written by it, autosave off', () => {
       stage.move(40);
     }
 
-    await takeOut(stage, [XC]);
+    await takeOut(stage, [CONTRACTS_PATH_X]);
     prepare(stage, outcome);
     const wrote: string[] = [];
 
     if (when === 'meanwhile') {
-      stage.st.before('writeText', XC, 1, () => stage.move(40));
+      stage.storage.before('writeText', CONTRACTS_PATH_X, 1, () => stage.move(40));
     }
 
-    stage.st.before('writeText', SCHEMA_X.file, 1, () => {
+    stage.storage.before('writeText', SCHEMA_X.file, 1, () => {
       wrote.push('the sheet');
     });
     const acting = ACTS[act](stage);
@@ -237,19 +237,19 @@ describe('the write is refused once and repeated', () => {
     'the user %s, the sheet is edited during the repeat: it is not written unasked (K-9)',
     async (act) => {
       const stage = await edited();
-      const before = await stage.w.get(SCHEMA_X.file);
+      const before = await stage.world.get(SCHEMA_X.file);
 
-      await takeOut(stage, [XC]);
-      stage.st.before('writeText', XC, 1, () => {
-        stage.st.break('writeText', XC);
-        stage.st.before('readText', MANIFEST, 1, () => stage.st.mend());
+      await takeOut(stage, [CONTRACTS_PATH_X]);
+      stage.storage.before('writeText', CONTRACTS_PATH_X, 1, () => {
+        stage.storage.break('writeText', CONTRACTS_PATH_X);
+        stage.storage.before('readText', MANIFEST, 1, () => stage.storage.mend());
       });
-      stage.st.before('writeText', XC, 2, () => stage.move(40));
+      stage.storage.before('writeText', CONTRACTS_PATH_X, 2, () => stage.move(40));
       await ACTS[act](stage);
-      expect(writesOf(stage, XC)).toBe(2);
-      expect(await jsonAt(stage, XC)).toEqual(docOf(stage));
+      expect(writesOf(stage, CONTRACTS_PATH_X)).toBe(2);
+      expect(await jsonAt(stage, CONTRACTS_PATH_X)).toEqual(docOf(stage));
       expect(stage.editor().schema.layout.nodes.n_1!.x).toBe(40);
-      expect(await stage.w.get(SCHEMA_X.file)).toBe(before);
+      expect(await stage.world.get(SCHEMA_X.file)).toBe(before);
       expect(stage.status()).toBe('dirty');
       await stage.save();
       expect(stage.status()).toBe('saved');
@@ -263,10 +263,10 @@ describe('the sheet was refused before it: the reason is shown while the sheet i
     const stage = await edited();
 
     stage.move(40);
-    stage.st.break('writeText', SCHEMA_X.file);
+    stage.storage.break('writeText', SCHEMA_X.file);
     await stage.save();
     expect(stage.status()).toBe('error');
-    await takeOut(stage, [XC]);
+    await takeOut(stage, [CONTRACTS_PATH_X]);
 
     return stage;
   };
@@ -275,10 +275,10 @@ describe('the sheet was refused before it: the reason is shown while the sheet i
     const stage = await refusedSheet();
 
     await ACTS[act](stage);
-    expect(await jsonAt(stage, XC)).toEqual(docOf(stage));
+    expect(await jsonAt(stage, CONTRACTS_PATH_X)).toEqual(docOf(stage));
     expect(stage.status()).toBe('error');
-    expect(stage.error()).toMatchObject({ code: 'io', path: stage.w.path(SCHEMA_X.file) });
-    stage.st.mend();
+    expect(stage.error()).toMatchObject({ code: 'io', path: stage.world.path(SCHEMA_X.file) });
+    stage.storage.mend();
     await stage.save();
     expect(stage.status()).toBe('saved');
     expect(stage.error()).toBeUndefined();
@@ -290,7 +290,7 @@ describe('the sheet was refused before it: the reason is shown while the sheet i
     const making = stage.session.create('New');
 
     await until(() => expect(stage.question()).not.toBeNull());
-    stage.st.before('writeText', XC, 1, () => {
+    stage.storage.before('writeText', CONTRACTS_PATH_X, 1, () => {
       stage.editor().undo();
       stage.retitle('second');
     });
@@ -324,11 +324,11 @@ describe('what begins while it runs waits for it, and ends', () => {
   );
 
   it.each(rows)('%s; the contracts are %s; autosave %s', async (way, outcome, autosave) => {
-    const { s, acting, go } = await running(outcome, { autosave });
+    const { stage, acting, go } = await running(outcome, { autosave });
 
-    s.move(40);
+    stage.move(40);
     let ended = false;
-    const waiting = WAYS[way](s).then(() => {
+    const waiting = WAYS[way](stage).then(() => {
       ended = true;
 
       return ended;
@@ -336,50 +336,50 @@ describe('what begins while it runs waits for it, and ends', () => {
 
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(ended).toBe(false);
-    expect(writesOf(s, SCHEMA_X.file)).toBe(0);
+    expect(writesOf(stage, SCHEMA_X.file)).toBe(0);
     go();
     await Promise.all([waiting, acting]);
     // asked for: by the user, or by the autosave that is on; never lost for the refusal of the contracts
     const asked = autosave || way === 'save' || way === 'saveAll';
-    const x = (await s.w.has(SCHEMA_X.file)) ? (await s.nodeOnDisk()).x : null;
+    const x = (await stage.world.has(SCHEMA_X.file)) ? (await stage.nodeOnDisk()).x : null;
 
     expect(x === 40).toBe(asked);
 
-    if (s.status() === 'saved') {
-      await savedIsTrue(s);
+    if (stage.status() === 'saved') {
+      await savedIsTrue(stage);
     }
 
     if (outcome === 'refused') {
-      expect(await s.w.has(XC)).toBe(false);
-      expect(s.status()).toBe('error');
+      expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(false);
+      expect(stage.status()).toBe('error');
     } else if (asked) {
-      expect(s.status()).toBe('saved');
+      expect(stage.status()).toBe('saved');
     }
   });
 
   it.each(['written', 'refused', 'lost again'] as const)(
     'the way out clicked meanwhile goes after it; the contracts are %s',
     async (outcome) => {
-      const { s, acting, go } = await running(outcome);
+      const { stage, acting, go } = await running(outcome);
 
-      s.session.leave();
+      stage.session.leave();
       await new Promise((resolve) => setTimeout(resolve, 20));
-      expect(s.onLeave).not.toHaveBeenCalled();
-      expect(s.question()).toBeNull();
+      expect(stage.onLeave).not.toHaveBeenCalled();
+      expect(stage.question()).toBeNull();
       go();
       await acting;
 
       if (outcome === 'refused') {
-        await until(() => expect(s.question()).not.toBeNull());
-        expect(s.question()!.hasHalfSavedLink ?? false).toBe(false);
-        s.session.answerLeave('discard');
+        await until(() => expect(stage.question()).not.toBeNull());
+        expect(stage.question()!.hasHalfSavedLink ?? false).toBe(false);
+        stage.session.answerLeave('discard');
       }
 
-      await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
-      expect(await hasX(s)).toBe(true);
+      await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
+      expect(await hasX(stage)).toBe(true);
 
       if (outcome !== 'refused') {
-        await savedIsTrue(s);
+        await savedIsTrue(stage);
       }
     },
   );
@@ -387,10 +387,10 @@ describe('what begins while it runs waits for it, and ends', () => {
   it.each(['written', 'refused', 'lost again'] as const)(
     'the window is closed meanwhile over an unsaved sheet: asked after it, "Don’t save" holds; the contracts are %s',
     async (outcome) => {
-      const { s, acting, go } = await running(outcome);
+      const { stage, acting, go } = await running(outcome);
 
-      s.move(40);
-      const { guard, close } = guardOf(s);
+      stage.move(40);
+      const { guard, close } = guardOf(stage);
       const closing = close();
 
       await new Promise((resolve) => setTimeout(resolve, 20));
@@ -403,7 +403,7 @@ describe('what begins while it runs waits for it, and ends', () => {
       await closing.done;
       expect(closing.stopped()).toBe(false);
       await new Promise((resolve) => setTimeout(resolve, 30));
-      expect(writesOf(s, SCHEMA_X.file)).toBe(0);
+      expect(writesOf(stage, SCHEMA_X.file)).toBe(0);
     },
   );
 
@@ -417,17 +417,17 @@ describe('what begins while it runs waits for it, and ends', () => {
       const saving = stage.save();
 
       await parkedIn(gate, saving);
-      await takeOut(stage, [XC]);
+      await takeOut(stage, [CONTRACTS_PATH_X]);
       const renaming = stage.session.rename(SCHEMA_Z.id, 'New');
 
       if (refused) {
-        stage.st.break('writeText', SCHEMA_X.file);
+        stage.storage.break('writeText', SCHEMA_X.file);
       }
 
       gate.go();
       await Promise.all([saving, renaming]);
       expect(await hasX(stage)).toBe(true);
-      expect(await jsonAt(stage, XC)).toEqual(docOf(stage));
+      expect(await jsonAt(stage, CONTRACTS_PATH_X)).toEqual(docOf(stage));
       expect(stage.status() === 'saved').toBe(!refused);
       expect((await stage.nodeOnDisk()).x === 40).toBe(!refused);
     },
@@ -438,14 +438,14 @@ describe('the action ends while the session does something else', () => {
   it('the sheet is saved during the rename: one cycle after the other, and "saving" till the last write', async () => {
     const stage = await edited();
 
-    await takeOut(stage, [XC]);
+    await takeOut(stage, [CONTRACTS_PATH_X]);
     const list = park(stage, MANIFEST);
     const renaming = stage.session.rename(SCHEMA_Z.id, 'New');
 
     await parkedIn(list, renaming);
     stage.move(40);
     const saving = stage.save();
-    const contracts = park(stage, XC);
+    const contracts = park(stage, CONTRACTS_PATH_X);
 
     list.go();
     await parkedIn(contracts, renaming);
@@ -456,14 +456,14 @@ describe('the action ends while the session does something else', () => {
     contracts.go();
     await Promise.all([renaming, saving]);
     expect(stage.status()).toBe('saved');
-    expect(writesOf(stage, XC)).toBe(1);
+    expect(writesOf(stage, CONTRACTS_PATH_X)).toBe(1);
     await savedIsTrue(stage);
   });
 
   it('the screen is gone by then: nothing is written after it', async () => {
     const stage = await edited();
 
-    await takeOut(stage, [XC]);
+    await takeOut(stage, [CONTRACTS_PATH_X]);
     const list = park(stage, MANIFEST);
     const renaming = stage.session.rename(SCHEMA_Z.id, 'New');
 
@@ -472,7 +472,7 @@ describe('the action ends while the session does something else', () => {
     list.go();
     await renaming;
     expect(await hasX(stage)).toBe(true);
-    expect(writesOf(stage, XC)).toBe(0);
+    expect(writesOf(stage, CONTRACTS_PATH_X)).toBe(0);
   });
 });
 
@@ -480,25 +480,25 @@ describe('edits of the contracts made meanwhile', () => {
   it.each(['written', 'refused', 'lost again'] as const)(
     'are not taken for written ones; the first write is %s',
     async (outcome) => {
-      const { s, acting, go } = await running(outcome);
+      const { stage, acting, go } = await running(outcome);
 
-      s.retitle('second');
+      stage.retitle('second');
       go();
       await acting;
-      const there = await s.titleOnDisk();
+      const there = await stage.titleOnDisk();
 
       if (there !== 'second') {
-        expect(s.status()).not.toBe('saved');
-        expect(s.open().persistence.hasUnsavedChanges()).toBe(true);
+        expect(stage.status()).not.toBe('saved');
+        expect(stage.open().persistence.hasUnsavedChanges()).toBe(true);
       } else {
-        await savedIsTrue(s);
+        await savedIsTrue(stage);
       }
 
-      s.st.mend();
-      await s.save();
-      expect(s.status()).toBe('saved');
-      expect(await s.titleOnDisk()).toBe('second');
-      await savedIsTrue(s);
+      stage.storage.mend();
+      await stage.save();
+      expect(stage.status()).toBe('saved');
+      expect(await stage.titleOnDisk()).toBe('second');
+      await savedIsTrue(stage);
     },
   );
 });
@@ -507,25 +507,25 @@ describe('a refusal that does not pass', () => {
   it.each([false, true])(
     'the writes come to an end and so does `close`, autosave %s',
     async (autosave) => {
-      const { s, acting, go } = await running('refused', { autosave });
+      const { stage, acting, go } = await running('refused', { autosave });
 
-      s.move(40);
+      stage.move(40);
       go();
       await acting;
       vi.useFakeTimers();
-      s.move(41);
+      stage.move(41);
       await vi.advanceTimersByTimeAsync(5000);
-      const calls = s.st.log.length;
+      const calls = stage.storage.log.length;
 
       await vi.advanceTimersByTimeAsync(120_000);
-      expect(s.st.log.length).toBe(calls);
-      expect(writesOf(s, XC)).toBeLessThanOrEqual(5);
-      expect(s.status()).toBe('error');
-      const closing = s.open().persistence.close();
+      expect(stage.storage.log.length).toBe(calls);
+      expect(writesOf(stage, CONTRACTS_PATH_X)).toBeLessThanOrEqual(5);
+      expect(stage.status()).toBe('error');
+      const closing = stage.open().persistence.close();
 
       await vi.advanceTimersByTimeAsync(5000);
       expect(await closing).toMatchObject({ ok: false });
-      expect((await s.nodeOnDisk()).x === 41).toBe(autosave);
+      expect((await stage.nodeOnDisk()).x === 41).toBe(autosave);
     },
   );
 });
@@ -545,12 +545,12 @@ describe('contracts left unsaved by a refusal are given up by an answer only', (
     ),
   )('the user %s, autosave %s: asked first', async (way, autosave) => {
     const stage = await edited({ autosave });
-    const x = stage.open();
+    const opened = stage.open();
 
-    await takeOut(stage, [XC]);
-    stage.st.break('writeText', XC);
+    await takeOut(stage, [CONTRACTS_PATH_X]);
+    stage.storage.break('writeText', CONTRACTS_PATH_X);
     await stage.session.rename(SCHEMA_Z.id, 'New');
-    const gone = () => stage.open() !== x || stage.onLeave.mock.calls.length > 0;
+    const gone = () => stage.open() !== opened || stage.onLeave.mock.calls.length > 0;
 
     // the entry goes once more, so that the creation brings it back over contracts that are unsaved already
     await stage.dropEntry();
@@ -558,7 +558,7 @@ describe('contracts left unsaved by a refusal are given up by an answer only', (
     await until(() => expect(stage.question()).not.toBeNull());
     expect(gone()).toBe(false);
     await cancelQuestion(stage);
-    expect(stage.open()).toBe(x);
+    expect(stage.open()).toBe(opened);
     expect(docOf(stage)).not.toBeNull();
     WAYS[way](stage);
     await until(() => expect(stage.question()).not.toBeNull());

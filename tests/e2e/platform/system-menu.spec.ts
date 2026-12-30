@@ -15,7 +15,7 @@ import {
   nodeByName,
   nodes,
 } from '@tests/e2e/editor/support';
-import { openEmptySheet, place, selectNode, tid } from '@tests/e2e/editor/support';
+import { openEmptySheet, place, selectNode, byTestId } from '@tests/e2e/editor/support';
 import { alerts, expectState, saveButton, setAutosave, status } from '@tests/e2e/save/support';
 import {
   APP_URL,
@@ -84,15 +84,15 @@ async function centre(target: Locator): Promise<Point> {
 
 /** A point inside `area` where no text, field or button is drawn. */
 async function emptyPoint(area: Locator): Promise<Point> {
-  const found = await area.evaluate((el) => {
-    const rect = el.getBoundingClientRect();
+  const found = await area.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
 
     for (let y = rect.bottom - 6; y > rect.top; y -= 6) {
       for (let x = rect.left + 6; x < rect.right; x += 12) {
         const top = document.elementFromPoint(x, y);
 
-        if (!top || !el.contains(top) || top.closest('button, [role], input, textarea, svg')) {
-          if (top !== el) {
+        if (!top || !element.contains(top) || top.closest('button, [role], input, textarea, svg')) {
+          if (top !== element) {
             continue;
           }
         }
@@ -122,8 +122,8 @@ async function emptyPoint(area: Locator): Promise<Point> {
 /** The drawn box of `text` inside `target`; `nth` is the line when the text is wrapped. */
 function textBox(target: Locator, text: string, line = 0) {
   return target.evaluate(
-    (el, [needle, lineIndex]) => {
-      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    (element, [needle, lineIndex]) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
 
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const at = (node as Text).data.indexOf(needle);
@@ -204,7 +204,7 @@ async function openDrawn(page: Page): Promise<void> {
   const at = await onLine(page, 0.35);
 
   await page.mouse.dblclick(at.x, at.y);
-  await expect(tid(page, 'canvas-waypoint')).toHaveCount(1);
+  await expect(byTestId(page, 'canvas-waypoint')).toHaveCount(1);
   await expectState(page, 'dirty');
 }
 
@@ -213,8 +213,8 @@ function onLine(page: Page, share: number): Promise<Point> {
     .first()
     .locator('.react-flow__edge-path')
     .first()
-    .evaluate((el, part) => {
-      const path = el as unknown as SVGPathElement;
+    .evaluate((element, part) => {
+      const path = element as unknown as SVGPathElement;
       const matrix = path.getScreenCTM()!;
       const point = path.getPointAtLength(path.getTotalLength() * part);
 
@@ -235,11 +235,11 @@ async function expectFieldOpens(page: Page): Promise<void> {
 
   await rightClick(page, await centre(block.locator('input')));
   expect(await refusals(page), 'specimen: an editable field').toEqual(OPENS);
-  await block.evaluate((el) => el.remove());
+  await block.evaluate((element) => element.remove());
 }
 
 test.describe('S-2 outside text and fields the right button opens nothing', () => {
-  const inBlock = (html: string, prepare?: (el: Element) => void) => async (page: Page) => {
+  const inBlock = (html: string, prepare?: (element: Element) => void) => async (page: Page) => {
     const target = (await addBlock(page, html)).locator('input');
 
     if (prepare) {
@@ -257,35 +257,35 @@ test.describe('S-2 outside text and fields the right button opens nothing', () =
     },
     'a node': (page) => centre(nodeByName(page, 'Alpha')),
     'a link': (page) => onLine(page, 0.75),
-    'the bend of the selected link': (page) => centre(tid(page, 'canvas-waypoint').first()),
-    'an empty place of the side panel': (page) => emptyPoint(tid(page, 'inspector')),
-    'a button': (page) => centre(tid(page, 'btn-export')),
+    'the bend of the selected link': (page) => centre(byTestId(page, 'canvas-waypoint').first()),
+    'an empty place of the side panel': (page) => emptyPoint(byTestId(page, 'inspector')),
+    'a button': (page) => centre(byTestId(page, 'btn-export')),
     'a disabled button': async (page) => {
-      await expect(tid(page, 'btn-redo')).toBeDisabled();
+      await expect(byTestId(page, 'btn-redo')).toBeDisabled();
 
-      return centre(tid(page, 'btn-redo'));
+      return centre(byTestId(page, 'btn-redo'));
     },
-    'the autosave switch': (page) => centre(tid(page, 'autosave-switch')),
+    'the autosave switch': (page) => centre(byTestId(page, 'autosave-switch')),
     'a checkbox': inBlock('<input type="checkbox">'),
     'a read-only field': inBlock('<input readonly value="read only">'),
     'a read-only field with its text selected': inBlock(
       '<input readonly value="read only">',
-      (el) => {
-        (el as HTMLInputElement).focus();
-        (el as HTMLInputElement).select();
+      (element) => {
+        (element as HTMLInputElement).focus();
+        (element as HTMLInputElement).select();
       },
     ),
     'a disabled field': inBlock('<input disabled value="disabled">'),
     'a row of an open list': async (page) => {
       await selectNode(page, nodeByName(page, 'Alpha'));
-      await tid(page, 'inspector-type').click();
+      await byTestId(page, 'inspector-type').click();
 
       return centre(page.getByRole('option', { name: 'Cache', exact: true }));
     },
     'an empty place inside an open dialog': async (page) => {
-      await tid(page, 'btn-settings').click();
+      await byTestId(page, 'btn-settings').click();
 
-      return emptyPoint(tid(page, 'settings-dialog'));
+      return emptyPoint(byTestId(page, 'settings-dialog'));
     },
   };
 
@@ -303,7 +303,7 @@ test.describe('S-2 outside text and fields the right button opens nothing', () =
       await expect(alerts(page)).toHaveCount(0);
       await expect(nodes(page)).toHaveCount(2);
       await expect(nodeByName(page, 'Alpha')).toHaveCount(1);
-      await expect(tid(page, 'canvas-waypoint')).toHaveCount(
+      await expect(byTestId(page, 'canvas-waypoint')).toHaveCount(
         name === 'a row of an open list' ? 0 : 1,
       );
       await expect(status(page)).toHaveAttribute('data-state', 'dirty');
@@ -330,9 +330,9 @@ test.describe('S-3 an editable field keeps the menu', () => {
   test('the name and the description of a node', async ({ page }) => {
     await openApp(page);
     await selectNode(page, await dropNode(page, 'service', 200, 200));
-    await expectOpens(page, tid(page, 'inspector-name'), 'Named');
-    await page.locator('.test-block').evaluate((el) => el.remove());
-    const description = tid(page, 'inspector').locator('textarea');
+    await expectOpens(page, byTestId(page, 'inspector-name'), 'Named');
+    await page.locator('.test-block').evaluate((element) => element.remove());
+    const description = byTestId(page, 'inspector').locator('textarea');
 
     await expectOpens(page, description, 'one\ntwo\nthree');
   });
@@ -347,7 +347,7 @@ test.describe('S-3 an editable field keeps the menu', () => {
     await fakeTauri(page);
     await recordMenus(page);
     await page.goto(APP_URL);
-    await tid(page, 'create-project').click();
+    await byTestId(page, 'create-project').click();
     await expectOpens(page, page.getByRole('dialog').locator('input'), 'New project');
   });
 
@@ -356,17 +356,17 @@ test.describe('S-3 an editable field keeps the menu', () => {
   }) => {
     await openApp(page);
     await selectNode(page, await dropNode(page, 'service', 200, 200));
-    const field = tid(page, 'inspector-name');
+    const field = byTestId(page, 'inspector-name');
 
     await field.fill('Named');
     await field.blur();
     await page.evaluate(() => document.getSelection()!.selectAllChildren(document.body));
     await menus(page);
     // the event alone: a real press puts the caret into the field and drops the selection first
-    const refused = await field.evaluate((el) => {
-      const rect = el.getBoundingClientRect();
+    const refused = await field.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
 
-      return !el.dispatchEvent(
+      return !element.dispatchEvent(
         new MouseEvent('contextmenu', {
           bubbles: true,
           cancelable: true,
@@ -382,7 +382,7 @@ test.describe('S-3 an editable field keeps the menu', () => {
     await rightClick(page, await centre(field));
     expect(await refusals(page)).toEqual(OPENS);
     await expect(field).toHaveValue('Named');
-    await rightClick(page, await emptyPoint(tid(page, 'inspector')));
+    await rightClick(page, await emptyPoint(byTestId(page, 'inspector')));
     expect(await refusals(page), 'specimen: next to the field').toEqual(REFUSED);
   });
 });
@@ -419,11 +419,11 @@ async function openContracts(page: Page): Promise<void> {
     schema[0].replace(/\.json$/, '.contracts.json'),
     JSON.stringify({ formatVersion: 1, schemaId: id, edges: contracts }),
   );
-  await tid(page, 'btn-back').click();
-  await tid(page, 'project-row').filter({ hasText: 'Chat' }).click();
+  await byTestId(page, 'btn-back').click();
+  await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
   await expect(nodes(page)).toHaveCount(2);
   await nodeByName(page, 'Web').click();
-  await tid(page, 'inspector-edge-row').first().click();
+  await byTestId(page, 'inspector-edge-row').first().click();
   await enterContracts(page);
 }
 
@@ -441,13 +441,13 @@ test.describe('S-4 the menu opens on selected text', () => {
 
   test('a word in the text of a dialog', async ({ page }) => {
     await openApp(page);
-    await tid(page, 'btn-settings').click();
-    const folder = tid(page, 'settings-projects-folder');
+    await byTestId(page, 'btn-settings').click();
+    const folder = byTestId(page, 'settings-projects-folder');
     const word = middle(await textBox(folder, 'Documents'));
 
     await page.mouse.dblclick(word.x, word.y);
     await expectOpensOn(page, word, 'Documents');
-    await rightClick(page, await emptyPoint(tid(page, 'settings-dialog')));
+    await rightClick(page, await emptyPoint(byTestId(page, 'settings-dialog')));
     expect(await refusals(page), 'specimen: next to the text').toEqual(REFUSED);
   });
 
@@ -548,7 +548,7 @@ test.describe('S-4 the menu opens on selected text', () => {
     await block
       .locator('div')
       .first()
-      .evaluate((el) => el.scrollTo(0, 100));
+      .evaluate((element) => element.scrollTo(0, 100));
     await menus(page);
     await rightClick(page, middle(words));
     expect(await refusals(page), 'specimen: the text is scrolled away').toEqual(REFUSED);
@@ -556,22 +556,22 @@ test.describe('S-4 the menu opens on selected text', () => {
 
   test('the example of a contract', async ({ page }) => {
     await openContracts(page);
-    await tid(page, 'contract-row').first().click();
+    await byTestId(page, 'contract-row').first().click();
     const code = page.locator('pre').first();
     const user = await textBox(code, '"alice"');
     const age = await textBox(code, '"age"');
 
     await dragOver(page, user, age);
     await expectOpensOn(page, middle(age), '"age"');
-    await rightClick(page, await emptyPoint(tid(page, 'contracts-view')));
+    await rightClick(page, await emptyPoint(byTestId(page, 'contracts-view')));
     expect(await refusals(page), 'specimen: next to the example').toEqual(REFUSED);
   });
 });
 
 test.describe('S-5 there is a selection, but the click is not on it', () => {
   const selectIn = (target: Locator, text: string) =>
-    target.evaluate((el, needle) => {
-      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    target.evaluate((element, needle) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
 
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const at = (node as Text).data.indexOf(needle);
@@ -638,7 +638,7 @@ test.describe('S-5 there is a selection, but the click is not on it', () => {
 
     for (const at of [
       { x: sheet.x + sheet.width - 30, y: sheet.y + 30 },
-      await centre(tid(page, 'btn-export')),
+      await centre(byTestId(page, 'btn-export')),
     ]) {
       await selectIn(block, 'words');
       await expectRefusedBeside(page, at);
@@ -681,7 +681,7 @@ test.describe('S-5 there is a selection, but the click is not on it', () => {
     );
 
     await expectWordOpens(page, block, 'last');
-    await block.evaluate((el) => document.getSelection()!.selectAllChildren(el));
+    await block.evaluate((element) => document.getSelection()!.selectAllChildren(element));
     await expectRefusedBeside(page, middle(await textBox(block, 'caption')));
   });
 
@@ -691,7 +691,7 @@ test.describe('S-5 there is a selection, but the click is not on it', () => {
 
     await selectIn(block, 'short');
     await expectWordOpens(page, block, 'short');
-    await block.evaluate((el) => document.getSelection()!.selectAllChildren(el));
+    await block.evaluate((element) => document.getSelection()!.selectAllChildren(element));
     const short = await textBox(block, 'short');
 
     await expectRefusedBeside(page, {
@@ -707,8 +707,8 @@ test.describe('S-5 there is a selection, but the click is not on it', () => {
     await expectWordOpens(page, block, 'words');
 
     for (const at of [
-      await emptyPoint(tid(page, 'inspector')),
-      middle(await textBox(tid(page, 'btn-export'), 'Export')),
+      await emptyPoint(byTestId(page, 'inspector')),
+      middle(await textBox(byTestId(page, 'btn-export'), 'Export')),
     ]) {
       await selectPage(page);
       await expectRefusedBeside(page, at);
@@ -717,15 +717,15 @@ test.describe('S-5 there is a selection, but the click is not on it', () => {
 
   test('a word with a dialog opened over it', async ({ page }) => {
     await openApp(page);
-    await tid(page, 'btn-settings').click();
-    const at = await emptyPoint(tid(page, 'settings-dialog'));
+    await byTestId(page, 'btn-settings').click();
+    const at = await emptyPoint(byTestId(page, 'settings-dialog'));
     const block = await addBlock(page, 'covered', 'width:auto;padding:0;z-index:0');
     const word = await textBox(block, 'covered');
 
     await block.evaluate(
-      (el, shift) => {
-        el.style.left = `${300 + shift.x}px`;
-        el.style.top = `${200 + shift.y}px`;
+      (element, shift) => {
+        element.style.left = `${300 + shift.x}px`;
+        element.style.top = `${200 + shift.y}px`;
       },
       { x: at.x - middle(word).x, y: at.y - middle(word).y },
     );
@@ -733,9 +733,9 @@ test.describe('S-5 there is a selection, but the click is not on it', () => {
     await selectIn(block, 'covered');
     await expectRefusedBeside(page, at);
     // specimen: the same word at the same point once nothing covers it
-    await tid(page, 'settings-done').click();
-    await block.evaluate((el) => {
-      el.style.zIndex = '9';
+    await byTestId(page, 'settings-done').click();
+    await block.evaluate((element) => {
+      element.style.zIndex = '9';
     });
     await expectWordOpens(page, block, 'covered');
   });
@@ -744,18 +744,18 @@ test.describe('S-5 there is a selection, but the click is not on it', () => {
 test.describe('S-6 the menu called from the keyboard follows the same rules', () => {
   const focusField = async (page: Page) => {
     await selectNode(page, nodeByName(page, 'Alpha'));
-    await tid(page, 'inspector-name').focus();
+    await byTestId(page, 'inspector-name').focus();
   };
 
   const focusNode = (page: Page) =>
     page.locator('.react-flow__node').filter({ hasText: 'Alpha' }).focus();
-  const focusButton = (page: Page) => tid(page, 'btn-export').focus();
+  const focusButton = (page: Page) => byTestId(page, 'btn-export').focus();
   const focusButtonWithWord = async (page: Page) => {
     const block = await addBlock(page, '<p>some words here</p>');
 
     await focusButton(page);
-    await block.locator('p').evaluate((el) => {
-      document.getSelection()!.setBaseAndExtent(el.firstChild!, 5, el.firstChild!, 10);
+    await block.locator('p').evaluate((element) => {
+      document.getSelection()!.setBaseAndExtent(element.firstChild!, 5, element.firstChild!, 10);
     });
   };
 
@@ -813,9 +813,9 @@ test.describe('S-7 the ban is in force at any moment', () => {
   test('the settings have not been read yet', async ({ page }) => {
     await start(page, 'hold');
     await expect(page.locator('#root main')).toHaveCount(1);
-    await expect(tid(page, 'create-project')).toHaveCount(0);
+    await expect(byTestId(page, 'create-project')).toHaveCount(0);
     await expectSilent(page, corner);
-    await expect(tid(page, 'create-project')).toHaveCount(0);
+    await expect(byTestId(page, 'create-project')).toHaveCount(0);
   });
 
   test('the start failed, the error panel is on the screen', async ({ page }) => {
@@ -827,14 +827,14 @@ test.describe('S-7 the ban is in force at any moment', () => {
 
   test('the list of projects, no edits', async ({ page }) => {
     await start(page);
-    await expect(tid(page, 'create-project')).toBeVisible();
+    await expect(byTestId(page, 'create-project')).toBeVisible();
     await expectSilent(page, corner);
-    await expect(tid(page, 'create-project')).toBeVisible();
+    await expect(byTestId(page, 'create-project')).toBeVisible();
   });
 
   test('a screen failed while running, the error panel is in its place', async ({ page }) => {
     await start(page);
-    await expect(tid(page, 'create-project')).toBeVisible();
+    await expect(byTestId(page, 'create-project')).toBeVisible();
     // the sheet needs a ResizeObserver: without it the editor screen fails and nothing else does
     await page.evaluate(() => {
       window.ResizeObserver = class {
@@ -843,10 +843,10 @@ test.describe('S-7 the ban is in force at any moment', () => {
         }
       } as unknown as typeof ResizeObserver;
     });
-    await tid(page, 'create-project').click();
+    await byTestId(page, 'create-project').click();
     await page.getByRole('dialog').locator('input').fill('Chat');
     await page.keyboard.press('Enter');
-    await tid(page, 'create-first-schema').click();
+    await byTestId(page, 'create-first-schema').click();
     await expect(alerts(page)).toHaveCount(1);
     await expect(canvasOf(page)).toHaveCount(0);
     await expectSilent(page, corner);
@@ -870,13 +870,13 @@ test.describe('S-7 the ban is in force at any moment', () => {
   test('the question "Close the window?" is open', async ({ page }) => {
     await openDrawn(page);
     await requestClose(page);
-    const question = tid(page, 'close-guard-dialog');
+    const question = byTestId(page, 'close-guard-dialog');
 
     await expect(question).toBeVisible();
     await expectSilent(page, corner);
     await expectSilent(page, await emptyPoint(page.getByRole('dialog')));
     await expect(question).toBeVisible();
-    await tid(page, 'close-guard-cancel').click();
+    await byTestId(page, 'close-guard-cancel').click();
     await expect(question).toHaveCount(0);
     await expect(nodeByName(page, 'Alpha')).toHaveCount(1);
     await expectState(page, 'dirty');
@@ -887,7 +887,7 @@ test.describe('S-7 the ban is in force at any moment', () => {
     page,
   }) => {
     await openDrawn(page);
-    const bend = tid(page, 'canvas-waypoint').first();
+    const bend = byTestId(page, 'canvas-waypoint').first();
     const from = await centre(bend);
 
     await page.mouse.move(from.x, from.y);
@@ -924,9 +924,9 @@ test.describe('S-10 in a browser nothing has changed', () => {
     const sheet = (await canvasOf(page).boundingBox())!;
 
     await rightClick(page, { x: sheet.x + sheet.width - 30, y: sheet.y + 30 });
-    await rightClick(page, await centre(tid(page, 'btn-export')));
-    await rightClick(page, await centre(tid(page, 'btn-redo')));
-    await rightClick(page, await emptyPoint(tid(page, 'inspector')));
+    await rightClick(page, await centre(byTestId(page, 'btn-export')));
+    await rightClick(page, await centre(byTestId(page, 'btn-redo')));
+    await rightClick(page, await emptyPoint(byTestId(page, 'inspector')));
     expect(await refusals(page)).toEqual([false, false, false, false]);
   });
 
@@ -972,7 +972,7 @@ test.describe('S-11 the keys of the app work next to the ban', () => {
     await openDrawn(page);
     await blank(page);
     const level = async () =>
-      Number(/\d+/.exec((await tid(page, 'zoom-level').textContent())!)![0]);
+      Number(/\d+/.exec((await byTestId(page, 'zoom-level').textContent())!)![0]);
 
     await page.keyboard.press('ControlOrMeta+0');
     await expect.poll(level).toBe(100);
@@ -985,10 +985,10 @@ test.describe('S-11 the keys of the app work next to the ban', () => {
   test('copy in one field, paste in another', async ({ page }) => {
     await openDrawn(page);
     await selectNode(page, nodeByName(page, 'Alpha'));
-    await tid(page, 'inspector-name').focus();
+    await byTestId(page, 'inspector-name').focus();
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.press('ControlOrMeta+c');
-    const description = tid(page, 'inspector').locator('textarea');
+    const description = byTestId(page, 'inspector').locator('textarea');
 
     await expect(description).toHaveValue('');
     await description.focus();

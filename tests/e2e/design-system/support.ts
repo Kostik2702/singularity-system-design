@@ -60,13 +60,13 @@ const harnessUrl = '/@fs' + fileURLToPath(new URL('./live-harness.js', import.me
 export async function openLive(page: Page, theme: Theme): Promise<void> {
   await openGallery(page, theme);
   await page.evaluate(async (url) => {
-    const mod = await import(/* @vite-ignore */ url);
+    const importedModule = await import(/* @vite-ignore */ url);
 
     document.body.replaceChildren();
     const container = document.createElement('div');
 
     document.body.append(container);
-    mod.mountLive(container);
+    importedModule.mountLive(container);
   }, harnessUrl);
   await expect(page.getByTestId('live')).toBeVisible();
 }
@@ -93,8 +93,8 @@ export function describeViolations(
 }
 
 /** Всё, что может показывать фокус: контур, тень, рамка, фон. */
-export async function focusLook(el: Locator): Promise<string> {
-  return el.evaluate((node) => {
+export async function focusLook(element: Locator): Promise<string> {
+  return element.evaluate((node) => {
     const style = getComputedStyle(node);
 
     return [
@@ -107,8 +107,8 @@ export async function focusLook(el: Locator): Promise<string> {
 }
 
 /** Контур или тень настоящие: не none и не нулевой ширины. */
-export async function hasFocusIndicator(el: Locator): Promise<boolean> {
-  return el.evaluate((node) => {
+export async function hasFocusIndicator(element: Locator): Promise<boolean> {
+  return element.evaluate((node) => {
     const style = getComputedStyle(node);
     const outline = style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0;
     const shadow = style.boxShadow !== 'none' && style.boxShadow !== '';
@@ -151,8 +151,8 @@ export function captionOf(page: Page, label: string): Locator {
 }
 
 /** Считает клики по элементу: клавиатурная активация родной кнопки даёт click. */
-export async function countClicks(el: Locator): Promise<() => Promise<number>> {
-  await el.evaluate((node) => {
+export async function countClicks(target: Locator): Promise<() => Promise<number>> {
+  await target.evaluate((node) => {
     const element = node as HTMLElement & { __clicks?: number };
 
     element.__clicks = 0;
@@ -161,15 +161,16 @@ export async function countClicks(el: Locator): Promise<() => Promise<number>> {
     });
   });
 
-  return () => el.evaluate((node) => (node as HTMLElement & { __clicks?: number }).__clicks ?? -1);
+  return () =>
+    target.evaluate((node) => (node as HTMLElement & { __clicks?: number }).__clicks ?? -1);
 }
 
 /**
  * Контур фокуса нарисован самим компонентом: сплошной, не тоньше 2 px. Контур браузера по умолчанию
  * (outline-style: auto) не считается: он появляется и у компонента без собственного стиля фокуса.
  */
-export async function outlineVisible(el: Locator): Promise<boolean> {
-  return el.evaluate((node) => {
+export async function outlineVisible(element: Locator): Promise<boolean> {
+  return element.evaluate((node) => {
     const style = getComputedStyle(node);
 
     return style.outlineStyle === 'solid' && parseFloat(style.outlineWidth) >= 2;

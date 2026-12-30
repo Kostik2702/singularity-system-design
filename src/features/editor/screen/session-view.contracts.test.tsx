@@ -108,12 +108,12 @@ function http(id: string, extra: Record<string, unknown> = {}) {
 interface Options {
   autosave?: boolean;
   /** What lies at the contracts path: a document, a raw text, or nothing. */
-  c?: ContractsFile | string | null;
+  contracts?: ContractsFile | string | null;
   schemas?: number;
 }
 
 /** A, B, Q (a queue), C; e1 http A→B with one contract, e2 and e3 async A→Q and Q→C, e4 http B→C, e5 http A→C. */
-async function open({ autosave = false, c, schemas = 1 }: Options = {}) {
+async function open({ autosave = false, contracts, schemas = 1 }: Options = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
   let project: Project = unwrap(
     await createProject(storage, { root: '/p', name: 'Chat' }, { now }),
@@ -142,7 +142,7 @@ async function open({ autosave = false, c, schemas = 1 }: Options = {}) {
         type: 'http',
         from: { node: 'a' },
         to: { node: 'b' },
-        ...(c === null ? {} : { contractCount: 1 }),
+        ...(contracts === null ? {} : { contractCount: 1 }),
       },
       { id: 'e2', type: 'async', from: { node: 'a' }, to: { node: 'q' } },
       { id: 'e3', type: 'async', from: { node: 'q' }, to: { node: 'c' } },
@@ -159,9 +159,12 @@ async function open({ autosave = false, c, schemas = 1 }: Options = {}) {
   });
 
   project = unwrap(await saveSchema({ adapter: storage, project }, schema, { now }));
-  const cPath = storage.join(project.dir, contractsFileOf(project.manifest.schemas[0]!.file));
+  const contractsPath = storage.join(
+    project.dir,
+    contractsFileOf(project.manifest.schemas[0]!.file),
+  );
   const given: ContractsFile | string | null =
-    c === undefined
+    contracts === undefined
       ? ({
           formatVersion: 1,
           schemaId: alphaId,
@@ -170,10 +173,13 @@ async function open({ autosave = false, c, schemas = 1 }: Options = {}) {
             e6: [{ id: 'w1', form: 'websocket', message: { name: 'ping', direction: 'forward' } }],
           },
         } as ContractsFile)
-      : c;
+      : contracts;
 
   if (given !== null) {
-    await storage.writeText(cPath, typeof given === 'string' ? given : serializeContracts(given));
+    await storage.writeText(
+      contractsPath,
+      typeof given === 'string' ? given : serializeContracts(given),
+    );
   }
 
   const onBack = vi.fn();
@@ -194,7 +200,7 @@ async function open({ autosave = false, c, schemas = 1 }: Options = {}) {
   return {
     storage,
     project,
-    cPath,
+    contractsPath,
     onBack,
     user: userEvent.setup(),
     store: () => probe.store!,
@@ -280,7 +286,7 @@ describe('SessionView: the entry button in the panel (criterion 2)', () => {
   });
 
   it('a blocked file puts "!" on the button, after it was found out in the view', async () => {
-    await open({ c: '{ not json' });
+    await open({ contracts: '{ not json' });
     await enterContracts();
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(sheet()).not.toBeNull());
@@ -517,7 +523,9 @@ describe('SessionView: leaving with unsaved contracts (criterion 4)', () => {
     answer('discard');
     await waitFor(() => expect(world.onBack).toHaveBeenCalledTimes(1));
     expect(world.contractsCalls('writeText')).toEqual([]);
-    expect(JSON.parse(await world.storage.readText(world.cPath)).edges.e1[0].title).toBeUndefined();
+    expect(
+      JSON.parse(await world.storage.readText(world.contractsPath)).edges.e1[0].title,
+    ).toBeUndefined();
   });
 
   it('"Save" writes the contracts and goes', async () => {
@@ -529,7 +537,9 @@ describe('SessionView: leaving with unsaved contracts (criterion 4)', () => {
     await screen.findByTestId('leave-dialog');
     answer('save');
     await waitFor(() => expect(world.onBack).toHaveBeenCalledTimes(1));
-    expect(JSON.parse(await world.storage.readText(world.cPath)).edges.e1[0].title).toBe('edited');
+    expect(JSON.parse(await world.storage.readText(world.contractsPath)).edges.e1[0].title).toBe(
+      'edited',
+    );
   });
 
   it('"Cancel" stays in the view with the edit', async () => {
@@ -553,7 +563,9 @@ describe('SessionView: leaving with unsaved contracts (criterion 4)', () => {
     fireEvent.click(screen.getByTestId('btn-back'));
     await waitFor(() => expect(world.onBack).toHaveBeenCalledTimes(1));
     expect(screen.queryByTestId('leave-dialog')).toBeNull();
-    expect(JSON.parse(await world.storage.readText(world.cPath)).edges.e1[0].title).toBe('edited');
+    expect(JSON.parse(await world.storage.readText(world.contractsPath)).edges.e1[0].title).toBe(
+      'edited',
+    );
   });
 
   it('an open question about nothing else: with no edit there is no question', async () => {
@@ -574,15 +586,16 @@ describe('SessionView: leaving with unsaved contracts (criterion 4)', () => {
     await waitFor(() => expect(sheet()).not.toBeNull());
     const beta = screen
       .getAllByTestId('schema-item')
-      .find((el) => el.textContent?.includes('Beta'))!;
+      .find((element) => element.textContent?.includes('Beta'))!;
 
     fireEvent.click(within(beta).getAllByRole('button')[0]!);
     await screen.findByTestId('leave-dialog');
     answer('discard');
     await waitFor(() =>
       expect(
-        screen.getAllByTestId('schema-item').find((el) => el.getAttribute('data-active') === 'true')
-          ?.textContent,
+        screen
+          .getAllByTestId('schema-item')
+          .find((element) => element.getAttribute('data-active') === 'true')?.textContent,
       ).toContain('Beta'),
     );
     expect(world.contractsCalls('writeText')).toEqual([]);
@@ -634,12 +647,12 @@ describe('SessionView: alerts of the frame (criterion 5)', () => {
   });
 
   it('the message about the copy of the file that appeared comes once, in the view, with a way to close it', async () => {
-    const world = await open({ c: null });
+    const world = await open({ contracts: null });
 
     await enterContracts('e4');
     // the file appears after it was read as absent
     await world.storage.writeText(
-      world.cPath,
+      world.contractsPath,
       serializeContracts({ formatVersion: 1, schemaId: 'x', edges: {} } as ContractsFile),
     );
     act(() =>

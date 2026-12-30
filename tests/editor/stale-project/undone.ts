@@ -9,10 +9,10 @@ import {
   toJsonText,
 } from '@tests/storage/stale-project/support';
 import { MANIFEST, mine, takeOut } from './move';
-import { XC, edited } from './stage';
+import { CONTRACTS_PATH_X, edited } from './stage';
 import type { Stage } from './stage';
 
-export { SCHEMA_D, MANIFEST, SCHEMA_X, XC, SCHEMA_Z, mine, takeOut };
+export { SCHEMA_D, MANIFEST, SCHEMA_X, CONTRACTS_PATH_X, SCHEMA_Z, mine, takeOut };
 export type { Stage };
 
 export type Options = NonNullable<Parameters<typeof edited>[0]>;
@@ -40,10 +40,10 @@ export const ACTIONS: Record<string, (stage: Stage) => Promise<unknown>> = {
 export async function returned(options: Options = {}): Promise<Stage> {
   const stage = await three(options);
 
-  await takeOut(stage, [XC]);
+  await takeOut(stage, [CONTRACTS_PATH_X]);
   stage.retitle('t1');
   expect(await stage.session.rename(SCHEMA_X.id, 'New')).toEqual({ ok: true });
-  expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+  expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
 
   return stage;
 }
@@ -69,16 +69,16 @@ export async function waits(stage: Stage): Promise<void> {
   expect(titleInWindow(stage)).toBe('loaded');
   expect(stage.status()).toBe('dirty');
   expect(stage.open().persistence.hasUnsavedChanges()).toBe(true);
-  expect(await stage.w.has(XC)).toBe(false);
+  expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(false);
 }
 
 /** "Saved", the contracts of the window lie beside X, and the next save asks nothing of the disk. */
 export async function lies(stage: Stage, title = 'loaded', copies: readonly string[] = []) {
   expect(stage.status()).toBe('saved');
   expect(await stage.titleOnDisk()).toBe(title);
-  expect(await stage.w.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+  expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
   expect(await copied(stage)).toEqual(copies);
-  const from = stage.st.log.length;
+  const from = stage.storage.log.length;
 
   await stage.save();
   expect(stage.calls(from)).toEqual([]);
@@ -86,7 +86,7 @@ export async function lies(stage: Stage, title = 'loaded', copies: readonly stri
 
 /** What the copies hold. */
 export async function copied(stage: Stage) {
-  return Promise.all((await stage.copies()).map((name) => stage.w.get(`schemas/${name}`)));
+  return Promise.all((await stage.copies()).map((name) => stage.world.get(`schemas/${name}`)));
 }
 
 /** The kinds of the notices shown from now on, with the path they name. */
@@ -108,7 +108,7 @@ export function told(stage: Stage): string[] {
 }
 
 export function ofContracts(stage: Stage, from = 0) {
-  return stage.calls(from).filter((call) => call.endsWith(XC));
+  return stage.calls(from).filter((call) => call.endsWith(CONTRACTS_PATH_X));
 }
 
 export function sleep(ms: number) {
@@ -130,8 +130,8 @@ export const LIES: Record<string, (own: string) => string | null> = {
 };
 export async function lay(stage: Stage, content: string | null): Promise<void> {
   if (content !== null) {
-    await stage.w.put(XC, content);
-  } else if (await stage.w.has(XC)) {
-    await stage.w.remove(XC);
+    await stage.world.put(CONTRACTS_PATH_X, content);
+  } else if (await stage.world.has(CONTRACTS_PATH_X)) {
+    await stage.world.remove(CONTRACTS_PATH_X);
   }
 }

@@ -121,7 +121,7 @@ describe('SSD-175: ключи из Object.prototype', () => {
 
   it('модель держит незнакомые поля как собственные свойства', () => {
     const parsed = parse();
-    const rec = parsed.layout.edges['toString'] as Record<string, unknown>;
+    const record = parsed.layout.edges['toString'] as Record<string, unknown>;
 
     for (const key of [
       'constructor',
@@ -130,7 +130,7 @@ describe('SSD-175: ключи из Object.prototype', () => {
       'valueOf',
       '__defineGetter__',
     ]) {
-      expect(Object.hasOwn(rec, key)).toBe(true);
+      expect(Object.hasOwn(record, key)).toBe(true);
     }
 
     expect(Object.hasOwn(parsed.layout.edges, 'hasOwnProperty')).toBe(true);

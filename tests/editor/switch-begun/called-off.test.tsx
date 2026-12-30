@@ -37,7 +37,7 @@ function button(name: string, within: ParentNode) {
 /** What is chosen in the window: the scope and the format, as the screen readers are told. */
 function chosen() {
   return [...get('export-dialog')!.querySelectorAll('[role=radio]')].map(
-    (el) => `${el.textContent} ${el.getAttribute('aria-checked')}`,
+    (element) => `${element.textContent} ${element.getAttribute('aria-checked')}`,
   );
 }
 
@@ -64,9 +64,9 @@ describe('S-4: the window over X, the queue goes on', () => {
       },
       ['X', 'Y', 'W', 'V'],
     );
-    const [x, y, third, last] = at.rows().map((el) => el.dataset.schemaId!);
+    const [idX, idY, third, last] = at.rows().map((element) => element.dataset.schemaId!);
 
-    expect(at.open()).toBe(x);
+    expect(at.open()).toBe(idX);
     const remove = async (id: string) => {
       await world.user.click(at.tool(id, 2)!);
       await world.user.click(button('Delete', at.dialog()!));
@@ -75,7 +75,7 @@ describe('S-4: the window over X, the queue goes on', () => {
 
     world.failNext(/writeText .*project\.json/);
     await remove(last!);
-    await world.user.click(at.rowButton(y!)!);
+    await world.user.click(at.rowButton(idY!)!);
 
     if (deletes) {
       await remove(third!);
@@ -130,7 +130,7 @@ describe('S-4: the window over X, the queue goes on', () => {
     expect((await world.names()).join()).toBe(left);
     expect(document.querySelectorAll('[role=dialog]')).toHaveLength(1);
     expect(chosen()).toEqual(was);
-    expect(at.open() ?? x, 'X is open').toBe(x);
+    expect(at.open() ?? idX, 'X is open').toBe(idX);
 
     if (refused) {
       expect(at.alert()).not.toBe(told);

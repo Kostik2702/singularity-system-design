@@ -30,10 +30,10 @@ import {
 afterEach(cleanup);
 const OPEN = ['readText project.json', 'list .', 'list schemas'];
 
-async function journal(world: Awaited<ReturnType<typeof shop>>, st = new Tap(world.inner)) {
-  ok(await openProject(st, world.dir));
+async function journal(world: Awaited<ReturnType<typeof shop>>, storage = new Tap(world.inner)) {
+  ok(await openProject(storage, world.dir));
 
-  return st.log.map((call) => `${call.op} ${call.path.slice(world.dir.length + 1) || '.'}`);
+  return storage.log.map((call) => `${call.op} ${call.path.slice(world.dir.length + 1) || '.'}`);
 }
 
 describe.each(KINDS)('%s', (kind) => {
@@ -100,15 +100,15 @@ describe.each(KINDS)('%s', (kind) => {
       await world.put(temp, 'part');
     }
 
-    const st = new Tap(world.inner);
+    const storage = new Tap(world.inner);
 
     if (label.includes('fails')) {
       for (const op of ['readText', 'readBytes'] as const) {
-        st.break(op, OLD);
+        storage.break(op, OLD);
       }
     }
 
-    const calls = await journal(world, st);
+    const calls = await journal(world, storage);
 
     expect(await world.snap()).toEqual(before);
     // the temporary files are removed, and nothing else about contracts is asked
@@ -143,12 +143,12 @@ describe.each(KINDS)('%s', (kind) => {
     expect(await copyNames(world)).toEqual([]);
   });
 
-  it.each<[string, (st: Tap) => void]>([
-    ['the removal of the contracts file fails', (st) => st.break('remove', PLACE)],
-    ['the contracts file could not be read', (st) => st.break('readBytes', PLACE)],
+  it.each<[string, (storage: Tap) => void]>([
+    ['the removal of the contracts file fails', (storage) => storage.break('remove', PLACE)],
+    ['the contracts file could not be read', (storage) => storage.break('readBytes', PLACE)],
     [
       'the application was closed after project.json was written',
-      (st) => ['remove', 'readBytes'].forEach((op) => st.break(op as 'remove', '.json')),
+      (storage) => ['remove', 'readBytes'].forEach((op) => storage.break(op as 'remove', '.json')),
     ],
   ])('S-14 %s: what is left is of nobody', async (_label, spoil) => {
     const world = await shop(kind, [SCHEMA_M, SCHEMA_O]);
@@ -156,7 +156,7 @@ describe.each(KINDS)('%s', (kind) => {
     await putBytes(world, PLACE, theirs(SCHEMA_M.id));
     const one = await world.open();
 
-    spoil(one.st);
+    spoil(one.storage);
     ok(await one.drop(SCHEMA_M.id));
     expect((await world.places()).map(([id]) => id)).toEqual([SCHEMA_O.id]);
     const two = await world.open();
@@ -195,7 +195,7 @@ describe.each(KINDS)('%s', (kind) => {
     const base = await read(one, SCHEMA_M.id);
 
     // nothing after the copy reaches the disk
-    one.st.break('writeText', '.json');
+    one.storage.break('writeText', '.json');
     expect(await one.contracts(SCHEMA_M.id, '/m', base as never)).toMatchObject({ ok: false });
     const [first, ...none] = await copyNames(world);
 

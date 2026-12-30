@@ -20,8 +20,8 @@ let created = 0;
 let disconnected = 0;
 
 class CountingObserver extends RealObserver {
-  constructor(cb: MutationCallback) {
-    super(cb);
+  constructor(callback: MutationCallback) {
+    super(callback);
     created += 1;
   }
   disconnect() {
@@ -39,7 +39,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   globalThis.MutationObserver = RealObserver;
-  document.body.querySelectorAll('[data-test-overlay]').forEach((el) => el.remove());
+  document.body.querySelectorAll('[data-test-overlay]').forEach((element) => element.remove());
   vi.restoreAllMocks();
 });
 
@@ -81,7 +81,9 @@ describe('Inspector: общий наблюдатель за окном', () => {
 
     await userEvent.click(name);
     await userEvent.type(name, 'abc');
-    const overlayLookups = spy.mock.calls.filter(([sel]) => String(sel).includes('aria-modal'));
+    const overlayLookups = spy.mock.calls.filter(([selection]) =>
+      String(selection).includes('aria-modal'),
+    );
 
     expect(overlayLookups.length).toBe(0);
   });

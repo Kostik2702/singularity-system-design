@@ -19,11 +19,11 @@ import {
 } from './support';
 import type { World } from './support';
 
-const XC = contractsFileOf(SCHEMA_X.file);
+const CONTRACTS_PATH_X = contractsFileOf(SCHEMA_X.file);
 const MOVED = 'schemas/moved.json';
-const MC = 'schemas/moved.contracts.json';
+const MOVED_CONTRACTS = 'schemas/moved.contracts.json';
 const AGAIN = 'schemas/again.json';
-const AC = 'schemas/again.contracts.json';
+const CONTRACTS_PATH_A = 'schemas/again.contracts.json';
 const MANIFEST = 'project.json';
 const EDIT = toJsonText(contractsOf(SCHEMA_X.id, '/edit'));
 const EMPTY = toJsonText({ formatVersion: 1, schemaId: SCHEMA_X.id, edges: {} });
@@ -50,13 +50,13 @@ const PLACE_AGAIN = 3;
 const STAMP_AGAIN = 4;
 
 function during(one: Window, nth: number, act: () => Promise<unknown> | void) {
-  one.st.before('readText', MANIFEST, nth, async () => {
+  one.storage.before('readText', MANIFEST, nth, async () => {
     await act();
   });
 }
 
 function calls(world: World, one: Window) {
-  return one.st.log.map((call) => `${call.op} ${call.path.slice(world.dir.length + 1)}`);
+  return one.storage.log.map((call) => `${call.op} ${call.path.slice(world.dir.length + 1)}`);
 }
 
 function edit(one: Window) {
@@ -66,30 +66,30 @@ function edit(one: Window) {
 async function started() {
   const world = await memoryWorld([SCHEMA_X, SCHEMA_Z]);
 
-  return { w: world, one: await world.open() };
+  return { world, one: await world.open() };
 }
 
 describe('S-1 the text of this save lies in the file named: written', () => {
   it.each<[string, string, (world: World, one: Window) => void]>([
     [
       'the files moved, the repeat cannot write',
-      MC,
+      MOVED_CONTRACTS,
       (world, one) => {
-        one.st.break('writeText', MC);
+        one.storage.break('writeText', MOVED_CONTRACTS);
         during(one, STAMP, () => movePair(world, SCHEMA_X.file, MOVED));
       },
     ],
     [
       'the files moved, the repeat cannot read project.json',
-      MC,
+      MOVED_CONTRACTS,
       (world, one) => {
         during(one, STAMP, () => movePair(world, SCHEMA_X.file, MOVED));
-        during(one, PLACE_AGAIN, () => one.st.break('readText', MANIFEST));
+        during(one, PLACE_AGAIN, () => one.storage.break('readText', MANIFEST));
       },
     ],
     [
       'the files moved, and moved again after the write of the repeat',
-      AC,
+      CONTRACTS_PATH_A,
       (world, one) => {
         during(one, STAMP, () => movePair(world, SCHEMA_X.file, MOVED));
         during(one, STAMP_AGAIN, () => movePair(world, MOVED, AGAIN));
@@ -97,21 +97,21 @@ describe('S-1 the text of this save lies in the file named: written', () => {
     ],
     [
       'the entry and the schema file went, the repeat cannot write',
-      XC,
+      CONTRACTS_PATH_X,
       (world, one) => {
         during(one, STAMP, async () => {
           await dropEntry(world);
           await world.remove(SCHEMA_X.file);
-          one.st.break('writeText', XC);
+          one.storage.break('writeText', CONTRACTS_PATH_X);
         });
       },
     ],
   ])('%s', async (_what, file, meddle) => {
-    const { w, one } = await started();
+    const { world, one } = await started();
 
-    meddle(w, one);
+    meddle(world, one);
     expect(await edit(one)).toMatchObject({ ok: false, isWritten: true, isRepeated: true });
-    expect(await w.get(file)).toBe(EDIT);
+    expect(await world.get(file)).toBe(EDIT);
   });
 });
 
@@ -125,7 +125,7 @@ describe('S-2 something else is there: not written', () => {
   it.each<[string, string, string | null, (world: World, one: Window) => void]>([
     [
       'only the schema moved, the edit stayed under the former name',
-      MC,
+      MOVED_CONTRACTS,
       null,
       (world, one) =>
         during(one, STAMP, async () => {
@@ -135,27 +135,27 @@ describe('S-2 something else is there: not written', () => {
     ],
     [
       'the contracts of X with another title are there',
-      MC,
+      MOVED_CONTRACTS,
       toJsonText(other),
       (world, one) =>
         during(one, STAMP, async () => {
           await movePair(world, SCHEMA_X.file, MOVED);
-          await world.put(MC, toJsonText(other));
+          await world.put(MOVED_CONTRACTS, toJsonText(other));
         }),
     ],
     [
       'the contracts of the live Z are there',
-      MC,
+      MOVED_CONTRACTS,
       toJsonText(contractsOf(SCHEMA_Z.id)),
       (world, one) =>
         during(one, STAMP, async () => {
           await movePair(world, SCHEMA_X.file, MOVED);
-          await world.put(MC, toJsonText(contractsOf(SCHEMA_Z.id)));
+          await world.put(MOVED_CONTRACTS, toJsonText(contractsOf(SCHEMA_Z.id)));
         }),
     ],
     [
       'moved twice, the edit stayed under the first new name',
-      AC,
+      CONTRACTS_PATH_A,
       null,
       (world, one) => {
         during(one, STAMP, () => movePair(world, SCHEMA_X.file, MOVED));
@@ -166,23 +166,23 @@ describe('S-2 something else is there: not written', () => {
       },
     ],
   ])('%s', async (_what, file, there, meddle) => {
-    const { w, one } = await started();
+    const { world, one } = await started();
 
-    one.st.break('writeText', file);
-    meddle(w, one);
+    one.storage.break('writeText', file);
+    meddle(world, one);
     expect(await edit(one)).toMatchObject({ ok: false, isWritten: false, isRepeated: true });
-    expect(await w.fileOf(SCHEMA_X.id)).toBe(file.replace('.contracts.json', '.json'));
-    expect((await w.has(file)) ? await w.get(file) : null).toBe(there);
+    expect(await world.fileOf(SCHEMA_X.id)).toBe(file.replace('.contracts.json', '.json'));
+    expect((await world.has(file)) ? await world.get(file) : null).toBe(there);
   });
 });
 
 it('S-3 the name leads out of schemas/: nothing out of the project is touched, not written', async () => {
-  const { w, one } = await started();
-  const outside = w.inner.join(w.root, 'outside.contracts.json');
+  const { world, one } = await started();
+  const outside = world.inner.join(world.root, 'outside.contracts.json');
 
   during(one, STAMP, async () => {
-    await w.inner.writeText(outside, EDIT);
-    await point(w, '../outside.json');
+    await world.inner.writeText(outside, EDIT);
+    await point(world, '../outside.json');
   });
   expect(await edit(one)).toMatchObject({
     ok: false,
@@ -190,20 +190,20 @@ it('S-3 the name leads out of schemas/: nothing out of the project is touched, n
     isWritten: false,
     isRepeated: true,
   });
-  expect(await w.inner.readText(outside)).toBe(EDIT);
-  expect(one.st.log.filter((call) => !call.path.startsWith(`${w.dir}/`))).toEqual([]);
-  expect(calls(w, one).filter((call) => call.includes('..') || call.includes('outside'))).toEqual(
-    [],
-  );
+  expect(await world.inner.readText(outside)).toBe(EDIT);
+  expect(one.storage.log.filter((call) => !call.path.startsWith(`${world.dir}/`))).toEqual([]);
+  expect(
+    calls(world, one).filter((call) => call.includes('..') || call.includes('outside')),
+  ).toEqual([]);
 });
 
 it('S-4 the name differs in case only, in a storage that tells names apart: not written', async () => {
-  const { w, one } = await started();
+  const { world, one } = await started();
 
-  one.st.break('writeText', 'schemas/X.contracts.json');
-  during(one, STAMP, () => point(w, 'schemas/X.json'));
+  one.storage.break('writeText', 'schemas/X.contracts.json');
+  during(one, STAMP, () => point(world, 'schemas/X.json'));
   expect(await edit(one)).toMatchObject({ ok: false, isWritten: false, isRepeated: true });
-  expect(await w.get(XC)).toBe(EDIT);
+  expect(await world.get(CONTRACTS_PATH_X)).toBe(EDIT);
 });
 
 describe('S-5 the file named is there and cannot be read', () => {
@@ -211,22 +211,22 @@ describe('S-5 the file named is there and cannot be read', () => {
     ['a save', edit, true, EDIT],
     ['"Start over"', (one) => one.startOver(SCHEMA_X.id), false, EMPTY],
   ])('%s', async (_what, act, written, sent) => {
-    const { w, one } = await started();
+    const { world, one } = await started();
 
     during(one, STAMP, async () => {
-      await movePair(w, SCHEMA_X.file, MOVED);
-      one.st.break('readBytes', MC);
+      await movePair(world, SCHEMA_X.file, MOVED);
+      one.storage.break('readBytes', MOVED_CONTRACTS);
     });
     expect(await act(one)).toMatchObject({ ok: false, isWritten: written, isRepeated: true });
-    expect(await w.get(MC)).toBe(sent);
+    expect(await world.get(MOVED_CONTRACTS)).toBe(sent);
   });
 });
 
 it('S-7 what one operation noticed is nothing to another one', async () => {
   const [first, second] = [await started(), await started()];
 
-  first.one.st.break('writeText', MC);
-  second.one.st.break('writeText', AC);
+  first.one.storage.break('writeText', MOVED_CONTRACTS);
+  second.one.storage.break('writeText', CONTRACTS_PATH_A);
   // both wait at the same point, so their second looks and their repeats run in turn
   let there = 0;
   let go = () => {};
@@ -244,25 +244,25 @@ it('S-7 what one operation noticed is nothing to another one', async () => {
   };
 
   during(first.one, STAMP, async () => {
-    await movePair(first.w, SCHEMA_X.file, MOVED);
+    await movePair(first.world, SCHEMA_X.file, MOVED);
     await meet();
   });
   // under the name of `b` lie its former contracts, and its text under the name of `a`: a trail of both misleads one
   during(second.one, STAMP, async () => {
-    await movePair(second.w, SCHEMA_X.file, AGAIN);
-    await second.w.put(MC, await second.w.get(AC));
-    await second.w.put(AC, toJsonText(contractsOf(SCHEMA_X.id)));
+    await movePair(second.world, SCHEMA_X.file, AGAIN);
+    await second.world.put(MOVED_CONTRACTS, await second.world.get(CONTRACTS_PATH_A));
+    await second.world.put(CONTRACTS_PATH_A, toJsonText(contractsOf(SCHEMA_X.id)));
     await meet();
   });
-  const [ra, rb] = await Promise.all([edit(first.one), edit(second.one)]);
+  const [firstResult, secondResult] = await Promise.all([edit(first.one), edit(second.one)]);
 
-  expect([there, ra, rb]).toMatchObject([
+  expect([there, firstResult, secondResult]).toMatchObject([
     2,
     { ok: false, isWritten: true, isRepeated: true },
     { ok: false, isWritten: false, isRepeated: true },
   ]);
-  first.one.st.mend();
-  first.one.st.break('readText', MANIFEST);
+  first.one.storage.mend();
+  first.one.storage.break('readText', MANIFEST);
   const again = await edit(first.one);
 
   expect(again).toMatchObject({ ok: false, error: { code: 'manifest_unreadable' } });
@@ -274,7 +274,7 @@ describe('S-17 the calls, in their order (taken from 95f93e5, before the change)
   const PLAIN = [
     `readText ${MANIFEST}`,
     `readBytes ${SCHEMA_X.file}`,
-    `writeText ${XC}`,
+    `writeText ${CONTRACTS_PATH_X}`,
     `readText ${MANIFEST}`,
     `writeText ${MANIFEST}`,
   ];
@@ -282,7 +282,7 @@ describe('S-17 the calls, in their order (taken from 95f93e5, before the change)
     ...PLAIN.slice(0, 4),
     `readText ${MANIFEST}`,
     `readBytes ${MOVED}`,
-    `readBytes ${MC}`,
+    `readBytes ${MOVED_CONTRACTS}`,
   ];
   const move = (world: World, one: Window) =>
     during(one, STAMP, () => movePair(world, SCHEMA_X.file, MOVED));
@@ -291,7 +291,7 @@ describe('S-17 the calls, in their order (taken from 95f93e5, before the change)
     ['nobody meddles', () => {}, PLAIN, { ok: true }],
     [
       'project.json cannot be written',
-      (_w, one) => one.st.break('writeText', MANIFEST),
+      (_, one) => one.storage.break('writeText', MANIFEST),
       PLAIN,
       { ok: false, isWritten: true },
     ],
@@ -300,11 +300,11 @@ describe('S-17 the calls, in their order (taken from 95f93e5, before the change)
       move,
       [
         ...TO_REPEAT,
-        `writeText ${MC}`,
+        `writeText ${MOVED_CONTRACTS}`,
         `readText ${MANIFEST}`,
         `writeText ${MANIFEST}`,
         // the file left behind is looked for (`removeIfOwnedBy`)
-        `readBytes ${XC}`,
+        `readBytes ${CONTRACTS_PATH_X}`,
       ],
       { ok: true },
     ],
@@ -312,18 +312,23 @@ describe('S-17 the calls, in their order (taken from 95f93e5, before the change)
       'moved, the repeat wrote the file and not project.json',
       (world, one) => {
         move(world, one);
-        one.st.break('writeText', MANIFEST);
+        one.storage.break('writeText', MANIFEST);
       },
-      [...TO_REPEAT, `writeText ${MC}`, `readText ${MANIFEST}`, `writeText ${MANIFEST}`],
+      [
+        ...TO_REPEAT,
+        `writeText ${MOVED_CONTRACTS}`,
+        `readText ${MANIFEST}`,
+        `writeText ${MANIFEST}`,
+      ],
       { ok: false, isWritten: true, isRepeated: true },
     ],
     [
       'moved, the repeat cannot write: one read more',
       (world, one) => {
         move(world, one);
-        one.st.break('writeText', MC);
+        one.storage.break('writeText', MOVED_CONTRACTS);
       },
-      [...TO_REPEAT, `writeText ${MC}`, `readBytes ${MC}`],
+      [...TO_REPEAT, `writeText ${MOVED_CONTRACTS}`, `readBytes ${MOVED_CONTRACTS}`],
       { ok: false, isWritten: true, isRepeated: true },
     ],
     [
@@ -332,15 +337,20 @@ describe('S-17 the calls, in their order (taken from 95f93e5, before the change)
         move(world, one);
         during(one, STAMP_AGAIN, () => movePair(world, MOVED, AGAIN));
       },
-      [...TO_REPEAT, `writeText ${MC}`, `readText ${MANIFEST}`, `readBytes ${AC}`],
+      [
+        ...TO_REPEAT,
+        `writeText ${MOVED_CONTRACTS}`,
+        `readText ${MANIFEST}`,
+        `readBytes ${CONTRACTS_PATH_A}`,
+      ],
       { ok: false, isWritten: true, isRepeated: true },
     ],
   ])('%s', async (_what, meddle, journal, answer) => {
-    const { w, one } = await started();
+    const { world, one } = await started();
 
-    meddle(w, one);
+    meddle(world, one);
     expect(await edit(one)).toMatchObject(answer);
-    expect(calls(w, one)).toEqual(journal);
+    expect(calls(world, one)).toEqual(journal);
   });
 });
 
@@ -452,10 +462,10 @@ describe('S-18 every place of a change and every failure: the answer is what the
     await inner.mkdir('/work');
     const world = await makeWorld(inner, '/work', [SCHEMA_X, SCHEMA_Z]);
     const { project } = await world.open();
-    const st = new Meddler(inner, world.dir);
-    const one = new Window(new Tap(st), project);
+    const meddler = new Meddler(inner, world.dir);
+    const one = new Window(new Tap(meddler), project);
 
-    st.arm(
+    meddler.arm(
       acts.map(
         ([actText, act], i) =>
           [
@@ -472,9 +482,9 @@ describe('S-18 every place of a change and every failure: the answer is what the
       isWritten?: boolean;
       isRepeated?: true;
     };
-    const { is } = writtenBy(st.events, await st.files(), world.dir, SCHEMA_X.id, !over);
+    const { is } = writtenBy(meddler.events, await meddler.files(), world.dir, SCHEMA_X.id, !over);
 
-    return { r: result, is, calls: st.events.filter((event) => event.who === 'window').length };
+    return { result, is, calls: meddler.events.filter((event) => event.who === 'window').length };
   }
 
   it.each([
@@ -486,20 +496,20 @@ describe('S-18 every place of a change and every failure: the answer is what the
       const bad: string[] = [];
       const seen = { true: 0, false: 0, unknown: 0 };
       const judge = async (acts: [number, string][], failures: number[]) => {
-        const { r, is, calls: length } = await trial(over, acts, failures);
+        const { result, is, calls: length } = await trial(over, acts, failures);
 
-        if (r.ok || r.isRepeated !== true) {
+        if (result.ok || result.isRepeated !== true) {
           return length;
         }
 
         if (is === undefined) {
           seen.unknown += 1;
         } else {
-          seen[`${r.isWritten === true}`] += 1;
+          seen[`${result.isWritten === true}`] += 1;
 
-          if (r.isWritten !== is) {
+          if (result.isWritten !== is) {
             bad.push(
-              `${JSON.stringify({ acts, failures })}: written ${r.isWritten}, the disk: ${is}`,
+              `${JSON.stringify({ acts, failures })}: written ${result.isWritten}, the disk: ${is}`,
             );
           }
         }

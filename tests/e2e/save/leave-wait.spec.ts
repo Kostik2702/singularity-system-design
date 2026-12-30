@@ -9,7 +9,7 @@ import {
   saveButton,
   setDelay,
   status,
-  tid,
+  byTestId,
 } from './support';
 
 // SSD-801, часть А: пока уход ждёт идущее сохранение, лист недоступен. Ожидания - из сценариев 13 и 14 тикета и
@@ -28,15 +28,15 @@ function back(page: Page) {
 }
 
 function projectRow(page: Page) {
-  return tid(page, 'project-row').filter({ hasText: PROJECT });
+  return byTestId(page, 'project-row').filter({ hasText: PROJECT });
 }
 
 function dialog(page: Page) {
-  return tid(page, 'leave-dialog');
+  return byTestId(page, 'leave-dialog');
 }
 
 function order(page: Page) {
-  return tid(page, 'canvas-node').filter({ hasText: 'Order Service' });
+  return byTestId(page, 'canvas-node').filter({ hasText: 'Order Service' });
 }
 
 function edge(page: Page) {
@@ -118,7 +118,7 @@ for (const { id, two, names } of [
     const paths = await openReversed(page, two);
 
     await enterContracts(page);
-    await tid(page, 'contract-row').first().locator('[data-row-key]').click();
+    await byTestId(page, 'contract-row').first().locator('[data-row-key]').click();
     await page.getByRole('button', { name: 'Edit' }).click();
     const name = page.getByRole('textbox', { name: 'Message name', exact: true }).first();
 
@@ -154,7 +154,7 @@ test('W4: «Не сохранять», пока под вопросом идёт
   await setDelay(page, DELAY);
   await page.keyboard.press('ControlOrMeta+s');
   await expectState(page, 'saving');
-  await tid(page, 'leave-discard').click();
+  await byTestId(page, 'leave-discard').click();
   await expect(dialog(page)).toHaveCount(0);
   await expect(status(page)).toHaveAttribute('data-state', 'saving');
   await expect(projectRow(page)).toHaveCount(0);

@@ -15,7 +15,7 @@ import {
   reverseKeys,
   seeded,
   shuffleKeys,
-  sub,
+  subtreeOf,
   type Doc,
 } from './support';
 
@@ -30,7 +30,7 @@ function model() {
 }
 
 function edgeRecord(out: unknown, id: string): Doc {
-  return sub(out, `layout.edges.${id}`);
+  return subtreeOf(out, `layout.edges.${id}`);
 }
 
 describe('SSD-175: файл с изломами и незнакомыми полями layout.edges', () => {
@@ -97,11 +97,11 @@ describe('SSD-175: любой порядок ключей на входе даё
 
   it('50 случайных порядков (зерно зафиксировано), в том числе в записи связи и в изломе', () => {
     const value: unknown = JSON.parse(text());
-    const rnd = seeded(175);
+    const nextRandom = seeded(175);
     const seen = new Set<string>();
 
     for (let i = 0; i < 50; i += 1) {
-      const variant = JSON.stringify(shuffleKeys(value, rnd));
+      const variant = JSON.stringify(shuffleKeys(value, nextRandom));
 
       seen.add(variant);
       expect(serializeSchema(mustParseSchema(variant))).toBe(text());
@@ -177,7 +177,13 @@ describe('SSD-175: правка изломов операцией модели �
     const out: unknown = JSON.parse(serializeSchema(next));
 
     expect(edgeRecord(out, 'e_5')).toEqual({ waypoints: [] });
-    expect(Object.keys(sub(out, 'layout.edges'))).toEqual(['e_1', 'e_2', 'e_3', 'e_4', 'e_5']);
+    expect(Object.keys(subtreeOf(out, 'layout.edges'))).toEqual([
+      'e_1',
+      'e_2',
+      'e_3',
+      'e_4',
+      'e_5',
+    ]);
   });
 });
 

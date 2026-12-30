@@ -16,7 +16,7 @@ import {
   place,
   selectEdgeVia,
   setType,
-  tid,
+  byTestId,
   type EdgeType,
   type NodeType,
 } from './support';
@@ -61,14 +61,14 @@ const CHAT_EDGES: {
 test.describe('Редактор: сценарий «чат»', () => {
   test('E1: новая схема — пустой лист, палитра из 8 типов реестра', async ({ page }) => {
     await openEmptySheet(page);
-    await expect(tid(page, 'node-count')).toContainText('0');
-    await expect(tid(page, 'edge-count')).toContainText('0');
+    await expect(byTestId(page, 'node-count')).toContainText('0');
+    await expect(byTestId(page, 'edge-count')).toContainText('0');
     await expect(nodes(page)).toHaveCount(0);
     const palette = page.locator('[data-testid=palette-item]');
 
     await expect(palette).toHaveCount(NODE_TYPES.length);
-    const types = await palette.evaluateAll((els) =>
-      els.map((element) => (element as HTMLElement).dataset.nodeType),
+    const types = await palette.evaluateAll((elements) =>
+      elements.map((element) => (element as HTMLElement).dataset.nodeType),
     );
 
     expect(types.sort()).toEqual([...NODE_TYPES].sort());
@@ -110,14 +110,14 @@ test.describe('Редактор: сценарий «чат»', () => {
     for (const chatEdge of CHAT_EDGES) {
       await selectEdgeVia(page, nodeByName(page, chatEdge.from), chatEdge.to);
       await setType(page, EDGE_LABEL[chatEdge.type]);
-      await expect(tid(page, 'inspector-type')).toContainText(EDGE_LABEL[chatEdge.type]);
+      await expect(byTestId(page, 'inspector-type')).toContainText(EDGE_LABEL[chatEdge.type]);
     }
 
     await blank(page);
 
     // типы узлов
-    const gotNodes = await nodes(page).evaluateAll((els) =>
-      els.map((element) => ({
+    const gotNodes = await nodes(page).evaluateAll((elements) =>
+      elements.map((element) => ({
         type: (element as HTMLElement).dataset.nodeType,
         text: element.textContent ?? '',
       })),
@@ -134,8 +134,8 @@ test.describe('Редактор: сценарий «чат»', () => {
     expect(gotNodes).toHaveLength(8);
 
     // типы связей: ровно 6, мультимножество равно эталону
-    const gotEdges = await edges(page).evaluateAll((els) =>
-      els.map((element) => (element as HTMLElement).dataset.edgeType),
+    const gotEdges = await edges(page).evaluateAll((elements) =>
+      elements.map((element) => (element as HTMLElement).dataset.edgeType),
     );
 
     expect(gotEdges.sort()).toEqual(CHAT_EDGES.map((chatEdge) => chatEdge.type).sort());
@@ -147,11 +147,13 @@ test.describe('Редактор: сценарий «чат»', () => {
       );
 
       await nodeByName(page, chatNode.name).click();
-      await expect(tid(page, 'inspector-edge-row'), chatNode.name).toHaveCount(expected.length);
+      await expect(byTestId(page, 'inspector-edge-row'), chatNode.name).toHaveCount(
+        expected.length,
+      );
 
       for (const edge of expected) {
         const other = edge.from === chatNode.name ? edge.to : edge.from;
-        const row = tid(page, 'inspector-edge-row').filter({ hasText: other });
+        const row = byTestId(page, 'inspector-edge-row').filter({ hasText: other });
 
         await expect(row, `${chatNode.name} <-> ${other}`).toHaveCount(1);
         // направление: у начала связи она исходящая, у конца входящая; двусторонняя видна с обеих сторон
@@ -168,9 +170,9 @@ test.describe('Редактор: сценарий «чат»', () => {
     await blank(page);
 
     // счётчики и штамп
-    expect(await numberIn(tid(page, 'node-count'))).toBe(8);
-    expect(await numberIn(tid(page, 'edge-count'))).toBe(6);
-    const stamp = tid(page, 'title-block');
+    expect(await numberIn(byTestId(page, 'node-count'))).toBe(8);
+    expect(await numberIn(byTestId(page, 'edge-count'))).toBe(6);
+    const stamp = byTestId(page, 'title-block');
 
     await expect(stamp).toContainText('Chat');
     expect(await counts(page)).toEqual({ nodes: 8, edges: 6 });

@@ -8,7 +8,7 @@ import {
   openSeeded,
   runExport,
   seedProjects,
-  tid,
+  byTestId,
   writtenFiles,
 } from './support';
 
@@ -40,10 +40,10 @@ async function look(page: Page, bytes: number[], fill: string): Promise<Seen> {
 
       canvas.width = width;
       canvas.height = height;
-      const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+      const context = canvas.getContext('2d', { willReadFrequently: true })!;
 
-      ctx.drawImage(bmp, 0, 0);
-      const px = ctx.getImageData(0, 0, width, height).data;
+      context.drawImage(bmp, 0, 0);
+      const px = context.getImageData(0, 0, width, height).data;
       const probe = document.createElement('canvas').getContext('2d')!;
 
       probe.fillStyle = fill;
@@ -63,16 +63,16 @@ async function look(page: Page, bytes: number[], fill: string): Promise<Seen> {
         counts.set(color, (counts.get(color) ?? 0) + 1);
       }
 
-      let bg = 0;
+      let background = 0;
       let most = 0;
 
       for (const [color, count] of counts) {
         if (count > most) {
-          [bg, most] = [color, count];
+          [background, most] = [color, count];
         }
       }
 
-      const back = [bg >> 16, (bg >> 8) & 255, bg & 255];
+      const back = [background >> 16, (background >> 8) & 255, background & 255];
       const ink = { left: width, right: -1, top: height, bottom: -1 };
       const nodes: { left: number; top: number; width: number; height: number }[] = [];
       let stamp = { length: 0, y: 0 };
@@ -163,7 +163,7 @@ async function picture(page: Page, sheet: Sheet): Promise<{ seen: Seen; bytes: n
       : await page
           .getByTestId('canvas-node')
           .first()
-          .evaluate((el) => getComputedStyle(el).backgroundColor);
+          .evaluate((element) => getComputedStyle(element).backgroundColor);
 
   await runExport(page, 'Текущая схема', 'png');
   const files = await writtenFiles(page, '.png');
@@ -395,14 +395,14 @@ test('большой лист не нарисовался: ошибка видн
     };
   });
   await openExportDialog(page);
-  await tid(page, 'export-format-png').click();
-  await tid(page, 'export-run').click();
-  await expect(tid(page, 'export-error')).toBeVisible({ timeout: 30_000 });
-  await expect(tid(page, 'export-sheet')).toHaveCount(0);
+  await byTestId(page, 'export-format-png').click();
+  await byTestId(page, 'export-run').click();
+  await expect(byTestId(page, 'export-error')).toBeVisible({ timeout: 30_000 });
+  await expect(byTestId(page, 'export-sheet')).toHaveCount(0);
   expect(await writtenFiles(page, '.png')).toHaveLength(0);
-  await tid(page, 'export-run').click();
-  await expect(tid(page, 'export-result')).toBeVisible({ timeout: 30_000 });
-  await expect(tid(page, 'export-sheet')).toHaveCount(0);
+  await byTestId(page, 'export-run').click();
+  await expect(byTestId(page, 'export-result')).toBeVisible({ timeout: 30_000 });
+  await expect(byTestId(page, 'export-sheet')).toHaveCount(0);
   const files = await writtenFiles(page, '.png');
 
   expect(files).toHaveLength(1);

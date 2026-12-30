@@ -19,7 +19,7 @@ import {
   saved,
   UNDO,
 } from '@tests/fixtures/contracts/two-files';
-import { tid } from '@tests/e2e/editor/support';
+import { byTestId } from '@tests/e2e/editor/support';
 import { AUTH_WORLD, enterContracts, fileText, http, openWorld, selectEdge } from './support/world';
 
 test.use({ locale: 'en-US' });
@@ -43,7 +43,7 @@ function answers(spec: string) {
   return list(spec, (id, description, i) => ({ id, status: 200 + i, description }));
 }
 
-async function openContracts(page: Page, contracts: Raw[]): Promise<{ cPath: string }> {
+async function openContracts(page: Page, contracts: Raw[]): Promise<{ contractsPath: string }> {
   const world = await openWorld(page, { ...AUTH_WORLD, contracts: { e_web_auth: contracts } });
 
   await selectEdge(page, 'Web App', 'Auth Service');
@@ -55,7 +55,7 @@ async function openContracts(page: Page, contracts: Raw[]): Promise<{ cPath: str
 
 async function openFirst(page: Page) {
   await rows(page).first().locator('[data-row-key]').click();
-  await expect(tid(page, 'contract-detail')).toBeVisible();
+  await expect(byTestId(page, 'contract-detail')).toBeVisible();
 }
 
 function edit(page: Page) {
@@ -77,11 +77,12 @@ const KINDS = {
 
 function values(items: Locator, label: string) {
   return items.evaluateAll(
-    (els, name) =>
-      els.map(
-        (el) =>
-          Array.from(el.querySelectorAll('input')).find((i) => i.labels?.[0]?.textContent === name)
-            ?.value,
+    (elements, name) =>
+      elements.map(
+        (element) =>
+          Array.from(element.querySelectorAll('input')).find(
+            (input) => input.labels?.[0]?.textContent === name,
+          )?.value,
       ),
     label,
   );
@@ -173,7 +174,7 @@ test('S-20 чтение: переход к следующему контракт
   ]);
   await openFirst(page);
   const names = async () =>
-    (await tid(page, 'contract-detail').locator('tbody tr').allInnerTexts()).map(
+    (await byTestId(page, 'contract-detail').locator('tbody tr').allInnerTexts()).map(
       (row) => /n[A-Z]/.exec(row)?.[0],
     );
 
@@ -197,17 +198,21 @@ test.describe('S-19 файл с повторами меняется только
   ];
 
   /** Файл в виде, который пишет приложение: правка и обратная правка, затем проект открыт заново. */
-  async function inAppForm(page: Page): Promise<{ cPath: string; text: string }> {
-    const { cPath } = await openContracts(page, contracts);
+  async function inAppForm(page: Page): Promise<{ contractsPath: string; text: string }> {
+    const { contractsPath } = await openContracts(page, contracts);
 
     await openFirst(page);
     await edit(page);
     await box(editor(page), 'Title').fill('First1');
-    await diskText(page, cPath, (content) => content !== null && content.includes('First1'));
+    await diskText(
+      page,
+      contractsPath,
+      (content) => content !== null && content.includes('First1'),
+    );
     await box(editor(page), 'Title').fill('First');
     const text = await diskText(
       page,
-      cPath,
+      contractsPath,
       (content) => content !== null && !content.includes('First1'),
     );
 
@@ -222,7 +227,7 @@ test.describe('S-19 файл с повторами меняется только
 
     expect(edges['e_web_auth']).toEqual(contracts);
 
-    return { cPath, text: text! };
+    return { contractsPath, text: text! };
   }
 
   const second = (page: Page) => KINDS['карточки'].items(page).nth(1);
@@ -231,7 +236,7 @@ test.describe('S-19 файл с повторами меняется только
   test('просмотр, правка без изменений, экспорт и закрытие проекта файл не пишут', async ({
     page,
   }) => {
-    const { cPath, text } = await inAppForm(page);
+    const { contractsPath, text } = await inAppForm(page);
 
     await startLog(page);
     expect(await values(KINDS['карточки'].items(page), 'Description')).toEqual([
@@ -242,25 +247,25 @@ test.describe('S-19 файл с повторами меняется только
     const out = await exportVia(page, 'currentDiagram');
 
     expect(out.error).toBeNull();
-    await tid(page, 'btn-back').first().click();
-    await expect(tid(page, 'project-row').first()).toBeVisible();
+    await byTestId(page, 'btn-back').first().click();
+    await expect(byTestId(page, 'project-row').first()).toBeVisible();
     const log = await takeLog(page);
 
-    expect(writesTo(log, cPath)).toEqual([]);
+    expect(writesTo(log, contractsPath)).toEqual([]);
     // контроль: журнал вёлся, выгрузка в нём есть
     expect(log.length).toBeGreaterThan(0);
-    expect(await fileText(page, cPath)).toBe(text);
+    expect(await fileText(page, contractsPath)).toBe(text);
   });
 
   test('правка второго ответа меняет одну строку файла, отмена возвращает байты', async ({
     page,
   }) => {
-    const { cPath, text } = await inAppForm(page);
+    const { contractsPath, text } = await inAppForm(page);
 
     await box(second(page), 'Description').fill('changed');
     const after = await diskText(
       page,
-      cPath,
+      contractsPath,
       (content) => content !== null && content.includes('changed'),
     );
 
@@ -277,18 +282,22 @@ test.describe('S-19 файл с повторами меняется только
     expect(idsOf(after!)).toEqual(idsOf(text));
     await blurField(page);
     await page.keyboard.press(UNDO);
-    expect(await diskText(page, cPath, (content) => content === text)).toBe(text);
+    expect(await diskText(page, contractsPath, (content) => content === text)).toBe(text);
   });
 
   test('удаление второго ответа переживает закрытие и открытие проекта', async ({ page }) => {
-    const { cPath } = await inAppForm(page);
+    const { contractsPath } = await inAppForm(page);
 
     await second(page)
       .getByRole('button', { name: /^Delete response/ })
       .click();
-    await diskText(page, cPath, (content) => content !== null && !content.includes('"two"'));
+    await diskText(
+      page,
+      contractsPath,
+      (content) => content !== null && !content.includes('"two"'),
+    );
     await saved(page);
-    await tid(page, 'btn-back').first().click();
+    await byTestId(page, 'btn-back').first().click();
     await reopenChat(page);
     await selectEdge(page, 'Web App', 'Auth Service');
     await enterContracts(page);
@@ -297,7 +306,9 @@ test.describe('S-19 файл с повторами меняется только
     await openFirst(page);
     await edit(page);
     expect(await values(KINDS['карточки'].items(page), 'Description')).toEqual(['one', 'three']);
-    const file = JSON.parse((await fileText(page, cPath))!) as { edges: Record<string, Raw[]> };
+    const file = JSON.parse((await fileText(page, contractsPath))!) as {
+      edges: Record<string, Raw[]>;
+    };
     const [first, ...rest] = contracts;
     const kept = (first!['responses'] as Raw[]).filter(
       (response) => response['description'] !== 'two',

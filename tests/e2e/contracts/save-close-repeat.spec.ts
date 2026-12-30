@@ -10,7 +10,7 @@ import {
   place,
   selectEdgeVia,
   setType,
-  tid,
+  byTestId,
 } from '@tests/e2e/editor/support';
 
 // SSD-568 return (tester): a SECOND leave of the page after the first one was answered "stay", group 1.
@@ -27,8 +27,8 @@ async function newMessageWithDraft(page: Page, typed: string): Promise<void> {
   await connect(page, first, 'right', queue, 'left');
   await selectEdgeVia(page, first, 'Bus');
   await setType(page, EDGE_LABEL.async);
-  await tid(page, 'contracts-entry').click();
-  await expect(tid(page, 'contracts-view')).toBeVisible();
+  await byTestId(page, 'contracts-entry').click();
+  await expect(byTestId(page, 'contracts-view')).toBeVisible();
   await page.getByRole('button', { name: 'Add message' }).first().click();
   const dialog = page.getByRole('dialog');
 
@@ -64,11 +64,11 @@ function storedContracts(page: Page) {
 
 function fireLeave(page: Page) {
   return page.evaluate(() => {
-    const ev = new Event('beforeunload', { cancelable: true });
+    const event = new Event('beforeunload', { cancelable: true });
 
-    window.dispatchEvent(ev);
+    window.dispatchEvent(event);
 
-    return ev.defaultPrevented;
+    return event.defaultPrevented;
   });
 }
 

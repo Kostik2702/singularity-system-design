@@ -3,9 +3,9 @@
 // Ничего не импортирует из src: эталон описывает формат проекта (docs/format), а не вывод кода продукта.
 import { writeFileSync } from 'node:fs';
 
-const COLS = 25;
+const COLUMNS = 25;
 const ROWS = 20;
-const NODES = COLS * ROWS;
+const NODES = COLUMNS * ROWS;
 const EDGES = 700;
 const STEP_X = 216;
 const STEP_Y = 172;
@@ -27,13 +27,13 @@ const nodes = Array.from({ length: NODES }, (_, i) => ({
 const pairs: Array<[number, number]> = [];
 
 for (let i = 0; i < NODES; i++) {
-  if (i % COLS !== COLS - 1) {
+  if (i % COLUMNS !== COLUMNS - 1) {
     pairs.push([i, i + 1]);
   }
 }
 
-for (let i = 0; i + COLS < NODES && pairs.length < EDGES; i++) {
-  pairs.push([i, i + COLS]);
+for (let i = 0; i + COLUMNS < NODES && pairs.length < EDGES; i++) {
+  pairs.push([i, i + COLUMNS]);
 }
 
 const edges = pairs.map(([from, to], index) => ({
@@ -48,7 +48,7 @@ const layout = {
   nodes: Object.fromEntries(
     nodes.map((node, i) => [
       node.id,
-      { x: 72 + (i % COLS) * STEP_X, y: 96 + Math.floor(i / COLS) * STEP_Y },
+      { x: 72 + (i % COLUMNS) * STEP_X, y: 96 + Math.floor(i / COLUMNS) * STEP_Y },
     ]),
   ),
   edges: Object.fromEntries(edges.map((edge) => [edge.id, { waypoints: [] }])),

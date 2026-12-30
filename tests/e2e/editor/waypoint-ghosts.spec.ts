@@ -2,7 +2,7 @@
 // UX-03 (SSD-343): заготовки изломов у выделенной связи и двойной щелчок, который не зумит.
 // Ожидания — из критериев спеки (docs/ux-review/2026-12-12-ux-epic.md, UX-03) и из геометрии линии, посчитанной здесь.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { blank, connect, edges, openEmptySheet, place, tid } from './support';
+import { blank, connect, edges, openEmptySheet, place, byTestId } from './support';
 
 type Point = { x: number; y: number };
 const GRID = 12; // шаг сетки листа (SNAP_STEP)
@@ -11,15 +11,15 @@ const GRID = 12; // шаг сетки листа (SNAP_STEP)
 const CLICK_WINDOW = 500;
 
 function ghosts(page: Page): Locator {
-  return tid(page, 'canvas-waypoint-ghost');
+  return byTestId(page, 'canvas-waypoint-ghost');
 }
 
 function handles(page: Page): Locator {
-  return tid(page, 'canvas-waypoint');
+  return byTestId(page, 'canvas-waypoint');
 }
 
 function labelOf(page: Page): Locator {
-  return tid(page, 'canvas-edge-label').first();
+  return byTestId(page, 'canvas-edge-label').first();
 }
 
 function edgePath(page: Page): Locator {
@@ -31,7 +31,7 @@ function undoKey(page: Page) {
 }
 
 async function zoom(page: Page) {
-  return (await tid(page, 'zoom-level').textContent()) ?? '';
+  return (await byTestId(page, 'zoom-level').textContent()) ?? '';
 }
 
 async function viewport(page: Page) {
@@ -92,8 +92,8 @@ async function readCorners(page: Page): Promise<Point[]> {
 }
 
 async function toScreen(page: Page, point: Point): Promise<Point> {
-  return edgePath(page).evaluate((el, spot) => {
-    const matrix = (el as unknown as SVGPathElement).getScreenCTM()!;
+  return edgePath(page).evaluate((element, spot) => {
+    const matrix = (element as unknown as SVGPathElement).getScreenCTM()!;
 
     return {
       x: spot.x * matrix.a + spot.y * matrix.c + matrix.e,
@@ -102,9 +102,9 @@ async function toScreen(page: Page, point: Point): Promise<Point> {
   }, point);
 }
 
-async function onLine(page: Page, frac: number): Promise<Point> {
-  return edgePath(page).evaluate((el, fraction) => {
-    const path = el as unknown as SVGPathElement;
+async function onLine(page: Page, share: number): Promise<Point> {
+  return edgePath(page).evaluate((element, fraction) => {
+    const path = element as unknown as SVGPathElement;
     const matrix = path.getScreenCTM()!;
     const point = path.getPointAtLength(path.getTotalLength() * fraction);
 
@@ -112,7 +112,7 @@ async function onLine(page: Page, frac: number): Promise<Point> {
       x: point.x * matrix.a + point.y * matrix.c + matrix.e,
       y: point.x * matrix.b + point.y * matrix.d + matrix.f,
     };
-  }, frac);
+  }, share);
 }
 
 async function centre(locator: Locator): Promise<Point> {
@@ -200,7 +200,7 @@ test.describe('UX-03 заготовки изломов', () => {
       let point: Point;
 
       if (target === 'лист') {
-        const box = (await tid(page, 'canvas').boundingBox())!;
+        const box = (await byTestId(page, 'canvas').boundingBox())!;
 
         point = { x: box.x + box.width - 60, y: box.y + 60 };
       } else if (target === 'подпись') {
@@ -259,12 +259,12 @@ test.describe('UX-03 заготовки изломов', () => {
       count,
       'заготовок не меньше, чем отрезков у линии с 2 изломами (3)',
     ).toBeGreaterThanOrEqual(3);
-    const hs = [await at(handles(page).nth(0)), await at(handles(page).nth(1))];
+    const heights = [await at(handles(page).nth(0)), await at(handles(page).nth(1))];
 
     for (let i = 0; i < count; i++) {
       const point = await at(ghosts(page).nth(i));
 
-      for (const spot of hs) {
+      for (const spot of heights) {
         expect(
           Math.hypot(point.x - spot.x, point.y - spot.y),
           `заготовка ${i} не под ручкой`,
@@ -346,14 +346,14 @@ test.describe('UX-03 заготовки изломов', () => {
     await expect(labelOf(page)).toHaveText('Generic');
     await selectEdge(page);
     await expect(ghosts(page), 'заготовка есть и на отрезке под подписью').toHaveCount(3);
-    const lb = (await labelOf(page).boundingBox())!;
+    const labelBox = (await labelOf(page).boundingBox())!;
 
     for (let i = 0; i < 3; i++) {
-      const gb = (await ghosts(page).nth(i).boundingBox())!;
+      const ghostBox = (await ghosts(page).nth(i).boundingBox())!;
 
       expect(
-        overlap(gb, lb),
-        `заготовка ${i} ${JSON.stringify(gb)} vs подпись ${JSON.stringify(lb)}`,
+        overlap(ghostBox, labelBox),
+        `заготовка ${i} ${JSON.stringify(ghostBox)} vs подпись ${JSON.stringify(labelBox)}`,
       ).toBe(false);
     }
   });

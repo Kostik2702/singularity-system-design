@@ -83,23 +83,23 @@ describe('SSD-190: файл с зарезервированным id откло�
         }
 
         expect(sheet.error.code).toBe('corrupt');
-        const fe = (
+        const formatErrors = (
           sheet.error as { formatErrors?: { code: string; message: string; path?: string }[] }
         ).formatErrors!;
 
         expect(
-          fe.some(
+          formatErrors.some(
             (listedEntry) =>
               listedEntry.code === 'reserved_id' && listedEntry.message.includes(`"${id}"`),
           ),
         ).toBe(true);
 
-        const rn = await renameSchema(
+        const renamed = await renameSchema(
           { adapter: storage, project },
           { schemaId: schema.id, name: 'Renamed' },
         );
 
-        expect(rn.ok).toBe(false);
+        expect(renamed.ok).toBe(false);
         expect(await storage.readText(path)).toBe(bad);
         expect(await storage.readText(manifestPath)).toBe(manifestBefore);
         const files = (await storage.list(storage.join(project.dir, 'schemas'))).map(

@@ -10,9 +10,9 @@ import { createWriter } from '@/editor/persistence/writer';
 function createGate() {
   let resolve!: () => void;
   let reject!: (error: unknown) => void;
-  const promise = new Promise<void>((res, rej) => {
-    resolve = res;
-    reject = rej;
+  const promise = new Promise<void>((fulfil, refuse) => {
+    resolve = fulfil;
+    reject = refuse;
   });
 
   return { promise, resolve, reject };
@@ -21,35 +21,35 @@ function createGate() {
 function setup() {
   const { store } = readyStore();
   const calls: string[] = [];
-  let cGate: ReturnType<typeof createGate> | null = null;
-  let sHook: (() => void) | null = null;
-  let sFail: Error | null = null;
-  let cFail: unknown = null;
+  let contractsGate: ReturnType<typeof createGate> | null = null;
+  let schemaHook: (() => void) | null = null;
+  let schemaFailure: Error | null = null;
+  let contractsFailure: unknown = null;
   const writer = createWriter({
     store,
     saveSchema: vi.fn(async () => {
       calls.push('schema');
 
-      if (sHook) {
-        const hook = sHook;
+      if (schemaHook) {
+        const hook = schemaHook;
 
-        sHook = null;
+        schemaHook = null;
         hook();
       }
 
-      if (sFail) {
-        throw sFail;
+      if (schemaFailure) {
+        throw schemaFailure;
       }
     }),
     saveContracts: vi.fn(async () => {
       calls.push('contracts');
 
-      if (cGate) {
-        await cGate.promise;
+      if (contractsGate) {
+        await contractsGate.promise;
       }
 
-      if (cFail) {
-        throw cFail;
+      if (contractsFailure) {
+        throw contractsFailure;
       }
     }),
   });
@@ -60,7 +60,7 @@ function setup() {
       half: state.hasHalfSavedLink,
       linked: state.hasUnsavedLink,
       s: state.hasUnsavedSchema,
-      c: state.hasUnsavedContracts,
+      hasUnsavedContracts: state.hasUnsavedContracts,
     };
   };
 
@@ -76,25 +76,25 @@ function setup() {
     calls,
     flags,
     cycle,
-    holdC: () => {
-      cGate = createGate();
+    holdContracts: () => {
+      contractsGate = createGate();
 
-      return cGate;
+      return contractsGate;
     },
     onS: (hook: () => void) => {
-      sHook = hook;
+      schemaHook = hook;
 
-      return sHook;
+      return schemaHook;
     },
     failS: (error: Error | null) => {
-      sFail = error;
+      schemaFailure = error;
 
-      return sFail;
+      return schemaFailure;
     },
-    failC: (error: unknown) => {
-      cFail = error;
+    failContracts: (error: unknown) => {
+      contractsFailure = error;
 
-      return cFail;
+      return contractsFailure;
     },
     reverse: () =>
       expect(store.getState().dispatch({ type: 'reverseEdge', id: 'in' })).toEqual({ ok: true }),
@@ -110,9 +110,9 @@ describe('SSD-742c writer F5/F6', () => {
     const stage = setup();
 
     stage.reverse();
-    const gate = stage.holdC();
+    const gate = stage.holdContracts();
 
-    stage.failC(stamp());
+    stage.failContracts(stamp());
     const run = stage.cycle();
 
     await Promise.resolve();
@@ -127,9 +127,9 @@ describe('SSD-742c writer F5/F6', () => {
     const stage = setup();
 
     stage.reverse();
-    const gate = stage.holdC();
+    const gate = stage.holdContracts();
 
-    stage.failC(stamp());
+    stage.failContracts(stamp());
     const run = stage.cycle();
 
     await Promise.resolve();
@@ -143,35 +143,38 @@ describe('SSD-742c writer F5/F6', () => {
     const stage = setup();
 
     stage.reverse();
-    const gate = stage.holdC();
+    const gate = stage.holdContracts();
 
-    stage.failC(stamp());
+    stage.failContracts(stamp());
     const run = stage.cycle();
 
     await Promise.resolve();
     gate.resolve();
     await run;
-    expect(stage.flags()).toEqual({ half: true, linked: true, s: true, c: true });
+    expect(stage.flags()).toEqual({ half: true, linked: true, s: true, hasUnsavedContracts: true });
   });
 
   it('U4 (F5 unrecorded holds): F1 without undo -> C dirty, isDirty; markSaved clears it after a good cycle', async () => {
     const stage = setup();
 
     stage.reverse();
-    stage.failC(stamp());
+    stage.failContracts(stamp());
     await stage.cycle();
-    expect({ c: stage.flags().c, dirty: stage.store.getState().isDirty }).toEqual({
-      c: true,
+    expect({
+      hasUnsavedContracts: stage.flags().hasUnsavedContracts,
+      dirty: stage.store.getState().isDirty,
+    }).toEqual({
+      hasUnsavedContracts: true,
       dirty: true,
     });
-    stage.failC(null);
+    stage.failContracts(null);
     await expect(stage.cycle()).resolves.toBe(true);
     expect(stage.calls).toEqual(['contracts', 'contracts', 'schema']);
     expect({ ...stage.flags(), dirty: stage.store.getState().isDirty }).toEqual({
       half: false,
       linked: false,
       s: false,
-      c: false,
+      hasUnsavedContracts: false,
       dirty: false,
     });
   });
@@ -180,18 +183,23 @@ describe('SSD-742c writer F5/F6', () => {
     const stage = setup();
 
     stage.reverse();
-    stage.failC(stamp());
+    stage.failContracts(stamp());
     await stage.cycle();
     stage.store.getState().undo();
-    expect(stage.flags()).toEqual({ half: true, linked: true, s: false, c: true });
-    stage.failC(null);
+    expect(stage.flags()).toEqual({
+      half: true,
+      linked: true,
+      s: false,
+      hasUnsavedContracts: true,
+    });
+    stage.failContracts(null);
     await expect(stage.cycle()).resolves.toBe(true);
     expect(stage.calls).toEqual(['contracts', 'contracts']);
     expect({ ...stage.flags(), dirty: stage.store.getState().isDirty }).toEqual({
       half: false,
       linked: false,
       s: false,
-      c: false,
+      hasUnsavedContracts: false,
       dirty: false,
     });
   });
@@ -200,23 +208,28 @@ describe('SSD-742c writer F5/F6', () => {
     const stage = setup();
 
     stage.reverse();
-    const gate = stage.holdC();
+    const gate = stage.holdContracts();
 
-    stage.failC(stamp());
+    stage.failContracts(stamp());
     const run = stage.cycle();
 
     await Promise.resolve();
     stage.store.getState().undo();
     gate.resolve();
     await run;
-    expect(stage.flags()).toEqual({ half: true, linked: true, s: false, c: true });
-    stage.failC(null);
+    expect(stage.flags()).toEqual({
+      half: true,
+      linked: true,
+      s: false,
+      hasUnsavedContracts: true,
+    });
+    stage.failContracts(null);
     await expect(stage.cycle()).resolves.toBe(true);
     expect({ ...stage.flags(), dirty: stage.store.getState().isDirty }).toEqual({
       half: false,
       linked: false,
       s: false,
-      c: false,
+      hasUnsavedContracts: false,
       dirty: false,
     });
   });
@@ -225,7 +238,7 @@ describe('SSD-742c writer F5/F6', () => {
     const stage = setup();
 
     stage.reverse();
-    const gate = stage.holdC();
+    const gate = stage.holdContracts();
     const run = stage.cycle();
 
     await Promise.resolve();
@@ -233,21 +246,21 @@ describe('SSD-742c writer F5/F6', () => {
     gate.resolve();
     await run;
     // after the undo the current C equals the saved C of before the cycle; with no `isWritten` it stays clean by stamp
-    expect(stage.flags()).toMatchObject({ half: true, c: false });
+    expect(stage.flags()).toMatchObject({ half: true, hasUnsavedContracts: false });
   });
   it('U8 (reset): F1 leaves C unrecorded, then the schema is replaced -> the new schema is clean (no phantom dirty)', async () => {
     const stage = setup();
 
     stage.reverse();
-    stage.failC(stamp());
+    stage.failContracts(stamp());
     await stage.cycle();
-    expect(stage.flags().c).toBe(true);
+    expect(stage.flags().hasUnsavedContracts).toBe(true);
     stage.store.getState().replaceSchema({ ...contractsSchema(), name: 'Other' } as SchemaFile);
     expect({ ...stage.flags(), dirty: stage.store.getState().isDirty }).toEqual({
       half: false,
       linked: false,
       s: false,
-      c: false,
+      hasUnsavedContracts: false,
       dirty: false,
     });
   });

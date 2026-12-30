@@ -86,10 +86,10 @@ function canon(doc: ContractsFile): string {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyOp = (doc: ContractsFile, graph: SchemaGraph, argument: any) => void;
+type ContractsOperation = (doc: ContractsFile, graph: SchemaGraph, argument: any) => void;
 
 /** Runs an operation with patches and checks undo (bytes of the canonical file + deep equality) and redo. */
-function run(op: AnyOp, doc: ContractsFile, graph: SchemaGraph, args: unknown) {
+function run(op: ContractsOperation, doc: ContractsFile, graph: SchemaGraph, args: unknown) {
   const [next, patches, inverse] = produceWithPatches(doc, (draft) => {
     op(draft as ContractsFile, graph, args);
   });
@@ -113,19 +113,25 @@ function run(op: AnyOp, doc: ContractsFile, graph: SchemaGraph, args: unknown) {
 }
 
 /** A rejected operation: ModelError with the code, and the plain document is not touched at all. */
-function rejects(op: AnyOp, doc: ContractsFile, graph: SchemaGraph, args: unknown, code: string) {
+function rejects(
+  op: ContractsOperation,
+  doc: ContractsFile,
+  graph: SchemaGraph,
+  args: unknown,
+  code: string,
+) {
   const plain = structuredClone(doc);
   const before = canon(plain);
-  let err: unknown;
+  let thrown: unknown;
 
   try {
     op(plain, graph, args);
   } catch (error) {
-    err = error;
+    thrown = error;
   }
 
-  expect(err).toBeInstanceOf(ModelError);
-  expect((err as ModelError).code).toBe(code);
+  expect(thrown).toBeInstanceOf(ModelError);
+  expect((thrown as ModelError).code).toBe(code);
   expect(canon(plain)).toBe(before);
   expect(plain).toEqual(doc);
 }
@@ -168,77 +174,86 @@ describe('A contractEntry (FR-03, FR-04, FR-75, FR-76)', () => {
       edgeOf('unk', 's1', 's2', 'mystery'),
     ],
   );
-  const sel = (edges: string[], nodes: string[] = []) => contractEntry(graph, { nodes, edges });
+  const selection = (edges: string[], nodes: string[] = []) =>
+    contractEntry(graph, { nodes, edges });
 
   it('A1 nothing -> none; A2 one node of any type -> none; A2b two nodes -> none', () => {
-    expect(sel([])).toEqual({ kind: 'none' });
+    expect(selection([])).toEqual({ kind: 'none' });
 
     for (const nodeId of ['s1', 'q', 'n']) {
-      expect(sel([], [nodeId])).toEqual({ kind: 'none' });
+      expect(selection([], [nodeId])).toEqual({ kind: 'none' });
     }
 
-    expect(sel([], ['s1', 's2'])).toEqual({ kind: 'none' });
+    expect(selection([], ['s1', 's2'])).toEqual({ kind: 'none' });
   });
   it('A3 one edge -> edge with the index number; no index -> 0; loop and unknown type enter too', () => {
-    expect(sel(['e1'])).toEqual({
+    expect(selection(['e1'])).toEqual({
       kind: 'edge',
       selection: { kind: 'edge', edgeId: 'e1' },
       count: 3,
     });
-    expect(sel(['e2'])).toEqual({
+    expect(selection(['e2'])).toEqual({
       kind: 'edge',
       selection: { kind: 'edge', edgeId: 'e2' },
       count: 0,
     });
-    expect(sel(['loop'])).toMatchObject({ kind: 'edge', count: 0 });
-    expect(sel(['unk'])).toMatchObject({ kind: 'edge' });
+    expect(selection(['loop'])).toMatchObject({ kind: 'edge', count: 0 });
+    expect(selection(['unk'])).toMatchObject({ kind: 'edge' });
   });
   it('A4 chain: any selection order and any arrows; edges[0] is earlier in schema.edges', () => {
     const want = { kind: 'chain', selection: { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] } };
 
-    expect(sel(['e1', 'e2'])).toEqual(want);
-    expect(sel(['e2', 'e1'])).toEqual(want);
+    expect(selection(['e1', 'e2'])).toEqual(want);
+    expect(selection(['e2', 'e1'])).toEqual(want);
     // both toward the queue / both away
-    expect(sel(['e3', 'e1'])).toEqual({
+    expect(selection(['e3', 'e1'])).toEqual({
       kind: 'chain',
       selection: { kind: 'chain', queueId: 'q', edges: ['e1', 'e3'] },
     });
-    expect(sel(['back', 'e2'])).toEqual({
+    expect(selection(['back', 'e2'])).toEqual({
       kind: 'chain',
       selection: { kind: 'chain', queueId: 'q', edges: ['e2', 'back'] },
     });
   });
   it('A5 FR-76 refusals', () => {
-    expect(sel(['h1', 'e2'])).toEqual({ kind: 'hint', reason: 'notChain', refusal: 'notAsync' });
-    expect(sel(['e1', 'x2'])).toEqual({ kind: 'hint', reason: 'notChain', refusal: 'noCommonEnd' });
-    expect(sel(['x1', 'x2'])).toEqual({
+    expect(selection(['h1', 'e2'])).toEqual({
+      kind: 'hint',
+      reason: 'notChain',
+      refusal: 'notAsync',
+    });
+    expect(selection(['e1', 'x2'])).toEqual({
+      kind: 'hint',
+      reason: 'notChain',
+      refusal: 'noCommonEnd',
+    });
+    expect(selection(['x1', 'x2'])).toEqual({
       kind: 'hint',
       reason: 'notChain',
       refusal: 'commonNotQueue',
     });
-    expect(sel(['e1', 's1q'])).toEqual({
+    expect(selection(['e1', 's1q'])).toEqual({
       kind: 'hint',
       reason: 'notChain',
       refusal: 'sameParticipant',
     });
-    expect(sel(['e1', 'back'])).toEqual({
+    expect(selection(['e1', 'back'])).toEqual({
       kind: 'hint',
       reason: 'notChain',
       refusal: 'sameParticipant',
     });
-    expect(sel(['e1', 'qq'])).toEqual({
+    expect(selection(['e1', 'qq'])).toEqual({
       kind: 'hint',
       reason: 'notChain',
       refusal: 'otherIsQueue',
     });
-    const loop = sel(['qloop', 'e1']);
+    const loop = selection(['qloop', 'e1']);
 
     expect(loop).toMatchObject({ kind: 'hint', reason: 'notChain' });
   });
   it('A6 three edges -> tooMany; A7 nodes and edges -> mixed', () => {
-    expect(sel(['e1', 'e2', 'e3'])).toEqual({ kind: 'hint', reason: 'tooMany' });
-    expect(sel(['e1'], ['s1'])).toEqual({ kind: 'hint', reason: 'mixed' });
-    expect(sel(['e1', 'e2'], ['q'])).toEqual({ kind: 'hint', reason: 'mixed' });
+    expect(selection(['e1', 'e2', 'e3'])).toEqual({ kind: 'hint', reason: 'tooMany' });
+    expect(selection(['e1'], ['s1'])).toEqual({ kind: 'hint', reason: 'mixed' });
+    expect(selection(['e1', 'e2'], ['q'])).toEqual({ kind: 'hint', reason: 'mixed' });
   });
   it('B selectionEdges: edge -> itself, chain -> both in order (FR-06, FR-82)', () => {
     expect(selectionEdges({ kind: 'edge', edgeId: 'e1' })).toEqual(['e1']);
@@ -255,53 +270,53 @@ describe('A contractEntry (FR-03, FR-04, FR-75, FR-76)', () => {
       nodeOf('q1', 'queue'),
       nodeOf('q2', 'queue'),
     ];
-    const isQ = (id: string) => id.startsWith('q');
+    const isQueueId = (id: string) => id.startsWith('q');
     const edges: ReturnType<typeof edgeOf>[] = [];
     let edgeCount = 0;
 
     for (const node of nodes) {
       for (const target of nodes) {
-        for (const ty of ['async', 'http']) {
-          edges.push(edgeOf(`x${edgeCount++}`, node.id, target.id, ty));
+        for (const edgeKind of ['async', 'http']) {
+          edges.push(edgeOf(`x${edgeCount++}`, node.id, target.id, edgeKind));
         }
       }
     }
 
-    const gg = graphOf(nodes, edges);
+    const queueGraph = graphOf(nodes, edges);
     // FR-76 in the order of the document text, selfLoop last.
-    const docOrder = (x: (typeof edges)[0], y: (typeof edges)[0]): string => {
-      if (x.type !== 'async' || y.type !== 'async') {
+    const docOrder = (first: (typeof edges)[0], second: (typeof edges)[0]): string => {
+      if (first.type !== 'async' || second.type !== 'async') {
         return 'notAsync';
       }
 
-      const xs = [x.from.node, x.to.node];
-      const ys = [y.from.node, y.to.node];
+      const xs = [first.from.node, first.to.node];
+      const ys = [second.from.node, second.to.node];
       const common = xs.filter((nodeId) => ys.includes(nodeId));
 
       if (common.length === 0) {
         return 'noCommonEnd';
       }
 
-      const qs = common.filter(isQ);
+      const queues = common.filter(isQueueId);
 
-      if (qs.length === 0) {
+      if (queues.length === 0) {
         return 'commonNotQueue';
       }
 
       const other = (edge: (typeof edges)[0], queueId: string) =>
         edge.from.node === queueId ? edge.to.node : edge.from.node;
-      const outcomes = qs.map((queueId) => {
-        const [o1, o2] = [other(x, queueId), other(y, queueId)];
+      const outcomes = queues.map((queueId) => {
+        const [o1, o2] = [other(first, queueId), other(second, queueId)];
 
         if (o1 === o2) {
           return 'sameParticipant';
         }
 
-        if (isQ(o1) || isQ(o2)) {
+        if (isQueueId(o1) || isQueueId(o2)) {
           return 'otherIsQueue';
         }
 
-        if (x.from.node === x.to.node || y.from.node === y.to.node) {
+        if (first.from.node === first.to.node || second.from.node === second.to.node) {
           return 'selfLoop';
         }
 
@@ -324,7 +339,10 @@ describe('A contractEntry (FR-03, FR-04, FR-75, FR-76)', () => {
       for (let position = i + 1; position < edges.length; position++) {
         stats.pairs++;
         const ref = docOrder(edges[i]!, edges[position]!);
-        const got = contractEntry(gg, { nodes: [], edges: [edges[i]!.id, edges[position]!.id] });
+        const got = contractEntry(queueGraph, {
+          nodes: [],
+          edges: [edges[i]!.id, edges[position]!.id],
+        });
 
         const answerName = () => {
           if (got.kind === 'chain') {
@@ -338,9 +356,9 @@ describe('A contractEntry (FR-03, FR-04, FR-75, FR-76)', () => {
           return got.kind;
         };
 
-        const gotS = answerName();
+        const answered = answerName();
 
-        if ((ref === 'chain') !== (gotS === 'chain')) {
+        if ((ref === 'chain') !== (answered === 'chain')) {
           stats.kindMismatch++;
         }
 
@@ -348,16 +366,16 @@ describe('A contractEntry (FR-03, FR-04, FR-75, FR-76)', () => {
           stats.docOrderSelfLoop++;
         }
 
-        if (gotS === 'selfLoop') {
+        if (answered === 'selfLoop') {
           stats.implSelfLoop++;
         }
 
-        if (ref !== gotS) {
+        if (ref !== answered) {
           stats.refusalDiff++;
 
           if (stats.diffs.length < 12) {
             stats.diffs.push(
-              `${edges[i]!.from.node}->${edges[i]!.to.node} + ${edges[position]!.from.node}->${edges[position]!.to.node}: doc=${ref} impl=${gotS}`,
+              `${edges[i]!.from.node}->${edges[i]!.to.node} + ${edges[position]!.from.node}->${edges[position]!.to.node}: doc=${ref} impl=${answered}`,
             );
           }
         }
@@ -370,7 +388,7 @@ describe('A contractEntry (FR-03, FR-04, FR-75, FR-76)', () => {
 });
 
 // ---------------------------------------------------------------- C. queue
-const qg = graphOf(
+const queueGraph = graphOf(
   [
     nodeOf('svc', 'service'),
     nodeOf('bill', 'service'),
@@ -389,7 +407,7 @@ const qg = graphOf(
   ],
 );
 
-function msg(id: string, name: string, direction: string, extra: Raw = {}): Raw {
+function messageContract(id: string, name: string, direction: string, extra: Raw = {}): Raw {
   return {
     id,
     form: 'async',
@@ -410,7 +428,7 @@ function groupDoc(): ContractsFile {
   return file(
     {
       e1: [
-        msg('m1', 'OrderCreated', 'forward', {
+        messageContract('m1', 'OrderCreated', 'forward', {
           ...structuredClone(shared),
           responsibility: { from: 'svc writes' },
         }),
@@ -418,14 +436,14 @@ function groupDoc(): ContractsFile {
       ],
       e2: [
         { id: 'h0', form: 'http', method: 'GET', path: '/a' },
-        msg('m2', 'OrderCreated', 'forward', {
+        messageContract('m2', 'OrderCreated', 'forward', {
           ...structuredClone(shared),
           responsibility: { to: 'bill reads' },
         }),
       ],
-      e3: [msg('m3', 'OrderCreated', 'forward', structuredClone(shared))],
-      e4: [msg('m4', 'OrderCreated', 'forward', { description: 'DIFFERENT' })],
-      o1: [msg('m5', 'OrderCreated', 'forward', structuredClone(shared))],
+      e3: [messageContract('m3', 'OrderCreated', 'forward', structuredClone(shared))],
+      e4: [messageContract('m4', 'OrderCreated', 'forward', { description: 'DIFFERENT' })],
+      o1: [messageContract('m5', 'OrderCreated', 'forward', structuredClone(shared))],
     },
     { 'x-top': { a: 1 } },
   );
@@ -433,12 +451,12 @@ function groupDoc(): ContractsFile {
 
 describe('C queue (FR-68..FR-74, Р-03)', () => {
   it('C1 queueEndOf / queueRole / directionFor', () => {
-    const ed = (id: string) => qg.edges.find((edge) => edge.id === id)!;
+    const edgeById = (id: string) => queueGraph.edges.find((edge) => edge.id === id)!;
 
-    expect(queueEndOf(qg, ed('e1'))).toBe('to');
-    expect(queueEndOf(qg, ed('e2'))).toBe('from');
-    expect(queueEndOf(qg, ed('qq'))).toBeNull();
-    expect(queueEndOf(qg, ed('h'))).toBeNull();
+    expect(queueEndOf(queueGraph, edgeById('e1'))).toBe('to');
+    expect(queueEndOf(queueGraph, edgeById('e2'))).toBe('from');
+    expect(queueEndOf(queueGraph, edgeById('qq'))).toBeNull();
+    expect(queueEndOf(queueGraph, edgeById('h'))).toBeNull();
     expect(queueRole('forward', 'to')).toBe('publishes');
     expect(queueRole('forward', 'from')).toBe('reads');
     expect(queueRole('backward', 'to')).toBe('reads');
@@ -452,7 +470,7 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
   });
   it('C3 groups: one key + equal content; a different content is a conflict group; other queue apart; C4 usageCount', () => {
     const doc = groupDoc();
-    const groups = queueMessages(qg, doc, 'Q');
+    const groups = queueMessages(queueGraph, doc, 'Q');
 
     expect(groups.length).toBe(2);
     const main = groups.find((group) => group.copies.length === 3)!;
@@ -466,17 +484,19 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
     ]);
     expect(main.hasConflict).toBe(true);
     expect(groups.every((group) => group.hasConflict)).toBe(true);
-    expect(usageCount(qg, doc, { edgeId: 'e2', contractId: 'm2' })).toBe(3);
-    expect(usageCount(qg, doc, { edgeId: 'e4', contractId: 'm4' })).toBe(1);
-    expect(usageCount(qg, doc, { edgeId: 'e2', contractId: 'h0' })).toBe(0);
+    expect(usageCount(queueGraph, doc, { edgeId: 'e2', contractId: 'm2' })).toBe(3);
+    expect(usageCount(queueGraph, doc, { edgeId: 'e4', contractId: 'm4' })).toBe(1);
+    expect(usageCount(queueGraph, doc, { edgeId: 'e2', contractId: 'h0' })).toBe(0);
     expect(
-      queueMessages(qg, doc, 'Q2').flatMap((group) => group.copies.map((copy) => copy.contractId)),
+      queueMessages(queueGraph, doc, 'Q2').flatMap((group) =>
+        group.copies.map((copy) => copy.contractId),
+      ),
     ).toEqual(['m5']);
   });
 
   it('C5 Gherkin 1 / Р-03: shared edit goes to every copy of the group, not to own keys, conflict group or other queue; undo bytes', () => {
     const doc = groupDoc();
-    const { next } = run(setContractValue, doc, qg, {
+    const { next } = run(setContractValue, doc, queueGraph, {
       edgeId: 'e1',
       contractId: 'm1',
       path: ['description'],
@@ -493,11 +513,11 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
 
     expect(byId(next, 'e4', 'm4')['description']).toBe('DIFFERENT');
     expect(byId(next, 'o1', 'm5')['description']).toBe('Order created');
-    expect(usageCount(qg, next, { edgeId: 'e1', contractId: 'm1' })).toBe(3);
+    expect(usageCount(queueGraph, next, { edgeId: 'e1', contractId: 'm1' })).toBe(3);
   });
   it('C5b own keys stay own: id/form/direction/responsibility', () => {
     const doc = groupDoc();
-    let result = run(setContractValue, doc, qg, {
+    let result = run(setContractValue, doc, queueGraph, {
       edgeId: 'e1',
       contractId: 'm1',
       path: ['responsibility', 'from'],
@@ -506,7 +526,7 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
 
     expect(byId(result.next, 'e2', 'm2')['responsibility']).toEqual({ to: 'bill reads' });
     expect(byId(result.next, 'e3', 'm3')['responsibility']).toBeUndefined();
-    result = run(setContractValue, doc, qg, {
+    result = run(setContractValue, doc, queueGraph, {
       edgeId: 'e1',
       contractId: 'm1',
       path: ['direction'],
@@ -519,21 +539,21 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
     rejects(
       setContractValue,
       doc,
-      qg,
+      queueGraph,
       { edgeId: 'e1', contractId: 'm1', path: ['form'], value: 'async2' },
       'invalid_path',
     );
     rejects(
       setContractValue,
       doc,
-      qg,
+      queueGraph,
       { edgeId: 'e1', contractId: 'm1', path: ['id'], value: 'zz' },
       'invalid_path',
     );
   });
   it('C5c unknown keys of a message are shared content and go to the group; parts by id go to the group', () => {
     const doc = groupDoc();
-    let result = run(setContractValue, doc, qg, {
+    let result = run(setContractValue, doc, queueGraph, {
       edgeId: 'e2',
       contractId: 'm2',
       path: ['x-unknown', 'keep'],
@@ -541,14 +561,14 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
     });
 
     expect(byId(result.next, 'e3', 'm3')['x-unknown']).toEqual({ keep: [9] });
-    result = run(setContractValue, doc, qg, {
+    result = run(setContractValue, doc, queueGraph, {
       edgeId: 'e2',
       contractId: 'm2',
       path: ['payload', { id: 'p1' }, 'type'],
       value: 'integer',
     });
     expect((byId(result.next, 'e1', 'm1')['payload'] as Raw[])[0]!['type']).toBe('integer');
-    result = run(addContractPart, doc, qg, {
+    result = run(addContractPart, doc, queueGraph, {
       edgeId: 'e3',
       contractId: 'm3',
       path: ['payload'],
@@ -568,7 +588,7 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
     expect(byId(result.next, 'e4', 'm4')['payload']).toBeUndefined();
     const two = result.next;
 
-    result = run(moveContractPart, two, qg, {
+    result = run(moveContractPart, two, queueGraph, {
       edgeId: 'e1',
       contractId: 'm1',
       path: ['payload'],
@@ -586,7 +606,7 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
       ).toEqual(['p2', 'p1']);
     }
 
-    result = run(removeContractPart, two, qg, {
+    result = run(removeContractPart, two, queueGraph, {
       edgeId: 'e2',
       contractId: 'm2',
       path: ['payload'],
@@ -604,7 +624,7 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
     }
 
     // new block created in every copy
-    result = run(addContractPart, doc, qg, {
+    result = run(addContractPart, doc, queueGraph, {
       edgeId: 'e1',
       contractId: 'm1',
       path: ['headers'],
@@ -614,7 +634,7 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
   });
   it('C8 FR-74: rename of name or channel goes to every copy of the group', () => {
     const doc = groupDoc();
-    let result = run(setContractValue, doc, qg, {
+    let result = run(setContractValue, doc, queueGraph, {
       edgeId: 'e3',
       contractId: 'm3',
       path: ['name'],
@@ -629,7 +649,7 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
       ].map((contract) => contract['name']),
     ).toEqual(['OrderPlaced', 'OrderPlaced', 'OrderPlaced']);
     expect(byId(result.next, 'e4', 'm4')['name']).toBe('OrderCreated');
-    result = run(setContractValue, doc, qg, {
+    result = run(setContractValue, doc, queueGraph, {
       edgeId: 'e3',
       contractId: 'm3',
       path: ['channel'],
@@ -640,43 +660,49 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
   });
   it('C7 FR-73 / Gherkin 2: removing one copy keeps the others unchanged', () => {
     const doc = groupDoc();
-    const { next } = run(removeContract, doc, qg, { edgeId: 'e3', contractId: 'm3' });
+    const { next } = run(removeContract, doc, queueGraph, { edgeId: 'e3', contractId: 'm3' });
 
     expect(next.edges['e3']).toBeUndefined();
     expect(byId(next, 'e2', 'm2')).toEqual(byId(doc, 'e2', 'm2'));
-    expect(usageCount(qg, next, { edgeId: 'e2', contractId: 'm2' })).toBe(2);
-    const result = run(removeContract, doc, qg, { edgeId: 'e2', contractId: 'm2' });
+    expect(usageCount(queueGraph, next, { edgeId: 'e2', contractId: 'm2' })).toBe(2);
+    const result = run(removeContract, doc, queueGraph, { edgeId: 'e2', contractId: 'm2' });
 
     expect(getList(result.next, 'e2').map((contract) => contract['id'])).toEqual(['h0']);
   });
   it('C6 FR-71: an empty message joins (content substituted, own keys kept); own content is not overwritten', () => {
     const doc = file({
-      e1: [msg('m1', 'OrderCreated', 'forward', structuredClone(shared))],
+      e1: [messageContract('m1', 'OrderCreated', 'forward', structuredClone(shared))],
       e2: [
-        msg('m2', 'OrderCreated', 'forward', {
+        messageContract('m2', 'OrderCreated', 'forward', {
           responsibility: { to: 'mine' },
           title: '   ',
           payload: [],
         }),
       ],
-      e3: [msg('m3', 'OrderCreated', 'forward', { description: 'own text' })],
+      e3: [messageContract('m3', 'OrderCreated', 'forward', { description: 'own text' })],
     });
-    const result = run(joinQueueMessage, doc, qg, { edgeId: 'e2', contractId: 'm2' });
+    const result = run(joinQueueMessage, doc, queueGraph, { edgeId: 'e2', contractId: 'm2' });
     const part = byId(result.next, 'e2', 'm2');
 
     expect(part['description']).toBe('Order created');
     expect(part['payload']).toEqual(shared.payload);
     expect(part['responsibility']).toEqual({ to: 'mine' });
     expect(part['direction']).toBe('forward');
-    expect(usageCount(qg, result.next, { edgeId: 'e2', contractId: 'm2' })).toBe(2);
-    const r2 = run(joinQueueMessage, doc, qg, { edgeId: 'e3', contractId: 'm3' });
+    expect(usageCount(queueGraph, result.next, { edgeId: 'e2', contractId: 'm2' })).toBe(2);
+    const r2 = run(joinQueueMessage, doc, queueGraph, { edgeId: 'e3', contractId: 'm3' });
 
     expect(r2.next).toBe(doc); // no write at all
-    rejects(joinQueueMessage, doc, qg, { edgeId: 'e3', contractId: 'nope' }, 'contract_not_found');
+    rejects(
+      joinQueueMessage,
+      doc,
+      queueGraph,
+      { edgeId: 'e3', contractId: 'nope' },
+      'contract_not_found',
+    );
   });
   it('C10 FR-72 attach: content copied, role -> direction by arrow, own responsibility not copied', () => {
     const doc = groupDoc();
-    const result = run(attachQueueMessage, doc, qg, {
+    const result = run(attachQueueMessage, doc, queueGraph, {
       edgeId: 'e4',
       newId: 'n1',
       source: { edgeId: 'e1', contractId: 'm1' },
@@ -688,7 +714,7 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
     expect(part['responsibility']).toBeUndefined();
     expect(part['payload']).toEqual(shared.payload);
     expect(part['x-unknown']).toEqual(shared['x-unknown']);
-    expect(usageCount(qg, result.next, { edgeId: 'e4', contractId: 'n1' })).toBe(4);
+    expect(usageCount(queueGraph, result.next, { edgeId: 'e4', contractId: 'n1' })).toBe(4);
   });
 });
 
@@ -698,35 +724,35 @@ describe('D chainMessages (FR-77, FR-78, FR-81)', () => {
     [nodeOf('A', 'service'), nodeOf('B', 'service'), nodeOf('C', 'service'), nodeOf('Q', 'queue')],
     [edgeOf('ab', 'A', 'Q'), edgeOf('qb', 'Q', 'B'), edgeOf('cq', 'C', 'Q')],
   );
-  const pub1 = (id: string, name: string, ch = 'c', extra: Raw = {}) => ({
+  const firstPublisher = (id: string, name: string, channel = 'c', extra: Raw = {}) => ({
     id,
     form: 'async',
     name,
-    channel: ch,
+    channel,
     direction: 'forward',
     ...extra,
   });
-  const pub2 = (id: string, name: string, ch = 'c', extra: Raw = {}) => ({
+  const secondPublisher = (id: string, name: string, channel = 'c', extra: Raw = {}) => ({
     id,
     form: 'async',
     name,
-    channel: ch,
+    channel,
     direction: 'backward',
     ...extra,
   });
-  const read2 = (id: string, name: string, ch = 'c', extra: Raw = {}) => ({
+  const read2 = (id: string, name: string, channel = 'c', extra: Raw = {}) => ({
     id,
     form: 'async',
     name,
-    channel: ch,
+    channel,
     direction: 'forward',
     ...extra,
   });
-  const read1 = (id: string, name: string, ch = 'c', extra: Raw = {}) => ({
+  const read1 = (id: string, name: string, channel = 'c', extra: Raw = {}) => ({
     id,
     form: 'async',
     name,
-    channel: ch,
+    channel,
     direction: 'backward',
     ...extra,
   });
@@ -734,27 +760,27 @@ describe('D chainMessages (FR-77, FR-78, FR-81)', () => {
   it('D1/D2/D3 pairs only, order by name then channel by code points, conflicts', () => {
     const doc = file({
       ab: [
-        pub1('a1', 'b'),
-        pub1('a2', 'Z'),
-        pub1('a3', 'onlyHere'),
-        pub1('a4', 'bothPub'),
+        firstPublisher('a1', 'b'),
+        firstPublisher('a2', 'Z'),
+        firstPublisher('a3', 'onlyHere'),
+        firstPublisher('a4', 'bothPub'),
         read1('a5', 'bothRead'),
-        pub1('a6', '𝒜'),
-        pub1('a7', '�'),
-        pub1('a8', 'b', 'a'),
-        pub1('a9', 'diff', 'c', { description: 'x' }),
+        firstPublisher('a6', '𝒜'),
+        firstPublisher('a7', '�'),
+        firstPublisher('a8', 'b', 'a'),
+        firstPublisher('a9', 'diff', 'c', { description: 'x' }),
         read1('a10', 'rev'),
       ],
       qb: [
         read2('b1', 'b'),
         read2('b2', 'Z'),
-        pub2('b4', 'bothPub'),
+        secondPublisher('b4', 'bothPub'),
         read2('b5', 'bothRead'),
         read2('b6', '𝒜'),
         read2('b7', '�'),
         read2('b8', 'b', 'a'),
         read2('b9', 'diff', 'c', { description: 'y' }),
-        pub2('b10', 'rev'),
+        secondPublisher('b10', 'rev'),
       ],
       cq: [read2('c1', 'onlyHere')],
     });
@@ -762,7 +788,8 @@ describe('D chainMessages (FR-77, FR-78, FR-81)', () => {
 
     expect(
       out.items.map(
-        (i) => `${i.key.name}@${i.key.channel}:${i.publisher.contractId}>${i.reader.contractId}`,
+        (item) =>
+          `${item.key.name}@${item.key.channel}:${item.publisher.contractId}>${item.reader.contractId}`,
       ),
     ).toEqual([
       'Z@c:a2>b2',
@@ -784,7 +811,7 @@ describe('D chainMessages (FR-77, FR-78, FR-81)', () => {
 });
 
 // ---------------------------------------------------------------- E. operations
-const og = graphOf(
+const orderGraph = graphOf(
   [nodeOf('s', 'service'), nodeOf('t', 'service'), nodeOf('Q', 'queue')],
   [
     edgeOf('e', 's', 't', 'http'),
@@ -821,13 +848,13 @@ function opDoc(): ContractsFile {
         http('c3'),
       ],
       pq: [
-        msg('q1', 'Evt', 'forward', {
+        messageContract('q1', 'Evt', 'forward', {
           title: 'T',
           payload: [{ id: 'p', name: 'a', type: 'string' }],
         }),
       ],
       rq: [
-        msg('q2', 'Evt', 'forward', {
+        messageContract('q2', 'Evt', 'forward', {
           title: 'T',
           payload: [{ id: 'p', name: 'a', type: 'string' }],
         }),
@@ -841,7 +868,7 @@ function opDoc(): ContractsFile {
 describe('E operations: positive, undo bytes, redo, errors without partial write', () => {
   it('addContract: end, after, first on an empty edge; errors', () => {
     const doc = opDoc();
-    let result = run(addContract, doc, og, { edgeId: 'e', contract: http('n1') });
+    let result = run(addContract, doc, orderGraph, { edgeId: 'e', contract: http('n1') });
 
     expect(getList(result.next, 'e').map((contract) => contract['id'])).toEqual([
       'c1',
@@ -849,29 +876,32 @@ describe('E operations: positive, undo bytes, redo, errors without partial write
       'c3',
       'n1',
     ]);
-    result = run(addContract, doc, og, { edgeId: 'e', contract: http('n1'), after: 'c1' });
+    result = run(addContract, doc, orderGraph, { edgeId: 'e', contract: http('n1'), after: 'c1' });
     expect(getList(result.next, 'e').map((contract) => contract['id'])).toEqual([
       'c1',
       'n1',
       'c2',
       'c3',
     ]);
-    result = run(addContract, doc, og, { edgeId: 'f', contract: msg('n2', 'X', 'forward') });
+    result = run(addContract, doc, orderGraph, {
+      edgeId: 'f',
+      contract: messageContract('n2', 'X', 'forward'),
+    });
     expect(getList(result.next, 'f').length).toBe(1);
     rejects(
       addContract,
       doc,
-      og,
+      orderGraph,
       { edgeId: 'e', contract: http('n1'), after: 'missing' },
       'contract_not_found',
     );
-    rejects(addContract, doc, og, { edgeId: 'e', contract: http('c1') }, 'duplicate_id');
-    rejects(addContract, doc, og, { edgeId: 'nope', contract: http('n1') }, 'not_found');
+    rejects(addContract, doc, orderGraph, { edgeId: 'e', contract: http('c1') }, 'duplicate_id');
+    rejects(addContract, doc, orderGraph, { edgeId: 'nope', contract: http('n1') }, 'not_found');
   });
   it('setContractValue: text kept as is, unknown keys and unknown forms untouched; errors', () => {
     const doc = opDoc();
     const txt = '  {\n\t"a": 1 }  \n\n';
-    let result = run(setContractValue, doc, og, {
+    let result = run(setContractValue, doc, orderGraph, {
       edgeId: 'e',
       contractId: 'c1',
       path: ['example'],
@@ -882,21 +912,21 @@ describe('E operations: positive, undo bytes, redo, errors without partial write
     expect(byId(result.next, 'e', 'c1')['x-vendor']).toEqual({ z: 1 });
     expect(byId(result.next, 'e', 'c2')).toEqual({ id: 'c2', form: 'soap', op: 'Ping' });
     expect(result.next['x-top']).toEqual([1, { b: 2 }]);
-    result = run(setContractValue, doc, og, {
+    result = run(setContractValue, doc, orderGraph, {
       edgeId: 'e',
       contractId: 'c1',
       path: ['title'],
       value: '',
     });
     expect('title' in byId(result.next, 'e', 'c1')).toBe(false);
-    result = run(setContractValue, doc, og, {
+    result = run(setContractValue, doc, orderGraph, {
       edgeId: 'e',
       contractId: 'c1',
       path: ['title'],
       value: undefined,
     });
     expect('title' in byId(result.next, 'e', 'c1')).toBe(false);
-    result = run(setContractValue, doc, og, {
+    result = run(setContractValue, doc, orderGraph, {
       edgeId: 'e',
       contractId: 'c1',
       path: ['responses', { id: 'r2' }, 'description'],
@@ -905,7 +935,7 @@ describe('E operations: positive, undo bytes, redo, errors without partial write
     expect((byId(result.next, 'e', 'c1')['responses'] as Raw[])[1]!['description']).toBe(
       'Not here',
     );
-    result = run(setContractValue, doc, og, {
+    result = run(setContractValue, doc, orderGraph, {
       edgeId: 'e',
       contractId: 'c2',
       path: ['op'],
@@ -915,14 +945,14 @@ describe('E operations: positive, undo bytes, redo, errors without partial write
     rejects(
       setContractValue,
       doc,
-      og,
+      orderGraph,
       { edgeId: 'e', contractId: 'zz', path: ['title'], value: 'a' },
       'contract_not_found',
     );
     rejects(
       setContractValue,
       doc,
-      og,
+      orderGraph,
       {
         edgeId: 'e',
         contractId: 'c1',
@@ -934,28 +964,28 @@ describe('E operations: positive, undo bytes, redo, errors without partial write
     rejects(
       setContractValue,
       doc,
-      og,
+      orderGraph,
       { edgeId: 'e', contractId: 'c1', path: ['responses', 'x'], value: 'a' },
       'invalid_path',
     );
     rejects(
       setContractValue,
       doc,
-      og,
+      orderGraph,
       { edgeId: 'e', contractId: 'c1', path: [], value: 'a' },
       'invalid_path',
     );
     rejects(
       setContractValue,
       doc,
-      og,
+      orderGraph,
       { edgeId: 'e', contractId: 'c1', path: ['__proto__', 'polluted'], value: 'a' },
       'invalid_path',
     );
     rejects(
       setContractValue,
       doc,
-      og,
+      orderGraph,
       { edgeId: 'e', contractId: 'c1', path: ['responses', 0], value: 'a' },
       'invalid_path',
     );
@@ -963,7 +993,7 @@ describe('E operations: positive, undo bytes, redo, errors without partial write
   });
   it('setContractValue "" on a required text key (http path) keeps the key with ""', () => {
     const doc = opDoc();
-    const result = run(setContractValue, doc, og, {
+    const result = run(setContractValue, doc, orderGraph, {
       edgeId: 'e',
       contractId: 'c1',
       path: ['path'],
@@ -974,17 +1004,29 @@ describe('E operations: positive, undo bytes, redo, errors without partial write
   });
   it('removeContract: middle; last removes the edge key (undo returns it, canonical bytes equal)', () => {
     const doc = opDoc();
-    let result = run(removeContract, doc, og, { edgeId: 'e', contractId: 'c2' });
+    let result = run(removeContract, doc, orderGraph, { edgeId: 'e', contractId: 'c2' });
 
     expect(getList(result.next, 'e').map((contract) => contract['id'])).toEqual(['c1', 'c3']);
-    result = run(removeContract, doc, og, { edgeId: 'ü-ключ', contractId: 'g1' });
+    result = run(removeContract, doc, orderGraph, { edgeId: 'ü-ключ', contractId: 'g1' });
     expect(Object.hasOwn(result.next.edges, 'ü-ключ')).toBe(false);
-    rejects(removeContract, doc, og, { edgeId: 'e', contractId: 'zz' }, 'contract_not_found');
-    rejects(removeContract, doc, og, { edgeId: 'f', contractId: 'c1' }, 'contract_not_found');
+    rejects(
+      removeContract,
+      doc,
+      orderGraph,
+      { edgeId: 'e', contractId: 'zz' },
+      'contract_not_found',
+    );
+    rejects(
+      removeContract,
+      doc,
+      orderGraph,
+      { edgeId: 'f', contractId: 'c1' },
+      'contract_not_found',
+    );
   });
   it('duplicateContract FR-126/127: right after, title suffix, queue name suffix, no title stays without', () => {
     const doc = opDoc();
-    let result = run(duplicateContract, doc, og, {
+    let result = run(duplicateContract, doc, orderGraph, {
       edgeId: 'e',
       contractId: 'c1',
       newId: 'd1',
@@ -1001,7 +1043,7 @@ describe('E operations: positive, undo bytes, redo, errors without partial write
     expect(byId(result.next, 'e', 'd1')['title']).toBe('One (копия)');
     expect(byId(result.next, 'e', 'd1')['responses']).toEqual(byId(doc, 'e', 'c1')['responses']);
     expect(byId(result.next, 'e', 'd1')['x-vendor']).toEqual({ z: 1 });
-    result = run(duplicateContract, doc, og, {
+    result = run(duplicateContract, doc, orderGraph, {
       edgeId: 'e',
       contractId: 'c3',
       newId: 'd3',
@@ -1009,7 +1051,7 @@ describe('E operations: positive, undo bytes, redo, errors without partial write
       queueNameSuffix: 'Copy',
     });
     expect('title' in byId(result.next, 'e', 'd3')).toBe(false);
-    result = run(duplicateContract, doc, og, {
+    result = run(duplicateContract, doc, orderGraph, {
       edgeId: 'pq',
       contractId: 'q1',
       newId: 'dq',
@@ -1017,36 +1059,48 @@ describe('E operations: positive, undo bytes, redo, errors without partial write
       queueNameSuffix: 'Copy',
     });
     expect(byId(result.next, 'pq', 'dq')['name']).toBe('EvtCopy');
-    expect(usageCount(og, result.next, { edgeId: 'pq', contractId: 'dq' })).toBe(1);
-    expect(usageCount(og, result.next, { edgeId: 'pq', contractId: 'q1' })).toBe(2);
+    expect(usageCount(orderGraph, result.next, { edgeId: 'pq', contractId: 'dq' })).toBe(1);
+    expect(usageCount(orderGraph, result.next, { edgeId: 'pq', contractId: 'q1' })).toBe(2);
     rejects(
       duplicateContract,
       doc,
-      og,
+      orderGraph,
       { edgeId: 'e', contractId: 'c1', newId: 'c2', titleSuffix: 'x', queueNameSuffix: 'y' },
       'duplicate_id',
     );
     rejects(
       duplicateContract,
       doc,
-      og,
+      orderGraph,
       { edgeId: 'e', contractId: 'zz', newId: 'n', titleSuffix: 'x', queueNameSuffix: 'y' },
       'contract_not_found',
     );
   });
   it('moveContract FR-128: bounds 0 and len-1; outside rejected', () => {
     const doc = opDoc();
-    let result = run(moveContract, doc, og, { edgeId: 'e', contractId: 'c3', to: 0 });
+    let result = run(moveContract, doc, orderGraph, { edgeId: 'e', contractId: 'c3', to: 0 });
 
     expect(getList(result.next, 'e').map((contract) => contract['id'])).toEqual(['c3', 'c1', 'c2']);
-    result = run(moveContract, doc, og, { edgeId: 'e', contractId: 'c1', to: 2 });
+    result = run(moveContract, doc, orderGraph, { edgeId: 'e', contractId: 'c1', to: 2 });
     expect(getList(result.next, 'e').map((contract) => contract['id'])).toEqual(['c2', 'c3', 'c1']);
-    rejects(moveContract, doc, og, { edgeId: 'e', contractId: 'c1', to: 3 }, 'invalid_position');
-    rejects(moveContract, doc, og, { edgeId: 'e', contractId: 'c1', to: -1 }, 'invalid_position');
+    rejects(
+      moveContract,
+      doc,
+      orderGraph,
+      { edgeId: 'e', contractId: 'c1', to: 3 },
+      'invalid_position',
+    );
+    rejects(
+      moveContract,
+      doc,
+      orderGraph,
+      { edgeId: 'e', contractId: 'c1', to: -1 },
+      'invalid_position',
+    );
   });
   it('parts: add/remove/move; errors part_not_found, invalid_path, bounds', () => {
     const doc = opDoc();
-    let result = run(addContractPart, doc, og, {
+    let result = run(addContractPart, doc, orderGraph, {
       edgeId: 'e',
       contractId: 'c1',
       path: ['responses'],
@@ -1058,7 +1112,7 @@ describe('E operations: positive, undo bytes, redo, errors without partial write
       'r2',
       'r3',
     ]);
-    result = run(addContractPart, doc, og, {
+    result = run(addContractPart, doc, orderGraph, {
       edgeId: 'e',
       contractId: 'c1',
       path: ['responses', { id: 'r1' }, 'headers'],
@@ -1067,7 +1121,7 @@ describe('E operations: positive, undo bytes, redo, errors without partial write
     expect((byId(result.next, 'e', 'c1')['responses'] as Raw[])[0]!['headers']).toEqual([
       { id: 'h1' },
     ]);
-    result = run(removeContractPart, doc, og, {
+    result = run(removeContractPart, doc, orderGraph, {
       edgeId: 'e',
       contractId: 'c1',
       path: ['responses'],
@@ -1076,7 +1130,7 @@ describe('E operations: positive, undo bytes, redo, errors without partial write
     expect((byId(result.next, 'e', 'c1')['responses'] as Raw[]).map((part) => part['id'])).toEqual([
       'r2',
     ]);
-    result = run(moveContractPart, doc, og, {
+    result = run(moveContractPart, doc, orderGraph, {
       edgeId: 'e',
       contractId: 'c1',
       path: ['responses'],
@@ -1090,42 +1144,42 @@ describe('E operations: positive, undo bytes, redo, errors without partial write
     rejects(
       removeContractPart,
       doc,
-      og,
+      orderGraph,
       { edgeId: 'e', contractId: 'c1', path: ['responses'], partId: 'r9' },
       'part_not_found',
     );
     rejects(
       removeContractPart,
       doc,
-      og,
+      orderGraph,
       { edgeId: 'e', contractId: 'c3', path: ['responses'], partId: 'r1' },
       'part_not_found',
     );
     rejects(
       moveContractPart,
       doc,
-      og,
+      orderGraph,
       { edgeId: 'e', contractId: 'c1', path: ['responses'], partId: 'r1', to: 2 },
       'invalid_position',
     );
     rejects(
       addContractPart,
       doc,
-      og,
+      orderGraph,
       { edgeId: 'e', contractId: 'c1', path: ['title'], part: { id: 'x' } },
       'invalid_path',
     );
     rejects(
       addContractPart,
       doc,
-      og,
+      orderGraph,
       { edgeId: 'e', contractId: 'c1', path: ['responses'], part: { id: 'r1' } },
       'duplicate_id',
     );
     rejects(
       addContractPart,
       doc,
-      og,
+      orderGraph,
       { edgeId: 'e', contractId: 'zz', path: ['responses'], part: { id: 'n' } },
       'contract_not_found',
     );
@@ -1136,28 +1190,28 @@ describe('E operations: positive, undo bytes, redo, errors without partial write
     rejects(
       attachQueueMessage,
       doc,
-      og,
+      orderGraph,
       { edgeId: 'rq', newId: 'n', source: { edgeId: 'e', contractId: 'c1' }, role: 'reads' },
       'contract_not_found',
     );
     rejects(
       attachQueueMessage,
       doc,
-      og,
+      orderGraph,
       { edgeId: 'rq', newId: 'n', source: { edgeId: 'pq', contractId: 'zz' }, role: 'reads' },
       'contract_not_found',
     );
     rejects(
       attachQueueMessage,
       doc,
-      og,
+      orderGraph,
       { edgeId: 'e', newId: 'n', source: { edgeId: 'pq', contractId: 'q1' }, role: 'reads' },
       'not_found',
     );
     rejects(
       attachQueueMessage,
       doc,
-      og,
+      orderGraph,
       { edgeId: 'rq', newId: 'q2', source: { edgeId: 'pq', contractId: 'q1' }, role: 'reads' },
       'duplicate_id',
     );
@@ -1168,8 +1222,8 @@ describe('E operations: positive, undo bytes, redo, errors without partial write
 describe('F syncContractCounts, G dropOrphans', () => {
   it('F index = length, 0 -> no key, edgeIds limits the scope', () => {
     const schema = {
-      nodes: og.nodes,
-      edges: og.edges.map((edge) => ({ ...edge, contractCount: 7 })),
+      nodes: orderGraph.nodes,
+      edges: orderGraph.edges.map((edge) => ({ ...edge, contractCount: 7 })),
     } as unknown as SchemaFile;
     const doc = opDoc();
     const part = produce(schema, (draft) => syncContractCounts(draft, doc, ['e', 'f']));
@@ -1186,7 +1240,7 @@ describe('F syncContractCounts, G dropOrphans', () => {
   });
   it('G С-10 (model): orphans dropped, unknown top keys kept; same reference when none', () => {
     const doc = opDoc();
-    const known = new Set(og.edges.map((edge) => edge.id));
+    const known = new Set(orderGraph.edges.map((edge) => edge.id));
 
     expect(dropOrphans(doc, known)).toBe(doc);
     const withOrphan = file(
@@ -1205,7 +1259,7 @@ describe('F syncContractCounts, G dropOrphans', () => {
 });
 
 // ---------------------------------------------------------------- H. properties (own generator)
-function rng(seed: number) {
+function seededRandom(seed: number) {
   let state = seed >>> 0;
 
   return () => {
@@ -1219,7 +1273,7 @@ function rng(seed: number) {
   };
 }
 
-const pg = graphOf(
+const payGraph = graphOf(
   [
     nodeOf('S1', 'service'),
     nodeOf('S2', 'service'),
@@ -1252,14 +1306,14 @@ describe(
 
     for (const seed of [1, 7, 4242]) {
       it(`seed ${seed}: 1000 operations — groups, equal copies, no split, index, undo bytes, redo`, () => {
-        const random = rng(seed);
+        const random = seededRandom(seed);
         const pick = <Item>(xs: readonly Item[]): Item => xs[Math.floor(random() * xs.length)]!;
         const names = ['Evt', 'Evt', 'Заказ', '𝒜x', 'Evt2', '', '  ']; // recheck 1 (C): blank names too
         const channels = ['c', 'c', 'ch.ü'];
         const texts = ['', 'a', '  sp  \n', 'Ω', undefined];
         let idn = 0;
         const newId = () => `i${idn++}`;
-        const mkMsg = (): Raw => {
+        const makeMessage = (): Raw => {
           const message: Raw = {
             id: newId(),
             form: 'async',
@@ -1287,9 +1341,9 @@ describe(
           return message;
         };
 
-        const mk = (): Raw => {
+        const editorWith = (): Raw => {
           if (random() < 0.7) {
-            return mkMsg();
+            return makeMessage();
           }
 
           if (random() < 0.5) {
@@ -1300,10 +1354,19 @@ describe(
         };
 
         let doc = file(
-          { a: [mkMsg(), mkMsg()], b: [mkMsg()], c: [mk()], orphan: [mk()], 'Юникод-𝒜': [mkMsg()] },
+          {
+            a: [makeMessage(), makeMessage()],
+            b: [makeMessage()],
+            c: [editorWith()],
+            orphan: [editorWith()],
+            'Юникод-𝒜': [makeMessage()],
+          },
           { 'x-top': { keep: true } },
         );
-        let schema = { nodes: pg.nodes, edges: structuredClone(pg.edges) } as unknown as SchemaFile;
+        let schema = {
+          nodes: payGraph.nodes,
+          edges: structuredClone(payGraph.edges),
+        } as unknown as SchemaFile;
 
         schema = produce(schema, (draft) => syncContractCounts(draft, doc));
         const stats = {
@@ -1315,15 +1378,15 @@ describe(
           blankSplit: 0,
           scopeChecked: 0,
         };
-        const edgesIds = pg.edges.map((edge) => edge.id).concat(['orphan']);
+        const edgesIds = payGraph.edges.map((edge) => edge.id).concat(['orphan']);
         const anyContract = (): [string, string] | null => {
-          const es = Object.keys(doc.edges);
+          const edgeElements = Object.keys(doc.edges);
 
-          if (es.length === 0) {
+          if (edgeElements.length === 0) {
             return null;
           }
 
-          const edgeId = pick(es);
+          const edgeId = pick(edgeElements);
           const list = getList(doc, edgeId);
 
           return [edgeId, random() < 0.05 ? 'missing' : String(pick(list)['id'])];
@@ -1361,18 +1424,18 @@ describe(
             'attach',
           ]);
           const picked = anyContract();
-          let op: AnyOp;
+          let op: ContractsOperation;
           let args: Raw;
           const e0 = picked?.[0] ?? pick(edgesIds);
-          const c0 = picked?.[1] ?? 'missing';
+          const chosenContract = picked?.[1] ?? 'missing';
 
           switch (kind) {
             case 'add':
-              op = addContract as AnyOp;
+              op = addContract as ContractsOperation;
               args = {
                 edgeId: pick(edgesIds),
-                contract: mk(),
-                ...(random() < 0.3 && picked ? { after: c0 } : {}),
+                contract: editorWith(),
+                ...(random() < 0.3 && picked ? { after: chosenContract } : {}),
               };
               break;
             case 'set': {
@@ -1390,10 +1453,10 @@ describe(
                 return pick(texts);
               };
 
-              op = setContractValue as AnyOp;
+              op = setContractValue as ContractsOperation;
               args = {
                 edgeId: e0,
-                contractId: c0,
+                contractId: chosenContract,
                 path,
                 value: valueFor(),
               };
@@ -1401,86 +1464,92 @@ describe(
             }
 
             case 'remove':
-              op = removeContract as AnyOp;
-              args = { edgeId: e0, contractId: c0 };
+              op = removeContract as ContractsOperation;
+              args = { edgeId: e0, contractId: chosenContract };
               break;
             case 'dup':
-              op = duplicateContract as AnyOp;
+              op = duplicateContract as ContractsOperation;
               args = {
                 edgeId: e0,
-                contractId: c0,
+                contractId: chosenContract,
                 newId: newId(),
                 titleSuffix: '(копия)',
                 queueNameSuffix: 'Copy',
               };
               break;
             case 'move':
-              op = moveContract as AnyOp;
-              args = { edgeId: e0, contractId: c0, to: Math.floor(random() * 4) };
+              op = moveContract as ContractsOperation;
+              args = { edgeId: e0, contractId: chosenContract, to: Math.floor(random() * 4) };
               break;
             case 'addPart':
-              op = addContractPart as AnyOp;
+              op = addContractPart as ContractsOperation;
               args = {
                 edgeId: e0,
-                contractId: c0,
+                contractId: chosenContract,
                 path: [pick(['payload', 'headers', 'errors'])],
                 part: { id: random() < 0.2 ? 'p0' : newId(), name: 'n' },
               };
               break;
             case 'removePart':
-              op = removeContractPart as AnyOp;
-              args = { edgeId: e0, contractId: c0, path: ['payload'], partId: pick(['p0', 'zz']) };
-              break;
-            case 'movePart':
-              op = moveContractPart as AnyOp;
+              op = removeContractPart as ContractsOperation;
               args = {
                 edgeId: e0,
-                contractId: c0,
+                contractId: chosenContract,
+                path: ['payload'],
+                partId: pick(['p0', 'zz']),
+              };
+              break;
+            case 'movePart':
+              op = moveContractPart as ContractsOperation;
+              args = {
+                edgeId: e0,
+                contractId: chosenContract,
                 path: ['payload'],
                 partId: 'p0',
                 to: Math.floor(random() * 2),
               };
               break;
             case 'join':
-              op = joinQueueMessage as AnyOp;
-              args = { edgeId: e0, contractId: c0 };
+              op = joinQueueMessage as ContractsOperation;
+              args = { edgeId: e0, contractId: chosenContract };
               break;
             default:
-              op = attachQueueMessage as AnyOp;
+              op = attachQueueMessage as ContractsOperation;
               args = {
                 edgeId: pick(edgesIds),
                 newId: newId(),
-                source: { edgeId: e0, contractId: c0 },
+                source: { edgeId: e0, contractId: chosenContract },
                 role: pick(['publishes', 'reads']),
               };
           }
 
           // group of the target copy before the op (for the no-split check of shared edits)
-          const before = QUEUES.flatMap((queue) => queueMessages(pg, doc, queue)).find((group) =>
-            group.copies.some((copy) => copy.edgeId === e0 && copy.contractId === c0),
+          const before = QUEUES.flatMap((queue) => queueMessages(payGraph, doc, queue)).find(
+            (group) =>
+              group.copies.some((copy) => copy.edgeId === e0 && copy.contractId === chosenContract),
           );
-          let res: ReturnType<typeof run>;
+          let result: ReturnType<typeof run>;
 
           try {
-            res = run(op, doc, pg, args);
-          } catch (err) {
-            if (!(err instanceof ModelError)) {
-              throw err;
+            result = run(op, doc, payGraph, args);
+          } catch (error) {
+            if (!(error instanceof ModelError)) {
+              throw error;
             }
 
-            rejects(op, doc, pg, args, err.code);
+            rejects(op, doc, payGraph, args, error.code);
             stats.rejected++;
             continue;
           }
 
           stats.ok++;
           stats.byOp[kind] = (stats.byOp[kind] ?? 0) + 1;
-          const next = res.next;
+          const next = result.next;
 
           // recheck 1 (B, own): patches only inside the step's scope (3.5); nothing outside the target and its group moves
           {
             const allowed = new Set<string>([String(args['edgeId'])]);
-            const groupIds = new Set<string>([`${e0}/${c0}`]);
+            const groupIds = new Set<string>([`${e0}/${chosenContract}`]);
 
             if (before && (kind === 'set' || kind.endsWith('Part'))) {
               for (const copy of before.copies) {
@@ -1489,11 +1558,11 @@ describe(
               }
             }
 
-            for (const pt of res.patches.concat(res.inverse)) {
-              expect(pt.path[0]).toBe('edges');
+            for (const point of result.patches.concat(result.inverse)) {
+              expect(point.path[0]).toBe('edges');
               expect(
-                allowed.has(String(pt.path[1])),
-                `patch ${JSON.stringify(pt.path)} of ${kind} outside ${[...allowed]}`,
+                allowed.has(String(point.path[1])),
+                `patch ${JSON.stringify(point.path)} of ${kind} outside ${[...allowed]}`,
               ).toBe(true);
             }
 
@@ -1504,12 +1573,12 @@ describe(
             }
 
             if (kind === 'set' || kind.endsWith('Part')) {
-              for (const ed of allowed) {
-                for (const contract of getList(doc, ed) ?? []) {
-                  const key = `${ed}/${String(contract['id'])}`;
+              for (const edgeId of allowed) {
+                for (const contract of getList(doc, edgeId) ?? []) {
+                  const key = `${edgeId}/${String(contract['id'])}`;
 
                   if (!groupIds.has(key)) {
-                    expect(byId(next, ed, String(contract['id'])), `untouched ${key}`).toEqual(
+                    expect(byId(next, edgeId, String(contract['id'])), `untouched ${key}`).toEqual(
                       contract,
                     );
                   }
@@ -1522,14 +1591,16 @@ describe(
 
           // every copy in exactly one group; copies equal outside QUEUE_OWN_KEYS
           for (const queue of QUEUES) {
-            const groups = queueMessages(pg, next, queue);
+            const groups = queueMessages(payGraph, next, queue);
             const seen = new Set<string>();
 
             for (const group of groups) {
               stats.maxGroup = Math.max(stats.maxGroup, group.copies.length);
               const strip = (reference: { edgeId: string; contractId: string }) => {
                 const raw = {
-                  ...getList(next, reference.edgeId).find((x) => x['id'] === reference.contractId)!,
+                  ...getList(next, reference.edgeId).find(
+                    (contract) => contract['id'] === reference.contractId,
+                  )!,
                 };
 
                 for (const queueOwnKey of QUEUE_OWN_KEYS) {
@@ -1545,34 +1616,36 @@ describe(
                 );
               };
 
-              const s0 = strip(group.copies[0]!);
+              const strippedFirst = strip(group.copies[0]!);
 
               for (const copy of group.copies) {
                 const id = `${copy.edgeId}/${copy.contractId}`;
 
                 expect(seen.has(id)).toBe(false);
                 seen.add(id);
-                expect(strip(copy)).toBe(s0);
+                expect(strip(copy)).toBe(strippedFirst);
               }
             }
 
             let members = 0;
 
-            for (const ed of pg.edges) {
-              const qe = queueEndOf(pg, ed as never);
+            for (const edge of payGraph.edges) {
+              const queueEnd = queueEndOf(payGraph, edge as never);
 
-              if (qe === null) {
+              if (queueEnd === null) {
                 continue;
               }
 
-              const qid = qe === 'from' ? ed.from.node : ed.to.node;
+              const qid = queueEnd === 'from' ? edge.from.node : edge.to.node;
 
               if (qid !== queue) {
                 continue;
               }
 
-              members += (next.edges[ed.id] ?? []).filter(
-                (x) => (x as Raw)['form'] === 'async' && (x as Raw)['direction'] !== undefined,
+              members += (next.edges[edge.id] ?? []).filter(
+                (contract) =>
+                  (contract as Raw)['form'] === 'async' &&
+                  (contract as Raw)['direction'] !== undefined,
               ).length;
             }
 
@@ -1590,24 +1663,26 @@ describe(
             if (blankName) {
               // recheck 1 (C): clearing the name of a group writes '' to every copy, and they fall apart into singles
               stats.blankSplit++;
-              const all = QUEUES.flatMap((queue) => queueMessages(pg, next, queue));
+              const all = QUEUES.flatMap((queue) => queueMessages(payGraph, next, queue));
 
               for (const id of copySet(before)) {
-                const [ed, cid] = id.split('/');
+                const [edgeId, cid] = id.split('/');
 
-                expect(String(byId(next, ed!, cid!)['name']).trim()).toBe('');
+                expect(String(byId(next, edgeId!, cid!)['name']).trim()).toBe('');
                 expect(
                   all
-                    .filter((gr) =>
-                      gr.copies.some((copy) => `${copy.edgeId}/${copy.contractId}` === id),
+                    .filter((group) =>
+                      group.copies.some((copy) => `${copy.edgeId}/${copy.contractId}` === id),
                     )
-                    .map((gr) => gr.copies.length),
+                    .map((group) => group.copies.length),
                 ).toEqual([1]);
               }
             } else if (kind !== 'set' || !['direction', 'responsibility'].includes(String(part))) {
-              const after = QUEUES.flatMap((queue) => queueMessages(pg, next, queue)).find(
+              const after = QUEUES.flatMap((queue) => queueMessages(payGraph, next, queue)).find(
                 (group) =>
-                  group.copies.some((copy) => copy.edgeId === e0 && copy.contractId === c0),
+                  group.copies.some(
+                    (copy) => copy.edgeId === e0 && copy.contractId === chosenContract,
+                  ),
               );
 
               stats.splitChecked++;
@@ -1621,7 +1696,7 @@ describe(
           // index equals the document after the step, by full sync and by the scope of the patches
           const scope = [
             ...new Set(
-              res.patches.concat(res.inverse).map((patch: Patch) => String(patch.path[1])),
+              result.patches.concat(result.inverse).map((patch: Patch) => String(patch.path[1])),
             ),
           ];
           const scoped = produce(schema, (draft) => syncContractCounts(draft, next, scope));
@@ -1629,8 +1704,8 @@ describe(
 
           expect(scoped).toEqual(full);
 
-          for (const ed of full.edges) {
-            expect(ed.contractCount ?? 0).toBe((next.edges[ed.id] ?? []).length);
+          for (const edge of full.edges) {
+            expect(edge.contractCount ?? 0).toBe((next.edges[edge.id] ?? []).length);
           }
 
           schema = full;

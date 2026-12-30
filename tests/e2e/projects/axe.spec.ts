@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
-  LANGS,
+  LANGUAGES,
   TEXT,
   THEMES,
   axeScan,
@@ -88,16 +88,16 @@ for (const theme of THEMES) {
     expect(blocking.length, describeViolations(blocking)).toBe(0);
   });
 
-  for (const lang of LANGS) {
-    test(`A3: окно настроек, тема ${theme}, язык ${lang}: нет serious/critical`, async ({
+  for (const language of LANGUAGES) {
+    test(`A3: окно настроек, тема ${theme}, язык ${language}: нет serious/critical`, async ({
       page,
     }) => {
       await gotoProjects(page);
       await openSettings(page);
-      await chooseLanguage(page, lang);
-      await chooseTheme(page, lang, theme);
+      await chooseLanguage(page, language);
+      await chooseTheme(page, language, theme);
       await expectTheme(page, theme);
-      await expect(page.getByRole('dialog', { name: TEXT[lang].settings })).toBeVisible();
+      await expect(page.getByRole('dialog', { name: TEXT[language].settings })).toBeVisible();
       const { results, blocking } = await axeScan(page);
       // сканер видит само окно: кнопка «Готово» попала в проверенные узлы
       const scanned = [...results.passes, ...results.violations].some((violation) =>

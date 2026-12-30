@@ -31,9 +31,9 @@ it(`${RUNS} runs, one action at a time`, { timeout: 600_000 }, async () => {
   const kinds = new Map<string, number>();
 
   for (let seed = 1; seed <= RUNS; seed += 1) {
-    const rand = dice(seed);
-    const pick = (count: number) => Math.floor(rand() * count);
-    const world = await four({ autosave: rand() < 0.6 });
+    const random = dice(seed);
+    const pick = (count: number) => Math.floor(random() * count);
+    const world = await four({ autosave: random() < 0.6 });
     const out: string[] = [];
     /** Ids are made at random: a name in their place, so that two runs may be compared. */
     const ids = new Map<string, string>();
@@ -41,7 +41,7 @@ it(`${RUNS} runs, one action at a time`, { timeout: 600_000 }, async () => {
       [...ids].reduce((all, [id, name]) => all.replaceAll(id, name), text);
 
     world.disk.before = (op, path, stage) => {
-      if (stage === 'call' && op !== 'exists' && rand() < 0.05) {
+      if (stage === 'call' && op !== 'exists' && random() < 0.05) {
         out.push(`refuse ${op} ${path}`);
 
         throw new StorageError('io', 'refused', { path });
@@ -64,7 +64,7 @@ it(`${RUNS} runs, one action at a time`, { timeout: 600_000 }, async () => {
         what = 'select';
         world.session.select(id);
 
-        if (rand() < 0.4) {
+        if (random() < 0.4) {
           what = 'double click';
           world.session.select(id);
         }
@@ -83,7 +83,7 @@ it(`${RUNS} runs, one action at a time`, { timeout: 600_000 }, async () => {
       } else if (act === 9 && world.now().session !== null) {
         what = 'save';
         void world.session.unsavedWork.save();
-      } else if (act === 10 && rand() < 0.4) {
+      } else if (act === 10 && random() < 0.4) {
         what = 'leave';
         world.session.leave();
       } else {

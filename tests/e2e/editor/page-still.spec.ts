@@ -10,7 +10,7 @@ import {
   wheelDown,
 } from '@tests/e2e/contracts/support/page-still';
 import { AUTH_WORLD, openWorld } from '@tests/e2e/contracts/support/world';
-import { SNAPSHOT_KEY, tid } from './support';
+import { SNAPSHOT_KEY, byTestId } from './support';
 
 test.use({ locale: 'en-US' });
 
@@ -56,8 +56,8 @@ async function addSchemas(page: Page, more: number): Promise<void> {
     [SNAPSHOT_KEY, more] as const,
   );
   await page.reload();
-  await tid(page, 'project-row').first().click();
-  await expect(tid(page, 'schema-item')).toHaveCount(more + 1);
+  await byTestId(page, 'project-row').first().click();
+  await expect(byTestId(page, 'schema-item')).toHaveCount(more + 1);
 }
 
 test('S-1 страница не выше и не шире окна: 100 схем в левой колонке, открыто переименование нижней', async ({
@@ -65,7 +65,7 @@ test('S-1 страница не выше и не шире окна: 100 схем
 }) => {
   await openWorld(page, AUTH_WORLD, { viewport: VIEW });
   await addSchemas(page, 99);
-  const last = tid(page, 'schema-item').last();
+  const last = byTestId(page, 'schema-item').last();
 
   await areaToEnd(last);
   await last.hover();
@@ -96,8 +96,8 @@ test('S-1 страница не выше и не шире окна: правая
   }));
 
   await openWorld(page, { ...AUTH_WORLD, edges, contracts: null }, { viewport: VIEW });
-  await tid(page, 'canvas-node').filter({ hasText: 'Web App' }).click();
-  const rows = tid(page, 'inspector-edge-row');
+  await byTestId(page, 'canvas-node').filter({ hasText: 'Web App' }).click();
+  const rows = byTestId(page, 'inspector-edge-row');
 
   await expect(rows).toHaveCount(200);
   const start = await placeOf(rows.first());
@@ -108,7 +108,7 @@ test('S-1 страница не выше и не шире окна: правая
 
   expect(end.area.top).toBeGreaterThan(start.area.top);
   await expectWhole(rows.last());
-  await wheelDown(page, tid(page, 'inspector'), 4);
+  await wheelDown(page, byTestId(page, 'inspector'), 4);
   expectPageStill(await placeOf(rows.first()));
 });
 
@@ -117,15 +117,15 @@ test('S-6 список из 16 проектов по-прежнему прокр
   await page.goto('/?storage=session');
 
   for (let i = 0; i < 16; i++) {
-    await tid(page, 'create-project').click();
+    await byTestId(page, 'create-project').click();
     await page.getByRole('dialog').locator('input').fill(`P${i}`);
     await page.keyboard.press('Enter');
-    await expect(tid(page, 'editor-no-sheet')).toBeVisible();
-    await tid(page, 'btn-back').click();
-    await expect(tid(page, 'project-row')).toHaveCount(i + 1);
+    await expect(byTestId(page, 'editor-no-sheet')).toBeVisible();
+    await byTestId(page, 'btn-back').click();
+    await expect(byTestId(page, 'project-row')).toHaveCount(i + 1);
   }
 
-  const root = tid(page, 'projects-root');
+  const root = byTestId(page, 'projects-root');
 
   await expect(root).not.toBeInViewport();
   await page.mouse.move(640, 400);

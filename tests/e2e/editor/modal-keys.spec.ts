@@ -1,16 +1,16 @@
 // SSD-129 (по SSD-127): под открытым окном или раскрытым списком клавиши не принадлежат листу.
 import { expect, test, type Page } from '@playwright/test';
 import { openExportDialog } from '@tests/e2e/export/support';
-import { dropNode, nodes, openEmptySheet, selectNode, takeSnapshot, tid } from './support';
+import { dropNode, nodes, openEmptySheet, selectNode, takeSnapshot, byTestId } from './support';
 
 test.use({ locale: 'en-US' });
 
 function undo(page: Page) {
-  return tid(page, 'btn-undo');
+  return byTestId(page, 'btn-undo');
 }
 
 function redo(page: Page) {
-  return tid(page, 'btn-redo');
+  return byTestId(page, 'btn-redo');
 }
 
 /**
@@ -45,8 +45,8 @@ const WINDOWS: Window[] = [
   {
     name: 'окно настроек',
     open: async (page) => {
-      await tid(page, 'btn-settings').click();
-      await expect(tid(page, 'settings-dialog')).toBeVisible();
+      await byTestId(page, 'btn-settings').click();
+      await expect(byTestId(page, 'settings-dialog')).toBeVisible();
     },
     dialog: 'settings-dialog',
   },
@@ -78,12 +78,12 @@ async function expectKeyIgnored(
   await expect(nodes(page)).toHaveCount(2);
 }
 
-for (const win of WINDOWS) {
-  test.describe(`Редактор: клавиши листа под открытым окном — ${win.name}`, () => {
+for (const testWindow of WINDOWS) {
+  test.describe(`Редактор: клавиши листа под открытым окном — ${testWindow.name}`, () => {
     const placements: { label: string; prepare: (page: Page) => Promise<void> }[] = [
       {
         label: 'фокус внутри окна',
-        prepare: async (page) => expectFocusInside(page, win.dialog),
+        prepare: async (page) => expectFocusInside(page, testWindow.dialog),
       },
       {
         label: 'фокус на body',
@@ -96,11 +96,11 @@ for (const win of WINDOWS) {
       },
     ];
 
-    if (win.dialog === 'settings-dialog') {
+    if (testWindow.dialog === 'settings-dialog') {
       placements.push({
         label: 'раскрыт список языков',
         prepare: async (page) => {
-          await tid(page, 'settings-language').click();
+          await byTestId(page, 'settings-language').click();
           await expect(page.getByRole('option').first()).toBeVisible();
         },
       });
@@ -108,38 +108,38 @@ for (const win of WINDOWS) {
 
     for (const placement of placements) {
       for (const key of KEYS) {
-        test(`K1: ${win.name}, ${placement.label}: ${key} не меняет лист и историю`, async ({
+        test(`K1: ${testWindow.name}, ${placement.label}: ${key} не меняет лист и историю`, async ({
           page,
         }) => {
           await prepareSheet(page);
           const before = await sheetState(page);
 
-          await win.open(page);
+          await testWindow.open(page);
           await placement.prepare(page);
 
           await expectKeyIgnored(page, key, before);
-          await expect(tid(page, win.dialog)).toBeVisible();
+          await expect(byTestId(page, testWindow.dialog)).toBeVisible();
           await expect(nodes(page).first()).toHaveAttribute('data-selected', 'true');
         });
       }
     }
 
-    test(`K3: ${win.name}: после закрытия клавиши снова работают (Delete удаляет, Control+z возвращает)`, async ({
+    test(`K3: ${testWindow.name}: после закрытия клавиши снова работают (Delete удаляет, Control+z возвращает)`, async ({
       page,
     }) => {
       await prepareSheet(page);
-      await win.open(page);
+      await testWindow.open(page);
 
-      if (win.dialog === 'settings-dialog') {
-        await tid(page, 'settings-language').click();
+      if (testWindow.dialog === 'settings-dialog') {
+        await byTestId(page, 'settings-language').click();
         await expect(page.getByRole('option').first()).toBeVisible();
         await page.keyboard.press('Escape'); // сначала закрывается список
         await expect(page.getByRole('option')).toHaveCount(0);
-        await expect(tid(page, win.dialog)).toBeVisible();
+        await expect(byTestId(page, testWindow.dialog)).toBeVisible();
       }
 
       await page.keyboard.press('Escape');
-      await expect(tid(page, win.dialog)).toHaveCount(0);
+      await expect(byTestId(page, testWindow.dialog)).toHaveCount(0);
       await expect(nodes(page).first()).toHaveAttribute('data-selected', 'true');
 
       await page.keyboard.press('Delete');
@@ -155,22 +155,24 @@ for (const win of WINDOWS) {
       await expect(nodes(page)).toHaveCount(1);
     });
 
-    test(`K4: ${win.name}: Control+s не закрывает окно и не ломает страницу`, async ({ page }) => {
+    test(`K4: ${testWindow.name}: Control+s не закрывает окно и не ломает страницу`, async ({
+      page,
+    }) => {
       const errors: string[] = [];
 
       page.on('pageerror', (error) => errors.push(error.message));
       await prepareSheet(page);
       const before = await sheetState(page);
 
-      await win.open(page);
+      await testWindow.open(page);
 
       await page.keyboard.press('Control+s');
-      await expect(tid(page, win.dialog)).toBeVisible();
+      await expect(byTestId(page, testWindow.dialog)).toBeVisible();
       await expect.poll(() => sheetState(page)).toEqual(before);
 
       await page.keyboard.press('Escape');
-      await expect(tid(page, win.dialog)).toHaveCount(0);
-      await expect(tid(page, 'canvas')).toBeVisible();
+      await expect(byTestId(page, testWindow.dialog)).toHaveCount(0);
+      await expect(byTestId(page, 'canvas')).toBeVisible();
       await expect(nodes(page)).toHaveCount(2);
       expect(errors, 'ошибок страницы нет').toEqual([]);
     });
@@ -185,7 +187,7 @@ test.describe('Редактор: клавиши листа под раскрыт
       await prepareSheet(page);
       const before = await sheetState(page);
 
-      await tid(page, 'inspector-type').click();
+      await byTestId(page, 'inspector-type').click();
       await expect(page.getByRole('option').first()).toBeVisible();
       await expect(page.getByRole('dialog')).toHaveCount(0);
 
