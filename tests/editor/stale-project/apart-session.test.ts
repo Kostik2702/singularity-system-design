@@ -116,7 +116,7 @@ describe('G-44: `onlyGone`', () => {
       await world.remove(SCHEMA_X.file);
     });
 
-    stage.storage.before('readText', 'project.json', 2, async () => {
+    stage.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
       await stage.world.put('schemas/x-9.json', theirs);
       await stage.world.edit((all) => [
         { id: SCHEMA_X.id, name: SCHEMA_X.name, file: 'schemas/x-9.json' },
@@ -138,7 +138,7 @@ describe('G-44: `onlyGone`', () => {
       await world.remove(SCHEMA_X.file);
     });
 
-    stage.storage.before('readText', 'project.json', 2, async () => {
+    stage.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
       await stage.world.put(SCHEMA_X.file, theirs);
       await stage.world.edit((all) => [
         { id: SCHEMA_X.id, name: SCHEMA_X.name, file: SCHEMA_X.file },

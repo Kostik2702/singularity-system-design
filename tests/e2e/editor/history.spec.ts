@@ -43,7 +43,7 @@ async function dragNode(page: Page, node: Locator, dx: number, dy: number, steps
 }
 
 async function dropAndId(page: Page, type: Parameters<typeof dropNode>[1], x: number, y: number) {
-  const node = await dropNode(page, type, x, y);
+  const node = await dropNode(page, type, { x, y });
 
   return (await node.getAttribute('data-node-id'))!;
 }
@@ -52,7 +52,7 @@ test.describe('Редактор: история и счётчики', () => {
   test('E14, E15, П7: цепочка из 20 разных действий: отмена и повтор без расхождений', async ({
     page,
   }) => {
-    await openEmptySheet(page, 'History');
+    await openEmptySheet(page, { project: 'History' });
     await expect(undo(page)).toBeDisabled();
     await expect(redo(page)).toBeDisabled();
 
@@ -97,12 +97,21 @@ test.describe('Редактор: история и счётчики', () => {
       ['6 сдвинуть B', async () => dragNode(page, byId(page, ids.service), 0, 150)],
       [
         '7 связь A-B',
-        async () => connect(page, byId(page, ids.client), 'right', byId(page, ids.service), 'left'),
+        async () =>
+          connect(
+            page,
+            { node: byId(page, ids.client), side: 'right' },
+            { node: byId(page, ids.service), side: 'left' },
+          ),
       ],
       [
         '8 связь B-C',
         async () =>
-          connect(page, byId(page, ids.service), 'right', byId(page, ids.database), 'left'),
+          connect(
+            page,
+            { node: byId(page, ids.service), side: 'right' },
+            { node: byId(page, ids.database), side: 'left' },
+          ),
       ],
       [
         '9 тип связи A-B: WebSocket',
@@ -126,7 +135,12 @@ test.describe('Редактор: история и счётчики', () => {
       ],
       [
         '12 связь B-D',
-        async () => connect(page, byId(page, ids.service), 'bottom', byId(page, ids.queue), 'top'),
+        async () =>
+          connect(
+            page,
+            { node: byId(page, ids.service), side: 'bottom' },
+            { node: byId(page, ids.queue), side: 'top' },
+          ),
       ],
       [
         '13 тип узла B: Gateway',
@@ -239,19 +253,19 @@ test.describe('Редактор: история и счётчики', () => {
 
   test('E15b: новое действие после отмены сбрасывает повтор', async ({ page }) => {
     await openEmptySheet(page);
-    await dropNode(page, 'cache', 40, 40);
-    await dropNode(page, 'service', 300, 200);
+    await dropNode(page, 'cache', { x: 40, y: 40 });
+    await dropNode(page, 'service', { x: 300, y: 200 });
     await undo(page).click();
     await expect(nodes(page)).toHaveCount(1);
     await expect(redo(page)).toBeEnabled();
-    await dropNode(page, 'queue', 500, 300);
+    await dropNode(page, 'queue', { x: 500, y: 300 });
     await expect(redo(page)).toBeDisabled();
   });
 
   test('E16: горячие клавиши отмены и повтора на листе', async ({ page }) => {
     await openEmptySheet(page);
-    await dropNode(page, 'cache', 40, 40);
-    await dropNode(page, 'service', 300, 200);
+    await dropNode(page, 'cache', { x: 40, y: 40 });
+    await dropNode(page, 'service', { x: 300, y: 200 });
     await blank(page);
     await page.keyboard.press('ControlOrMeta+z');
     await expect(nodes(page)).toHaveCount(1);
@@ -268,7 +282,7 @@ test.describe('Редактор: история и счётчики', () => {
     await openEmptySheet(page);
     const first = await dropAndId(page, 'service', 100, 100);
 
-    await dropNode(page, 'client', 500, 300);
+    await dropNode(page, 'client', { x: 500, y: 300 });
     await blank(page);
     const node = byId(page, first);
     const before = await takeSnapshot(page);
@@ -296,7 +310,7 @@ test.describe('Редактор: история и счётчики', () => {
 
   test('E18: клик и дрожание на месте не пишут в историю', async ({ page }) => {
     await openEmptySheet(page);
-    await dropNode(page, 'service', 100, 100); // одна запись: создание
+    await dropNode(page, 'service', { x: 100, y: 100 }); // одна запись: создание
     const node = nodes(page).first();
 
     await node.click();
@@ -323,11 +337,19 @@ test.describe('Редактор: история и счётчики', () => {
     const secondId = await dropAndId(page, 'service', 500, 150);
 
     await check(2, 0, 'узел 2');
-    await connect(page, byId(page, firstId), 'right', byId(page, secondId), 'left');
+    await connect(
+      page,
+      { node: byId(page, firstId), side: 'right' },
+      { node: byId(page, secondId), side: 'left' },
+    );
     await check(2, 1, 'связь');
     const nodeId = await dropAndId(page, 'database', 500, 450);
 
-    await connect(page, byId(page, secondId), 'bottom', byId(page, nodeId), 'top');
+    await connect(
+      page,
+      { node: byId(page, secondId), side: 'bottom' },
+      { node: byId(page, nodeId), side: 'top' },
+    );
     await check(3, 2, 'узел 3 и связь');
     await selectNode(page, byId(page, secondId));
     await byTestId(page, 'inspector-delete').click();
@@ -346,7 +368,7 @@ test.describe('Редактор: история и счётчики', () => {
   test('E20, П9: штамп показывает проект, схему, номер листа и дату; следует за выбранной схемой', async ({
     page,
   }) => {
-    await openEmptySheet(page, 'Stamp Project');
+    await openEmptySheet(page, { project: 'Stamp Project' });
     const stamp = byTestId(page, 'title-block');
 
     await expect(byTestId(page, 'title-block-project')).toHaveText('Stamp Project');

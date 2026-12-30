@@ -27,11 +27,11 @@ const DENSITY = 2;
 function schema(
   file: string,
   name: string,
-  nodes: Parameters<typeof schemaText>[2] = [],
+  nodes: Parameters<typeof schemaText>[0]['nodes'] = [],
   edit: (doc: ReturnType<typeof JSON.parse>) => void = () => {},
-  edges: Parameters<typeof schemaText>[3] = [],
+  edges: Parameters<typeof schemaText>[0]['edges'] = [],
 ): SeedSchema {
-  const doc = JSON.parse(schemaText(`sch_${file}01`, name, nodes, edges));
+  const doc = JSON.parse(schemaText({ id: `sch_${file}01`, name, nodes, edges }));
 
   edit(doc);
 

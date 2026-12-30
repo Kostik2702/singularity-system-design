@@ -67,15 +67,16 @@ test.describe('Экспорт: связь узла с самим собой', ()
   test('E7f: Markdown описывает её одним узлом на обоих концах, SVG рисует её линию снаружи узла', async ({
     page,
   }) => {
-    await openEmptySheet(page, 'Chat', '/?storage=session');
-    const first = await place(page, 'service', 200, 300, 'Retrier');
-    const second = await place(page, 'database', 700, 300, 'Store');
+    await openEmptySheet(page, { project: 'Chat', url: '/?storage=session' });
+    const first = await place(page, { type: 'service', name: 'Retrier', x: 200, y: 300 });
+    const second = await place(page, { type: 'database', name: 'Store', x: 700, y: 300 });
 
-    await connect(page, first, 'right', second, 'left'); // контроль: обычная связь тоже попадает в файлы
+    // контроль: обычная связь тоже попадает в файлы
+    await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
     await expect(edges(page)).toHaveCount(1);
     const ordinaryId = (await takeSnapshot(page)).edges[0]!.id;
 
-    await connect(page, first, 'right', first, 'top');
+    await connect(page, { node: first, side: 'right' }, { node: first, side: 'top' });
     await expect(edges(page)).toHaveCount(2);
     const loopId = (await takeSnapshot(page)).edges.find((edge) => edge.id !== ordinaryId)!.id;
 
@@ -138,13 +139,13 @@ test.describe('Экспорт: связь узла с самим собой', ()
   test('E27: SVG несёт подпись каждой связи текстом, а не только в aria-label', async ({
     page,
   }) => {
-    await openEmptySheet(page, 'Chat', '/?storage=session');
-    const first = await place(page, 'service', 200, 300, 'Retrier');
-    const second = await place(page, 'database', 700, 300, 'Store');
+    await openEmptySheet(page, { project: 'Chat', url: '/?storage=session' });
+    const first = await place(page, { type: 'service', name: 'Retrier', x: 200, y: 300 });
+    const second = await place(page, { type: 'database', name: 'Store', x: 700, y: 300 });
 
-    await connect(page, first, 'right', second, 'left');
+    await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
     await expect(edges(page)).toHaveCount(1);
-    await connect(page, first, 'right', first, 'top');
+    await connect(page, { node: first, side: 'right' }, { node: first, side: 'top' });
     await expect(edges(page)).toHaveCount(2);
     const ids = (await takeSnapshot(page)).edges.map((edge) => edge.id);
 

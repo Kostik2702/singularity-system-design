@@ -30,10 +30,10 @@ test.use({ locale: 'en-US' });
 
 async function twoNodes(page: Page): Promise<void> {
   await openEmptySheet(page);
-  const first = await place(page, 'service', 260, 200, 'Alpha');
-  const second = await place(page, 'database', 700, 520, 'Beta');
+  const first = await place(page, { type: 'service', name: 'Alpha', x: 260, y: 200 });
+  const second = await place(page, { type: 'database', name: 'Beta', x: 700, y: 520 });
 
-  await connect(page, first, 'right', second, 'left');
+  await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
   await expect(edges(page)).toHaveCount(1);
   await blank(page);
 }

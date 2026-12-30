@@ -69,7 +69,7 @@ test.describe('Редактор: операции на листе', () => {
     const canvas = (await canvasOf(page).boundingBox())!;
 
     // положение первого узла на пустом листе проверяет E4d; здесь он только занимает лист
-    await dropNode(page, 'cache', 40, 40);
+    await dropNode(page, 'cache', { x: 40, y: 40 });
     const centres: { x: number; y: number }[] = [];
 
     for (const target of [
@@ -77,7 +77,7 @@ test.describe('Редактор: операции на листе', () => {
       { x: 520, y: 300 },
       { x: 300, y: 500 },
     ]) {
-      const node = await dropNode(page, 'service', target.x, target.y);
+      const node = await dropNode(page, 'service', target);
 
       await expectDropInside(canvas, target, node);
       const box = await boxOf(node);
@@ -96,7 +96,7 @@ test.describe('Редактор: операции на листе', () => {
     await openEmptySheet(page);
     const canvas = (await canvasOf(page).boundingBox())!;
     const target = { x: 120, y: 140 };
-    const node = await dropNode(page, 'service', target.x, target.y);
+    const node = await dropNode(page, 'service', target);
 
     await expectDropInside(canvas, target, node);
   });
@@ -113,12 +113,10 @@ test.describe('Редактор: операции на листе', () => {
     let i = 0;
 
     for (const type of items) {
-      const node = await dropNode(
-        page,
-        type as Parameters<typeof dropNode>[1],
-        60 + (i % 4) * 200,
-        60 + Math.floor(i / 4) * 200,
-      );
+      const node = await dropNode(page, type as Parameters<typeof dropNode>[1], {
+        x: 60 + (i % 4) * 200,
+        y: 60 + Math.floor(i / 4) * 200,
+      });
 
       await expect(node).toHaveAttribute('data-node-type', type);
       i += 1;
@@ -129,11 +127,11 @@ test.describe('Редактор: операции на листе', () => {
 
   test('E6, П3: соединение двух узлов создаёт ровно одну связь', async ({ page }) => {
     await openEmptySheet(page);
-    const first = await place(page, 'client', 100, 200, 'Alpha');
-    const second = await place(page, 'service', 500, 200, 'Beta');
+    const first = await place(page, { type: 'client', name: 'Alpha', x: 100, y: 200 });
+    const second = await place(page, { type: 'service', name: 'Beta', x: 500, y: 200 });
 
     expect((await counts(page)).edges).toBe(0);
-    await connect(page, first, 'right', second, 'left');
+    await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
     await expect(edges(page)).toHaveCount(1);
     await expect(byTestId(page, 'edge-count')).toContainText('1');
     // и это ровно одна связь, а не две
@@ -146,7 +144,7 @@ test.describe('Редактор: операции на листе', () => {
 
   test('E8, E9, E10, П4: правка в панели свойств сразу видна на листе', async ({ page }) => {
     await openEmptySheet(page);
-    const node = await dropNode(page, 'service', 300, 250);
+    const node = await dropNode(page, 'service', { x: 300, y: 250 });
 
     await selectNode(page, node);
     await setName(page, 'Billing API');
@@ -166,7 +164,7 @@ test.describe('Редактор: операции на листе', () => {
     await expect(byTestId(page, 'inspector-description')).toHaveValue('Хранит счета и платежи');
     await expect(byTestId(page, 'inspector-name')).toHaveValue('Billing API');
     // контроль: у другого узла описание другое
-    const other = await dropNode(page, 'cache', 300, 450);
+    const other = await dropNode(page, 'cache', { x: 300, y: 450 });
 
     await selectNode(page, other);
     await expect(byTestId(page, 'inspector-description')).toHaveValue('');
@@ -174,7 +172,7 @@ test.describe('Редактор: операции на листе', () => {
 
   test('E8b: пустое имя не принимается, лист сохраняет прежнее', async ({ page }) => {
     await openEmptySheet(page);
-    const node = await dropNode(page, 'service', 300, 250);
+    const node = await dropNode(page, 'service', { x: 300, y: 250 });
 
     await selectNode(page, node);
     await setName(page, 'Keep me');
@@ -186,10 +184,10 @@ test.describe('Редактор: операции на листе', () => {
     page,
   }) => {
     await openEmptySheet(page);
-    const first = await place(page, 'client', 100, 250, 'Alpha');
-    const second = await place(page, 'service', 500, 250, 'Beta');
+    const first = await place(page, { type: 'client', name: 'Alpha', x: 100, y: 250 });
+    const second = await place(page, { type: 'service', name: 'Beta', x: 500, y: 250 });
 
-    await connect(page, first, 'right', second, 'left');
+    await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
     await expect(edges(page)).toHaveCount(1);
 
     const types: EdgeType[] = ['http', 'async', 'websocket', 'grpc', 'data', 'generic'];
@@ -237,14 +235,14 @@ test.describe('Редактор: операции на листе', () => {
     page,
   }) => {
     await openEmptySheet(page);
-    const first = await place(page, 'client', 60, 200, 'Alpha');
-    const second = await place(page, 'service', 400, 200, 'Beta');
-    const third = await place(page, 'database', 740, 200, 'Gamma');
-    const fourth = await place(page, 'queue', 400, 480, 'Delta');
+    const first = await place(page, { type: 'client', name: 'Alpha', x: 60, y: 200 });
+    const second = await place(page, { type: 'service', name: 'Beta', x: 400, y: 200 });
+    const third = await place(page, { type: 'database', name: 'Gamma', x: 740, y: 200 });
+    const fourth = await place(page, { type: 'queue', name: 'Delta', x: 400, y: 480 });
 
-    await connect(page, first, 'right', second, 'left'); // A-B
-    await connect(page, second, 'right', third, 'left'); // B-C
-    await connect(page, fourth, 'top', first, 'bottom'); // D-A, не касается Beta
+    await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' }); // A-B
+    await connect(page, { node: second, side: 'right' }, { node: third, side: 'left' }); // B-C
+    await connect(page, { node: fourth, side: 'top' }, { node: first, side: 'bottom' }); // D-A, не касается Beta
     await expect(edges(page)).toHaveCount(3);
     await selectEdgeVia(page, second, 'Gamma');
     await setType(page, 'Data');
@@ -285,9 +283,9 @@ test.describe('Редактор: операции на листе', () => {
     page,
   }) => {
     await openEmptySheet(page);
-    const first = await place(page, 'client', 100, 200, 'Alpha');
+    const first = await place(page, { type: 'client', name: 'Alpha', x: 100, y: 200 });
 
-    await place(page, 'service', 500, 200, 'Beta');
+    await place(page, { type: 'service', name: 'Beta', x: 500, y: 200 });
     await selectNode(page, first);
     const id = await first.getAttribute('data-node-id');
     const same = page.locator(`[data-testid=canvas-node][data-node-id="${id}"]`);
@@ -308,8 +306,8 @@ test.describe('Редактор: операции на листе', () => {
 
   test('E23: выделение узла и снятие, панель свойств следует за выделением', async ({ page }) => {
     await openEmptySheet(page);
-    const first = await place(page, 'client', 100, 200, 'Alpha');
-    const second = await place(page, 'service', 500, 200, 'Beta');
+    const first = await place(page, { type: 'client', name: 'Alpha', x: 100, y: 200 });
+    const second = await place(page, { type: 'service', name: 'Beta', x: 500, y: 200 });
 
     await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'empty');
     await selectNode(page, first);

@@ -66,7 +66,7 @@ function storedFile(page: Page): Promise<{ path: string; data: string }> {
 }
 
 async function prepare(page: Page, spec: Spec): Promise<string> {
-  await openEmptySheet(page, 'Chat', PERSIST_URL);
+  await openEmptySheet(page, { project: 'Chat', url: PERSIST_URL });
   await expectState(page, 'saved');
   const written = await seed(page, spec);
 

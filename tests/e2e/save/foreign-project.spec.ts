@@ -118,7 +118,7 @@ for (const [language, action] of [
   ['uk', 'двигает узел и ждёт автосохранения'] as const,
 ]) {
   test(`S-15 ${language}: человек ${action}, полоса называет другой проект`, async ({ page }) => {
-    await openOld(page, language);
+    await openOld(page, { language });
     await swap(page, NEW);
     await ACTIONS[action]!(page);
     await told(page, language);
@@ -140,7 +140,7 @@ for (const language of LANGUAGES) {
   test(`S-16 ${language}: вопрос при уходе, «Не сохранять», S-21 новый проект живёт своей жизнью`, async ({
     page,
   }) => {
-    await openOld(page, language);
+    await openOld(page, { language });
     await swap(page, NEW);
     await moveNode(page);
     await byTestId(page, 'btn-back').click();
@@ -187,7 +187,7 @@ for (const language of LANGUAGES) {
   });
 
   test(`S-16 ${language}: вопрос при закрытии окна`, async ({ page }) => {
-    await openOld(page, language);
+    await openOld(page, { language });
     await swap(page, NEW);
     await moveNode(page);
     await requestClose(page);
@@ -203,7 +203,7 @@ for (const language of LANGUAGES) {
   });
 
   test(`S-17 ${language}: «Начать заново» называет причину`, async ({ page }) => {
-    await openOld(page, language);
+    await openOld(page, { language });
     await swap(page, NEW);
     await clickEdge(page, 'e_1');
     await enterContracts(page);
@@ -231,7 +231,7 @@ for (const language of LANGUAGES) {
   test(`G-22 ${language}: экспорт: весь проект отказывает с причиной, открытая схема выгружается`, async ({
     page,
   }) => {
-    await openOld(page, language);
+    await openOld(page, { language });
     // the contracts of X are in the window: its Markdown needs nothing from the folder
     await clickEdge(page, 'e_1');
     await enterContracts(page);
@@ -287,7 +287,7 @@ for (const language of LANGUAGES) {
   test(`${language}: автосохранение выключено: «Сохранить» в вопросе, причина на листе, папку вернули`, async ({
     page,
   }) => {
-    await openOld(page, language, false);
+    await openOld(page, { language, isAutosaveOn: false });
     const was = await swap(page, NEW);
 
     await moveNode(page);

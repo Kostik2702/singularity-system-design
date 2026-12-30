@@ -73,7 +73,7 @@ for (const autosave of [false, true]) {
     test(`S17/S18, П4: правки на двух схемах не пропадают при переходах A → B → A → B (${mode})`, async ({
       page,
     }) => {
-      await startPersistent(page, autosave);
+      await startPersistent(page, { isAutosaveOn: autosave });
       await addSelectedNode(page, 'Alpha');
       // Created at once, before the autosave timer fires.
       await createAfterEdit(page, SECOND, { isAutosaveOn: autosave });
@@ -88,7 +88,7 @@ for (const autosave of [false, true]) {
       await expect(nodeByName(page, 'Beta')).toHaveCount(1);
       await expect(nodeByName(page, 'Alpha')).toHaveCount(0);
 
-      await addSelectedNode(page, 'Beta2', 520, 320);
+      await addSelectedNode(page, 'Beta2', { x: 520, y: 320 });
       await leaveEdited(page, FIRST_SCHEMA, { isAutosaveOn: autosave });
       await goTo(page, SECOND);
       await expect(nodes(page)).toHaveCount(2);
@@ -97,7 +97,7 @@ for (const autosave of [false, true]) {
     test(`S19, П4: после переключений явное сохранение пишет данные обеих схем (${mode})`, async ({
       page,
     }) => {
-      await startPersistent(page, autosave);
+      await startPersistent(page, { isAutosaveOn: autosave });
       await addSelectedNode(page, 'Alpha');
       await createAfterEdit(page, SECOND, { isAutosaveOn: autosave });
       await addSelectedNode(page, 'Beta');
@@ -122,7 +122,7 @@ for (const autosave of [false, true]) {
 test('S20, П4: настоящая смена схемы — без правок не dirty, первая правка на новой схеме dirty, история не переходит', async ({
   page,
 }) => {
-  await startPersistent(page, false);
+  await startPersistent(page, { isAutosaveOn: false });
   await addSelectedNode(page, 'Alpha');
   await saveButton(page).click();
   await createSchema(page, SECOND);
@@ -136,14 +136,14 @@ test('S20, П4: настоящая смена схемы — без правок
   await expect(byTestId(page, 'btn-undo')).toBeDisabled();
 
   await blank(page);
-  await addSelectedNode(page, 'Alpha 2', 520, 320);
+  await addSelectedNode(page, 'Alpha 2', { x: 520, y: 320 });
   await expectState(page, 'dirty');
 
   await leaveAndSave(page, SECOND);
   await expect(nodeByName(page, 'Beta')).toHaveCount(1);
   await expect(nodeByName(page, 'Alpha 2')).toHaveCount(0);
   await expect(byTestId(page, 'btn-undo')).toBeDisabled();
-  await addSelectedNode(page, 'Beta 2', 520, 320);
+  await addSelectedNode(page, 'Beta 2', { x: 520, y: 320 });
   await expectState(page, 'dirty');
   await byTestId(page, 'btn-undo').click(); // undo touches the edits of B, not of A
   await byTestId(page, 'btn-undo').click();
@@ -154,7 +154,7 @@ test('S20, П4: настоящая смена схемы — без правок
 test('S26, П3/П4, UX-11 кр. 5: переход на другую схему, когда запись «Сохранить» не удалась, не теряет правки и сообщает об ошибке', async ({
   page,
 }) => {
-  await startPersistent(page, false);
+  await startPersistent(page, { isAutosaveOn: false });
   await createSchema(page, SECOND);
   await addSelectedNode(page, 'Beta');
   await expectState(page, 'dirty');

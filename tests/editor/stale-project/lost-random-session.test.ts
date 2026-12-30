@@ -139,8 +139,8 @@ async function run(steps: readonly Step[], counts: Record<string, number>): Prom
         return;
       }
 
-      stage.storage.before('writeText', CONTRACTS_PATH_X, index + 1, () => {
-        stage.storage.before('readText', 'project.json', 1, async () => {
+      stage.storage.before({ op: 'writeText', ends: CONTRACTS_PATH_X, nth: index + 1 }, () => {
+        stage.storage.before({ op: 'readText', ends: 'project.json', nth: 1 }, async () => {
           hit = true;
           await stage.dropEntry();
           await put(what);

@@ -31,7 +31,7 @@ const SHEET = {
 };
 
 async function openBent(page: Page): Promise<void> {
-  await openEmptySheet(page, 'Chat', '/?storage=session');
+  await openEmptySheet(page, { project: 'Chat', url: '/?storage=session' });
   await replaceEmptySheet(page, JSON.stringify(SHEET));
   await page.reload();
   await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();

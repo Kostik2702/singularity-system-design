@@ -278,7 +278,7 @@ it('S-5 a type chosen while X is written before the creation goes to Z', async (
   shift(stage);
   let kept = false;
 
-  stage.storage.before('writeText', SCHEMA_X.file, 1, () => {
+  stage.storage.before({ op: 'writeText', ends: SCHEMA_X.file, nth: 1 }, () => {
     kept = choose(stage);
   });
   void stage.session.create('new');
@@ -477,7 +477,7 @@ describe('S-22 the window is closed right after the drop, autosave', () => {
     const { done, go } = await creating(stage);
 
     expect(choose(stage)).toBe(true);
-    const { guard, close } = guardOf(stage, true);
+    const { guard, close } = guardOf(stage, { isAutosaveOn: true });
     const closing = close();
 
     go();
@@ -599,7 +599,7 @@ describe('FR-1, FR-2, FR-8, FR-11 a type accepted at any moment', () => {
 
     for (const file of [SCHEMA_X.file, NEW, MANIFEST]) {
       for (const nth of [1, 2]) {
-        stage.storage.before('writeText', file, nth, async () => {
+        stage.storage.before({ op: 'writeText', ends: file, nth }, async () => {
           offer();
           await new Promise((resolve) => setTimeout(resolve, 20));
           offer();
@@ -699,7 +699,7 @@ describe('FR-1, FR-2, FR-8, FR-11 a type accepted at any moment', () => {
 describe('FR-11 the window is closed right after a renaming by a press outside', () => {
   it.each([true, false])('autosave %s: the node is written, or it is asked about', async (auto) => {
     const stage = await createWorld({ autosave: auto });
-    const { guard, close } = guardOf(stage, auto);
+    const { guard, close } = guardOf(stage, { isAutosaveOn: auto });
 
     mouse.press();
     void stage.session.rename(SCHEMA_X.id, 'renamed');
@@ -736,7 +736,7 @@ describe('FR-7 no autosave, the press that began the creation went to "Save"', (
     const asked = questions(stage);
     let first = true;
 
-    stage.storage.before('writeText', SCHEMA_X.file, 1, async () => {
+    stage.storage.before({ op: 'writeText', ends: SCHEMA_X.file, nth: 1 }, async () => {
       if (!first) {
         return;
       }

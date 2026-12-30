@@ -59,7 +59,7 @@ test.describe('ru', () => {
     const { contractsPath } = await openWorld(page, tokenWorld());
 
     await startLog(page);
-    const out = await exportVia(page, 'currentDiagram', 'markdown', 'ru');
+    const out = await exportVia(page, 'currentDiagram', { format: 'markdown', language: 'ru' });
 
     expect(out.error).toBeNull();
     const markdownFile = await markdownOf(page);
@@ -103,7 +103,7 @@ test.describe('ru', () => {
     await byTestId(page, 'project-row').filter({ hasText: 'Chat App' }).click();
     await byTestId(page, 'schema-item').filter({ hasText: 'Обзор системы' }).click();
     await expect(byTestId(page, 'title-block')).toContainText('Обзор системы');
-    const out = await exportVia(page, 'currentDiagram', 'markdown', 'ru');
+    const out = await exportVia(page, 'currentDiagram', { format: 'markdown', language: 'ru' });
 
     expect(out.error).toBeNull();
     const markdownFile = await markdownOf(page);
@@ -119,7 +119,7 @@ test.describe('ru', () => {
     await openWorld(page, tokenWorld());
     await selectEdge(page, 'Web App', 'Auth Service');
     await setType(page, 'gRPC');
-    const out = await exportVia(page, 'currentDiagram', 'markdown', 'ru');
+    const out = await exportVia(page, 'currentDiagram', { format: 'markdown', language: 'ru' });
 
     expect(out.error).toBeNull();
     const text = asText((await markdownOf(page))[0]!);
@@ -140,7 +140,10 @@ for (const key of [
       page,
     }) => {
       await openWorld(page, tokenWorld());
-      const out = await exportVia(page, 'currentDiagram', 'markdown', key.language);
+      const out = await exportVia(page, 'currentDiagram', {
+        format: 'markdown',
+        language: key.language,
+      });
 
       expect(out.error).toBeNull();
       const text = asText((await markdownOf(page))[0]!);
@@ -179,7 +182,7 @@ test.describe('en', () => {
   }) => {
     const { contractsPath } = await openWorld(page, tokenWorld(), { schemaName: 'Overview' });
 
-    await setAutosave(page, false);
+    await setAutosave(page, { isOn: false });
     await enterAuth(page);
     await rows(page).first().click();
     await page.getByRole('button', { name: 'Edit' }).click();
@@ -317,7 +320,7 @@ test.describe('en', () => {
     const { contractsPath } = await openWorld(page, world);
 
     await moveAndSaveSchema(page, schemaPathOf(contractsPath));
-    await addPayments(page, 'schemas/payments.json', true);
+    await addPayments(page, 'schemas/payments.json', { isClone: true });
     await reopenChat(page);
 
     if (withContracts) {
@@ -421,7 +424,7 @@ test.describe('en', () => {
     const result: Record<string, number[]> = {};
 
     for (const format of ['svg', 'png'] as const) {
-      const out = await exportVia(page, 'currentDiagram', format);
+      const out = await exportVia(page, 'currentDiagram', { format });
 
       expect(out.error).toBeNull();
       const files = await writtenFiles(page, `.${format}`);

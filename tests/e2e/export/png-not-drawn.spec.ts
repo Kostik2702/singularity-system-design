@@ -22,17 +22,21 @@ function one(id: string, file: string, name: string, node: string) {
     id,
     file: `schemas/${file}.json`,
     name,
-    text: schemaText(id, name, [{ id: `${id}_n`, type: 'service', name: node }]),
+    text: schemaText({ id, name, nodes: [{ id: `${id}_n`, type: 'service', name: node }] }),
   };
 }
 
 /** Два узла на расстоянии 9000 точек: лист заведомо шире 8192. */
 function wideText(): string {
   const doc = JSON.parse(
-    schemaText('sch_wide001', 'Широкая', [
-      { id: 'w1', type: 'service', name: 'Left' },
-      { id: 'w2', type: 'service', name: 'Right' },
-    ]),
+    schemaText({
+      id: 'sch_wide001',
+      name: 'Широкая',
+      nodes: [
+        { id: 'w1', type: 'service', name: 'Left' },
+        { id: 'w2', type: 'service', name: 'Right' },
+      ],
+    }),
   );
 
   doc.layout.nodes.w2 = { x: 9072, y: 96 };
@@ -61,7 +65,7 @@ const PROJECTS: SeedProject[] = [
         id: 'sch_empty01',
         file: 'schemas/empty.json',
         name: 'Пустая',
-        text: schemaText('sch_empty01', 'Пустая'),
+        text: schemaText({ id: 'sch_empty01', name: 'Пустая' }),
       },
       { id: 'sch_wide001', file: 'schemas/wide.json', name: 'Широкая', text: wideText() },
     ],

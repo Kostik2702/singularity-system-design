@@ -231,7 +231,7 @@ describe('S-2 the window goes on with the root that was written', () => {
     const since = Date.now();
     const last = { ...NEW, name: 'Chat 3' };
 
-    screen.storage.before('readText', 'project.json', 2, async () => {
+    screen.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
       await screen.world.move(SCHEMA_X.file, 'schemas/moved.json');
       await screen.world.move('schemas/x.contracts.json', 'schemas/moved.contracts.json');
       await screen.world.edit((all) =>

@@ -33,9 +33,9 @@ function during(one: Window, when: When, file: string, act: () => Promise<unknow
   };
 
   if (when === 'before the write') {
-    one.storage.before('writeText', file, 1, run);
+    one.storage.before({ op: 'writeText', ends: file, nth: 1 }, run);
   } else {
-    one.storage.before('readText', 'project.json', 2, run);
+    one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, run);
   }
 
   return () => fired;

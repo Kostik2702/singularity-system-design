@@ -39,16 +39,15 @@ export async function take(world: World, ...gone: Seed[]): Promise<void> {
   }
 }
 
-/** Another schema at the path of `place`, with an entry of its own when `listed`. */
+/** Another schema at the path of `place`, with an entry of its own when `isListed`. */
 export async function occupy(
   world: World,
   place: Seed,
-  by: Seed = SCHEMA_Q,
-  listed = true,
+  { by = SCHEMA_Q, isListed = true }: { by?: Seed; isListed?: boolean } = {},
 ): Promise<void> {
   await world.put(place.file, toJsonText(schemaOf(by.id, by.name)));
 
-  if (listed) {
+  if (isListed) {
     await world.edit((all) => [
       ...all.filter((entry) => entry.id !== place.id),
       { id: by.id, name: by.name, file: place.file },

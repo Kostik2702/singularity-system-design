@@ -127,7 +127,7 @@ describe('S-2: Y has taken the place of X, the edit is undone', () => {
       if (early) {
         atLook(stage, come);
       } else {
-        stage.storage.before('writeText', CONTRACTS_PATH_X, 1, come);
+        stage.storage.before({ op: 'writeText', ends: CONTRACTS_PATH_X, nth: 1 }, come);
       }
 
       await stage.save();
@@ -177,7 +177,7 @@ describe('S-5: X could not be put back, the edit is undone', () => {
     await cancelQuestion(stage);
 
     for (const autosave of [false, true]) {
-      const { guard, close } = guardOf(stage, autosave);
+      const { guard, close } = guardOf(stage, { isAutosaveOn: autosave });
       const closing = close();
 
       await until(() => expect(guard.getState()).toMatchObject({ open: true, isBusy: false }));

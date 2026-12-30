@@ -260,7 +260,7 @@ describe.each(KINDS)('S-20 the refusal says that the schema was removed: %s', (k
     'was taken out, another schema is at its path': (world) => occupy(world, SCHEMA_Y),
     'has no entry, a schema of nobody is at its path': async (world) => {
       await dropEntry(world, SCHEMA_Y);
-      await occupy(world, SCHEMA_Y, SCHEMA_Q, false);
+      await occupy(world, SCHEMA_Y, { by: SCHEMA_Q, isListed: false });
     },
   };
 

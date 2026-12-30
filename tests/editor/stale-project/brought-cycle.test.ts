@@ -34,8 +34,8 @@ const acts = Object.keys(ACTS) as Act[];
 
 /** After the action wrote project.json with X, another program takes X out with its x.json; its contracts stay. */
 function loseAgain(stage: Stage) {
-  stage.storage.before('writeText', MANIFEST, 1, () =>
-    stage.storage.before('readText', MANIFEST, 1, async () => {
+  stage.storage.before({ op: 'writeText', ends: MANIFEST, nth: 1 }, () =>
+    stage.storage.before({ op: 'readText', ends: MANIFEST, nth: 1 }, async () => {
       await stage.world.put(CONTRACTS_PATH_X, mine('theirs'));
       await takeOut(stage, [SCHEMA_X.file]);
     }),
@@ -213,10 +213,12 @@ describe('an unsaved sheet is not written by it, autosave off', () => {
     const wrote: string[] = [];
 
     if (when === 'meanwhile') {
-      stage.storage.before('writeText', CONTRACTS_PATH_X, 1, () => stage.move(40));
+      stage.storage.before({ op: 'writeText', ends: CONTRACTS_PATH_X, nth: 1 }, () =>
+        stage.move(40),
+      );
     }
 
-    stage.storage.before('writeText', SCHEMA_X.file, 1, () => {
+    stage.storage.before({ op: 'writeText', ends: SCHEMA_X.file, nth: 1 }, () => {
       wrote.push('the sheet');
     });
     const acting = ACTS[act](stage);
@@ -240,11 +242,15 @@ describe('the write is refused once and repeated', () => {
       const before = await stage.world.get(SCHEMA_X.file);
 
       await takeOut(stage, [CONTRACTS_PATH_X]);
-      stage.storage.before('writeText', CONTRACTS_PATH_X, 1, () => {
+      stage.storage.before({ op: 'writeText', ends: CONTRACTS_PATH_X, nth: 1 }, () => {
         stage.storage.break('writeText', CONTRACTS_PATH_X);
-        stage.storage.before('readText', MANIFEST, 1, () => stage.storage.mend());
+        stage.storage.before({ op: 'readText', ends: MANIFEST, nth: 1 }, () =>
+          stage.storage.mend(),
+        );
       });
-      stage.storage.before('writeText', CONTRACTS_PATH_X, 2, () => stage.move(40));
+      stage.storage.before({ op: 'writeText', ends: CONTRACTS_PATH_X, nth: 2 }, () =>
+        stage.move(40),
+      );
       await ACTS[act](stage);
       expect(writesOf(stage, CONTRACTS_PATH_X)).toBe(2);
       expect(await jsonAt(stage, CONTRACTS_PATH_X)).toEqual(docOf(stage));
@@ -290,7 +296,7 @@ describe('the sheet was refused before it: the reason is shown while the sheet i
     const making = stage.session.create('New');
 
     await until(() => expect(stage.question()).not.toBeNull());
-    stage.storage.before('writeText', CONTRACTS_PATH_X, 1, () => {
+    stage.storage.before({ op: 'writeText', ends: CONTRACTS_PATH_X, nth: 1 }, () => {
       stage.editor().undo();
       stage.retitle('second');
     });

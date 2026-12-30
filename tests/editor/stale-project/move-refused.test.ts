@@ -303,7 +303,7 @@ describe('S-18, S-37 X is removed in this window: the late save does not bring i
       await vi.advanceTimersByTimeAsync(300);
       removing = stage.session.remove(SCHEMA_X.id);
     } else {
-      const gate = park(stage, at[0], 1, at[1]);
+      const gate = park(stage, at[0], { nth: 1, op: at[1] });
       let parked = false;
 
       void gate.reached.then(() => {
@@ -359,7 +359,7 @@ describe('S-19 a way out in the middle of the return waits for both parts', () =
     await parkedIn(gate, saving);
 
     if (way === 'close') {
-      const { guard, close } = guardOf(stage, autosave);
+      const { guard, close } = guardOf(stage, { isAutosaveOn: autosave });
       const closing = close();
       let closed = false;
 

@@ -125,21 +125,24 @@ export async function setDelay(page: Page, ms: number): Promise<void> {
 }
 
 // Waits until the write of the setting has gone through.
-export async function setAutosave(page: Page, on: boolean): Promise<void> {
+export async function setAutosave(page: Page, { isOn }: { isOn: boolean }): Promise<void> {
   const switchControl = autosaveSwitch(page);
 
   const checked = await switchControl.getAttribute('aria-checked');
 
-  if (checked !== String(on)) {
+  if (checked !== String(isOn)) {
     await switchControl.click();
   }
 
-  await expect(switchControl).toHaveAttribute('aria-checked', String(on));
+  await expect(switchControl).toHaveAttribute('aria-checked', String(isOn));
 }
 
-export async function startPersistent(page: Page, autosave: boolean): Promise<void> {
-  await openEmptySheet(page, PROJECT, PERSIST_URL);
-  await setAutosave(page, autosave);
+export async function startPersistent(
+  page: Page,
+  { isAutosaveOn }: { isAutosaveOn: boolean },
+): Promise<void> {
+  await openEmptySheet(page, { project: PROJECT, url: PERSIST_URL });
+  await setAutosave(page, { isOn: isAutosaveOn });
   await expectState(page, 'saved');
 }
 
@@ -186,10 +189,9 @@ export async function reloadAndReopen(page: Page, schema = FIRST_SCHEMA): Promis
 export async function addSelectedNode(
   page: Page,
   name: string,
-  x = 160,
-  y = 160,
+  { x = 160, y = 160 }: { x?: number; y?: number } = {},
 ): Promise<Locator> {
-  const node = await dropNode(page, 'service', x, y);
+  const node = await dropNode(page, 'service', { x, y });
 
   await selectNode(page, node);
   await setName(page, name);
@@ -229,7 +231,7 @@ export async function openReversed(
 
   const { contractsPath } = await openWorld(page, { ...QUEUE_WORLD, contracts });
 
-  await setAutosave(page, false);
+  await setAutosave(page, { isOn: false });
   await clickEdge(page, 'e_oq');
   await byTestId(page, 'inspector-reverse').click();
   await expectState(page, 'dirty');

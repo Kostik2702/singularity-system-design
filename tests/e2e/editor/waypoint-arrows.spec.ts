@@ -72,12 +72,12 @@ async function hold(page: Page, key: string, repeats: number): Promise<void> {
 
 async function open(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-12-25T12:00:00Z'));
-  await openEmptySheet(page, 'Chat', '/?storage=session');
+  await openEmptySheet(page, { project: 'Chat', url: '/?storage=session' });
   await replaceEmptySheet(page, SCHEMA);
   await page.reload();
   await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
   await expect(byTestId(page, 'canvas-node')).toHaveCount(2);
-  await setAutosave(page, false);
+  await setAutosave(page, { isOn: false });
 }
 
 /** Связь выделена через панель, клавишей Tab фокус поставлен на ручку 1. */

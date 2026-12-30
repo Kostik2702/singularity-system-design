@@ -28,7 +28,7 @@ async function openWith(
   waypoints: Point[] | undefined,
   withLoop = false,
 ): Promise<void> {
-  await openEmptySheet(page, 'Chat', '/?storage=session');
+  await openEmptySheet(page, { project: 'Chat', url: '/?storage=session' });
   const schema = {
     formatVersion: 1,
     id: 'X',

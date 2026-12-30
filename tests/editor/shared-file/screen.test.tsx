@@ -513,7 +513,7 @@ describe('the bar', () => {
       go = resolve;
     });
 
-    tap.before('readText', SCHEMA_Z.file, 1, () => held);
+    tap.before({ op: 'readText', ends: SCHEMA_Z.file, nth: 1 }, () => held);
     await enter(user);
     await waitFor(() => expect(bars()).toEqual([USUAL]));
     expect(screen.queryByTestId('title-block')).toBeNull();

@@ -53,12 +53,12 @@ function go(stage: Stage, way: Way, act: () => void = () => {}): { done: () => u
   let done: unknown = 'under way';
 
   if (way === 'create') {
-    stage.storage.before('writeText', SHEET_PATH_N, 1, act);
+    stage.storage.before({ op: 'writeText', ends: SHEET_PATH_N, nth: 1 }, act);
     void stage.session.create('N').then((result) => {
       done = result;
     });
   } else {
-    stage.storage.before('readText', fixtureY.file, 1, act);
+    stage.storage.before({ op: 'readText', ends: fixtureY.file, nth: 1 }, act);
     stage.session.select(fixtureY.id);
   }
 
@@ -76,7 +76,7 @@ function stand(stage: Stage, file = CONTRACTS_PATH_X) {
     letGo = resolve;
   });
 
-  stage.storage.before('writeText', file, 1, async () => {
+  stage.storage.before({ op: 'writeText', ends: file, nth: 1 }, async () => {
     reach();
 
     if (!(await gate)) {
@@ -200,18 +200,18 @@ describe('S-1 the way waits for the return and then ends', () => {
 
 const REFUSALS: Record<string, (stage: Stage) => void> = {
   'the write of the contracts, once': (stage) =>
-    stage.storage.before('writeText', CONTRACTS_PATH_X, 1, refuse),
+    stage.storage.before({ op: 'writeText', ends: CONTRACTS_PATH_X, nth: 1 }, refuse),
   'the write of the contracts': (stage) => stage.storage.break('writeText', CONTRACTS_PATH_X),
   'the read of project.json after the sheet is back, once': (stage) =>
-    stage.storage.before('writeText', SCHEMA_X.file, 1, () =>
-      stage.storage.before('readText', MANIFEST, 1, refuse),
+    stage.storage.before({ op: 'writeText', ends: SCHEMA_X.file, nth: 1 }, () =>
+      stage.storage.before({ op: 'readText', ends: MANIFEST, nth: 1 }, refuse),
     ),
   'the read of project.json after the sheet is back': (stage) =>
-    stage.storage.before('writeText', SCHEMA_X.file, 1, () =>
+    stage.storage.before({ op: 'writeText', ends: SCHEMA_X.file, nth: 1 }, () =>
       stage.storage.break('readText', MANIFEST),
     ),
   'the write of project.json after the sheet is back': (stage) =>
-    stage.storage.before('writeText', SCHEMA_X.file, 1, () =>
+    stage.storage.before({ op: 'writeText', ends: SCHEMA_X.file, nth: 1 }, () =>
       stage.storage.break('writeText', MANIFEST),
     ),
   'the write of the sheet': (stage) => stage.storage.break('writeText', SCHEMA_X.file),
@@ -390,7 +390,7 @@ describe('S-4 "Don\'t save" lets out of X whatever its error is', () => {
     };
 
     go(stage, way, () => {
-      stage.storage.before('writeText', SCHEMA_X.file, 1, other);
+      stage.storage.before({ op: 'writeText', ends: SCHEMA_X.file, nth: 1 }, other);
       void stage.save();
     });
     await idle(stage);
@@ -855,7 +855,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
     let closing: ReturnType<typeof close> | null = null;
 
     go(stage, 'select', () => {
-      stage.storage.before('writeText', CONTRACTS_PATH_X, 1, refuse);
+      stage.storage.before({ op: 'writeText', ends: CONTRACTS_PATH_X, nth: 1 }, refuse);
       void stage.save();
       closing = close();
     });
@@ -873,7 +873,9 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
     const old = stage.open();
 
     go(stage, way, () => {
-      stage.storage.before('readText', MANIFEST, way === 'create' ? 2 : 1, () => comesBack(stage));
+      stage.storage.before({ op: 'readText', ends: MANIFEST, nth: way === 'create' ? 2 : 1 }, () =>
+        comesBack(stage),
+      );
       void stage.save();
     });
     await until(() => expect(openIs(stage, old)).toBe(NEXT[way]));

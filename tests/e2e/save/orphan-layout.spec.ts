@@ -87,8 +87,8 @@ async function enter(page: Page): Promise<void> {
 }
 
 async function prepare(page: Page, extra: Extra): Promise<void> {
-  await openEmptySheet(page, 'Chat', PERSIST_URL);
-  await setAutosave(page, false);
+  await openEmptySheet(page, { project: 'Chat', url: PERSIST_URL });
+  await setAutosave(page, { isOn: false });
   await expectState(page, 'saved');
   await replaceEmptySheet(page, sheet(extra));
 }
@@ -155,8 +155,16 @@ test.describe('the place of the bars', () => {
   test('S-2 a repeated edge is told beside the bar', async ({ page }) => {
     await prepare(page, { orphans: 2 });
     await enter(page);
-    await connect(page, nodeByName(page, 'Alpha'), 'right', nodeByName(page, 'Beta'), 'left');
-    await connect(page, nodeByName(page, 'Alpha'), 'right', nodeByName(page, 'Beta'), 'left');
+    await connect(
+      page,
+      { node: nodeByName(page, 'Alpha'), side: 'right' },
+      { node: nodeByName(page, 'Beta'), side: 'left' },
+    );
+    await connect(
+      page,
+      { node: nodeByName(page, 'Alpha'), side: 'right' },
+      { node: nodeByName(page, 'Beta'), side: 'left' },
+    );
     await expect(page.getByRole('alert')).toHaveCount(1);
     await expect(yellow(page)).toContainText('removed 2 saved positions');
   });
@@ -222,7 +230,7 @@ test.describe('the place of the bars', () => {
     await expect(page.getByRole('alert')).toHaveCount(1);
     await page.keyboard.press('Escape');
     await failNextWrite(page);
-    await dropNode(page, 'service', 200, 300);
+    await dropNode(page, 'service', { x: 200, y: 300 });
     await page.keyboard.press('ControlOrMeta+s');
     await expectState(page, 'error');
     await expect(page.getByRole('alert')).toHaveCount(2);

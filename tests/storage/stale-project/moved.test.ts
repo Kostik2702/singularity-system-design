@@ -102,7 +102,7 @@ async function createWorld(
     return makeWorld(createTauriStorage(), '/work', seeds);
   }
 
-  return memoryWorld(seeds, kind === 'memory with fileId');
+  return memoryWorld(seeds, { hasFileIds: kind === 'memory with fileId' });
 }
 
 const CONTRACTS_PATH_X = 'schemas/x.contracts.json';
@@ -122,9 +122,9 @@ function during(one: Window, when: When, file: string, act: () => Promise<unknow
   };
 
   if (when === 'before the write') {
-    one.storage.before('writeText', file, 1, run);
+    one.storage.before({ op: 'writeText', ends: file, nth: 1 }, run);
   } else {
-    one.storage.before('readText', 'project.json', 2, run);
+    one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, run);
   }
 
   return () => fired;
@@ -408,10 +408,10 @@ describe.each(KINDS)('[%s]', (kind) => {
 
           await world.put(to, await world.get(from));
           await point(world, to);
-          one.storage.before('readText', 'project.json', 2, again);
+          one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, again);
         };
 
-        one.storage.before('readText', 'project.json', 2, again);
+        one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, again);
         const result = await act(one);
 
         expect(result).toMatchObject({
@@ -750,7 +750,7 @@ describe.each(KINDS)('[%s]', (kind) => {
       let then: Record<string, string> = {};
 
       if (middle) {
-        one.storage.before('readText', 'project.json', 2, async () => {
+        one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
           await move();
           then = await world.snap();
         });
@@ -921,13 +921,15 @@ describe('G-53 the contracts file of a path given away, at the moment it is clea
       'is gone between the read and the removal',
       false,
       (world, one) =>
-        one.storage.before('remove', CONTRACTS_PATH_X, 1, () => world.remove(CONTRACTS_PATH_X)),
+        one.storage.before({ op: 'remove', ends: CONTRACTS_PATH_X, nth: 1 }, () =>
+          world.remove(CONTRACTS_PATH_X),
+        ),
     ],
   ])('%s: written %s', async (_label, written, spoil) => {
     const world = await memoryWorld();
     const one = await world.open();
 
-    one.storage.before('writeText', CONTRACTS_PATH_X, 1, () => taken(world));
+    one.storage.before({ op: 'writeText', ends: CONTRACTS_PATH_X, nth: 1 }, () => taken(world));
     spoil(world, one);
     expect(await one.contracts(SCHEMA_X.id, '/edit')).toMatchObject({
       ok: false,
@@ -1061,10 +1063,10 @@ describe('G-57 the entry of X is gone by the second read: its file says what fol
     };
 
     if (pass === 'the first pass') {
-      one.storage.before('readText', 'project.json', 2, loss);
+      one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, loss);
     } else {
-      one.storage.before('readText', 'project.json', 2, () => carry(world));
-      one.storage.before('readText', 'project.json', 4, loss);
+      one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, () => carry(world));
+      one.storage.before({ op: 'readText', ends: 'project.json', nth: 4 }, loss);
     }
 
     return { world, one, file, theirs: () => then };
@@ -1262,7 +1264,7 @@ describe('FR-21 what the rollback of a rename finds in the file', () => {
     });
     let left: string | undefined;
 
-    one.storage.before('writeText', MOVED, 1, async () => {
+    one.storage.before({ op: 'writeText', ends: MOVED, nth: 1 }, async () => {
       left = await world.get(SCHEMA_X.file);
     });
     ok((await renameByWindow(one)) as never);

@@ -50,7 +50,7 @@ function calls(world: World, one: Window) {
 }
 
 function once(one: Window, op: 'list' | 'readBytes', ends: string) {
-  one.storage.before(op, ends, 1, () => {
+  one.storage.before({ op, ends, nth: 1 }, () => {
     throw new StorageError('io', `broken ${op}: ${ends}`, { path: ends });
   });
 }
@@ -382,7 +382,7 @@ describe('every run of a save answers for itself (G-18)', () => {
     const one = await world.open();
 
     await arrange(world);
-    one.storage.before('readText', 'project.json', 2, async () => {
+    one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
       if (there) {
         await world.put(NEW, toJsonText(schemaOf(SCHEMA_X.id, 'x')));
       }

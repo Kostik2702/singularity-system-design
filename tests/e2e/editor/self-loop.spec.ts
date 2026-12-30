@@ -106,12 +106,12 @@ test.describe('Редактор: связь узла с самим собой', 
     page,
   }) => {
     await openEmptySheet(page);
-    const first = await place(page, 'client', 200, 300, 'Alpha');
+    const first = await place(page, { type: 'client', name: 'Alpha', x: 200, y: 300 });
 
     await expect(edges(page)).toHaveCount(0);
     const before = await takeSnapshot(page);
 
-    await connect(page, first, 'right', first, 'top');
+    await connect(page, { node: first, side: 'right' }, { node: first, side: 'top' });
     await expect(edges(page)).toHaveCount(1);
     await expect(byTestId(page, 'edge-count')).toContainText('1');
     await page.waitForTimeout(150);
@@ -160,11 +160,11 @@ test.describe('Редактор: связь узла с самим собой', 
     page,
   }) => {
     await openEmptySheet(page);
-    const first = await place(page, 'service', 300, 300, 'Alpha');
+    const first = await place(page, { type: 'service', name: 'Alpha', x: 300, y: 300 });
 
     // отрицательный контроль: от точки к ней же
     for (const side of SIDES) {
-      await connect(page, first, side, first, side);
+      await connect(page, { node: first, side }, { node: first, side });
       await page.waitForTimeout(100);
       expect((await counts(page)).edges, `${side}→${side}`).toBe(0);
       // «нажал и отпустил на точке» — это клик по точке (React Flow начинает соединение щелчками);
@@ -179,7 +179,7 @@ test.describe('Редактор: связь узла с самим собой', 
           continue;
         }
 
-        await connect(page, first, from, first, to);
+        await connect(page, { node: first, side: from }, { node: first, side: to });
         await expect(edges(page), `${from}→${to}`).toHaveCount(1);
         await page.waitForTimeout(100);
         expect((await counts(page)).edges, `${from}→${to}: одна`).toBe(1);
@@ -193,9 +193,9 @@ test.describe('Редактор: связь узла с самим собой', 
     page,
   }) => {
     await openEmptySheet(page);
-    const first = await place(page, 'client', 200, 300, 'Alpha');
+    const first = await place(page, { type: 'client', name: 'Alpha', x: 200, y: 300 });
 
-    await connect(page, first, 'right', first, 'top');
+    await connect(page, { node: first, side: 'right' }, { node: first, side: 'top' });
     await expect(edges(page)).toHaveCount(1);
     await blank(page);
     await expect(edges(page).first()).toHaveAttribute('data-selected', 'false');
@@ -242,10 +242,10 @@ test.describe('Редактор: связь узла с самим собой', 
 
   test('E7d, П6: удаление узла удаляет его петлю; отмена возвращает обоих', async ({ page }) => {
     await openEmptySheet(page);
-    const first = await place(page, 'client', 200, 300, 'Alpha');
+    const first = await place(page, { type: 'client', name: 'Alpha', x: 200, y: 300 });
 
-    await place(page, 'service', 700, 300, 'Beta');
-    await connect(page, first, 'right', first, 'top');
+    await place(page, { type: 'service', name: 'Beta', x: 700, y: 300 });
+    await connect(page, { node: first, side: 'right' }, { node: first, side: 'top' });
     await expect(edges(page)).toHaveCount(1);
     const before = await takeSnapshot(page);
 
@@ -265,14 +265,14 @@ test.describe('Редактор: связь узла с самим собой', 
     page,
   }) => {
     await openEmptySheet(page);
-    const first = await place(page, 'client', 150, 300, 'Alpha');
-    const second = await place(page, 'service', 650, 300, 'Beta');
+    const first = await place(page, { type: 'client', name: 'Alpha', x: 150, y: 300 });
+    const second = await place(page, { type: 'service', name: 'Beta', x: 650, y: 300 });
 
-    await connect(page, first, 'right', second, 'left');
+    await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
     await expect(edges(page)).toHaveCount(1);
     const withOrdinary = await takeSnapshot(page);
 
-    await connect(page, first, 'right', first, 'top');
+    await connect(page, { node: first, side: 'right' }, { node: first, side: 'top' });
     await expect(edges(page)).toHaveCount(2);
     await page.waitForTimeout(150);
     expect((await counts(page)).edges).toBe(2);
@@ -290,11 +290,11 @@ test.describe('Редактор: связь узла с самим собой', 
     await openEmptySheet(page);
     // Заметку тянут влево и вверх (около 180 и 90 px): она стоит в середине листа, чтобы жесты шли
     // внутри листа. У края листа тяга уводит указатель за край, лист сам сдвигается, и узлы уезжают.
-    const dropped = await dropNode(page, 'note', 450, 160);
+    const dropped = await dropNode(page, 'note', { x: 450, y: 160 });
     const noteId = await dropped.getAttribute('data-node-id');
     const note = page.locator(`[data-testid=canvas-node][data-node-id="${noteId}"]`);
-    const first = await place(page, 'client', 150, 420, 'Alpha');
-    const second = await place(page, 'service', 650, 420, 'Beta');
+    const first = await place(page, { type: 'client', name: 'Alpha', x: 150, y: 420 });
+    const second = await place(page, { type: 'service', name: 'Beta', x: 650, y: 420 });
 
     await blank(page);
     await expectNodesApart(page);

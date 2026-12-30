@@ -163,10 +163,10 @@ export async function openSheet(page: Page): Promise<void> {
 
 /** Два узла с именами и связь между ними; ждёт, пока связь появится на листе. */
 export async function drawPair(page: Page, left: string, right: string): Promise<void> {
-  const nodeA = await place(page, 'client', 120, 140, left);
-  const noteBox = await place(page, 'service', 480, 140, right);
+  const nodeA = await place(page, { type: 'client', name: left, x: 120, y: 140 });
+  const noteBox = await place(page, { type: 'service', name: right, x: 480, y: 140 });
 
-  await connect(page, nodeA, 'right', noteBox, 'left');
+  await connect(page, { node: nodeA, side: 'right' }, { node: noteBox, side: 'left' });
   await expect(edges(page)).toHaveCount(1);
 }
 

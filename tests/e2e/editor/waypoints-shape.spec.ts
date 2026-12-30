@@ -88,10 +88,24 @@ for (const testCase of CASES) {
   for (const fraction of testCase.fracs) {
     test(`X: ${testCase.name}, щелчок на ${fraction} длины — форма та же`, async ({ page }) => {
       await openEmptySheet(page);
-      const first = await place(page, 'service', testCase.source.x, testCase.source.y, 'Alpha');
-      const second = await place(page, 'database', testCase.target.x, testCase.target.y, 'Beta');
+      const first = await place(page, {
+        type: 'service',
+        name: 'Alpha',
+        x: testCase.source.x,
+        y: testCase.source.y,
+      });
+      const second = await place(page, {
+        type: 'database',
+        name: 'Beta',
+        x: testCase.target.x,
+        y: testCase.target.y,
+      });
 
-      await connect(page, first, testCase.from, second, testCase.to);
+      await connect(
+        page,
+        { node: first, side: testCase.from },
+        { node: second, side: testCase.to },
+      );
       await expect(edges(page)).toHaveCount(1);
       await blank(page);
       const before = await samples(page, 200);
@@ -112,9 +126,9 @@ test('X: связь-петля — двойной щелчок не роняет
 
   page.on('pageerror', (error) => errors.push(error.message));
   await openEmptySheet(page);
-  const first = await place(page, 'service', 300, 300, 'Alpha');
+  const first = await place(page, { type: 'service', name: 'Alpha', x: 300, y: 300 });
 
-  await connect(page, first, 'right', first, 'top');
+  await connect(page, { node: first, side: 'right' }, { node: first, side: 'top' });
   await expect(edges(page)).toHaveCount(1);
   await blank(page);
   const at = await screenAt(page, 0.3);

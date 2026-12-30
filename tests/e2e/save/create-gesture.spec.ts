@@ -105,7 +105,7 @@ test.describe('S-1: тип, перетащенный сразу после «+»
     await plus(page);
     const stamp = (await byTestId(page, 'title-block').boundingBox())!;
 
-    await carry(page, 'queue', middle(stamp));
+    await carry(page, 'queue', { to: middle(stamp) });
     await page.mouse.up();
     await ended(page, DIAGRAM_THREE);
     await nodesOfSheet(page, ['queue']);
@@ -126,7 +126,7 @@ test.describe('S-1: тип, перетащенный сразу после «+»
     await page.keyboard.press('Enter');
     const to = await emptySpot(page);
 
-    await carry(page, 'queue', to, 300);
+    await carry(page, 'queue', { to, holdMs: 300 });
     expect((await disk(page)).names, 'тип взят до конца создания').toEqual([
       DIAGRAM_ONE,
       DIAGRAM_TWO,
@@ -428,7 +428,7 @@ test.describe('S-8: перетаскивание кончилось не на л
     test(name, async ({ page }) => {
       await start(page);
       await plus(page);
-      await carry(page, 'queue', await emptySpot(page));
+      await carry(page, 'queue', { to: await emptySpot(page) });
       await end(page);
       await ended(page, DIAGRAM_THREE);
       await pause(page, 400);

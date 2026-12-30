@@ -48,7 +48,7 @@ test.beforeEach(({ page }) => {
 });
 
 async function start(page: Page): Promise<void> {
-  await openEmptySheet(page, PROJECT, PERSIST_URL);
+  await openEmptySheet(page, { project: PROJECT, url: PERSIST_URL });
   await expect(item(page, FIRST)).toHaveAttribute('data-active', 'true');
 }
 
@@ -577,8 +577,8 @@ test.describe('SSD-382 уход во время записи имени по blu
   /** Автосохранение выключено, правка на листе, переименование, «К проектам»: после записи имени — вопрос UX-11. */
   async function askedAfterRename(page: Page): Promise<void> {
     await start(page);
-    await setAutosave(page, false);
-    await dropNode(page, 'service', 300, 260);
+    await setAutosave(page, { isOn: false });
+    await dropNode(page, 'service', { x: 300, y: 260 });
     await openRename(page, FIRST);
     await field(page).fill('С правкой');
     await setDelay(page, 300);

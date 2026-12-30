@@ -259,7 +259,7 @@ test.describe('SSD-837 S-1: Delete и Backspace на занятом листе �
   for (const [i, row] of ROWS.entries()) {
     test(`строка ${i + 1}: ${row.title}; ${row.what}, ${row.key}`, async ({ page }) => {
       await openWorld(page, WORLD);
-      await setAutosave(page, true);
+      await setAutosave(page, { isOn: true });
 
       if (row.second) {
         await createSchema(page, 'Second');

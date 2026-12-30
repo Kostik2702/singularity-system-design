@@ -18,10 +18,10 @@ function redo(page: Page) {
  * первый выделен. Без этого проверки «Control+z не меняет» были бы пустыми.
  */
 async function prepareSheet(page: Page): Promise<void> {
-  await openEmptySheet(page, 'Keys');
-  await dropNode(page, 'service', 300, 300);
-  await dropNode(page, 'client', 600, 300);
-  await dropNode(page, 'database', 450, 520);
+  await openEmptySheet(page, { project: 'Keys' });
+  await dropNode(page, 'service', { x: 300, y: 300 });
+  await dropNode(page, 'client', { x: 600, y: 300 });
+  await dropNode(page, 'database', { x: 450, y: 520 });
   await undo(page).click();
   await expect(nodes(page)).toHaveCount(2);
   await expect(undo(page)).toBeEnabled();

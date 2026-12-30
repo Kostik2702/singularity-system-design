@@ -121,14 +121,14 @@ test.describe('Строки не из переводов в псевдоязык
     await expect(byTestId(page, 'title-block')).toBeVisible();
     await screen('редактор, пустой лист');
 
-    const first = await place(page, 'client', 100, 200, 'Alpha');
-    const second = await place(page, 'service', 500, 200, 'Beta');
+    const first = await place(page, { type: 'client', name: 'Alpha', x: 100, y: 200 });
+    const second = await place(page, { type: 'service', name: 'Beta', x: 500, y: 200 });
 
-    await place(page, 'note', 300, 500, 'Note text');
+    await place(page, { type: 'note', name: 'Note text', x: 300, y: 500 });
     await screen('редактор, узлы, ничего не выделено');
     await first.click();
     await screen('редактор, выделен узел');
-    await connect(page, first, 'right', second, 'left');
+    await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
     await expect(byTestId(page, 'edge-count')).toBeVisible();
     await selectEdgeVia(page, first, 'Beta');
     await screen('редактор, выделена связь');

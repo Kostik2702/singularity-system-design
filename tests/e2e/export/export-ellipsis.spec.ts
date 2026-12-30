@@ -32,12 +32,16 @@ const PROJECTS: SeedProject[] = [
         id: 'sch_ell0001',
         file: 'schemas/main.json',
         name: 'Лист',
-        text: schemaText('sch_ell0001', 'Лист', [
-          { id: 'n1', type: 'service', name: LONG_NOSPACE },
-          { id: 'n2', type: 'service', name: LONG_WORDS },
-          { id: 'n3', type: 'service', name: 'Short' },
-          { id: 'n4', type: 'note', name: NOTE_TEXT },
-        ]),
+        text: schemaText({
+          id: 'sch_ell0001',
+          name: 'Лист',
+          nodes: [
+            { id: 'n1', type: 'service', name: LONG_NOSPACE },
+            { id: 'n2', type: 'service', name: LONG_WORDS },
+            { id: 'n3', type: 'service', name: 'Short' },
+            { id: 'n4', type: 'note', name: NOTE_TEXT },
+          ],
+        }),
       },
     ],
   },

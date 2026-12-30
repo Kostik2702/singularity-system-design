@@ -218,7 +218,7 @@ describe('S-6: the sheet while the name of Y is being written', () => {
     const end = await writing(world);
 
     expect(sheet(world)).toEqual(['X', true, true]);
-    await mouse.up(edits ? () => world.addNode('linked') : undefined);
+    await mouse.up({ drop: edits ? () => world.addNode('linked') : undefined });
     await calm();
     expect(sheet(world)).toEqual(['X', true, edits]);
     await end();
@@ -258,7 +258,7 @@ describe('S-8: autosave off, X is changed, a creation with a node in hand', () =
     expect(live(world)).toBe(true);
     // NFR-1: the new schema is on the disk before the release
     expect((await world.onDisk()).includes('Zulu')).toBe(made);
-    await mouse.up(() => world.addNode('moved'));
+    await mouse.up({ drop: () => world.addNode('moved') });
     await calm();
     expect(sheet(world)).toEqual(['X', false, false]);
     expect(world.now().leaveQuestion).toBeNull();
@@ -321,7 +321,7 @@ describe('beside the scenarios', () => {
     void world.session.create('Zulu');
     await calm(1_200);
     expect(sheet(world)).toEqual(['X', true, true]);
-    await mouse.up(undefined, button);
+    await mouse.up({ button });
     await calm();
     expect(sheet(world)).toEqual(['Zulu', false, false]);
   });
@@ -334,7 +334,7 @@ describe('beside the scenarios', () => {
     void world.session.rename(A.id, 'Zed');
     await calm();
     void world.session.rename(world.entryB.id, 'Gamma');
-    await mouse.up(() => world.addNode('one'));
+    await mouse.up({ drop: () => world.addNode('one') });
     await calm();
     await mouse.down('node');
     const second = world.stop('writeText', 'project.json');
@@ -343,7 +343,7 @@ describe('beside the scenarios', () => {
     await calm();
     expect(second.reached()).toBe(true);
     expect(sheet(world)).toEqual(['X', true, true]);
-    await mouse.up(() => world.addNode('two'));
+    await mouse.up({ drop: () => world.addNode('two') });
     second.release();
     await calm();
     expect(await inFile(world)).toEqual(expect.arrayContaining(['one', 'two']));
@@ -355,11 +355,11 @@ describe('beside the scenarios', () => {
     await mouse.down('node');
     void world.session.create('Zulu');
     await calm();
-    await mouse.up(() => world.addNode('one'));
+    await mouse.up({ drop: () => world.addNode('one') });
     await calm();
     expect(sheet(world)).toEqual(['X', false, false]);
     await mouse.down('node');
-    await mouse.up(() => world.addNode('two'));
+    await mouse.up({ drop: () => world.addNode('two') });
     await calm();
     expect(await inFile(world)).toEqual(expect.arrayContaining(['one', 'two']));
   });
@@ -373,7 +373,7 @@ describe('beside the scenarios', () => {
 
     await calm();
     expect(closing.done()).toBe(false);
-    await mouse.up(() => world.addNode('moved'));
+    await mouse.up({ drop: () => world.addNode('moved') });
     await calm();
     expect(closing.done()).toBe(true);
     expect(await inFile(world)).toContain('moved');

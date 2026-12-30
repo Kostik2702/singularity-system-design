@@ -91,7 +91,7 @@ async function settle(
   await page.getByRole('button', { name: 'Back to schema' }).click();
   const schemaBefore = await fileText(page, schemaPathOf(contractsPath));
 
-  await dragNode(page, nodeByName(page, 'Billing'), 60, 0);
+  await dragNode(page, nodeByName(page, 'Billing'), { dx: 60, dy: 0 });
   await diskText(
     page,
     schemaPathOf(contractsPath),
@@ -110,7 +110,7 @@ test('S-16.8 правка листа (C не загружен) пишет S и �
   const schemaBefore = await fileText(page, schemaPathOf(contractsPath));
 
   await startLog(page);
-  await dragNode(page, nodeByName(page, 'Billing'), 60, 0);
+  await dragNode(page, nodeByName(page, 'Billing'), { dx: 60, dy: 0 });
   await diskText(
     page,
     schemaPathOf(contractsPath),
@@ -137,7 +137,7 @@ test('S-16.8 правка листа после входа в контракты
   const before = await settle(page, contractsPath);
 
   await startLog(page);
-  await dragNode(page, nodeByName(page, 'Web App'), 0, 60);
+  await dragNode(page, nodeByName(page, 'Web App'), { dx: 0, dy: 60 });
   await diskText(
     page,
     schemaPathOf(contractsPath),
@@ -247,7 +247,7 @@ test('S-16.16 / С-04 сбой записи C при удачной записи
 
   await autosaveSwitch.click();
   await expect(autosaveSwitch).toHaveAttribute('aria-checked', 'false');
-  await dragNode(page, nodeByName(page, 'Web App'), 0, 60);
+  await dragNode(page, nodeByName(page, 'Web App'), { dx: 0, dy: 60 });
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await rows(page).first().locator('[data-row-key]').click();

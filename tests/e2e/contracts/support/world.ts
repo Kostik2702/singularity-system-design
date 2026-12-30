@@ -164,7 +164,11 @@ export async function openWorld(
   world: World,
   options: { viewport?: { width: number; height: number }; schemaName?: string } = {},
 ): Promise<{ contractsPath: string }> {
-  await openEmptySheet(page, 'Chat', '/?storage=session', options.viewport);
+  await openEmptySheet(page, {
+    project: 'Chat',
+    url: '/?storage=session',
+    viewport: options.viewport,
+  });
   // Название в файле схемы и в записи project.json одно и то же: без `schemaName` файл берёт название записи
   // (replaceEmptySheet подставляет его вместо отсутствующего), с ним название получают оба.
   const doc = JSON.parse(schemaText(world)) as { name?: string };

@@ -34,12 +34,14 @@ export interface SeedProject {
   schemas: SeedSchema[];
 }
 
-export function schemaText(
-  id: string,
-  name: string,
-  nodes: { id: string; type: string; name: string; description?: string }[] = [],
-  edges: { id: string; type: string; from: string; to: string }[] = [],
-): string {
+interface SchemaTextParts {
+  id: string;
+  name: string;
+  nodes?: { id: string; type: string; name: string; description?: string }[] | undefined;
+  edges?: { id: string; type: string; from: string; to: string }[] | undefined;
+}
+
+export function schemaText({ id, name, nodes = [], edges = [] }: SchemaTextParts): string {
   return JSON.stringify({
     formatVersion: 1,
     id,

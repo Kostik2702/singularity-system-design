@@ -27,7 +27,7 @@ export const MARKS = '<<<<<<< ours\n{\n=======\n';
 
 /** The next call of `op` on the path fails, the ones after it do not. */
 export function failOnce(stage: Stage, op: Op, ends: string) {
-  stage.storage.before(op, ends, 1, () => {
+  stage.storage.before({ op, ends, nth: 1 }, () => {
     throw new StorageError('io', `broken ${op}: ${ends}`, { path: ends });
   });
 }

@@ -54,15 +54,15 @@ function pageZoom(page: Page) {
 
 /** Три узла и связь A→B; узлы далеко от правого верхнего угла, где пусто. */
 async function threeNodes(page: Page) {
-  await openEmptySheet(page, 'Keys');
-  await dropNode(page, 'service', 200, 300);
-  await dropNode(page, 'client', 500, 300);
-  await dropNode(page, 'database', 350, 640);
+  await openEmptySheet(page, { project: 'Keys' });
+  await dropNode(page, 'service', { x: 200, y: 300 });
+  await dropNode(page, 'client', { x: 500, y: 300 });
+  await dropNode(page, 'database', { x: 350, y: 640 });
   const first = nodeByName(page, 'Service');
   const second = nodeByName(page, 'Client');
   const third = nodeByName(page, 'Database');
 
-  await connect(page, first, 'right', second, 'left');
+  await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
   await expect(byTestId(page, 'canvas-edge')).toHaveCount(1);
   await blank(page);
 
@@ -116,7 +116,7 @@ test.describe('UX-04: рамка и плашка', () => {
     page,
   }) => {
     // пустой лист: ничего до колеса не двигает вид программно (при мутанте это тратило бы плашку раньше жеста)
-    await openEmptySheet(page, 'Wheel');
+    await openEmptySheet(page, { project: 'Wheel' });
     const canvasBox = (await canvasOf(page).boundingBox())!;
 
     await page.mouse.move(canvasBox.x + canvasBox.width - 300, canvasBox.y + 120);
@@ -431,7 +431,7 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
   });
 
   test('К12: 30 узлов на 3000×2000, «Показать всё» — все узлы в холсте', async ({ page }) => {
-    await openEmptySheet(page, 'Fit', '/?storage=session');
+    await openEmptySheet(page, { project: 'Fit', url: '/?storage=session' });
     const found = [] as unknown[];
     const layout: Record<string, { x: number; y: number }> = {};
     const types = ['service', 'client', 'database', 'cache', 'queue', 'gateway'];
@@ -507,7 +507,7 @@ test.describe('UX-04: выделение всего на большом лист
     test.setTimeout(120_000);
     const file = new URL('../../fixtures/performance/big-500-700.schema.json', import.meta.url);
 
-    await openEmptySheet(page, 'Big', '/?storage=session');
+    await openEmptySheet(page, { project: 'Big', url: '/?storage=session' });
     await replaceEmptySheet(page, readFileSync(file, 'utf8'));
     await page.reload();
     await byTestId(page, 'project-row').filter({ hasText: 'Big' }).click();
@@ -528,8 +528,8 @@ test.describe('UX-04: повтор', () => {
   test('Ctrl+Y повторяет отменённое действие на любой платформе; Cmd+Y не повторяет', async ({
     page,
   }) => {
-    await openEmptySheet(page, 'Redo');
-    await dropNode(page, 'service', 300, 300);
+    await openEmptySheet(page, { project: 'Redo' });
+    await dropNode(page, 'service', { x: 300, y: 300 });
     await byTestId(page, 'btn-undo').click();
     await expect(nodes(page)).toHaveCount(0);
     await page.keyboard.press('Meta+y');

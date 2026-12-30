@@ -97,7 +97,7 @@ describe('S-1 a lost X is named, in a success and in a refusal', () => {
     [
       'the path is given to Y between the two reads: contracts',
       (world, one) =>
-        one.storage.before('readText', 'project.json', 2, async () => {
+        one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
           await takenByY(world);
         }),
       contracts,
@@ -107,7 +107,7 @@ describe('S-1 a lost X is named, in a success and in a refusal', () => {
     [
       'the path is given to Y between the two reads: saved',
       (world, one) =>
-        one.storage.before('readText', 'project.json', 2, async () => {
+        one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
           await takenByY(world);
         }),
       save,
@@ -283,7 +283,7 @@ describe('`lost` is what the last pass found, not the first one', () => {
     const world = await memoryWorld([SCHEMA_X, SCHEMA_Z]);
     const one = await world.open();
 
-    one.storage.before('readText', 'project.json', 2, async () => {
+    one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
       await drop(world, SCHEMA_X.id);
       await world.remove(SCHEMA_X.file);
     });
@@ -295,7 +295,7 @@ describe('`lost` is what the last pass found, not the first one', () => {
     const one = await world.open();
 
     await removed(world);
-    one.storage.before('readText', 'project.json', 2, async () => {
+    one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
       await world.put('schemas/back.json', toJsonText(schemaOf(SCHEMA_X.id, 'x')));
       await world.edit((all) => [
         ...all,
@@ -315,7 +315,7 @@ describe('`lost` is what the last pass found, not the first one', () => {
     const one = await world.open();
 
     await removed(world);
-    one.storage.before('readText', 'project.json', 2, async () => {
+    one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
       await world.put('schemas/back.json', toJsonText(schemaOf('sch_third', 'third')));
       await world.edit((all) => [
         ...all,

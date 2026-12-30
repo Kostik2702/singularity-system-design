@@ -293,9 +293,9 @@ async function trial(op: OpName, gone: boolean, steps: readonly Step[]) {
     };
 
     if (when === 'before the write') {
-      one.storage.before('writeText', '', i + 1, go);
+      one.storage.before({ op: 'writeText', ends: '', nth: i + 1 }, go);
     } else {
-      one.storage.before('readText', 'project.json', 2 * (i + 1), go);
+      one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 * (i + 1) }, go);
     }
   }
 

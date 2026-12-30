@@ -45,8 +45,8 @@ test.describe('a snapshot that does not fit', () => {
     page,
   }) => {
     recordDialogs(page);
-    await startPersistent(page, true);
-    await addSelectedNode(page, 'Alpha', 160, 160);
+    await startPersistent(page, { isAutosaveOn: true });
+    await addSelectedNode(page, 'Alpha', { x: 160, y: 160 });
     await expectState(page, 'saved');
     await describe(page, 'Alpha', BIG);
     await expectState(page, 'saved', 30_000);
@@ -54,7 +54,7 @@ test.describe('a snapshot that does not fit', () => {
 
     expect(fitted).not.toBeNull();
 
-    await addSelectedNode(page, 'Beta', 360, 160);
+    await addSelectedNode(page, 'Beta', { x: 360, y: 160 });
     await describe(page, 'Beta', BIG);
     await expectState(page, 'error', 30_000);
     await expect(alerts(page).filter({ hasText: SAVE_FAILED })).toHaveCount(1);
@@ -74,11 +74,11 @@ test.describe('a snapshot that does not fit', () => {
     page,
   }) => {
     recordDialogs(page);
-    await startPersistent(page, true);
-    await addSelectedNode(page, 'Alpha', 160, 160);
+    await startPersistent(page, { isAutosaveOn: true });
+    await addSelectedNode(page, 'Alpha', { x: 160, y: 160 });
     await describe(page, 'Alpha', BIG);
     await expectState(page, 'saved', 30_000);
-    await addSelectedNode(page, 'Beta', 360, 160);
+    await addSelectedNode(page, 'Beta', { x: 360, y: 160 });
     await describe(page, 'Beta', BIG);
     await expectState(page, 'error', 30_000);
     await expect(alerts(page).filter({ hasText: SAVE_FAILED })).toBeVisible();
@@ -89,7 +89,7 @@ test.describe('a snapshot that does not fit', () => {
     await expectState(page, 'saved', 30_000);
     await expect(alerts(page).filter({ hasText: SAVE_FAILED })).toHaveCount(0);
 
-    await addSelectedNode(page, 'Gamma', 360, 260);
+    await addSelectedNode(page, 'Gamma', { x: 360, y: 260 });
     await expectState(page, 'saved', 30_000);
     await reloadAndReopen(page);
     await expect(nodeByName(page, 'Alpha')).toHaveCount(1);
@@ -101,8 +101,8 @@ test.describe('a snapshot that does not fit', () => {
     page,
   }) => {
     recordDialogs(page);
-    await startPersistent(page, true);
-    await addSelectedNode(page, 'Before', 160, 160);
+    await startPersistent(page, { isAutosaveOn: true });
+    await addSelectedNode(page, 'Before', { x: 160, y: 160 });
     await expectState(page, 'saved');
     const fitted = await snapshotOf(page);
 
@@ -115,7 +115,7 @@ test.describe('a snapshot that does not fit', () => {
         ).__SSD_TEST__.putFile('/zz/filler.json', 'x'.repeat(count)),
       8_000_000,
     );
-    await addSelectedNode(page, 'After', 360, 160);
+    await addSelectedNode(page, 'After', { x: 360, y: 160 });
     await expectState(page, 'error', 30_000);
     await expect(alerts(page).filter({ hasText: SAVE_FAILED })).toHaveCount(1);
     await expect(alerts(page).filter({ hasText: SAVE_FAILED })).toBeVisible();
@@ -130,8 +130,8 @@ test.describe('a snapshot that does not fit', () => {
     page,
   }) => {
     recordDialogs(page);
-    await startPersistent(page, true);
-    await addSelectedNode(page, 'Alpha', 160, 160);
+    await startPersistent(page, { isAutosaveOn: true });
+    await addSelectedNode(page, 'Alpha', { x: 160, y: 160 });
     await expectState(page, 'saved');
     await expect(alerts(page)).toHaveCount(0);
     await reloadAndReopen(page);

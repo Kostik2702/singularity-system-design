@@ -69,7 +69,7 @@ async function createWorld(
     return makeWorld(createTauriStorage(), '/work', seeds);
   }
 
-  return memoryWorld(seeds, kind === 'memory with fileId');
+  return memoryWorld(seeds, { hasFileIds: kind === 'memory with fileId' });
 }
 
 const third = toJsonText(schemaOf('sch_third', 'third'));

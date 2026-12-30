@@ -69,7 +69,7 @@ async function settle(
   await backToSchema(page);
   const schemaBefore = await fileText(page, schemaPathOf(contractsPath));
 
-  await dragNode(page, nodeByName(page, 'Billing'), 60, 0);
+  await dragNode(page, nodeByName(page, 'Billing'), { dx: 60, dy: 0 });
   await diskText(
     page,
     schemaPathOf(contractsPath),

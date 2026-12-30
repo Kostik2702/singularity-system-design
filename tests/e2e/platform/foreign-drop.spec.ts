@@ -304,9 +304,9 @@ async function besideDialog(page: Page): Promise<Point> {
 
 /** One unsaved node "Service", selected; autosave off. */
 async function openService(page: Page, url = '/'): Promise<void> {
-  await openEmptySheet(page, 'Chat', url);
-  await setAutosave(page, false);
-  await selectNode(page, await place(page, 'service', 260, 200, 'Service'));
+  await openEmptySheet(page, { project: 'Chat', url });
+  await setAutosave(page, { isOn: false });
+  await selectNode(page, await place(page, { type: 'service', name: 'Service', x: 260, y: 200 }));
   await expect(nameField(page)).toHaveValue('Service');
   await expectState(page, 'dirty');
 }
@@ -363,7 +363,7 @@ test('S-2 a palette node carried over the panel lands on the sheet where it was 
   page,
 }) => {
   await openEmptySheet(page);
-  await setAutosave(page, false);
+  await setAutosave(page, { isOn: false });
   const goal = await PLACES['the sheet']!(page);
 
   await lift(page, 'service', goal);
@@ -647,7 +647,7 @@ test.describe('S-10 a drag that was broken off leaves nothing behind', () => {
       await breakOff(page, await PLACES['the sheet']!(page));
       await expect(nodes(page)).toHaveCount(0);
       expect(page.url()).toBe(url);
-      await dropNode(page, 'queue', 300, 200);
+      await dropNode(page, 'queue', { x: 300, y: 200 });
       await expect(nodes(page)).toHaveCount(1);
       await expect(nodes(page).first()).toContainText('Queue');
     });
@@ -658,7 +658,7 @@ test('S-11 a palette node together with a file: one node on the sheet, nothing o
   page,
 }) => {
   await openEmptySheet(page);
-  await setAutosave(page, false);
+  await setAutosave(page, { isOn: false });
   const both: Cargo = { ...file('a.txt'), items: [NODE_ITEM], dragOperationsMask: 1 };
 
   await expectNothing(page, await PLACES['the left panel']!(page), both);
@@ -674,7 +674,7 @@ test('S-11 a palette node together with a file: one node on the sheet, nothing o
 
 test('S-11 a palette node with keys held lands once each time', async ({ page }) => {
   await openEmptySheet(page);
-  await setAutosave(page, false);
+  await setAutosave(page, { isOn: false });
   const canvasBox = (await canvasOf(page).boundingBox())!;
 
   // Alt, Ctrl, Cmd, Shift
@@ -720,7 +720,7 @@ test('S-12 a word dragged from field to field inside the app moves', async ({ pa
 
   expect(seen.at(-1)).toMatchObject({ type: 'drop', refused: false });
   await description.blur();
-  await selectNode(page, await dropNode(page, 'queue', 600, 450));
+  await selectNode(page, await dropNode(page, 'queue', { x: 600, y: 450 }));
   await selectNode(page, nodeByName(page, 'two'));
   await expect(name).toHaveValue('two');
   await expect(description).toHaveValue('done');

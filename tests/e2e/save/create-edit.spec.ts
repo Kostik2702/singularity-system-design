@@ -69,10 +69,10 @@ function bend(page: Page) {
 }
 
 async function start(page: Page, autosave: boolean): Promise<{ file: string }> {
-  await openEmptySheet(page, PROJECT, PERSIST_URL);
+  await openEmptySheet(page, { project: PROJECT, url: PERSIST_URL });
   await replaceEmptySheet(page, SHEET);
   await reloadAndReopen(page);
-  await setAutosave(page, autosave);
+  await setAutosave(page, { isOn: autosave });
   await expectState(page, 'saved');
   const file = await page.evaluate(() => {
     const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {

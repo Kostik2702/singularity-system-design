@@ -54,7 +54,7 @@ async function expectFree(element: Locator): Promise<void> {
 /** Шаг в каждую сторону: Billing → Pay сделан, Auth Service → Login отменён. Связь Web App → Auth Service выделена. */
 async function openWithSteps(page: Page, world: World = AUTH_WORLD): Promise<void> {
   await openWorld(page, world);
-  await setAutosave(page, false);
+  await setAutosave(page, { isOn: false });
   await selectNode(page, nodeByName(page, 'Billing'));
   await setName(page, 'Pay');
   await selectNode(page, nodeByName(page, 'Auth Service'));

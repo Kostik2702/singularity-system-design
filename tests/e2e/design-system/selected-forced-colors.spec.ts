@@ -291,7 +291,7 @@ async function expectNode(page: Page, node: Locator, note: boolean) {
 
 async function openNode(page: Page, theme: Theme, type: 'service' | 'external' | 'note') {
   await openEmptySheet(page);
-  const node = await place(page, type, 400, 250, 'Alpha');
+  const node = await place(page, { type, name: 'Alpha', x: 400, y: 250 });
 
   await forceColors(page, theme);
   await selectNode(page, node);
@@ -613,10 +613,10 @@ for (const theme of THEMES) {
       page,
     }) => {
       await openEmptySheet(page);
-      const picked = await place(page, 'client', 150, 100, 'Picked');
-      const focused = await place(page, 'cache', 550, 100, 'Focused');
-      const goal = await place(page, 'service', 350, 280, 'Goal');
-      const source = await place(page, 'database', 150, 450, 'Source');
+      const picked = await place(page, { type: 'client', name: 'Picked', x: 150, y: 100 });
+      const focused = await place(page, { type: 'cache', name: 'Focused', x: 550, y: 100 });
+      const goal = await place(page, { type: 'service', name: 'Goal', x: 350, y: 280 });
+      const source = await place(page, { type: 'database', name: 'Source', x: 150, y: 450 });
 
       await forceColors(page, theme);
       await selectNode(page, picked);
@@ -733,8 +733,8 @@ for (const theme of THEMES) {
           .click();
         await byTestId(page, 'settings-done').click();
         await expect(page.locator('html')).toHaveAttribute('data-theme', app);
-        const picked = await place(page, 'service', 200, 200, 'Picked');
-        const hovered = await place(page, 'cache', 550, 200, 'Hovered');
+        const picked = await place(page, { type: 'service', name: 'Picked', x: 200, y: 200 });
+        const hovered = await place(page, { type: 'cache', name: 'Hovered', x: 550, y: 200 });
 
         await forceColors(page, theme);
         await selectNode(page, picked);
@@ -825,10 +825,10 @@ test('S-7 лист со списком схем, узел выбран и вед
   page,
 }) => {
   await openEmptySheet(page);
-  const picked = await place(page, 'client', 150, 100, 'Picked');
-  const goal = await place(page, 'service', 450, 280, 'Goal');
-  const source = await place(page, 'note', 150, 450, 'Memo');
-  const from = await place(page, 'database', 150, 300, 'Source');
+  const picked = await place(page, { type: 'client', name: 'Picked', x: 150, y: 100 });
+  const goal = await place(page, { type: 'service', name: 'Goal', x: 450, y: 280 });
+  const source = await place(page, { type: 'note', name: 'Memo', x: 150, y: 450 });
+  const from = await place(page, { type: 'database', name: 'Source', x: 150, y: 300 });
 
   await selectNode(page, picked);
   await from.hover();
@@ -851,7 +851,7 @@ test('S-7 лист со списком схем, узел выбран и вед
 
 test('S-7 открытый список типов: прямоугольники равны', async ({ page }) => {
   await openEmptySheet(page);
-  const node = await place(page, 'service', 400, 250, 'Alpha');
+  const node = await place(page, { type: 'service', name: 'Alpha', x: 400, y: 250 });
 
   await selectNode(page, node);
   await byTestId(page, 'inspector-type').click();

@@ -124,7 +124,10 @@ async function enterAuth(page: Page): Promise<void> {
 async function moveAndSaveSchema(page: Page, schemaPath: string): Promise<void> {
   const schemaBefore = await fileText(page, schemaPath);
 
-  await dragNode(page, byTestId(page, 'canvas-node').filter({ hasText: 'Billing' }), 60, 40);
+  await dragNode(page, byTestId(page, 'canvas-node').filter({ hasText: 'Billing' }), {
+    dx: 60,
+    dy: 40,
+  });
   await page.keyboard.press(SAVE);
   await diskText(page, schemaPath, (content) => content !== null && content !== schemaBefore);
   await saved(page);
@@ -175,7 +178,10 @@ test('S-16.11 / С-08 повреждённый файл: путь и перва�
   await moveAndSaveSchema(page, schemaPathOf(contractsPath));
   // автосохранение тоже не трогает C: включить и сдвинуть ещё раз
   await setAutosave(page, true);
-  await dragNode(page, byTestId(page, 'canvas-node').filter({ hasText: 'Web App' }), 40, 40);
+  await dragNode(page, byTestId(page, 'canvas-node').filter({ hasText: 'Web App' }), {
+    dx: 40,
+    dy: 40,
+  });
   await saved(page);
   const log = await takeLog(page);
 
@@ -311,7 +317,10 @@ test.describe('S-16.15 прочие состояния: ни автосохра�
       await startLog(page);
       await moveAndSaveSchema(page, schemaPathOf(contractsPath));
       await setAutosave(page, true);
-      await dragNode(page, byTestId(page, 'canvas-node').filter({ hasText: 'Web App' }), 40, 40);
+      await dragNode(page, byTestId(page, 'canvas-node').filter({ hasText: 'Web App' }), {
+        dx: 40,
+        dy: 40,
+      });
       await saved(page);
       const log = await takeLog(page);
 
@@ -582,7 +591,10 @@ test.describe('С-05 / С-04 сбой одной из двух записей: �
   }) => {
     const { contractsPath, schemaPath } = await tokenEdit(page, false);
 
-    await dragNode(page, byTestId(page, 'canvas-node').filter({ hasText: 'Billing' }), 50, 30);
+    await dragNode(page, byTestId(page, 'canvas-node').filter({ hasText: 'Billing' }), {
+      dx: 50,
+      dy: 30,
+    });
     const schemaBefore = await fileText(page, schemaPath);
 
     await openEdit(page);

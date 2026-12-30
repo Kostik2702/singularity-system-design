@@ -1353,7 +1353,7 @@ async function run(
       }
 
       case 'close': {
-        const { guard, close } = guardOf(stage, autosave);
+        const { guard, close } = guardOf(stage, { isAutosaveOn: autosave });
         const closing = close();
         let done = false;
         let asked = 0;

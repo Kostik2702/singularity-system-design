@@ -227,7 +227,7 @@ it('two lost entries never come back with one file: the path of A was corrected 
       .map((entry) => (entry.id === SCHEMA_A.id ? { ...entry, file: SCHEMA_B.file } : entry)),
   );
   await world.put(SCHEMA_B.file, '{');
-  one.storage.before('readText', 'project.json', 2, () =>
+  one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, () =>
     world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_A.id)),
   );
   await one.contracts(SCHEMA_A.id, '/edit');

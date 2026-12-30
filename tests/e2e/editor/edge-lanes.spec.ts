@@ -140,9 +140,9 @@ async function expectLanes(page: Page, list: string[]): Promise<Record<string, s
 }
 
 async function twoNodes(page: Page) {
-  await openEmptySheet(page, 'Chat', '/?storage=session');
-  const first = await place(page, 'client', 300, 300, 'Alpha');
-  const second = await place(page, 'service', 750, 300, 'Beta');
+  await openEmptySheet(page, { project: 'Chat', url: '/?storage=session' });
+  const first = await place(page, { type: 'client', name: 'Alpha', x: 300, y: 300 });
+  const second = await place(page, { type: 'service', name: 'Beta', x: 750, y: 300 });
 
   return { first, second };
 }
@@ -153,7 +153,7 @@ test.describe.configure({ timeout: 90_000 });
 test('L1: одиночная связь — линия как до SSD-355 (прямая и Z)', async ({ page }) => {
   const { first, second } = await twoNodes(page);
 
-  await connect(page, first, 'right', second, 'left');
+  await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
   await expect(edges(page)).toHaveCount(1);
   const [e1] = await ids(page);
   const straight = await pathDataOf(page, e1!);
@@ -176,7 +176,7 @@ test('L2: пара из двух связей разных типов: поло�
 }) => {
   const { first, second } = await twoNodes(page);
 
-  await connect(page, first, 'right', second, 'left');
+  await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
   await expect(edges(page)).toHaveCount(1);
   const e1 = (await ids(page))[0]!;
   const alone = await pathDataOf(page, e1);
@@ -184,7 +184,7 @@ test('L2: пара из двух связей разных типов: поло�
   await selectEdge(page, first, e1);
   await setType(page, 'HTTP');
   await blank(page);
-  await connect(page, first, 'right', second, 'left');
+  await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
   await expect(edges(page)).toHaveCount(2);
   const e2 = await newEdge(page, [e1]);
 
@@ -235,19 +235,19 @@ test('L3: три связи пары — два типа и встречная; 
 }) => {
   const { first, second } = await twoNodes(page);
 
-  await connect(page, first, 'right', second, 'left');
+  await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
   await expect(edges(page)).toHaveCount(1);
   const e1 = (await ids(page))[0]!;
 
   await selectEdge(page, first, e1);
   await setType(page, 'HTTP');
   await blank(page);
-  await connect(page, first, 'right', second, 'left');
+  await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
   await expect(edges(page)).toHaveCount(2);
   const e2 = await newEdge(page, [e1]);
 
   await blank(page);
-  await connect(page, second, 'left', first, 'right');
+  await connect(page, { node: second, side: 'left' }, { node: first, side: 'right' });
   await expect(edges(page)).toHaveCount(3);
   const e3 = await newEdge(page, [e1, e2]);
 

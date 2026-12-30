@@ -165,7 +165,7 @@ async function remove(page: Page, name: string): Promise<void> {
 }
 
 async function renamed(page: Page, name: string, by: string): Promise<void> {
-  await rename(page, name, NEW);
+  await rename(page, { from: name, to: NEW });
   await hold(page);
   await page.keyboard.press(by);
 }
@@ -241,7 +241,7 @@ for (const row of [
     await waitParked(page);
     const at = await emptySpot(page);
 
-    await carry(page, 'queue', at);
+    await carry(page, 'queue', { to: at });
     expect(await closed(page), 'лист закрыт').toBe(true);
     await answers(page, at, 'none');
     await page.mouse.up();
@@ -297,7 +297,7 @@ const QUEUED = [
   {
     name: 'новое имя Y щелчком мимо поля (G-5)',
     confirm: async (page: Page) => {
-      await rename(page, DIAGRAM_TWO, NEW);
+      await rename(page, { from: DIAGRAM_TWO, to: NEW });
       await clickAside(page);
     },
     list: [DIAGRAM_ONE, NEW, DIAGRAM_THREE],
@@ -314,7 +314,7 @@ for (const row of QUEUED) {
     await toQueued(page);
     const at = await emptySpot(page);
 
-    await carry(page, 'queue', at);
+    await carry(page, 'queue', { to: at });
     expect(await closed(page), 'лист закрыт').toBe(true);
     await answers(page, at, 'none');
     await page.mouse.up();
@@ -334,7 +334,7 @@ for (const row of QUEUED) {
     await row.confirm(page);
     const at = await emptySpot(page);
 
-    await carry(page, 'queue', at);
+    await carry(page, 'queue', { to: at });
     await answers(page, at, 'copy');
     await release(page);
     await expect.poll(() => onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE]);
@@ -394,7 +394,7 @@ for (const row of [
   {
     name: 'S-3: переименовали X щелчком мимо поля',
     act: async (page: Page) => {
-      await rename(page, DIAGRAM_ONE, NEW);
+      await rename(page, { from: DIAGRAM_ONE, to: NEW });
       await hold(page);
       await clickAside(page);
       await waitParked(page);
@@ -407,7 +407,7 @@ for (const row of [
   {
     name: 'S-3: переименовали X тем же нажатием',
     act: async (page: Page) => {
-      await rename(page, DIAGRAM_ONE, NEW);
+      await rename(page, { from: DIAGRAM_ONE, to: NEW });
       await hold(page);
     },
     closed: false,
@@ -421,7 +421,7 @@ for (const row of [
     await row.act(page);
     const at = await (row.at ?? emptySpot)(page);
 
-    await carry(page, 'queue', at);
+    await carry(page, 'queue', { to: at });
     expect(await closed(page), 'лист закрыт').toBe(row.closed);
     await answers(page, at, 'copy');
     await page.mouse.up();
@@ -454,7 +454,7 @@ test('S-3: создали Z нажатием на узел X и сдвинули
   await waitParked(page);
   const at = await emptySpot(page);
 
-  await carry(page, 'queue', at);
+  await carry(page, 'queue', { to: at });
   await answers(page, at, 'copy');
   await page.mouse.up();
   await release(page);
@@ -470,7 +470,7 @@ test('S-5: Y открылась, пока узел держат: «нельзя�
   await waitParked(page);
   const at = await emptySpot(page);
 
-  await carry(page, 'queue', at);
+  await carry(page, 'queue', { to: at });
   await answers(page, at, 'none');
   await release(page);
   await expect.poll(() => openName(page)).toBe(DIAGRAM_TWO);
@@ -489,7 +489,7 @@ test('S-5: ушли к проектам, пока узел держат: «не�
   await leaving(page);
   const at = await emptySpot(page);
 
-  await carry(page, 'queue', at);
+  await carry(page, 'queue', { to: at });
   await answers(page, at, 'none');
   await release(page);
   await expect(byTestId(page, 'project-row')).toHaveCount(1);

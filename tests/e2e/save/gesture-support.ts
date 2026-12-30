@@ -197,7 +197,7 @@ export async function start(
   await reloadAndReopen(page);
   await expect(byTestId(page, 'schema-item')).toHaveCount(options.total ?? 2);
   await expect(nodes(page)).toHaveCount(2);
-  await setAutosave(page, options.autosave ?? true);
+  await setAutosave(page, { isOn: options.autosave ?? true });
   await expectState(page, 'saved');
 }
 
@@ -223,14 +223,18 @@ export async function placeOf(page: Page, name: string, node: string) {
 }
 
 /** Берёт тип и ведёт его к точке; кнопка остаётся нажатой. */
-export async function carry(page: Page, type: NodeType, to: Point, ms = 0): Promise<void> {
+export async function carry(
+  page: Page,
+  type: NodeType,
+  { to, holdMs = 0 }: { to: Point; holdMs?: number },
+): Promise<void> {
   const from = await centre(page, getPaletteItem(page, type));
 
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(from.x + 12, from.y + 4, { steps: 3 });
   await page.mouse.move(to.x - 6, to.y, { steps: 5 });
-  const until = Date.now() + ms;
+  const until = Date.now() + holdMs;
 
   for (let i = 0; Date.now() < until; i++) {
     await page.mouse.move(to.x - 6 - (i % 2), to.y);
@@ -243,7 +247,7 @@ export async function carry(page: Page, type: NodeType, to: Point, ms = 0): Prom
 export async function drop(page: Page, type: NodeType, ms = 0): Promise<Point> {
   const to = await emptySpot(page);
 
-  await carry(page, type, to, ms);
+  await carry(page, type, { to, holdMs: ms });
   await page.mouse.up();
 
   return to;

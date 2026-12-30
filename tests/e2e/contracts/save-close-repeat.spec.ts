@@ -20,11 +20,11 @@ test.use({ locale: 'en-US' });
 test.setTimeout(120_000);
 
 async function newMessageWithDraft(page: Page, typed: string): Promise<void> {
-  await openEmptySheet(page, 'Chat', '/?storage=session');
-  const first = await place(page, 'service', 300, 300, 'Orders');
-  const queue = await place(page, 'queue', 700, 300, 'Bus');
+  await openEmptySheet(page, { project: 'Chat', url: '/?storage=session' });
+  const first = await place(page, { type: 'service', name: 'Orders', x: 300, y: 300 });
+  const queue = await place(page, { type: 'queue', name: 'Bus', x: 700, y: 300 });
 
-  await connect(page, first, 'right', queue, 'left');
+  await connect(page, { node: first, side: 'right' }, { node: queue, side: 'left' });
   await selectEdgeVia(page, first, 'Bus');
   await setType(page, EDGE_LABEL.async);
   await byTestId(page, 'contracts-entry').click();

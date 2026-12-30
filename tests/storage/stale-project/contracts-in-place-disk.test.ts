@@ -59,7 +59,7 @@ describe('F5 on a real disk', () => {
     const sheet = await fs.readFile(at(SCHEMA_X.file));
     let copy: Buffer | null = null;
 
-    one.storage.before('readText', 'project.json', 2, async () => {
+    one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
       await dropEntry(at('project.json'));
       await act(at);
 
@@ -112,7 +112,7 @@ describe('F5 on a real disk', () => {
     const one = await world.open();
 
     for (const nth of [2, 4]) {
-      one.storage.before('readText', 'project.json', nth, async () => {
+      one.storage.before({ op: 'readText', ends: 'project.json', nth }, async () => {
         await dropEntry(at('project.json'));
         await fs.unlink(at(CONTRACTS_PATH_X));
       });

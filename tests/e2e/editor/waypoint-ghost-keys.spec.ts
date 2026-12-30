@@ -37,10 +37,10 @@ test('K1: a ghost whose place did not change is the same DOM node while a neighb
   page,
 }) => {
   await openEmptySheet(page);
-  const first = await place(page, 'service', 260, 200, 'Alpha');
-  const second = await place(page, 'database', 700, 520, 'Beta');
+  const first = await place(page, { type: 'service', name: 'Alpha', x: 260, y: 200 });
+  const second = await place(page, { type: 'database', name: 'Beta', x: 700, y: 520 });
 
-  await connect(page, first, 'right', second, 'left');
+  await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
   await blank(page);
   const line = await onLine(page, 0.2);
 

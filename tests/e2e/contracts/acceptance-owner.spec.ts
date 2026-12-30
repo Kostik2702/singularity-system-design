@@ -103,7 +103,7 @@ function unescapeMarkdown(text: string): string {
 }
 
 async function exportMarkdown(page: Page): Promise<string> {
-  const out = await exportVia(page, 'currentDiagram', 'markdown', 'ru');
+  const out = await exportVia(page, 'currentDiagram', { format: 'markdown', language: 'ru' });
 
   expect(out.error).toBeNull();
   const markdownFile = await writtenFiles(page, '.md');
@@ -151,7 +151,7 @@ test('путь 1 — S-06.1, S-17.1: Web App → API, POST /oauth/token с от�
 }) => {
   const { contractsPath } = await openWorld(page, API_WORLD);
 
-  await setAutosave(page, false);
+  await setAutosave(page, { isOn: false });
   await clickEdge(page, 'e_web_api');
   await enterContracts(page);
   await page.getByRole('button', { name: 'Добавить контракт' }).click();
@@ -333,7 +333,7 @@ test('путь 2 — S-12.1, S-12.2, S-12.4, S-12.6, S-17.5: участник п
 }) => {
   const { contractsPath } = await openWorld(page, QUEUE);
 
-  await setAutosave(page, false);
+  await setAutosave(page, { isOn: false });
   await clickEdge(page, 'e_oq');
   await enterContracts(page);
 

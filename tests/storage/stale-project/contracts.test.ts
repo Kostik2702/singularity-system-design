@@ -393,7 +393,7 @@ it('the entry was corrected before the write and dropped in the middle of it: it
       entry.id === SCHEMA_A.id ? { ...entry, file: 'schemas/moved.json' } : entry,
     ),
   );
-  one.storage.before('readText', 'project.json', 2, () =>
+  one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, () =>
     world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_A.id)),
   );
   ok(await one.contracts(SCHEMA_A.id, '/edit'));

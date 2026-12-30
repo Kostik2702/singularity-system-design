@@ -782,7 +782,7 @@ test.describe('SSD-560 вложенные поля, вид вызова, оче�
     // экспорт Markdown: имена записаны через точку
     await page.getByRole('button', { name: 'Back to list' }).click();
     await page.getByRole('button', { name: 'Back to schema' }).click();
-    const out = await exportVia(page, 'currentDiagram', 'markdown');
+    const out = await exportVia(page, 'currentDiagram', { format: 'markdown' });
 
     expect(out.error).toBeNull();
     const markdown = asText((await writtenFiles(page, '.md'))[0]!);

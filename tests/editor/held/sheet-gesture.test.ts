@@ -68,7 +68,7 @@ describe('S-3: every write of X after the release is refused', () => {
     world.session.select(A.id);
     await calm();
     expect(world.now().leaveQuestion).toBeNull();
-    await mouse.up(drop(world));
+    await mouse.up({ drop: drop(world) });
     await calm();
 
     expect(world.open()).toBe('X');
@@ -117,7 +117,7 @@ describe('S-5: the release ends the wait, not the time and not another button', 
     expect(isLive(world)).toBe(true);
     vi.useRealTimers();
     mouse.move();
-    await mouse.up(drop(world));
+    await mouse.up({ drop: drop(world) });
     await arrived(world);
   });
 
@@ -125,10 +125,10 @@ describe('S-5: the release ends the wait, not the time and not another button', 
     const world = await held();
 
     await mouse.down('node', 'right');
-    await mouse.up(undefined, 'right');
+    await mouse.up({ button: 'right' });
     await calm();
     expect(isLive(world)).toBe(true);
-    await mouse.up(drop(world));
+    await mouse.up({ drop: drop(world) });
     await arrived(world);
   });
 
@@ -136,10 +136,10 @@ describe('S-5: the release ends the wait, not the time and not another button', 
     const world = await held();
 
     await mouse.down('node', 'right');
-    await mouse.up(drop(world));
+    await mouse.up({ drop: drop(world) });
     await calm();
     expect(world.open()).toBe('X');
-    await mouse.up(undefined, 'right');
+    await mouse.up({ button: 'right' });
     await arrived(world);
   });
 
@@ -154,10 +154,10 @@ describe('S-5: the release ends the wait, not the time and not another button', 
       await calm();
       expect(isLive(world)).toBe(true);
       mouse.move('node');
-      await mouse.up(undefined, 'right');
+      await mouse.up({ button: 'right' });
       await calm();
       expect(isLive(world)).toBe(true);
-      await mouse.up(drop(world));
+      await mouse.up({ drop: drop(world) });
       await arrived(world);
     },
   );
@@ -177,11 +177,11 @@ describe('S-5: the release ends the wait, not the time and not another button', 
   it('let go and pressed again at once: the second press is waited for too', async () => {
     const world = await held();
 
-    void mouse.up(drop(world));
+    void mouse.up({ drop: drop(world) });
     await mouse.down('node');
     await calm();
     expect(isLive(world)).toBe(true);
-    await mouse.up(drop(world, 'second'));
+    await mouse.up({ drop: drop(world, 'second') });
     await arrived(world);
     expect(await inFile(world)).toContain('second');
   });
@@ -207,7 +207,7 @@ describe('S-6: the question about earlier changes, the node still in hand', () =
     await calm();
     expect(isLive(world)).toBe(true);
     expect(world.disk.writes()).toBe(0);
-    await mouse.up(drop(world));
+    await mouse.up({ drop: drop(world) });
     await calm();
     expect([world.open(), world.now().leaveQuestion]).toEqual(['Y', null]);
     expect(await inFile(world)).toEqual(expect.arrayContaining(['earlier', 'moved']));
@@ -219,7 +219,7 @@ describe('S-6: the question about earlier changes, the node still in hand', () =
 
     world.session.answerLeave('discard');
     await calm();
-    await mouse.up(drop(world));
+    await mouse.up({ drop: drop(world) });
     await calm();
     expect([world.open(), world.now().leaveQuestion]).toEqual(['Y', null]);
     expect(await inFile(world)).toEqual(before);
@@ -231,7 +231,7 @@ describe('S-6: the question about earlier changes, the node still in hand', () =
 
     world.session.answerLeave('cancel');
     await calm();
-    await mouse.up(drop(world));
+    await mouse.up({ drop: drop(world) });
     await calm();
     expect([world.open(), world.now().leaveQuestion]).toEqual(['X', null]);
     expect(onSheet(world)).toEqual(expect.arrayContaining(['earlier', 'moved']));
@@ -265,7 +265,7 @@ describe('S-7: another choice while the node is held', () => {
     await calm();
     expect(isLive(world)).toBe(true);
     expect(world.onLeave).not.toHaveBeenCalled();
-    await mouse.up(drop(world));
+    await mouse.up({ drop: drop(world) });
     await calm();
 
     if (end === 'projects') {
@@ -298,7 +298,7 @@ describe('S-8: the way out meets another work with the disk', () => {
     gate.release();
     await calm();
     expect(isLive(world)).toBe(true);
-    await mouse.up(drop(world));
+    await mouse.up({ drop: drop(world) });
     await calm();
     expect(world.open()).toBe('Y');
     expect(await inFile(world)).toEqual(expect.arrayContaining(['earlier', 'moved']));
@@ -317,7 +317,7 @@ describe('S-8: the way out meets another work with the disk', () => {
     gate.release();
     await calm();
     expect(isLive(world)).toBe(true);
-    await mouse.up(drop(world));
+    await mouse.up({ drop: drop(world) });
     await calm();
     expect(world.open()).toBe('Y');
     expect(await world.onDisk()).toContain('Zed');
@@ -338,7 +338,7 @@ describe('S-8: the way out meets another work with the disk', () => {
     world.session.select(A.id);
     await calm();
     expect(isLive(world)).toBe(true);
-    await mouse.up(drop(world));
+    await mouse.up({ drop: drop(world) });
     await calm();
     expect(world.open()).toBe('Y');
     const kept = (await world.files.manifest()).schemas.filter(
@@ -377,7 +377,7 @@ describe('beside the scenarios', () => {
     await calm();
     const gate = world.stop('writeText', CONTRACTS_PATH_X.file);
 
-    await mouse.up(drop(world));
+    await mouse.up({ drop: drop(world) });
     await calm();
     expect(gate.reached()).toBe(true);
     expect([world.open(), world.now().isBusy, world.now().isUnlocked === true]).toEqual([
@@ -400,7 +400,7 @@ describe('beside the scenarios', () => {
 
     await calm();
     expect(closing.done()).toBe(false);
-    await mouse.up(drop(world));
+    await mouse.up({ drop: drop(world) });
     await calm();
     expect(closing.done()).toBe(true);
     expect(await inFile(world)).toContain('moved');
@@ -476,7 +476,7 @@ describe('a write started during the wait', () => {
   it('the gesture ends while it runs: both changes are on the disk, nothing is asked', async () => {
     const { world, gate, gone } = await begun(false, 'Y');
 
-    await mouse.up(drop(world));
+    await mouse.up({ drop: drop(world) });
     await calm();
     gate.release();
     await calm();
@@ -490,7 +490,7 @@ describe('a write started during the wait', () => {
     gate.release();
     await calm();
     expect(isLive(world)).toBe(true);
-    await mouse.up(drop(world));
+    await mouse.up({ drop: drop(world) });
     await calm();
     expect([world.now().leaveQuestion?.name, gone()]).toEqual(['X', false]);
     expect(await inFile(world)).toContain('by a key');
@@ -510,7 +510,7 @@ describe('a write started during the wait', () => {
     void world.session.unsavedWork.save();
     await calm();
     expect(gate.reached()).toBe(true);
-    await mouse.up(drop(world));
+    await mouse.up({ drop: drop(world) });
     await calm();
     expect(world.open()).toBe('X');
     gate.release();

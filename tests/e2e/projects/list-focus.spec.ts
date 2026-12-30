@@ -505,7 +505,7 @@ test.describe('S-6 a window with nowhere to return the focus to: the list has it
 
   test('the question about closing: a project is still being written', async ({ page }) => {
     await prepare(page, { hold: false });
-    await openEmptySheet(page, 'Chat', APP_URL);
+    await openEmptySheet(page, { project: 'Chat', url: APP_URL });
     // the sheet breaks with a node unsaved and the last write hangs: the only way to the list with a write running
     await page.evaluate(() => {
       const testWindow = window as unknown as Stand;

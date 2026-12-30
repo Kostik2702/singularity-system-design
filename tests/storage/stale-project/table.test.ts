@@ -312,7 +312,7 @@ function isBackup(name: string) {
 /** One cell: what is wrong with it, or nothing. */
 async function cell(op: string, row: Row, file: string, column: Column | 'future', way: string) {
   const { table, act, target } = OPS[op]!;
-  const world = await memoryWorld([SCHEMA_X, SCHEMA_Z], true);
+  const world = await memoryWorld([SCHEMA_X, SCHEMA_Z], { hasFileIds: true });
   const one = await world.open();
 
   await FILES[row][file]!(world, one);

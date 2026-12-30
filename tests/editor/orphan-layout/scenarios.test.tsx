@@ -428,7 +428,7 @@ it('S-4 a refusal that came while the first schema was being read stays beside t
     { X: TWO, Y: {} },
     {
       before: (tap) => {
-        tap.before('readText', '.json', 1, () => undefined);
+        tap.before({ op: 'readText', ends: '.json', nth: 1 }, () => undefined);
         const read = tap.readText.bind(tap);
 
         tap.readText = async (path) => {

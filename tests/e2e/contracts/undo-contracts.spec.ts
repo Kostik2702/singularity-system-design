@@ -175,7 +175,7 @@ test('S-14.2 отмена шага вне выборки недоступна в
   page,
 }) => {
   await openWorld(page, tokenWorld());
-  await dragNode(page, nodeByName(page, 'Web App'), 0, 140);
+  await dragNode(page, nodeByName(page, 'Web App'), { dx: 0, dy: 140 });
   const moved = (await takeSnapshot(page)).nodes.find((node) => node.id === 'n_web')!;
 
   await selectEdge(page, 'Web App', 'Auth Service');

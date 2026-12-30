@@ -429,7 +429,7 @@ describe('S-10 a way out instead of the save', () => {
   );
   it('the window is closed at once with the autosave on: no question, the contracts are there', async () => {
     const stage = await undone({ autosave: true });
-    const { guard, close } = guardOf(stage, true);
+    const { guard, close } = guardOf(stage, { isAutosaveOn: true });
     let asked = false;
 
     guard.subscribe(() => {

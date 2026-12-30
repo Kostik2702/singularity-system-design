@@ -232,7 +232,7 @@ async function pass(kind: Kind, one: Case, count: number) {
   const tap = new Tap(scene.inner);
 
   if (one.middle) {
-    tap.before('readText', MANIFEST, 2, one.middle(scene));
+    tap.before({ op: 'readText', ends: MANIFEST, nth: 2 }, one.middle(scene));
   }
 
   const { storage, calls } = numbered(tap, count, scene.swap);

@@ -44,7 +44,7 @@ function times(world: World, one: Window, line: string) {
 
 /** Right after the contracts of X were written in the pass number `pass`. */
 function afterWrite(one: Window, act: () => Promise<unknown>, pass = 1) {
-  one.storage.before('readText', 'project.json', pass * 2, async () => {
+  one.storage.before({ op: 'readText', ends: 'project.json', nth: pass * 2 }, async () => {
     await act();
   });
 }
@@ -377,7 +377,7 @@ describe('the answer of a repeat says what lies on the disk (`written`)', () => 
     [
       'the contracts were written, the second read of project.json fails',
       (_, one) =>
-        one.storage.before('writeText', CONTRACTS_PATH_X, 1, async () =>
+        one.storage.before({ op: 'writeText', ends: CONTRACTS_PATH_X, nth: 1 }, async () =>
           one.storage.break('readText', 'project.json'),
         ),
       'manifest_unreadable',
@@ -385,14 +385,15 @@ describe('the answer of a repeat says what lies on the disk (`written`)', () => 
     ],
     [
       'the contracts are erased again',
-      (world, one) => one.storage.before('readText', 'project.json', 2, () => lose(world)),
+      (world, one) =>
+        one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, () => lose(world)),
       'io',
       false,
     ],
     [
       'project.json names another file by then',
       (world, one) =>
-        one.storage.before('readText', 'project.json', 2, async () => {
+        one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
           await world.move(SCHEMA_X.file, 'schemas/moved.json');
           await world.remove(CONTRACTS_PATH_X);
           await world.edit((all) => [
@@ -406,7 +407,7 @@ describe('the answer of a repeat says what lies on the disk (`written`)', () => 
     [
       'the path is given to another by then',
       (world, one) =>
-        one.storage.before('readText', 'project.json', 2, async () => {
+        one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
           await world.put(SCHEMA_X.file, toJsonText(schemaOf('sch_y', 'x')));
           await world.edit((all) => [...all, { id: 'sch_y', file: SCHEMA_X.file, name: 'x' }]);
         }),

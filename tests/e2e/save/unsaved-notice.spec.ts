@@ -59,13 +59,13 @@ async function refusedAtTheWayOut(page: Page, pathSuffix?: string): Promise<void
 async function thenALaterEditKeepsItAway(page: Page): Promise<void> {
   await expect(strip(page)).toHaveCount(0);
   await expectState(page, 'saved');
-  await addSelectedNode(page, 'Later', 480, 360);
+  await addSelectedNode(page, 'Later', { x: 480, y: 360 });
   await expectState(page, 'dirty');
   await expect(strip(page)).toHaveCount(0);
 }
 
 async function startRefused(page: Page): Promise<void> {
-  await startPersistent(page, false);
+  await startPersistent(page, { isAutosaveOn: false });
   await addSelectedNode(page, 'Kept');
   await refusedAtTheWayOut(page);
 }
@@ -80,7 +80,7 @@ test('S-1: the button "Save" takes the notice down, a later edit does not bring 
 });
 
 test('S-1: the schema opened second, saved by Ctrl+S', async ({ page }) => {
-  await startPersistent(page, false);
+  await startPersistent(page, { isAutosaveOn: false });
   await createSchema(page, 'Second');
   await addSelectedNode(page, 'Kept');
   await refusedAtTheWayOut(page);
@@ -123,7 +123,7 @@ test('S-4: only the contracts file refused: the notice stays until it is written
 }) => {
   const { contractsPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
 
-  await setAutosave(page, false);
+  await setAutosave(page, { isOn: false });
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await page.getByRole('button', { name: 'Add contract' }).click();

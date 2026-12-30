@@ -50,7 +50,7 @@ const PLACE_AGAIN = 3;
 const STAMP_AGAIN = 4;
 
 function during(one: Window, nth: number, act: () => Promise<unknown> | void) {
-  one.storage.before('readText', MANIFEST, nth, async () => {
+  one.storage.before({ op: 'readText', ends: MANIFEST, nth }, async () => {
     await act();
   });
 }

@@ -188,17 +188,17 @@ async function openApp(page: Page): Promise<void> {
   await serveBuilt(page, built);
   await fakeTauri(page);
   await recordMenus(page);
-  await openEmptySheet(page, 'Chat', APP_URL);
-  await setAutosave(page, false);
+  await openEmptySheet(page, { project: 'Chat', url: APP_URL });
+  await setAutosave(page, { isOn: false });
 }
 
 /** Two nodes, a link and a bend on it; nothing is saved. */
 async function openDrawn(page: Page): Promise<void> {
   await openApp(page);
-  const first = await place(page, 'service', 260, 200, 'Alpha');
-  const second = await place(page, 'database', 700, 520, 'Beta');
+  const first = await place(page, { type: 'service', name: 'Alpha', x: 260, y: 200 });
+  const second = await place(page, { type: 'database', name: 'Beta', x: 700, y: 520 });
 
-  await connect(page, first, 'right', second, 'left');
+  await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
   await expect(edges(page)).toHaveCount(1);
   await blank(page);
   const at = await onLine(page, 0.35);
@@ -329,7 +329,7 @@ test.describe('S-3 an editable field keeps the menu', () => {
 
   test('the name and the description of a node', async ({ page }) => {
     await openApp(page);
-    await selectNode(page, await dropNode(page, 'service', 200, 200));
+    await selectNode(page, await dropNode(page, 'service', { x: 200, y: 200 }));
     await expectOpens(page, byTestId(page, 'inspector-name'), 'Named');
     await page.locator('.test-block').evaluate((element) => element.remove());
     const description = byTestId(page, 'inspector').locator('textarea');
@@ -355,7 +355,7 @@ test.describe('S-3 an editable field keeps the menu', () => {
     page,
   }) => {
     await openApp(page);
-    await selectNode(page, await dropNode(page, 'service', 200, 200));
+    await selectNode(page, await dropNode(page, 'service', { x: 200, y: 200 }));
     const field = byTestId(page, 'inspector-name');
 
     await field.fill('Named');
@@ -916,9 +916,9 @@ test.describe('S-10 in a browser nothing has changed', () => {
   });
 
   test('a project with an unsaved edit', async ({ page }) => {
-    await openEmptySheet(page, 'Chat', APP_URL);
-    await setAutosave(page, false);
-    await place(page, 'service', 260, 200, 'Alpha');
+    await openEmptySheet(page, { project: 'Chat', url: APP_URL });
+    await setAutosave(page, { isOn: false });
+    await place(page, { type: 'service', name: 'Alpha', x: 260, y: 200 });
     await expectState(page, 'dirty');
     await menus(page);
     const sheet = (await canvasOf(page).boundingBox())!;
@@ -952,7 +952,7 @@ test.describe('S-11 the keys of the app work next to the ban', () => {
 
   test('undo and redo', async ({ page }) => {
     await openApp(page);
-    await dropNode(page, 'service', 200, 200);
+    await dropNode(page, 'service', { x: 200, y: 200 });
     await blank(page);
     await page.keyboard.press('ControlOrMeta+z');
     await expect(nodes(page)).toHaveCount(0);

@@ -90,7 +90,7 @@ async function open(page: Page): Promise<string[]> {
           id: 'sch_x',
           file: 'schemas/x.json',
           name: 'Обзор',
-          text: schemaText('sch_x', 'Обзор', NODES, EDGES),
+          text: schemaText({ id: 'sch_x', name: 'Обзор', nodes: NODES, edges: EDGES }),
         },
       ],
     },

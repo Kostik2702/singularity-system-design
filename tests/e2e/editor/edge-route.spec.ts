@@ -270,7 +270,7 @@ async function openWith(
   layout: { nodeA: Point; nodeB: Point },
   list: { id: string; from: string; to: string; waypoints: Point[] }[],
 ) {
-  await openEmptySheet(page, 'Chat', '/?storage=session');
+  await openEmptySheet(page, { project: 'Chat', url: '/?storage=session' });
   const schema = {
     formatVersion: 1,
     id: 'X',
@@ -307,10 +307,10 @@ test.describe('UX-02: маршрут связи после изломов', () =
     page,
   }) => {
     await openEmptySheet(page);
-    const first = await place(page, 'service', 260, 200, 'Src');
-    const second = await place(page, 'database', 700, 520, 'Tgt');
+    const first = await place(page, { type: 'service', name: 'Src', x: 260, y: 200 });
+    const second = await place(page, { type: 'database', name: 'Tgt', x: 700, y: 520 });
 
-    await connect(page, first, 'right', second, 'left');
+    await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
     await blank(page);
     const at = await lineAt(page, 0.35);
 
@@ -338,10 +338,10 @@ test.describe('UX-02: маршрут связи после изломов', () =
     page,
   }) => {
     await openEmptySheet(page);
-    const first = await place(page, 'service', 400, 150, 'Tgt');
-    const second = await place(page, 'database', 400, 480, 'Database');
+    const first = await place(page, { type: 'service', name: 'Tgt', x: 400, y: 150 });
+    const second = await place(page, { type: 'database', name: 'Database', x: 400, y: 480 });
 
-    await connect(page, first, 'bottom', second, 'top');
+    await connect(page, { node: first, side: 'bottom' }, { node: second, side: 'top' });
     await blank(page);
     const at = await lineAt(page, 0.3);
 

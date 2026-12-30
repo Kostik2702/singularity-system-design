@@ -194,7 +194,7 @@ async function expectHistoryLandsIn(page: Page, { only, has }: WatchedSheet): Pr
 }
 
 async function expectSaveLandsIn(page: Page, { only, has }: WatchedSheet): Promise<void> {
-  await setAutosave(page, false);
+  await setAutosave(page, { isOn: false });
   await getPaletteItem(page, 'database').click();
   await expectState(page, 'dirty');
   const isStillOld = await has('queue', 'cache', 'service')();
@@ -207,7 +207,7 @@ async function expectSaveLandsIn(page: Page, { only, has }: WatchedSheet): Promi
       has('queue', 'cache', 'service', 'database'),
     ),
   ).toEqual(only);
-  await setAutosave(page, true);
+  await setAutosave(page, { isOn: true });
 }
 
 async function expectExportNames(page: Page, open: string): Promise<void> {

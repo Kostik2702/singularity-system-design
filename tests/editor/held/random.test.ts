@@ -1012,7 +1012,7 @@ async function runDrawn(seed: number): Promise<void> {
         drawn.secondButton += 1;
         await mouse.down('list', 'right');
         mouse.move('node');
-        await mouse.up(undefined, 'right');
+        await mouse.up({ button: 'right' });
         break;
       case 7:
         if (!live() || world.now().leaveQuestion !== null) {
@@ -1055,19 +1055,21 @@ async function runDrawn(seed: number): Promise<void> {
     inHand = false;
     mouse.move();
   } else {
-    await mouse.up(() => {
-      if (link) {
-        add('link');
-      } else {
-        // a node that is dragged gets there past a closed sheet
-        given += 1;
-        trace.push(`drop M${given}`);
-        expect(inX(), say('X does not take the node')).toBe(true);
-        world.addNode(`M${given}`);
-        owed.push(`M${given}`);
-      }
+    await mouse.up({
+      drop: () => {
+        if (link) {
+          add('link');
+        } else {
+          // a node that is dragged gets there past a closed sheet
+          given += 1;
+          trace.push(`drop M${given}`);
+          expect(inX(), say('X does not take the node')).toBe(true);
+          world.addNode(`M${given}`);
+          owed.push(`M${given}`);
+        }
 
-      inHand = false;
+        inHand = false;
+      },
     });
   }
 
@@ -1261,7 +1263,7 @@ async function runOperations(seed: number): Promise<void> {
     }
 
     trace.push(edits ? 'release with a change' : 'release');
-    await mouse.up(edits ? change : undefined);
+    await mouse.up({ drop: edits ? change : undefined });
   };
 
   const confirm = (label: string, run: () => Promise<{ ok: boolean }>) => {
@@ -1350,7 +1352,7 @@ async function runOperations(seed: number): Promise<void> {
         inHandMet.otherButton += 1;
         await mouse.down('list', 'right');
         mouse.move('node');
-        await mouse.up(undefined, 'right');
+        await mouse.up({ button: 'right' });
         break;
       default:
         if (held) {

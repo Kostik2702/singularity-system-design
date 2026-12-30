@@ -88,8 +88,8 @@ function project(page: Page) {
 
 /** Project with one schema whose file is `text`, autosave on; ends on the opened sheet. */
 async function openWithFile(page: Page, text: string): Promise<string> {
-  await openEmptySheet(page, 'Chat', PERSIST_URL);
-  await setAutosave(page, true);
+  await openEmptySheet(page, { project: 'Chat', url: PERSIST_URL });
+  await setAutosave(page, { isOn: true });
   await expectState(page, 'saved');
   const written = await replaceEmptySheet(page, text);
 

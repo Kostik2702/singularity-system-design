@@ -130,7 +130,7 @@ export async function createStage(
         .map((call) => `${call.op} ${call.path.slice(world.dir.length + 1) || '.'}`),
     /** Right after the contracts of X were written in the pass number `pass` of the next write of them. */
     afterWrite: (act: () => Promise<unknown>, pass = 1) =>
-      storage.before('readText', 'project.json', pass * 2, async () => {
+      storage.before({ op: 'readText', ends: 'project.json', nth: pass * 2 }, async () => {
         await act();
       }),
   };

@@ -39,7 +39,7 @@ function afterRead(storage: Tap, file: string, nth: number, act: () => Promise<u
   let left = nth;
 
   if (nth === 1) {
-    storage.before('readBytes', file, 2, async () => {
+    storage.before({ op: 'readBytes', ends: file, nth: 2 }, async () => {
       left = 0;
       await act();
     });
@@ -189,7 +189,7 @@ describe.each(KINDS)('S-4 not X alone is lost (%s)', (kind) => {
 
     let lay: Record<string, string> = {};
 
-    storage.before('readBytes', SCHEMA_Z.file, 1, async () => {
+    storage.before({ op: 'readBytes', ends: SCHEMA_Z.file, nth: 1 }, async () => {
       await world.put(SCHEMA_X.file, yOf());
       await world.edit((all) => [...all, { id: 'sch_y', file: SCHEMA_X.file, name: 'y' }]);
       lay = await world.snap();

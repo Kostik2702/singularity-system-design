@@ -47,6 +47,12 @@ export type Op =
   | 'remove'
   | 'removeEmptyDir';
 
+interface ScriptedCall {
+  op: Op;
+  ends: string;
+  nth: number;
+}
+
 /** The storage of one window: every call is logged and may be preceded by a script (which may throw instead). */
 export class Tap implements StorageAdapter {
   log: { op: Op; path: string }[] = [];
@@ -61,7 +67,7 @@ export class Tap implements StorageAdapter {
   }
 
   /** Runs `run` right before the `nth` call (from now on) of `op` on a path that ends with `ends`. */
-  before(op: Op, ends: string, nth: number, run: () => Promise<void> | void): void {
+  before({ op, ends, nth }: ScriptedCall, run: () => Promise<void> | void): void {
     this.scripts.push({ op, ends, skip: nth - 1, run });
   }
   /** Every call of `op` on the path rejects with `io` until `mend`. */
@@ -446,9 +452,9 @@ export async function makeWorld(
 
 export async function memoryWorld(
   seeds: readonly Seed[] = [SCHEMA_X, SCHEMA_Z],
-  ids = false,
+  { hasFileIds = false }: { hasFileIds?: boolean } = {},
 ): Promise<World> {
-  const inner = ids ? new MemoryWithIds() : new MemoryStorage();
+  const inner = hasFileIds ? new MemoryWithIds() : new MemoryStorage();
 
   await inner.mkdir('/work');
 

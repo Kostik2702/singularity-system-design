@@ -62,12 +62,16 @@ export function nodeByName(page: Page, name: string): Locator {
   return nodes(page).filter({ hasText: name });
 }
 
+interface OpenSheetOptions {
+  project?: string;
+  url?: string;
+  viewport?: { width: number; height: number };
+}
+
 /** Проект → открыть → новая схема, всё через интерфейс. Возвращает страницу с пустым листом. */
 export async function openEmptySheet(
   page: Page,
-  project = 'Chat',
-  url = '/',
-  viewport = { width: 1440, height: 900 },
+  { project = 'Chat', url = '/', viewport = { width: 1440, height: 900 } }: OpenSheetOptions = {},
 ): Promise<void> {
   await page.setViewportSize(viewport);
   await page.goto(url);
@@ -87,7 +91,11 @@ export async function counts(page: Page): Promise<{ nodes: number; edges: number
 }
 
 /** Бросает пункт палитры на лист в точку (x, y) относительно левого верхнего угла листа. */
-export async function dropNode(page: Page, type: NodeType, x: number, y: number): Promise<Locator> {
+export async function dropNode(
+  page: Page,
+  type: NodeType,
+  { x, y }: { x: number; y: number },
+): Promise<Locator> {
   const before = await nodes(page).count();
 
   await page
@@ -163,17 +171,16 @@ async function handleCentre(node: Locator, side: Side) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
+interface ConnectionEnd {
+  node: Locator;
+  side: Side;
+}
+
 /** Тянет связь мышью от точки соединения одного узла к точке другого. */
-export async function connect(
-  page: Page,
-  from: Locator,
-  fromSide: Side,
-  to: Locator,
-  toSide: Side,
-): Promise<void> {
-  await from.hover(); // точки соединения проявляются при наведении
-  const start = await handleCentre(from, fromSide);
-  const end = await handleCentre(to, toSide);
+export async function connect(page: Page, from: ConnectionEnd, to: ConnectionEnd): Promise<void> {
+  await from.node.hover(); // точки соединения проявляются при наведении
+  const start = await handleCentre(from.node, from.side);
+  const end = await handleCentre(to.node, to.side);
 
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
@@ -205,15 +212,16 @@ export async function selectEdgeVia(page: Page, node: Locator, neighbour: string
   await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
 }
 
+interface PlaceOptions {
+  type: NodeType;
+  name: string;
+  x: number;
+  y: number;
+}
+
 /** Размещает узел заданного типа в точке и сразу называет его. */
-export async function place(
-  page: Page,
-  type: NodeType,
-  x: number,
-  y: number,
-  name: string,
-): Promise<Locator> {
-  const node = await dropNode(page, type, x, y);
+export async function place(page: Page, { type, name, x, y }: PlaceOptions): Promise<Locator> {
+  const node = await dropNode(page, type, { x, y });
 
   await selectNode(page, node);
   await setName(page, name);

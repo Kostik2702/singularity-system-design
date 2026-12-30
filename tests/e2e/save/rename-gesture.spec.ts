@@ -70,7 +70,7 @@ async function gesture(
   if (how === 'лист') {
     const to = await emptySpot(page);
 
-    await carry(page, 'queue', to);
+    await carry(page, 'queue', { to });
     await held();
     await page.mouse.up();
 

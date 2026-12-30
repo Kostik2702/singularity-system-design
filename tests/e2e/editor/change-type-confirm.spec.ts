@@ -36,17 +36,17 @@ function typeSelect(page: Page): Locator {
 
 /** Лист: Alpha (client) → Sigma (service) → Gamma (database), и Alpha → Delta (cache), которая Sigma не касается. */
 async function sheetWithEdges(page: Page, url = '/') {
-  await openEmptySheet(page, 'Chat', url);
-  const first = await place(page, 'client', 60, 120, 'Alpha');
-  const service = await place(page, 'service', 420, 120, 'Sigma');
-  const third = await place(page, 'database', 780, 120, 'Gamma');
-  const fourth = await place(page, 'cache', 60, 420, 'Delta');
+  await openEmptySheet(page, { project: 'Chat', url });
+  const first = await place(page, { type: 'client', name: 'Alpha', x: 60, y: 120 });
+  const service = await place(page, { type: 'service', name: 'Sigma', x: 420, y: 120 });
+  const third = await place(page, { type: 'database', name: 'Gamma', x: 780, y: 120 });
+  const fourth = await place(page, { type: 'cache', name: 'Delta', x: 60, y: 420 });
 
-  await connect(page, first, 'right', service, 'left');
+  await connect(page, { node: first, side: 'right' }, { node: service, side: 'left' });
   await expect(edges(page)).toHaveCount(1);
-  await connect(page, service, 'right', third, 'left');
+  await connect(page, { node: service, side: 'right' }, { node: third, side: 'left' });
   await expect(edges(page)).toHaveCount(2);
-  await connect(page, first, 'bottom', fourth, 'top');
+  await connect(page, { node: first, side: 'bottom' }, { node: fourth, side: 'top' });
   await expect(edges(page)).toHaveCount(3);
   await blank(page);
   const sigmaId = (await service.getAttribute('data-node-id'))!;
@@ -170,7 +170,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
     await byTestId(page, 'change-type-confirm-cancel').click();
     await expect(confirm(page)).toHaveCount(0);
 
-    const gateway = await place(page, 'gateway', 780, 420, 'Lone');
+    const gateway = await place(page, { type: 'gateway', name: 'Lone', x: 780, y: 420 });
 
     await selectNode(page, gateway);
     await setType(page, 'Note');
@@ -193,7 +193,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
     recordDialogs(page);
     const { sigma } = await sheetWithEdges(page, PERSIST_URL);
 
-    await setAutosave(page, true);
+    await setAutosave(page, { isOn: true });
     await askNote(page, sigma);
     await byTestId(page, 'change-type-confirm-ok').click();
     await expect(sigma).toHaveAttribute('data-node-type', 'note');

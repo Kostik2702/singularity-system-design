@@ -57,7 +57,7 @@ async function open(page: Page, autosave = true): Promise<void> {
   await createProject(page, 'Chat');
   await openSheet(page);
   await createSchema(page, XRAY);
-  await setAutosave(page, autosave);
+  await setAutosave(page, { isOn: autosave });
   await expect.poll(() => names(page)).toEqual([DIAGRAM_ONE, XRAY]);
 }
 
@@ -67,7 +67,7 @@ function guard(page: Page) {
 
 const ROWS: Record<string, { act(page: Page): Promise<unknown>; disk: string[] }> = {
   'открыто поле имени A с буквами': {
-    act: (page) => rename(page, DIAGRAM_ONE, 'Нов'),
+    act: (page) => rename(page, { from: DIAGRAM_ONE, to: 'Нов' }),
     disk: [DIAGRAM_ONE, XRAY, DIAGRAM_THREE],
   },
   'открыт вопрос об удалении A': {
@@ -83,14 +83,14 @@ const ROWS: Record<string, { act(page: Page): Promise<unknown>; disk: string[] }
   },
   'A переименовали, Enter': {
     act: async (page) => (
-      await rename(page, DIAGRAM_ONE, 'Нов'),
+      await rename(page, { from: DIAGRAM_ONE, to: 'Нов' }),
       await page.keyboard.press('Enter')
     ),
     disk: ['Нов', XRAY, DIAGRAM_THREE],
   },
   'A переименовали и удалили X': {
     act: async (page) => {
-      await rename(page, DIAGRAM_ONE, 'Нов');
+      await rename(page, { from: DIAGRAM_ONE, to: 'Нов' });
       await page.keyboard.press('Enter');
       await trash(page, XRAY);
       await answerDelete(page, 'Delete');
@@ -160,7 +160,7 @@ test('G-36: имя A подтвердили, второй «+», окно зак
   await open(page);
   await holdWrites(page);
   await plusEnter(page);
-  await rename(page, DIAGRAM_ONE, 'Нов');
+  await rename(page, { from: DIAGRAM_ONE, to: 'Нов' });
   await page.keyboard.press('Enter');
   await pressPlus(page);
   await requestClose(page);

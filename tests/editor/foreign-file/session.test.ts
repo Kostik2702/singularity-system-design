@@ -195,7 +195,7 @@ describe('S-6: the owner deleted right after', () => {
     await swap(stage.world);
     const gate = deferred();
 
-    stage.storage.before('writeText', 'project.json', 1, () => gate.promise);
+    stage.storage.before({ op: 'writeText', ends: 'project.json', nth: 1 }, () => gate.promise);
     const first = stage.remove(SCHEMA_A.id);
     const second = stage.remove(SCHEMA_B.id);
 

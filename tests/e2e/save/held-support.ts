@@ -257,13 +257,19 @@ export function answerDelete(page: Page, name: 'Delete' | 'Cancel') {
   return dialogs(page).getByRole('button', { name, exact: true }).click();
 }
 
+interface RenameOptions {
+  from: string;
+  to: string;
+  delay?: number;
+}
+
 /** Карандаш и название по буквам; поле в фокусе. */
-export async function rename(page: Page, row: string, name: string, delay = 0): Promise<void> {
-  await pencil(page, row);
+export async function rename(page: Page, { from, to, delay = 0 }: RenameOptions): Promise<void> {
+  await pencil(page, from);
   await expect(field(page)).toBeFocused();
-  await expect(field(page)).toHaveValue(row);
-  await page.keyboard.type(name, { delay });
-  await expect(field(page)).toHaveValue(name);
+  await expect(field(page)).toHaveValue(from);
+  await page.keyboard.type(to, { delay });
+  await expect(field(page)).toHaveValue(to);
 }
 
 export function focusInDialog(page: Page) {

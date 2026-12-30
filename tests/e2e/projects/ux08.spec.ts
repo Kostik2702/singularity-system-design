@@ -103,7 +103,7 @@ test.describe('UX-08: порядок «недавние сверху»', () => {
 
     await row(page, 'Аналитика').click();
     await openSheet(page);
-    await place(page, 'service', 300, 200, 'Edit-1');
+    await place(page, { type: 'service', name: 'Edit-1', x: 300, y: 200 });
     await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', 'saved');
     await backToProjects(page);
     await expect.poll(async () => (await order(page, C3))[0]).toBe('Аналитика');
@@ -328,7 +328,7 @@ test.describe('UX-08: загрузка и фокус', () => {
     await backToProjects(page);
     await row(page, 'Older').click();
     await openSheet(page);
-    await place(page, 'service', 300, 200, 'Touch');
+    await place(page, { type: 'service', name: 'Touch', x: 300, y: 200 });
     await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', 'saved');
     await backToProjects(page);
     await expect(rows(page).first()).toContainText('Older');

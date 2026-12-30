@@ -105,10 +105,10 @@ export async function reopened(stage: Stage) {
   return { project, schema, contracts };
 }
 
-export function guardOf(stage: Stage, autosave = false) {
+export function guardOf(stage: Stage, { isAutosaveOn = false }: { isAutosaveOn?: boolean } = {}) {
   const guard = createCloseGuard({
     getWork: () => stage.session.unsavedWork,
-    isAutosaveOn: () => autosave,
+    isAutosaveOn: () => isAutosaveOn,
   });
   const close = () => {
     const preventDefault = vi.fn();
@@ -161,8 +161,7 @@ export async function cancelQuestion(stage: Stage): Promise<void> {
 export function park(
   stage: Stage,
   file: string,
-  nth = 1,
-  op: 'writeText' | 'readText' = 'writeText',
+  { nth = 1, op = 'writeText' }: { nth?: number; op?: 'writeText' | 'readText' } = {},
 ) {
   let reach = () => {};
   let go = () => {};
@@ -173,7 +172,7 @@ export function park(
     go = resolve;
   });
 
-  stage.storage.before(op, file, nth, async () => {
+  stage.storage.before({ op, ends: file, nth }, async () => {
     reach();
     await gate;
   });

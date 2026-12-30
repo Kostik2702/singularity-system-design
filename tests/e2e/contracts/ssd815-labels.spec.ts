@@ -119,7 +119,9 @@ for (const [type, arrow] of [
     await expect(byTestId(page, 'title-block')).toBeVisible();
     await page.keyboard.press(UNDO);
     await expect(page.getByText(`Отменено: правка контрактов ${label}`)).toBeVisible();
-    expect((await exportVia(page, 'currentDiagram', 'markdown', 'ru')).error).toBeNull();
+    expect(
+      (await exportVia(page, 'currentDiagram', { format: 'markdown', language: 'ru' })).error,
+    ).toBeNull();
     expect(asText((await writtenFiles(page, '.md'))[0]!)).toContain(`### ${label}, `);
   });
 }

@@ -46,7 +46,7 @@ export function redo(stage: Stage) {
 export function atLook(stage: Stage, act: () => unknown, nth = 1): { fired: () => boolean } {
   let fired = false;
 
-  stage.storage.before('readText', MANIFEST, nth, async () => {
+  stage.storage.before({ op: 'readText', ends: MANIFEST, nth }, async () => {
     fired = true;
     await act();
   });
@@ -60,14 +60,13 @@ export function atLook(stage: Stage, act: () => unknown, nth = 1): { fired: () =
  */
 export function afterRead(
   storage: Stage['storage'],
-  file: string,
-  nth: number,
+  { file, nth }: { file: string; nth: number },
   act: () => Promise<unknown> | unknown,
 ): { fired: () => boolean } {
   let left = nth;
 
   if (nth === 1) {
-    storage.before('readBytes', file, 2, async () => {
+    storage.before({ op: 'readBytes', ends: file, nth: 2 }, async () => {
       left = 0;
       await act();
     });
@@ -132,7 +131,7 @@ export async function refused(stage: Stage, loss: Loss, when: When): Promise<voi
   });
 
   if (when === 'the sheet is written') {
-    stage.storage.before('writeText', SCHEMA_X.file, 1, () => undo(stage));
+    stage.storage.before({ op: 'writeText', ends: SCHEMA_X.file, nth: 1 }, () => undo(stage));
   }
 
   await stage.save();

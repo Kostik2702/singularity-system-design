@@ -72,9 +72,9 @@ test.describe('Редактор: 100 узлов', () => {
     page,
   }) => {
     test.setTimeout(120_000);
-    await openEmptySheet(page, 'Big');
+    await openEmptySheet(page, { project: 'Big' });
     // масштаб уменьшаем после первого узла: на пустом листе узел падает в точку броска (E4d)
-    await dropNode(page, 'service', 60, 50);
+    await dropNode(page, 'service', { x: 60, y: 50 });
     const level = byTestId(page, 'zoom-level');
     const zoomOut = page.getByRole('button', { name: 'Zoom out', exact: true });
 
@@ -91,7 +91,7 @@ test.describe('Редактор: 100 узлов', () => {
       const column = i % 10;
       const row = Math.floor(i / 10);
 
-      await dropNode(page, types[i % types.length]!, 60 + column * 82, 50 + row * 72);
+      await dropNode(page, types[i % types.length]!, { x: 60 + column * 82, y: 50 + row * 72 });
     }
 
     await expect(nodes(page)).toHaveCount(100);
@@ -192,7 +192,7 @@ const RUNS = WARMUP + SAMPLES;
 async function openBigSheet(page: Page, file: URL = BIG_FILE): Promise<void> {
   const reference = readFileSync(file, 'utf8');
 
-  await openEmptySheet(page, 'Big', '/?storage=session');
+  await openEmptySheet(page, { project: 'Big', url: '/?storage=session' });
   await replaceEmptySheet(page, reference);
   await page.reload();
   await byTestId(page, 'project-row').filter({ hasText: 'Big' }).click();

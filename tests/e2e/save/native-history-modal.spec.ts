@@ -59,7 +59,7 @@ const WINDOWS: TestWindow[] = [
 
 /** Имя узла набрано в поле инспектора: у поля есть шаг нативной истории «набор имени». */
 async function withNativeUndo(page: Page): Promise<void> {
-  await startPersistent(page, false);
+  await startPersistent(page, { isAutosaveOn: false });
   await addSelectedNode(page, NAME);
   await expect(inspectorName(page)).toBeFocused();
 }

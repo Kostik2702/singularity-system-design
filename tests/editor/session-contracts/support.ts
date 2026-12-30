@@ -196,7 +196,11 @@ export async function createWorld(options: WorldOptions = {}) {
 
 export type World = Awaited<ReturnType<typeof createWorld>>;
 
-export function editTitle(world: World, value: string, edgeId = 'e1', contractId = 'c1') {
+export function editTitle(
+  world: World,
+  value: string,
+  { edgeId = 'e1', contractId = 'c1' }: { edgeId?: string; contractId?: string } = {},
+) {
   return world
     .open()
     .store.getState()

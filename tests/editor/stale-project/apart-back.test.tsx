@@ -295,7 +295,7 @@ describe('FR-20: whose sheet lies there is asked of this very save and of the re
     await world.put(CONTRACTS_PATH_X, theirs);
     const done: string[] = [];
 
-    tap.before('readText', 'project.json', 2, async () => {
+    tap.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
       expect(await world.has(SCHEMA_X.file)).toBe(true);
       await world.edit((all) =>
         all.map((entry) =>
@@ -304,7 +304,7 @@ describe('FR-20: whose sheet lies there is asked of this very save and of the re
       );
       done.push('another file');
     });
-    tap.before('readText', 'project.json', 3, async () => {
+    tap.before({ op: 'readText', ends: 'project.json', nth: 3 }, async () => {
       await world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
       done.push('no entry');
     });

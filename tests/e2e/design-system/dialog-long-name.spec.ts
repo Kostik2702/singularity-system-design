@@ -115,7 +115,7 @@ const APART: Case = {
     await expectState(page, 'saved');
     await schemaItem(page, name).click();
     await expect(nodeByName(page, 'Billing')).toHaveCount(1);
-    await setAutosave(page, true);
+    await setAutosave(page, { isOn: true });
     await takeOut(page, paths);
     await nodeByName(page, 'Billing').click();
     await page.keyboard.press('ArrowRight');
@@ -125,7 +125,7 @@ const LEAVE: Case = {
   title: 'Save changes?',
   open: async (page, name) => {
     await openNamed(page, name);
-    await setAutosave(page, false);
+    await setAutosave(page, { isOn: false });
     await nodeByName(page, 'Billing').click();
     await page.keyboard.press('ArrowRight');
     await expectState(page, 'dirty');

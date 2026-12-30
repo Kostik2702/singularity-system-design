@@ -60,8 +60,8 @@ async function takeSchema(stage: Stage) {
 
 /** Right after the next write of the contracts, whatever is written before them. */
 function afterContracts(stage: Stage, act: () => Promise<unknown>) {
-  stage.storage.before('writeText', CONTRACTS_PATH_X, 1, () =>
-    stage.storage.before('readText', MANIFEST, 1, async () => {
+  stage.storage.before({ op: 'writeText', ends: CONTRACTS_PATH_X, nth: 1 }, () =>
+    stage.storage.before({ op: 'readText', ends: MANIFEST, nth: 1 }, async () => {
       await act();
     }),
   );
@@ -155,7 +155,7 @@ const REFUSALS: Record<string, { file: string; arm: (stage: Stage) => void }> = 
     file: MOVED,
     arm(stage) {
       stage.afterWrite(() => movePair(stage));
-      stage.storage.before('readText', MANIFEST, 3, () =>
+      stage.storage.before({ op: 'readText', ends: MANIFEST, nth: 3 }, () =>
         stage.storage.break('readText', MANIFEST),
       );
     },
@@ -634,7 +634,7 @@ describe('X is saved while Z is read: Z opens after that write, and the copy is 
     const { stage, told } = await prepare();
     const opened = stage.open();
     // Z is still being read: X is on the screen and takes an edit
-    const reading = park(stage, SCHEMA_Z.file, 1, 'readText');
+    const reading = park(stage, SCHEMA_Z.file, { nth: 1, op: 'readText' });
 
     stage.session.select(SCHEMA_Z.id);
     await reading.reached;

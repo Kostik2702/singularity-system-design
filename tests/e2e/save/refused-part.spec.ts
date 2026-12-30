@@ -54,7 +54,7 @@ async function start(page: Page) {
     contracts: { e_oq: [MESSAGE] },
   });
 
-  await setAutosave(page, false);
+  await setAutosave(page, { isOn: false });
 
   return {
     contractsPath,

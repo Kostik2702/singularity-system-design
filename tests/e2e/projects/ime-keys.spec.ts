@@ -92,7 +92,7 @@ test('S-7 окно «Создать проект»: Enter ввода проек�
 });
 
 test('S-8 щелчок мимо посреди составного ввода сохраняет схему один раз', async ({ page }) => {
-  await openEmptySheet(page, 'IME', PERSIST_URL);
+  await openEmptySheet(page, { project: 'IME', url: PERSIST_URL });
   await expect(schemas(page)).toHaveCount(1);
   await byTestId(page, 'create-schema').click();
   const field = schemaField(page);
@@ -158,7 +158,7 @@ test('FR-4 Enter зажат на «Создать проект»: окно от�
 });
 
 test('FR-4 Enter зажат на «+» списка схем: поле открыто, схема не создана', async ({ page }) => {
-  await openEmptySheet(page, 'Held', PERSIST_URL);
+  await openEmptySheet(page, { project: 'Held', url: PERSIST_URL });
   await listen(page);
   await byTestId(page, 'create-schema').focus();
   await hold(page);

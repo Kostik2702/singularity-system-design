@@ -52,7 +52,7 @@ describe('the name in the message after a renaming past the window', () => {
 
     await renameOutside(room.folder, 'Заявки');
     await putPaymentsOverOrders(room.folder);
-    room.storage.before('writeText', MANIFEST, 1, () => held.promise);
+    room.storage.before({ op: 'writeText', ends: MANIFEST, nth: 1 }, () => held.promise);
     const saved = saveContractsEdit(room);
 
     await until(() =>
@@ -89,7 +89,7 @@ describe('an unlisted schema that was the only one', () => {
   it('is deleted from an empty list, and the message names it', async () => {
     const folder = await shop([ORDERS]);
     const room = await begin(folder, (storage) =>
-      storage.before('readText', ORDERS.file, 1, async () => {
+      storage.before({ op: 'readText', ends: ORDERS.file, nth: 1 }, async () => {
         await folder.edit(() => []);
         await folder.remove(ORDERS.file);
       }),

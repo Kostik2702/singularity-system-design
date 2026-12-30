@@ -104,6 +104,6 @@ test('С-08 / С-10 ключ constructor в edges — сирота: список
 
   expect(Object.keys(after.edges)).toEqual(['e_web_auth']);
   // контракты под этим ключом лежат в копии рядом (SSD-893)
-  await keptBeside(page, contractsPath, contractsBefore);
+  await keptBeside(page, contractsPath, { was: contractsBefore });
   expect(await prototypeClean(page)).toMatchObject({ proto: true, leaked: [], ctor: true });
 });

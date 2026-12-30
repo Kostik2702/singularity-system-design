@@ -37,7 +37,11 @@ const PROJECTS: SeedProject[] = [
         id: 'sch_theme01',
         file: 'schemas/main.json',
         name: 'Лист',
-        text: schemaText('sch_theme01', 'Лист', [{ id: 'n1', type: 'service', name: 'Service' }]),
+        text: schemaText({
+          id: 'sch_theme01',
+          name: 'Лист',
+          nodes: [{ id: 'n1', type: 'service', name: 'Service' }],
+        }),
       },
     ],
   },

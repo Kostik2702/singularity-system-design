@@ -78,8 +78,8 @@ test.describe('UX-13 п.1–2: кольцо фокуса узла', () => {
   test('F1: Tab от палитры к узлу — кольцо 2px цвета токена акцента; клик мышью кольца не даёт', async ({
     page,
   }) => {
-    await openEmptySheet(page, 'Focus');
-    await dropNode(page, 'service', 400, 300);
+    await openEmptySheet(page, { project: 'Focus' });
+    await dropNode(page, 'service', { x: 400, y: 300 });
     await blank(page);
     const accent = await accentRgb(page);
 
@@ -104,8 +104,8 @@ test.describe('UX-13 п.1–2: кольцо фокуса узла', () => {
   test('F2: выделенный клавиатурой узел с фокусом показывает и кольцо, и выделение', async ({
     page,
   }) => {
-    await openEmptySheet(page, 'Focus');
-    await dropNode(page, 'service', 400, 300);
+    await openEmptySheet(page, { project: 'Focus' });
+    await dropNode(page, 'service', { x: 400, y: 300 });
     await blank(page);
     const accent = await accentRgb(page);
 
@@ -129,8 +129,8 @@ test.describe('UX-13 п.3–4: панель узла и связи', () => {
   test('E1: узел без связей — пояснение; с одной связью — строка связи и без пояснения', async ({
     page,
   }) => {
-    await openEmptySheet(page, 'Edges');
-    await dropNode(page, 'service', 300, 300);
+    await openEmptySheet(page, { project: 'Edges' });
+    await dropNode(page, 'service', { x: 300, y: 300 });
     const first = nodes(page).nth(0);
 
     await first.click();
@@ -138,8 +138,8 @@ test.describe('UX-13 п.3–4: панель узла и связи', () => {
     await expect(inspector(page).getByText(NO_EDGES, { exact: true })).toBeVisible();
     await expect(byTestId(page, 'inspector-edge-row')).toHaveCount(0);
 
-    await dropNode(page, 'database', 650, 300);
-    await connect(page, first, 'right', nodes(page).nth(1), 'left');
+    await dropNode(page, 'database', { x: 650, y: 300 });
+    await connect(page, { node: first, side: 'right' }, { node: nodes(page).nth(1), side: 'left' });
     await expect(edges(page)).toHaveCount(1);
     await blank(page);
     await nodes(page).first().click();
@@ -150,12 +150,12 @@ test.describe('UX-13 п.3–4: панель узла и связи', () => {
   test('I1: в панелях узла и связи нет видимого «ID:», заголовок несёт id в title', async ({
     page,
   }) => {
-    await openEmptySheet(page, 'Ids');
-    await dropNode(page, 'service', 300, 300);
-    await dropNode(page, 'database', 650, 300);
+    await openEmptySheet(page, { project: 'Ids' });
+    await dropNode(page, 'service', { x: 300, y: 300 });
+    await dropNode(page, 'database', { x: 650, y: 300 });
     const [first, second] = [nodes(page).nth(0), nodes(page).nth(1)];
 
-    await connect(page, first, 'right', second, 'left');
+    await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
     await expect(edges(page)).toHaveCount(1);
     await blank(page);
 
@@ -188,19 +188,19 @@ test.describe('UX-13 п.3–4: панель узла и связи', () => {
 
 test.describe('UX-13 п.5: разбивка множественного выделения (Cmd/Ctrl+клик)', () => {
   test('S1: 3 узла и 2 связи; 2 узла; 1 узел и 1 связь; 2 связи', async ({ page }) => {
-    await openEmptySheet(page, 'Multi');
-    await dropNode(page, 'service', 200, 300);
-    await dropNode(page, 'database', 500, 300);
-    await dropNode(page, 'cache', 800, 300);
+    await openEmptySheet(page, { project: 'Multi' });
+    await dropNode(page, 'service', { x: 200, y: 300 });
+    await dropNode(page, 'database', { x: 500, y: 300 });
+    await dropNode(page, 'cache', { x: 800, y: 300 });
     const [first, second, third] = [0, 1, 2].map((i) => nodes(page).nth(i)) as [
       Locator,
       Locator,
       Locator,
     ];
 
-    await connect(page, first, 'right', second, 'left');
+    await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
     await expect(edges(page)).toHaveCount(1);
-    await connect(page, second, 'right', third, 'left');
+    await connect(page, { node: second, side: 'right' }, { node: third, side: 'left' });
     await expect(edges(page)).toHaveCount(2);
     await blank(page);
     const [n1, n2, n3] = await nodes(page).all();
@@ -306,8 +306,8 @@ async function meanLuma(
 
 /** Падение средней яркости вне окна настроек: 1 - (с окном / без окна). */
 async function scrimDrop(page: Page, theme: 'light' | 'dark'): Promise<number> {
-  await openEmptySheet(page, 'Scrim');
-  await dropNode(page, 'service', 300, 300);
+  await openEmptySheet(page, { project: 'Scrim' });
+  await dropNode(page, 'service', { x: 300, y: 300 });
   await blank(page);
   await openSettings(page, 'ru');
   await chooseTheme(page, 'ru', theme);
@@ -367,12 +367,12 @@ test.describe('UX-13 п.9: контраст новых состояний в д�
     test(`A1: панель узла без связей, тема ${theme}: нет нарушений color-contrast`, async ({
       page,
     }) => {
-      await openEmptySheet(page, 'Contrast');
+      await openEmptySheet(page, { project: 'Contrast' });
       await openSettings(page, 'ru');
       await chooseTheme(page, 'ru', theme);
       await expectTheme(page, theme);
       await closeSettings(page);
-      const first = await dropNode(page, 'service', 300, 300);
+      const first = await dropNode(page, 'service', { x: 300, y: 300 });
 
       await first.click();
       await expect(inspector(page).getByText(NO_EDGES, { exact: true })).toBeVisible();

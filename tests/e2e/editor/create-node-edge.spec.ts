@@ -19,7 +19,7 @@ test.use({ locale: 'en-US' });
 
 /** dropNode returns nodes.last(), which is lazy and moves on with the next node: pin it by id. */
 async function dropNode(page: Page, type: NodeType, x: number, y: number): Promise<Locator> {
-  const id = await (await rawDrop(page, type, x, y)).getAttribute('data-node-id');
+  const id = await (await rawDrop(page, type, { x, y })).getAttribute('data-node-id');
 
   return page.locator(`[data-testid=canvas-node][data-node-id="${id}"]`);
 }
@@ -129,10 +129,10 @@ test.describe('B-14: target highlight while a connection is dragged', () => {
     page,
   }) => {
     await openEmptySheet(page);
-    const first = await place(page, 'client', 100, 100, 'Alpha');
-    const second = await place(page, 'service', 500, 100, 'Beta');
-    const note = await place(page, 'note', 500, 350, 'Memo');
-    const third = await place(page, 'cache', 100, 350, 'Gamma');
+    const first = await place(page, { type: 'client', name: 'Alpha', x: 100, y: 100 });
+    const second = await place(page, { type: 'service', name: 'Beta', x: 500, y: 100 });
+    const note = await place(page, { type: 'note', name: 'Memo', x: 500, y: 350 });
+    const third = await place(page, { type: 'cache', name: 'Gamma', x: 100, y: 350 });
 
     // control: a selected node's border colour
     await selectNode(page, third);
@@ -183,7 +183,7 @@ test.describe('B-14: target highlight while a connection is dragged', () => {
 
   test('- no drag: no node carries the attribute even when hovered', async ({ page }) => {
     await openEmptySheet(page);
-    const first = await place(page, 'client', 100, 100, 'Alpha');
+    const first = await place(page, { type: 'client', name: 'Alpha', x: 100, y: 100 });
 
     await first.hover();
     await expect(targets(page)).toHaveCount(0);
@@ -256,14 +256,14 @@ test.describe('B-10: a dropped node does not cover another', () => {
 
 test.describe('B-09: exact duplicate edge', () => {
   const link = async (page: Page, from: Locator, to: Locator) =>
-    connect(page, from, 'right', to, 'left');
+    connect(page, { node: from, side: 'right' }, { node: to, side: 'left' });
 
   test('+/- duplicate refused, retype allows the second, retype to twin applies with a notice', async ({
     page,
   }) => {
     await openEmptySheet(page);
-    const first = await place(page, 'client', 100, 100, 'Client');
-    const second = await place(page, 'service', 600, 100, 'Service');
+    const first = await place(page, { type: 'client', name: 'Client', x: 100, y: 100 });
+    const second = await place(page, { type: 'service', name: 'Service', x: 600, y: 100 });
 
     await link(page, first, second);
     await expect(edges(page)).toHaveCount(1);
@@ -288,8 +288,8 @@ test.describe('B-09: exact duplicate edge', () => {
 
   test('+ retyping to a twin is applied and noticed', async ({ page }) => {
     await openEmptySheet(page);
-    const first = await place(page, 'client', 100, 100, 'Client');
-    const second = await place(page, 'service', 600, 100, 'Service');
+    const first = await place(page, { type: 'client', name: 'Client', x: 100, y: 100 });
+    const second = await place(page, { type: 'service', name: 'Service', x: 600, y: 100 });
 
     await link(page, first, second);
     await edges(page).first().locator('.react-flow__edge-path').first().click({ force: true });
@@ -325,11 +325,11 @@ test.describe('B-09: exact duplicate edge', () => {
     page,
   }) => {
     await openEmptySheet(page);
-    const first = await place(page, 'client', 300, 200, 'Client');
+    const first = await place(page, { type: 'client', name: 'Client', x: 300, y: 200 });
 
-    await connect(page, first, 'right', first, 'top');
+    await connect(page, { node: first, side: 'right' }, { node: first, side: 'top' });
     await expect(edges(page)).toHaveCount(1);
-    await connect(page, first, 'bottom', first, 'left');
+    await connect(page, { node: first, side: 'bottom' }, { node: first, side: 'left' });
     await expect(alert(page)).toContainText('Client → Client');
     await expect(edges(page)).toHaveCount(1);
   });

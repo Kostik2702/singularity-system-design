@@ -49,7 +49,7 @@ async function returned(page: Page) {
   });
   const paths = { contractsPath, schemaPath: contractsPath.replace(/\.contracts\.json$/, '.json') };
 
-  await setAutosave(page, false);
+  await setAutosave(page, { isOn: false });
   await clickEdge(page, 'e_oq');
   await enterContracts(page);
   await byTestId(page, 'contract-row').first().locator('[data-row-key]').click();

@@ -244,7 +244,7 @@ describe('S-21 every other refusal keeps its words', () => {
     await occupy(
       world,
       { ...SCHEMA_X, file: CONTRACTS_PATH_X },
-      { ...SCHEMA_Q, name: 'Q', id: 'sch_q' },
+      { by: { ...SCHEMA_Q, name: 'Q', id: 'sch_q' } },
     );
     await world.edit((all) => [
       { id: SCHEMA_X.id, name: SCHEMA_X.name, file: SCHEMA_X.file },
@@ -353,7 +353,7 @@ describe('S-22 after the open schema is deleted the nearest one that is left ope
   it('Y is taken out between the write of the deletion and the reading of Y', async () => {
     const { world, tap, user } = await enter({ seeds: XYZ, autosave: false });
 
-    tap.before('readText', SCHEMA_Y.file, 1, () => take(world, SCHEMA_Y));
+    tap.before({ op: 'readText', ends: SCHEMA_Y.file, nth: 1 }, () => take(world, SCHEMA_Y));
     await drop(user, nameX);
     await waitFor(() => expect(active()).toBe(nameZ));
     expect(listed()).toEqual([nameZ]);

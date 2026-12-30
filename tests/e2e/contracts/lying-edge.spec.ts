@@ -38,7 +38,7 @@ for (const language of ['ru', 'en', 'uk'] as const) {
       const schemaId = await schemaIdOf(page, contractsPath);
       const was = JSON.stringify({ formatVersion: 1, schemaId, edges });
 
-      await setAutosave(page, true);
+      await setAutosave(page, { isOn: true });
       await selectEdge(page, 'Web App', 'Auth Service');
       await enterContracts(page);
       expect(await copiesOf(page, contractsPath)).toEqual([]);
@@ -51,7 +51,7 @@ for (const language of ['ru', 'en', 'uk'] as const) {
 
       expect(Object.keys(after.edges)).toEqual(['e_web_auth']);
       await expect(saveStatus(page)).toHaveAttribute('data-state', 'saved');
-      const bar = await keptBeside(page, contractsPath, was, language);
+      const bar = await keptBeside(page, contractsPath, { was, language });
       const [copy] = await copiesOf(page, contractsPath);
 
       await page.getByRole('button', { name: strings.dismiss, exact: true }).click();

@@ -208,7 +208,7 @@ async function openBuild(browser: Browser, dir: string): Promise<{ page: Page; c
   });
   const page = await context.newPage();
 
-  await openEmptySheet(page, 'Big', 'http://nfr08.test/?storage=session');
+  await openEmptySheet(page, { project: 'Big', url: 'http://nfr08.test/?storage=session' });
   await replaceEmptySheet(page, BIG);
   await page.reload();
   await byTestId(page, 'project-row').filter({ hasText: 'Big' }).click();

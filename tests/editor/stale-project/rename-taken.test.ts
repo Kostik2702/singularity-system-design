@@ -61,7 +61,7 @@ describe('S-3: X is open, its entry is gone, x.json is changed while it is renam
 
     await stage.dropEntry();
     let lay: Record<string, string> = {};
-    const hook = afterRead(stage.storage, SCHEMA_X.file, nth, async () => {
+    const hook = afterRead(stage.storage, { file: SCHEMA_X.file, nth }, async () => {
       if (content === null) {
         await stage.world.remove(SCHEMA_X.file);
       } else {
@@ -117,7 +117,7 @@ describe('S-4: not X alone is lost, or another schema is renamed', () => {
 
     let lay: Record<string, string> = {};
 
-    stage.storage.before('readBytes', SCHEMA_Z.file, 1, async () => {
+    stage.storage.before({ op: 'readBytes', ends: SCHEMA_Z.file, nth: 1 }, async () => {
       await stage.world.put(SCHEMA_X.file, yOf());
       await stage.world.put(CONTRACTS_PATH_X, toJsonText(contractsOf('sch_y')));
       await listY(stage);
@@ -150,7 +150,7 @@ describe('S-4: not X alone is lost, or another schema is renamed', () => {
 
     await stage.world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_Z.id));
     let lay: Record<string, string> = {};
-    const hook = afterRead(stage.storage, SCHEMA_Z.file, 2, async () => {
+    const hook = afterRead(stage.storage, { file: SCHEMA_Z.file, nth: 2 }, async () => {
       await stage.world.put(SCHEMA_Z.file, yOf());
       lay = await stage.world.snap();
     });
@@ -187,7 +187,7 @@ describe('S-9: X is in its place: the calls are what they were, with «Отме�
     const stage = await createRoom();
 
     edit(stage);
-    stage.storage.before('readText', 'project.json', 1, () => undo(stage));
+    stage.storage.before({ op: 'readText', ends: 'project.json', nth: 1 }, () => undo(stage));
     await stage.save();
     expect(stage.calls()).toEqual(first);
     stage.storage.log = [];
@@ -199,7 +199,7 @@ describe('S-9: X is in its place: the calls are what they were, with «Отме�
     const stage = await createRoom();
 
     stage.retitle('t1');
-    stage.storage.before('readText', 'project.json', 1, () => undo(stage));
+    stage.storage.before({ op: 'readText', ends: 'project.json', nth: 1 }, () => undo(stage));
     expect(await stage.session.rename(SCHEMA_X.id, 'New')).toEqual({ ok: true });
     expect(stage.calls()).toEqual([seen, look, sheet, look, put]);
     expect(stage.status()).toBe('saved');

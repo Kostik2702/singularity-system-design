@@ -218,7 +218,7 @@ it('S-9 X is deleted in this window and its autosave comes late: X does not come
   });
 
   // the deletion is under way: it waits before its write of project.json
-  screen.storage.before('writeText', 'project.json', 1, () => held);
+  screen.storage.before({ op: 'writeText', ends: 'project.json', nth: 1 }, () => held);
   const removed = screen.session.remove(SCHEMA_X.id);
 
   await until(() => expect(screen.status()).toBe('saving')); // the timer of the autosave fired
@@ -409,9 +409,9 @@ it('the path is taken while the reversed contracts are being written: X is saved
 
     // before the write of the contracts file, or between it and the second read of project.json
     if (when === 'before') {
-      screen.storage.before('writeText', 'schemas/x.contracts.json', 1, act);
+      screen.storage.before({ op: 'writeText', ends: 'schemas/x.contracts.json', nth: 1 }, act);
     } else {
-      screen.storage.before('readText', 'project.json', 2, act);
+      screen.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, act);
     }
 
     await screen.open().persistence.save();
@@ -642,11 +642,11 @@ type Side = (typeof SIDES)[number];
 /** Right before the write of `file`, or between it and the second read of project.json. */
 function inTheMiddle(screen: Screen, side: Side, file: string, act: () => Promise<unknown>): void {
   if (side === 'before') {
-    screen.storage.before('writeText', file, 1, async () => {
+    screen.storage.before({ op: 'writeText', ends: file, nth: 1 }, async () => {
       await act();
     });
   } else {
-    screen.storage.before('readText', 'project.json', 2, async () => {
+    screen.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
       await act();
     });
   }
@@ -1168,7 +1168,9 @@ describe('G-51 "Start over" is about the file the user was told about', () => {
   it('the swap comes in the middle of that rename', async () => {
     const screen = await blockedSchemaA();
 
-    screen.storage.before('readText', 'project.json', 2, () => swapSchemas(screen.world));
+    screen.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, () =>
+      swapSchemas(screen.world),
+    );
     await learns(screen);
     expect(
       screen.session
@@ -1244,9 +1246,7 @@ describe('G-51 "Start over" is about the file the user was told about', () => {
     let release = (): void => {};
 
     screen.storage.before(
-      'readText',
-      'moved.contracts.json',
-      1,
+      { op: 'readText', ends: 'moved.contracts.json', nth: 1 },
       () =>
         new Promise<void>((resolve) => {
           release = resolve;

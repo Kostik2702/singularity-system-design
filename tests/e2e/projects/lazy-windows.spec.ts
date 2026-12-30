@@ -576,7 +576,7 @@ test('S-7: пропавшая схема ждёт, пока «Настройки
   await expectState(page, 'saved');
   await schemaItem(page, FIRST_SCHEMA).click();
   await expect(nodes(page)).toHaveCount(6);
-  await setAutosave(page, true);
+  await setAutosave(page, { isOn: true });
   const schemaPath = contractsPath.replace(/\.contracts\.json$/, '.json');
   const manifest = contractsPath.replace(/\/schemas\/.*$/, '/project.json');
   const raw = JSON.parse((await fileText(page, manifest))!) as {

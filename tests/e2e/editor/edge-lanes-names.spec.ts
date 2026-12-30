@@ -46,9 +46,9 @@ async function shot(page: Page, name: string): Promise<void> {
 }
 
 async function twoNodes(page: Page) {
-  await openEmptySheet(page, 'Chat', '/?storage=session');
-  const first = await place(page, 'client', 300, 300, 'Alpha');
-  const second = await place(page, 'service', 750, 300, 'Beta');
+  await openEmptySheet(page, { project: 'Chat', url: '/?storage=session' });
+  const first = await place(page, { type: 'client', name: 'Alpha', x: 300, y: 300 });
+  const second = await place(page, { type: 'service', name: 'Beta', x: 750, y: 300 });
 
   return { first, second };
 }
@@ -71,9 +71,9 @@ async function build(page: Page, specs: Spec[]): Promise<Built> {
 
   for (const spec of specs) {
     if (spec.dir === 'ab') {
-      await connect(page, first, 'right', second, 'left');
+      await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
     } else {
-      await connect(page, second, 'left', first, 'right');
+      await connect(page, { node: second, side: 'left' }, { node: first, side: 'right' });
     }
 
     await expect(edges(page)).toHaveCount(ids_.length + 1);

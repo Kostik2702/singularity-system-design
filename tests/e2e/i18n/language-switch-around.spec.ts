@@ -176,7 +176,9 @@ test('выгрузка, пока смена языка ждёт файл: вес
   await pick(page, 'uk');
   await closeSettings(page);
   await expect.poll(uk.reads).toBe(1);
-  expect((await exportVia(page, 'currentDiagram', 'markdown', 'en')).error).toBeNull();
+  expect(
+    (await exportVia(page, 'currentDiagram', { format: 'markdown', language: 'en' })).error,
+  ).toBeNull();
   const text = asText((await writtenFiles(page, '.md'))[0]!);
   const headings = text.match(/^#+ .+$/gm)!.map((line) => line.replace(/^#+ /, ''));
 

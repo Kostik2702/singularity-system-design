@@ -107,16 +107,16 @@ function schema(index: number, contracts: number): SeedSchema {
   const id = `sch_${index}`;
   const name = `Sheet ${index}`;
   const doc = JSON.parse(
-    schemaText(
+    schemaText({
       id,
       name,
-      [
+      nodes: [
         { id: 'n1', type: 'client', name: 'Web' },
         { id: 'n2', type: 'service', name: 'Auth' },
         { id: 'n3', type: 'note', name: 'Remember' },
       ],
-      [{ id: EDGE, type: 'http', from: 'n1', to: 'n2' }],
-    ),
+      edges: [{ id: EDGE, type: 'http', from: 'n1', to: 'n2' }],
+    }),
   ) as { edges: { contractCount?: number }[] };
 
   if (contracts > 0) {

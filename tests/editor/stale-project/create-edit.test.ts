@@ -255,7 +255,7 @@ describe('S-11 what the person did not change does not keep X, and the calls are
       const count = () => opened.store.getState().schema.edges[0]!.contractCount;
 
       expect(count()).toBe(1);
-      const read = park(stage, CONTRACTS_PATH_X, 1, 'readText');
+      const read = park(stage, CONTRACTS_PATH_X, { nth: 1, op: 'readText' });
       const entering = opened.contracts.enter();
 
       await read.reached;

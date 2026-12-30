@@ -89,16 +89,16 @@ async function topAt(page: Page, point: Point): Promise<string> {
 /** Две связи: вертикальная линия второй идёт под подписью первой. */
 async function twoCrossingEdges(page: Page) {
   await openEmptySheet(page);
-  const client = await place(page, 'client', 150, 300, 'Alpha');
-  const service = await place(page, 'service', 600, 300, 'Beta');
-  const database = await place(page, 'database', 375, 80, 'Gamma');
-  const queue = await place(page, 'queue', 375, 430, 'Delta');
+  const client = await place(page, { type: 'client', name: 'Alpha', x: 150, y: 300 });
+  const service = await place(page, { type: 'service', name: 'Beta', x: 600, y: 300 });
+  const database = await place(page, { type: 'database', name: 'Gamma', x: 375, y: 80 });
+  const queue = await place(page, { type: 'queue', name: 'Delta', x: 375, y: 430 });
 
-  await connect(page, client, 'right', service, 'left');
+  await connect(page, { node: client, side: 'right' }, { node: service, side: 'left' });
   await expect(edges(page)).toHaveCount(1);
   const first = (await takeSnapshot(page)).edges[0]!.id;
 
-  await connect(page, database, 'bottom', queue, 'top');
+  await connect(page, { node: database, side: 'bottom' }, { node: queue, side: 'top' });
   await expect(edges(page)).toHaveCount(2);
   const second = (await takeSnapshot(page)).edges.find((edge) => edge.id !== first)!.id;
 
@@ -185,9 +185,9 @@ test.describe('Редактор: подписи связей в слое над 
 
   test('E26: щелчок по подписи петли выделяет петлю', async ({ page }) => {
     await openEmptySheet(page);
-    const first = await place(page, 'client', 200, 300, 'Alpha');
+    const first = await place(page, { type: 'client', name: 'Alpha', x: 200, y: 300 });
 
-    await connect(page, first, 'right', first, 'top');
+    await connect(page, { node: first, side: 'right' }, { node: first, side: 'top' });
     await expect(edges(page)).toHaveCount(1);
     const id = (await takeSnapshot(page)).edges[0]!.id;
 

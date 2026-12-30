@@ -49,7 +49,9 @@ describe.each(KINDS)('S-8 another project comes while the project is created: %s
     const storage = new Tap(inner);
     const chat = inner.join(root, 'chat');
 
-    storage.before('readText', `chat/${MANIFEST}`, 1, () => lay(inner, chat, tree));
+    storage.before({ op: 'readText', ends: `chat/${MANIFEST}`, nth: 1 }, () =>
+      lay(inner, chat, tree),
+    );
     expect(await createProject(storage, { root, name: 'Chat' }, at)).toStrictEqual({
       ok: false,
       error: { code: 'project_mismatch', path: inner.join(chat, MANIFEST) },
@@ -80,7 +82,9 @@ it.each<[string, string, string]>([
       storage.break('readText', `chat/${MANIFEST}`);
     }
 
-    storage.before('readText', `chat/${MANIFEST}`, 1, () => lay(inner, chat, tree));
+    storage.before({ op: 'readText', ends: `chat/${MANIFEST}`, nth: 1 }, () =>
+      lay(inner, chat, tree),
+    );
     expect(await createProject(storage, { root, name: 'Chat' }, at)).toMatchObject({
       ok: false,
       error: { code: 'manifest_unreadable', reason },
@@ -191,7 +195,7 @@ describe.each(KINDS)(
         await scene.world.remove(MANIFEST);
       }
 
-      scene.one.storage.before('readText', MANIFEST, 2, async () => {
+      scene.one.storage.before({ op: 'readText', ends: MANIFEST, nth: 2 }, async () => {
         expect(callsOf(scene)).toContain(`writeText ${written[label]!}`);
         await scene.swap();
       });
@@ -239,7 +243,7 @@ describe('S-12 what the folder of the window lacked before the swap is not said 
     const scene = await createScene();
 
     await arrange(scene);
-    scene.one.storage.before('readText', MANIFEST, 2, scene.swap);
+    scene.one.storage.before({ op: 'readText', ends: MANIFEST, nth: 2 }, scene.swap);
     // what was written lies in the folder of the window: that is a fact, and all that is said beside the reason
     expect(await ACTS['saves X']!(scene.one)).toStrictEqual({
       ok: false,
@@ -254,7 +258,7 @@ describe('S-12 what the folder of the window lacked before the swap is not said 
     tree[SCHEMA_X.file] = latin(toJsonText(schemaOf(SCHEMA_X.id, 'x', 'theirs')));
     const scene = await createScene('memory', { tree });
 
-    scene.one.storage.before('readText', MANIFEST, 2, scene.swap);
+    scene.one.storage.before({ op: 'readText', ends: MANIFEST, nth: 2 }, scene.swap);
     expect(await ACTS['renames X']!(scene.one)).toStrictEqual(refusal(scene));
     expect(await scene.now()).toEqual(tree);
   });
@@ -270,7 +274,7 @@ describe.each(KINDS)('S-14 the tidying at the opening: %s', (kind) => {
     const storage = new Tap(scene.inner);
     let reached = false;
 
-    storage.before('list', '/schemas', 1, async () => {
+    storage.before({ op: 'list', ends: '/schemas', nth: 1 }, async () => {
       if (what === 'swapped') {
         await scene.swap();
       }

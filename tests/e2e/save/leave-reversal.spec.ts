@@ -59,7 +59,7 @@ async function middle(page: Page, testId: string) {
 async function start(page: Page): Promise<string> {
   const { contractsPath } = await openWorld(page, AUTH_WORLD);
 
-  await setAutosave(page, true);
+  await setAutosave(page, { isOn: true });
   await createSchema(page, 'Beta');
   await createSchema(page, 'Gamma');
   await schemaItem(page, ALPHA).click();

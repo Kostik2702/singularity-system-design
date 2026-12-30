@@ -433,7 +433,7 @@ it('S-16 the reversal is undone between the writes and x.json is written no more
 
   await parkedIn(gate, saving);
   stage.editor().undo();
-  stage.storage.before('writeText', SCHEMA_X.file, 1, () =>
+  stage.storage.before({ op: 'writeText', ends: SCHEMA_X.file, nth: 1 }, () =>
     stage.storage.break('writeText', SCHEMA_X.file),
   );
   gate.go();
@@ -459,7 +459,7 @@ it('S-28 the reversal is undone while the contracts wait for their refusal: no r
 
   await takeOut(stage);
   stage.reverse();
-  const gate = park(stage, MANIFEST, 1, 'readText');
+  const gate = park(stage, MANIFEST, { nth: 1, op: 'readText' });
   const saving = stage.save();
 
   await parkedIn(gate, saving);
@@ -481,8 +481,8 @@ it('S-17 X is taken out again and again: one pass a save', async () => {
   await takeOut(stage);
   // right after X came to project.json: before the next read of it
   const again = (): void =>
-    stage.storage.before('writeText', MANIFEST, 1, () =>
-      stage.storage.before('readText', MANIFEST, 1, async () => {
+    stage.storage.before({ op: 'writeText', ends: MANIFEST, nth: 1 }, () =>
+      stage.storage.before({ op: 'readText', ends: MANIFEST, nth: 1 }, async () => {
         await stage.dropEntry();
         await stage.world.remove(SCHEMA_X.file);
         again();

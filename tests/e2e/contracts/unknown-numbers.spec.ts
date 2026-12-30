@@ -115,7 +115,7 @@ test('S-7, S-1, S-4, S-5: the detail and the clipboard have the numbers of the f
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const { contractsPath, file } = await openWith(page, [NEIGHBOUR, SOAP]);
 
-  await setAutosave(page, true);
+  await setAutosave(page, { isOn: true });
   await expect(row(page, 'Soap call')).toContainText('unknown form');
   await openRow(page, 'Soap call');
   const block = article(page).locator('pre');
@@ -214,7 +214,7 @@ test('S-2: a number in the place of a known part: «unknown form», no «Edit»,
   }
 
   // control of «no Edit»: the neighbour has it
-  await setAutosave(page, true);
+  await setAutosave(page, { isOn: true });
   await setTitle(page, 'Neighbour', 'Neighbour 2');
   await diskText(
     page,
@@ -275,7 +275,7 @@ test('a reversed edge, a deleted node and undo keep the numbers of a known form'
   await expectNoMark(page);
   await backToList(page);
   await backToSchema(page);
-  await setAutosave(page, true);
+  await setAutosave(page, { isOn: true });
   await selectEdge(page, 'Web App', 'Auth Service');
   await byTestId(page, 'inspector')
     .getByRole('button', { name: /Reverse/ })

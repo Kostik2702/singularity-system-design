@@ -86,7 +86,7 @@ test.describe('проекты: сквозной сценарий', () => {
     await expect(nodes(page)).toHaveCount(0);
     await expect(edges(page)).toHaveCount(0);
     await expect(nodeByName(page, 'One-A')).toHaveCount(0);
-    await place(page, 'database', 200, 200, 'Two-X');
+    await place(page, { type: 'database', name: 'Two-X', x: 200, y: 200 });
     await expect(nodeByName(page, 'Two-X')).toHaveCount(1);
     await backToProjects(page);
 

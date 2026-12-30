@@ -112,7 +112,7 @@ async function lost(page: Page): Promise<{ contractsPath: string; errors: string
     [manifest, JSON.stringify({ ...raw, schemas: rest }), sheet, contractsPath],
   );
   expect(await live(page, contractsPath)).toBe(false);
-  await rename(page, DIAGRAM_TWO, Y1);
+  await rename(page, { from: DIAGRAM_TWO, to: Y1 });
   await page.keyboard.press('Enter');
   await expect(bar(page)).toBeVisible();
   await expect.poll(() => onDisk(page)).toEqual([Y1]);

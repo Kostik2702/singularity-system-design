@@ -104,7 +104,7 @@ test.describe('SSD-734: разворот связи', () => {
     page,
   }) => {
     await openAuthEdge(page);
-    await setAutosave(page, false);
+    await setAutosave(page, { isOn: false });
     await expectState(page, 'saved');
     await expectEnds(page, 'Web App', 'Auth Service');
     await expect(edgeElement(page, 'e_web_auth')).toHaveAttribute(
@@ -368,7 +368,7 @@ test.describe('SSD-734: разворот связи', () => {
   }) => {
     const contractsPath = await openAuthEdge(page);
 
-    await setAutosave(page, true);
+    await setAutosave(page, { isOn: true });
     await reverseButton(page).click();
     await expect(edgeElement(page, 'e_web_auth')).toHaveAttribute(
       'aria-label',

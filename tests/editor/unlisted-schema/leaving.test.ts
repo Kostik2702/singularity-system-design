@@ -19,7 +19,7 @@ async function holdRemoval() {
   const held = deferred();
   const reached = vi.fn();
 
-  room.storage.before('writeText', MANIFEST, 1, () => {
+  room.storage.before({ op: 'writeText', ends: MANIFEST, nth: 1 }, () => {
     reached();
 
     return held.promise;

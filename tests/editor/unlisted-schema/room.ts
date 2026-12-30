@@ -130,7 +130,7 @@ export async function enterUnlisted(): Promise<Room> {
 
 /** The next write of project.json is refused, after `held` when it is given. */
 export function refuseManifestOnce(storage: Tap, held: Promise<void> = Promise.resolve()): void {
-  storage.before('writeText', MANIFEST, 1, async () => {
+  storage.before({ op: 'writeText', ends: MANIFEST, nth: 1 }, async () => {
     await held;
 
     throw new StorageError('io', 'refused once', { path: MANIFEST });

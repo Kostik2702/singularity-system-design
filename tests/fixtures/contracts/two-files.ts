@@ -101,7 +101,11 @@ export async function saved(page: Page): Promise<void> {
 }
 
 /** Перетаскивание узла мышью (шаг истории «переместить узел»). */
-export async function dragNode(page: Page, node: Locator, dx: number, dy: number): Promise<void> {
+export async function dragNode(
+  page: Page,
+  node: Locator,
+  { dx, dy }: { dx: number; dy: number },
+): Promise<void> {
   const nodeBox = (await node.boundingBox())!;
   const x = nodeBox.x + nodeBox.width / 2;
   const y = nodeBox.y + nodeBox.height / 2;
@@ -179,8 +183,7 @@ export const LYING_BAR = {
 export async function keptBeside(
   page: Page,
   contractsPath: string,
-  was: string,
-  language: keyof typeof LYING_BAR = 'en',
+  { was, language = 'en' }: { was: string; language?: keyof typeof LYING_BAR },
 ): Promise<Locator> {
   await expect
     .poll(async () => (await copiesOf(page, contractsPath)).map((otherCopy) => otherCopy.text))

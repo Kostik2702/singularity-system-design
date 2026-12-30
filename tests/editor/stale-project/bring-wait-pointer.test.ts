@@ -66,8 +66,8 @@ async function choosing(saved: boolean) {
 
   const [read, write] = [gate(), gate()];
 
-  stage.storage.before('readText', fixtureY.file, 1, read.at);
-  stage.storage.before('writeText', CONTRACTS_PATH_X, 1, write.at);
+  stage.storage.before({ op: 'readText', ends: fixtureY.file, nth: 1 }, read.at);
+  stage.storage.before({ op: 'writeText', ends: CONTRACTS_PATH_X, nth: 1 }, write.at);
   stage.session.select(fixtureY.id);
   await read.reached;
 

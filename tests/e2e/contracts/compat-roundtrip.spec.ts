@@ -104,14 +104,17 @@ test.describe('круг 0.1.0 (критерий 6)', () => {
     const { contractsPath } = await openWorld(page, tokenWorld());
     const id = await schemaIdOf(page, contractsPath);
 
-    await setAutosave(page, true);
+    await setAutosave(page, { isOn: true });
     const schemaPath = schemaPathOf(contractsPath);
 
     // запись приложения: шаг листа туда и обратно (двигаем и отменяем), автосохранение пишет S дважды
     await startLog(page);
     const schemaBefore = await fileText(page, schemaPath);
 
-    await dragNode(page, byTestId(page, 'canvas-node').filter({ hasText: 'Billing' }), 60, 40);
+    await dragNode(page, byTestId(page, 'canvas-node').filter({ hasText: 'Billing' }), {
+      dx: 60,
+      dy: 40,
+    });
     const moved = await diskText(
       page,
       schemaPath,
@@ -168,9 +171,12 @@ test('S-16.7 схема без контрактов, записанная 0.1.0:
   expect(plain).not.toContain('contractCount');
   await seed(page, schemaPath, plain);
   await reopenChat(page);
-  await setAutosave(page, true);
+  await setAutosave(page, { isOn: true });
   await startLog(page);
-  await dragNode(page, byTestId(page, 'canvas-node').filter({ hasText: 'Billing' }), 60, 40);
+  await dragNode(page, byTestId(page, 'canvas-node').filter({ hasText: 'Billing' }), {
+    dx: 60,
+    dy: 40,
+  });
   const moved = await diskText(
     page,
     schemaPath,
@@ -199,7 +205,7 @@ test('S-15.10 / С-10 удалённая связь: C не читан и не �
 
   await seed(page, contractsPath, contractsFile);
   await reopenChat(page);
-  await setAutosave(page, true);
+  await setAutosave(page, { isOn: true });
   await startLog(page);
   await selectEdge(page, 'Web App', 'Auth Service');
   await byTestId(page, 'inspector-delete').click();
@@ -240,7 +246,7 @@ test('S-15.10 / С-10 удалённая связь: C не читан и не �
 
   expect(Object.keys(after.edges)).toEqual(['e_auth_bill']);
   // прежний файл с контрактами удалённой связи лежит рядом, полоса называет его (SSD-893)
-  await keptBeside(page, contractsPath, contractsFile);
+  await keptBeside(page, contractsPath, { was: contractsFile });
 });
 
 test('SSD-893, S-8 связь с контрактами удалена в приложении: без вопроса, один шаг, C не читан и не писан; «Отменить» возвращает её с контрактами', async ({
@@ -254,7 +260,7 @@ test('SSD-893, S-8 связь с контрактами удалена в при
 
   await seed(page, contractsPath, contractsFile);
   await reopenChat(page);
-  await setAutosave(page, true);
+  await setAutosave(page, { isOn: true });
   await startLog(page);
   await selectEdge(page, 'Web App', 'Auth Service');
   await byTestId(page, 'inspector-delete').click();
@@ -324,5 +330,5 @@ test('С-10 сироты от удаления в 0.1.0: ничего не ви�
   expect(Object.keys(after.edges)).toEqual(['e_web_auth']);
   expect(after.edges.e_web_auth![0]!.id).toBe('c_token');
   // а прежний файл с ними лежит рядом (SSD-893)
-  await keptBeside(page, contractsPath, contractsBefore);
+  await keptBeside(page, contractsPath, { was: contractsBefore });
 });

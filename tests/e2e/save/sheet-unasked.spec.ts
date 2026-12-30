@@ -43,7 +43,7 @@ async function renaming(page: Page): Promise<Paths> {
   const { paths } = await openEdited(page);
 
   await toSheet(page);
-  await setAutosave(page, false);
+  await setAutosave(page, { isOn: false });
   await takeOut(page, paths, [paths.contractsPath]);
 
   return paths;

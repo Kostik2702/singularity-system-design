@@ -34,7 +34,7 @@ afterEach(cleanup);
 type Act = (one: Window) => Promise<{ ok: boolean }>;
 
 function secondRead(one: Window, run: () => Promise<void>) {
-  one.storage.before('readText', 'project.json', 2, run);
+  one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, run);
 }
 
 const TWO = 'schemas/x-2.json';

@@ -37,7 +37,7 @@ function readActive(page: Page) {
 }
 
 async function setup(page: Page) {
-  await startPersistent(page, false);
+  await startPersistent(page, { isAutosaveOn: false });
   const node = await addSelectedNode(page, NAME);
 
   await blank(page);

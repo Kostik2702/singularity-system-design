@@ -49,7 +49,7 @@ function testWindowInput(page: Page) {
  * нативной истории (сверху — описание, под ним — имя).
  */
 async function withHistory(page: Page): Promise<void> {
-  await startPersistent(page, false);
+  await startPersistent(page, { isAutosaveOn: false });
   await addSelectedNode(page, NAME);
   await description(page).fill(DESCRIPTION);
   await expect(description(page)).toHaveValue(DESCRIPTION);

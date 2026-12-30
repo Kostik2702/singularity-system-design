@@ -487,7 +487,7 @@ test('S-12: код окна экспорта не пришёл вовсе: X с�
 // S-4 --------------------------------------------------------------------------------------------------
 
 async function enterName(page: Page, row: string, name = 'Нов') {
-  await rename(page, row, name);
+  await rename(page, { from: row, to: name });
   await page.keyboard.press('Enter');
 }
 
@@ -510,7 +510,7 @@ const S4: Record<
   },
   'A переименовали, щелчок по пустому листу': {
     act: async (page) => {
-      await rename(page, OTHER_DIAGRAM_ONE, 'Нов');
+      await rename(page, { from: OTHER_DIAGRAM_ONE, to: 'Нов' });
       const at = await emptySpot(page);
 
       await page.mouse.click(at.x, at.y);
@@ -622,7 +622,7 @@ test('S-4: удалили B и печатают имя A дольше удале
   await hold(page);
   await plusEnter(page);
   await confirm(page, FLOW_THREE);
-  await rename(page, OTHER_DIAGRAM_ONE, 'Нов');
+  await rename(page, { from: OTHER_DIAGRAM_ONE, to: 'Нов' });
   const seen = await watch(page);
 
   await release(page);
@@ -754,7 +754,7 @@ const S5: Record<
   { act(page: Page): Promise<unknown>; then(page: Page): Promise<unknown> }
 > = {
   'поле имени A, набрали «Нов»': {
-    act: (page) => rename(page, OTHER_DIAGRAM_ONE, 'Нов'),
+    act: (page) => rename(page, { from: OTHER_DIAGRAM_ONE, to: 'Нов' }),
     then: async (page) => {
       await expect(field(page)).toHaveValue('Нов');
       await expect(field(page)).toBeFocused();
@@ -835,7 +835,7 @@ test('S-11: создание отказало, выбранный тип заб�
   await hold(page);
   await plusEnter(page);
   await getPaletteItem(page, 'queue').click();
-  await rename(page, DIAGRAM_TWO, 'Нов');
+  await rename(page, { from: DIAGRAM_TWO, to: 'Нов' });
   await createFailed(page);
   await expect(field(page)).toHaveValue('Нов');
   await expect(field(page)).toBeFocused();
@@ -854,7 +854,7 @@ const S6: Record<string, { act(page: Page): Promise<unknown>; asked: number }> =
     act: async (page) => (
       await hold(page),
       await plusOpen(page),
-      await rename(page, DIAGRAM_TWO, 'Нов')
+      await rename(page, { from: DIAGRAM_TWO, to: 'Нов' })
     ),
     asked: 0,
   },
@@ -881,18 +881,21 @@ const S6: Record<string, { act(page: Page): Promise<unknown>; asked: number }> =
       await hold(page);
       await answer(page, 'discard');
       await expect(dialogs(page)).toHaveCount(0);
-      await rename(page, DIAGRAM_TWO, 'Нов');
+      await rename(page, { from: DIAGRAM_TWO, to: 'Нов' });
     },
     asked: 1,
   },
   'Enter, пока идёт запись по Ctrl+S, затем карандаш у A': {
-    act: async (page) => (await plusEnter(page), await rename(page, DIAGRAM_TWO, 'Нов')),
+    act: async (page) => (
+      await plusEnter(page),
+      await rename(page, { from: DIAGRAM_TWO, to: 'Нов' })
+    ),
     asked: 0,
   },
   'Enter, пока идёт запись по Ctrl+S, которая откажет, затем карандаш у A': {
     act: async (page) => {
       await plusEnter(page);
-      await rename(page, DIAGRAM_TWO, 'Нов');
+      await rename(page, { from: DIAGRAM_TWO, to: 'Нов' });
       await refuseX(page);
     },
     asked: 0,
@@ -1000,7 +1003,7 @@ const S7: Record<
   },
   '«+», карандаш у A, Esc до конца создания': {
     act: async (page) => (
-      await rename(page, DIAGRAM_TWO, 'Нов'),
+      await rename(page, { from: DIAGRAM_TWO, to: 'Нов' }),
       await page.keyboard.press('Escape')
     ),
     open: DIAGRAM_THREE,
@@ -1162,7 +1165,10 @@ const S13: Record<
     },
   },
   '«+», карандаш у A, набрали «Нов»': {
-    act: async (page) => (await pressPlus(page), await rename(page, OTHER_DIAGRAM_ONE, 'Нов')),
+    act: async (page) => (
+      await pressPlus(page),
+      await rename(page, { from: OTHER_DIAGRAM_ONE, to: 'Нов' })
+    ),
     then: async (page) => {
       await oneField(page);
       await expect(field(page)).toHaveValue('Нов');
@@ -1271,7 +1277,7 @@ const S10: Record<
   }
 > = {
   'Queue, поле имени A': {
-    act: async (page) => (await queue(page), await rename(page, DIAGRAM_TWO, 'Нов')),
+    act: async (page) => (await queue(page), await rename(page, { from: DIAGRAM_TWO, to: 'Нов' })),
     added: ['queue'],
     begun: 'field',
   },
@@ -1279,7 +1285,7 @@ const S10: Record<
     act: async (page) => (
       await queue(page),
       await getPaletteItem(page, 'service').click(),
-      await rename(page, DIAGRAM_TWO, 'Нов')
+      await rename(page, { from: DIAGRAM_TWO, to: 'Нов' })
     ),
     added: ['queue', 'service'],
     begun: 'field',
@@ -1317,7 +1323,7 @@ const S10: Record<
     renamed: true,
   },
   'поле имени A, набрали «Нов», Queue': {
-    act: async (page) => (await rename(page, DIAGRAM_TWO, 'Нов'), await queue(page)),
+    act: async (page) => (await rename(page, { from: DIAGRAM_TWO, to: 'Нов' }), await queue(page)),
     added: ['queue'],
     begun: '',
     renamed: true,
@@ -1473,7 +1479,7 @@ const G40: Record<
   { begin(page: Page): Promise<unknown>; end(page: Page): Promise<unknown> }
 > = {
   'поле имени': {
-    begin: (page) => rename(page, DIAGRAM_TWO, 'Нов'),
+    begin: (page) => rename(page, { from: DIAGRAM_TWO, to: 'Нов' }),
     end: (page) => page.keyboard.press('Escape'),
   },
   'вопрос об удалении': {
@@ -1541,7 +1547,7 @@ test('G-39: вопрос о несохранённом встал над пол�
   await pencil(page, DIAGRAM_TWO);
   await expect(field(page)).toHaveValue(DIAGRAM_TWO);
   await choose(page, FLOW_THREE);
-  await rename(page, DIAGRAM_TWO, 'Новое');
+  await rename(page, { from: DIAGRAM_TWO, to: 'Новое' });
 
   for (let i = 0; i < 2; i += 1) {
     await page.keyboard.press('ArrowLeft');
@@ -1609,7 +1615,7 @@ test('G-40: следующая новая схема после записанн
   await getPaletteItem(page, 'queue').click();
   await hold(page);
   await plusOpen(page);
-  await rename(page, DIAGRAM_TWO, 'Нов');
+  await rename(page, { from: DIAGRAM_TWO, to: 'Нов' });
   await page.keyboard.press('Escape');
   await release(page);
   await settled(page, [DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE]);

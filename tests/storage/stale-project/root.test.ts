@@ -146,7 +146,7 @@ async function opened(kind: Kind = 'memory'): Promise<{ world: World; one: Windo
     fake.reset();
     world = await makeWorld(createTauriStorage(), '/work', [SCHEMA_X, SCHEMA_Z]);
   } else {
-    world = await memoryWorld([SCHEMA_X, SCHEMA_Z], kind === 'memory with fileId');
+    world = await memoryWorld([SCHEMA_X, SCHEMA_Z], { hasFileIds: kind === 'memory with fileId' });
   }
 
   await world.put('project.json', file(OPENED, BOTH));
@@ -281,7 +281,7 @@ describe('S-5 the file of another project does not become the one that is open',
     const storage = new Tap(world.inner);
     const path = '/work/chat/project.json';
 
-    storage.before('readText', 'chat/project.json', 1, () =>
+    storage.before({ op: 'readText', ends: 'chat/project.json', nth: 1 }, () =>
       world.inner.writeText(path, file(other, BOTH)),
     );
     expect(await createProject(storage, { root: '/work', name: 'Chat' }, at)).toStrictEqual({
@@ -436,7 +436,7 @@ describe('S-10 the root is changed in the middle of the action: the last one is 
     await world.put('project.json', file(FOREIGN, BOTH));
     let mid = false;
 
-    one.storage.before('readText', 'project.json', 2, async () => {
+    one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
       mid = one.storage.log.some((call) => call.op === 'writeText');
       await world.put('project.json', file(last, BOTH));
     });
@@ -453,7 +453,7 @@ describe('S-10 the root is changed in the middle of the action: the last one is 
       const [, act, entries] = byLabel(label);
 
       await world.put('project.json', file(FOREIGN, BOTH));
-      one.storage.before('readText', 'project.json', 2, async () => {
+      one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
         await world.move(SCHEMA_X.file, MOVED);
         await world.put('project.json', file(last, [{ ...ENTRY_X, file: MOVED }, ENTRY_Z]));
       });
@@ -493,7 +493,9 @@ describe('S-12 project.json is gone: the root is that of the window', () => {
       if (when === 'before the action') {
         await world.remove('project.json');
       } else {
-        one.storage.before('readText', 'project.json', 2, () => world.remove('project.json'));
+        one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, () =>
+          world.remove('project.json'),
+        );
       }
 
       ok(await one.save(SCHEMA_X.id, 'edit'));

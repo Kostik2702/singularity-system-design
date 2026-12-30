@@ -65,7 +65,7 @@ async function createWorld(
     return makeWorld(createTauriStorage(), '/work', seeds);
   }
 
-  return memoryWorld(seeds, kind === 'memory with fileId');
+  return memoryWorld(seeds, { hasFileIds: kind === 'memory with fileId' });
 }
 
 const SCHEMA_C: Seed = { id: 'sch_c', name: 'c', file: 'schemas/c.json' };
@@ -486,7 +486,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     const world = await createWorld(kind);
     const one = await world.open();
 
-    one.storage.before('readText', 'project.json', 1, async () => {
+    one.storage.before({ op: 'readText', ends: 'project.json', nth: 1 }, async () => {
       await lose(world);
       await world.put(SCHEMA_X.file, third);
     });

@@ -314,7 +314,7 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
 
   const refuse = (ends: string) => {
     storage.forget();
-    storage.before('writeText', ends, 1, () => {
+    storage.before({ op: 'writeText', ends, nth: 1 }, () => {
       if (ends === 'project.json') {
         refusals += 1;
       }

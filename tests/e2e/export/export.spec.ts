@@ -45,21 +45,21 @@ const PROJECTS: SeedProject[] = [
         id: 'sch_empty01',
         file: 'schemas/empty.json',
         name: 'Пустая',
-        text: schemaText('sch_empty01', 'Пустая'),
+        text: schemaText({ id: 'sch_empty01', name: 'Пустая' }),
       },
       {
         id: 'sch_admin01',
         file: 'schemas/admin.json',
         name: 'Админка',
-        text: schemaText(
-          'sch_admin01',
-          'Админка',
-          [
+        text: schemaText({
+          id: 'sch_admin01',
+          name: 'Админка',
+          nodes: [
             { id: 'a1', type: 'client', name: ADMIN_NAMES[0]! },
             { id: 'a2', type: 'service', name: ADMIN_NAMES[1]! },
           ],
-          [{ id: 'ae1', type: 'http', from: 'a1', to: 'a2' }],
-        ),
+          edges: [{ id: 'ae1', type: 'http', from: 'a1', to: 'a2' }],
+        }),
       },
     ],
   },
@@ -72,13 +72,21 @@ const PROJECTS: SeedProject[] = [
         id: 'sch_dup001',
         file: 'schemas/a.json',
         name: 'Same',
-        text: schemaText('sch_dup001', 'Same', [{ id: 'd1', type: 'service', name: 'First' }]),
+        text: schemaText({
+          id: 'sch_dup001',
+          name: 'Same',
+          nodes: [{ id: 'd1', type: 'service', name: 'First' }],
+        }),
       },
       {
         id: 'sch_dup002',
         file: 'schemas/b.json',
         name: 'Same',
-        text: schemaText('sch_dup002', 'Same', [{ id: 'd2', type: 'service', name: 'Second' }]),
+        text: schemaText({
+          id: 'sch_dup002',
+          name: 'Same',
+          nodes: [{ id: 'd2', type: 'service', name: 'Second' }],
+        }),
       },
     ],
   },

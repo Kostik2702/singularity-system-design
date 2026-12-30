@@ -19,8 +19,10 @@ describe('a deletion that brings the open schema back to the list', () => {
     const held = deferred();
     let isReached = false;
 
-    room.storage.before('readText', MANIFEST, 2, () => dropEntry(room.folder, STOCK.id));
-    room.storage.before('readBytes', STOCK_CONTRACTS, 1, async () => {
+    room.storage.before({ op: 'readText', ends: MANIFEST, nth: 2 }, () =>
+      dropEntry(room.folder, STOCK.id),
+    );
+    room.storage.before({ op: 'readBytes', ends: STOCK_CONTRACTS, nth: 1 }, async () => {
       isReached = true;
       await held.promise;
     });

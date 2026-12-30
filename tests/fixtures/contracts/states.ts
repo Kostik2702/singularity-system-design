@@ -40,14 +40,14 @@ export function put(page: Page, path: string, text: string) {
   ] as const);
 }
 
-export async function setAutosave(page: Page, on: boolean): Promise<void> {
+export async function setAutosave(page: Page, { isOn }: { isOn: boolean }): Promise<void> {
   const autosaveSwitch = page.locator('[data-testid=autosave-switch]:visible').first();
 
-  if ((await autosaveSwitch.getAttribute('aria-checked')) !== String(on)) {
+  if ((await autosaveSwitch.getAttribute('aria-checked')) !== String(isOn)) {
     await autosaveSwitch.click();
   }
 
-  await expect(autosaveSwitch).toHaveAttribute('aria-checked', String(on));
+  await expect(autosaveSwitch).toHaveAttribute('aria-checked', String(isOn));
 }
 
 export async function schemaIdOf(page: Page, contractsPath: string): Promise<string> {
@@ -76,17 +76,24 @@ export async function enterAuth(page: Page): Promise<void> {
 export async function moveAndSaveSchema(page: Page, schemaPath: string): Promise<void> {
   const schemaBefore = await fileText(page, schemaPath);
 
-  await dragNode(page, byTestId(page, 'canvas-node').filter({ hasText: 'Billing' }), 60, 40);
+  await dragNode(page, byTestId(page, 'canvas-node').filter({ hasText: 'Billing' }), {
+    dx: 60,
+    dy: 40,
+  });
   await page.keyboard.press(SAVE);
   await diskText(page, schemaPath, (content) => content !== null && content !== schemaBefore);
   await saved(page);
 }
 
 /**
- * Правит снимок хранилища: вторая схема «Payments» (`sch_payments`) в project.json, её файл — `file`.
- * `clone` — копия первой схемы (узлы, связи, индекс контрактов), иначе пустая схема.
+ * Adds the schema «Payments» (`sch_payments`) to project.json of the storage snapshot; `file` is its file.
+ * With `isClone` it is a copy of the first schema (nodes, edges, contract index), otherwise it is empty.
  */
-export async function addPayments(page: Page, file: string, clone = false): Promise<void> {
+export async function addPayments(
+  page: Page,
+  file: string,
+  { isClone = false }: { isClone?: boolean } = {},
+): Promise<void> {
   await page.evaluate(
     ([relativePath, copy]) => {
       const KEY = 'ssd.web-storage.v1';
@@ -135,7 +142,7 @@ export async function addPayments(page: Page, file: string, clone = false): Prom
 
       window.sessionStorage.setItem(KEY, JSON.stringify(snap));
     },
-    [file, clone] as const,
+    [file, isClone] as const,
   );
 }
 
@@ -165,8 +172,10 @@ export interface ExportOutcome {
 export async function exportVia(
   page: Page,
   scope: 'currentDiagram' | 'wholeProject',
-  format: 'markdown' | 'png' | 'svg' = 'markdown',
-  language: Language = 'en',
+  {
+    format = 'markdown',
+    language = 'en',
+  }: { format?: 'markdown' | 'png' | 'svg'; language?: Language } = {},
 ): Promise<ExportOutcome> {
   await byTestId(page, 'btn-export').first().click();
   await expect(byTestId(page, 'export-dialog')).toBeVisible();

@@ -382,7 +382,11 @@ test.describe('en', () => {
     await pickEdge(page, 'e1');
     await page.keyboard.press('Delete');
     await expectCount(page, 1);
-    await connect(page, nodeElement(page, 'C'), 'bottom', nodeElement(page, 'D'), 'bottom');
+    await connect(
+      page,
+      { node: nodeElement(page, 'C'), side: 'bottom' },
+      { node: nodeElement(page, 'D'), side: 'bottom' },
+    );
     await expect(page.locator('[data-testid=canvas-edge]')).toHaveCount(1);
     await expectCount(page, 1);
     await pickNode(page, 'F', { x: 9000, y: 0 });

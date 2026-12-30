@@ -68,7 +68,7 @@ async function takeOthers(page: Page, kept: string): Promise<void> {
 
 async function project(page: Page, names: string[]): Promise<void> {
   await catchStorageMaps(page);
-  await startPersistent(page, true);
+  await startPersistent(page, { isAutosaveOn: true });
 
   for (const name of names) {
     await createSchema(page, name);
@@ -128,7 +128,7 @@ for (const [names, pressed] of [
 test('вопрос об удалении, вынесенный из списка: зажатый на корзине Enter схему не удаляет', async ({
   page,
 }) => {
-  await startPersistent(page, true);
+  await startPersistent(page, { isAutosaveOn: true });
   await createSchema(page, 'Second');
   const bin = schemaItem(page, FIRST_SCHEMA).getByRole('button', { name: 'Delete diagram' });
 

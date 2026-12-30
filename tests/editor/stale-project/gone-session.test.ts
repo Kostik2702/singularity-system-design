@@ -226,7 +226,9 @@ describe('a walk of two programs: after every write the list is that of project.
       } else if (kind === 'damage') {
         await world.put(entry.file, 'not json');
       } else {
-        await occupy(world, seedOf, { id: `sch_q${steps.length}`, name: 'Q', file: entry.file });
+        await occupy(world, seedOf, {
+          by: { id: `sch_q${steps.length}`, name: 'Q', file: entry.file },
+        });
       }
     };
 

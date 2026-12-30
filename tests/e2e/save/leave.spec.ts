@@ -74,7 +74,7 @@ async function startCreate(page: Page, name: string) {
 test.describe('UX-11 кр. 7: «К проектам» при выключенном автосохранении и правке', () => {
   for (const how of ['cancel', 'esc', 'outside'] as const) {
     test(`L1 ${how}: остаёмся, узел на месте, правка не записана`, async ({ page }) => {
-      await startPersistent(page, false);
+      await startPersistent(page, { isAutosaveOn: false });
       await addSelectedNode(page, 'Kept');
       await expectState(page, 'dirty');
       await back(page).click();
@@ -106,7 +106,7 @@ test.describe('UX-11 кр. 7: «К проектам» при выключенн�
   test('L2 «Не сохранять»: экран проектов, при повторном открытии и после перезагрузки узла нет', async ({
     page,
   }) => {
-    await startPersistent(page, false);
+    await startPersistent(page, { isAutosaveOn: false });
     await addSelectedNode(page, 'Dropped');
     await back(page).click();
     await expectAsked(page, FIRST_SCHEMA);
@@ -122,7 +122,7 @@ test.describe('UX-11 кр. 7: «К проектам» при выключенн�
   test('L3 «Сохранить»: экран проектов, узел на месте при повторном открытии и после перезагрузки', async ({
     page,
   }) => {
-    await startPersistent(page, false);
+    await startPersistent(page, { isAutosaveOn: false });
     await addSelectedNode(page, 'Stored');
     await back(page).click();
     await expectAsked(page, FIRST_SCHEMA);
@@ -135,7 +135,7 @@ test.describe('UX-11 кр. 7: «К проектам» при выключенн�
   });
 
   test('L4 без правок и сразу после записи вопроса нет', async ({ page }) => {
-    await startPersistent(page, false);
+    await startPersistent(page, { isAutosaveOn: false });
     await back(page).click();
     await expect(projectRow(page)).toHaveCount(1);
     await expect(dialog(page)).toHaveCount(0);
@@ -150,7 +150,7 @@ test.describe('UX-11 кр. 7: «К проектам» при выключенн�
   });
 
   test('L5 каталог 7.2 п.13: Delete под открытым вопросом не меняет лист', async ({ page }) => {
-    await startPersistent(page, false);
+    await startPersistent(page, { isAutosaveOn: false });
     await addSelectedNode(page, 'Under');
     await back(page).click();
     await expectAsked(page, FIRST_SCHEMA);
@@ -164,7 +164,7 @@ test.describe('UX-11 кр. 7: «К проектам» при выключенн�
 
 test.describe('UX-11 кр. 8: смена схемы при выключенном автосохранении и правке', () => {
   async function editOnSecondSchema(page: Page) {
-    await startPersistent(page, false);
+    await startPersistent(page, { isAutosaveOn: false });
     await byTestId(page, 'create-schema').click();
     await page.getByRole('textbox', { name: 'Diagram name' }).fill(SECOND);
     await page.keyboard.press('Enter');
@@ -211,7 +211,7 @@ test.describe('UX-11 кр. 8: смена схемы при выключенно�
 
 test.describe('UX-11 кр. 8: создание схемы при выключенном автосохранении и правке', () => {
   async function editAndCreate(page: Page) {
-    await startPersistent(page, false);
+    await startPersistent(page, { isAutosaveOn: false });
     await addSelectedNode(page, 'Alpha');
     await startCreate(page, SECOND);
     await expectAsked(page, FIRST_SCHEMA);
@@ -278,11 +278,11 @@ async function stopFailing(page: Page) {
 test.describe('UX-11, решение владельца C-02: автосохранение включено, запись упала', () => {
   /** Узел 'One' записан; правка 'Two' не записалась; следующая запись (тихое сохранение ухода) тоже падает. */
   async function failedThenLeave(page: Page) {
-    await startPersistent(page, true);
+    await startPersistent(page, { isAutosaveOn: true });
     await addSelectedNode(page, 'One');
     await expectState(page, 'saved');
     await failNextWrite(page);
-    await addSelectedNode(page, 'Two', 520, 320);
+    await addSelectedNode(page, 'Two', { x: 520, y: 320 });
     await expectState(page, 'error');
     await failAllWrites(page);
     await back(page).click();
@@ -365,7 +365,7 @@ test.describe('UX-11 кр. 9–10: статус сохранения', () => {
   test('L16 кр. 9: автосохранение включено — «Unsaved» не появляется ни разу, ожидание видно как «Saving», затем «Saved» ≤ 2.5 с', async ({
     page,
   }) => {
-    await startPersistent(page, true);
+    await startPersistent(page, { isAutosaveOn: true });
     let edited = 0;
     const seen = await pollStatus(
       page,
@@ -388,7 +388,7 @@ test.describe('UX-11 кр. 9–10: статус сохранения', () => {
   test('L17 контроль к L16: тот же опрос при выключенном автосохранении находит «Unsaved»', async ({
     page,
   }) => {
-    await startPersistent(page, false);
+    await startPersistent(page, { isAutosaveOn: false });
     const seen = await pollStatus(page, () => addSelectedNode(page, 'Watched').then(() => {}), 500);
 
     expect(seen).toContain('Unsaved');
@@ -398,7 +398,7 @@ test.describe('UX-11 кр. 9–10: статус сохранения', () => {
     test(`L18 кр. 10: «Unsaved» со значком и цветом, отличным от подписи «Autosave»; контраст, тема ${scheme}`, async ({
       page,
     }) => {
-      await startPersistent(page, false);
+      await startPersistent(page, { isAutosaveOn: false });
       await openSettings(page);
       await chooseTheme(page, 'en', scheme);
       await closeSettings(page);
@@ -421,7 +421,7 @@ test.describe('UX-11 кр. 9–10: статус сохранения', () => {
       expect(await color(status(page))).toBe(await color(label));
 
       // контраст «Unsaved»: правило color-contrast выполнялось на этом узле и не нашло нарушений
-      await addSelectedNode(page, 'Marked again', 520, 320);
+      await addSelectedNode(page, 'Marked again', { x: 520, y: 320 });
       await expectState(page, 'dirty');
       const results = await new AxeBuilder({ page })
         .include('[data-testid="save-status"]')

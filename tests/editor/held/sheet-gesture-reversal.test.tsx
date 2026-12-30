@@ -77,14 +77,14 @@ describe('a reversal started during the wait', () => {
     if (readEnds === 'before') {
       await rig.release(read);
     } else {
-      await mouse.up(between);
+      await mouse.up({ drop: between });
     }
 
     await turns();
     expect([taken(), rig.openId()]).toEqual([false, rig.ids.alpha]);
 
     if (readEnds === 'before') {
-      await mouse.up(between);
+      await mouse.up({ drop: between });
     } else {
       await rig.release(read);
     }

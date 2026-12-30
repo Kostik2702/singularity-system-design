@@ -37,7 +37,7 @@ describe('S-13 contracts written at the moment of the swap are not taken for sav
 
     await screen.open().contracts.enter();
     expect(screen.editor().contracts.kind).toBe('blocked');
-    screen.storage.before(op, path, nth, room.swap);
+    screen.storage.before({ op, ends: path, nth }, room.swap);
     const refused = await screen
       .open()
       .contracts.startOver()
@@ -251,7 +251,7 @@ describe('a reversal and the folder of another project', () => {
     const { room, reversedScreen } = await reversed(autosave);
 
     reversedScreen.storage.log = [];
-    reversedScreen.storage.before('readText', MANIFEST, 3, room.swap);
+    reversedScreen.storage.before({ op: 'readText', ends: MANIFEST, nth: 3 }, room.swap);
     reversedScreen.reverse();
 
     if (autosave) {

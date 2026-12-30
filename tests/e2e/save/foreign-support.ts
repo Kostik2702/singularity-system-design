@@ -110,18 +110,27 @@ export async function swap(page: Page, files: Files): Promise<Files> {
   return was;
 }
 
+interface OpenOldOptions {
+  language: Language;
+  isAutosaveOn?: boolean;
+  settings?: Record<string, unknown>;
+}
+
 /** The window with X of the old project open. */
 export async function openOld(
   page: Page,
-  language: Language,
-  autosave = true,
-  settings: Record<string, unknown> = {},
+  { language, isAutosaveOn = true, settings = {} }: OpenOldOptions,
 ): Promise<void> {
   await serveBuilt(page, built);
   await fakeTauri(page);
   const start: Files = {
     ...OLD,
-    [SETTINGS_FILE]: JSON.stringify({ formatVersion: 1, language, autosave, ...settings }),
+    [SETTINGS_FILE]: JSON.stringify({
+      formatVersion: 1,
+      language,
+      autosave: isAutosaveOn,
+      ...settings,
+    }),
   };
 
   await page.addInitScript((files) => {

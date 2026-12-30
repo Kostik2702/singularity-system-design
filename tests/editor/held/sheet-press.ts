@@ -41,7 +41,7 @@ export function mountMouse() {
       send('pointermove');
     },
     /** `drop`: what the gesture puts into the schema, between the two events of the release. */
-    async up(drop?: () => void, button: Button = 'left') {
+    async up({ drop, button = 'left' }: { drop?: (() => void) | undefined; button?: Button } = {}) {
       buttons &= ~BITS[button];
       send(buttons === 0 ? 'pointerup' : 'pointermove');
       drop?.();

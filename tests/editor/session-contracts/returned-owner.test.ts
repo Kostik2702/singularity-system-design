@@ -135,7 +135,7 @@ describe('S-8: the message with the path of the copy is shown once', () => {
     expect(await idsOnDisk(world)).toEqual({ e1: ['new_1'] });
 
     world.session.report(null);
-    editTitle(world, 'Second', 'e1', 'new_1');
+    editTitle(world, 'Second', { edgeId: 'e1', contractId: 'new_1' });
     expect(status(world)).not.toBe('saved');
     await save();
     expect(await world.onDisk()).toContain('Second');

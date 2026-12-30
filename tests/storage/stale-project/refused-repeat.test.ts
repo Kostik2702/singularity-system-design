@@ -72,9 +72,9 @@ it.each(
   };
 
   if (when === 'before the write') {
-    one.storage.before('writeText', file, 1, change);
+    one.storage.before({ op: 'writeText', ends: file, nth: 1 }, change);
   } else {
-    one.storage.before('readText', 'project.json', 2, change);
+    one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, change);
   }
 
   const result = (await act(one)) as { error: object; isWritten?: boolean };

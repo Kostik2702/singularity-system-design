@@ -36,7 +36,7 @@ async function namesOnDisk(
 async function typed(page: Page, edgeId: string, dirtySchema: boolean): Promise<string> {
   const { contractsPath } = await openWorld(page, QUEUE_WORLD);
 
-  await setAutosave(page, false);
+  await setAutosave(page, { isOn: false });
 
   if (dirtySchema) {
     await selectNode(page, nodeByName(page, 'Analytics'));

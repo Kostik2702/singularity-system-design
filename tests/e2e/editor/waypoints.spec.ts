@@ -134,10 +134,10 @@ function expectRightAngled(pathData: string): void {
 
 /** Два узла и связь между ними, у связи один излом, поставленный двойным щелчком по линии. */
 async function sheetWithBend(page: Page): Promise<void> {
-  const first = await place(page, 'service', 260, 200, 'Alpha');
-  const second = await place(page, 'database', 700, 520, 'Beta');
+  const first = await place(page, { type: 'service', name: 'Alpha', x: 260, y: 200 });
+  const second = await place(page, { type: 'database', name: 'Beta', x: 700, y: 520 });
 
-  await connect(page, first, 'right', second, 'left');
+  await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
   await expect(edges(page)).toHaveCount(1);
   await blank(page);
   const at = await onLine(page, 0.35);
@@ -153,10 +153,10 @@ test.describe('Ручки изломов', () => {
     page,
   }) => {
     await openEmptySheet(page);
-    const first = await place(page, 'service', 260, 200, 'Alpha');
-    const second = await place(page, 'database', 700, 520, 'Beta');
+    const first = await place(page, { type: 'service', name: 'Alpha', x: 260, y: 200 });
+    const second = await place(page, { type: 'database', name: 'Beta', x: 700, y: 520 });
 
-    await connect(page, first, 'right', second, 'left');
+    await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
     await blank(page);
     // выделенная связь без изломов: ручек 0, а связь выделена (контроль, что выделение работает)
     const mid = await onLine(page, 0.35);
@@ -191,10 +191,10 @@ test.describe('Ручки изломов', () => {
     page,
   }) => {
     await openEmptySheet(page);
-    const first = await place(page, 'service', 260, 200, 'Alpha');
-    const second = await place(page, 'database', 700, 520, 'Beta');
+    const first = await place(page, { type: 'service', name: 'Alpha', x: 260, y: 200 });
+    const second = await place(page, { type: 'database', name: 'Beta', x: 700, y: 520 });
 
-    await connect(page, first, 'right', second, 'left');
+    await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
     await blank(page);
     const mid = await onLine(page, 0.35);
     const clicked = await flowAt(page, 0.35);
@@ -216,7 +216,7 @@ test.describe('Ручки изломов', () => {
     page,
   }) => {
     recordDialogs(page);
-    await startPersistent(page, true);
+    await startPersistent(page, { isAutosaveOn: true });
     await sheetWithBend(page);
     await expectState(page, 'saved');
     const handle = handles(page).first();
@@ -378,7 +378,7 @@ test.describe('Ручки изломов', () => {
     page,
   }) => {
     recordDialogs(page);
-    await startPersistent(page, true);
+    await startPersistent(page, { isAutosaveOn: true });
     await sheetWithBend(page);
     // второй излом на другом отрезке
     const at = await onLine(page, 0.3);

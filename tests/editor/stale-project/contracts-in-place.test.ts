@@ -259,7 +259,7 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
       (stage) => async () => {
         await lose(stage);
         // the read of the stamp passes: it is the one this runs before; the first one of the repeat does not
-        stage.storage.before('readText', 'project.json', 1, async () =>
+        stage.storage.before({ op: 'readText', ends: 'project.json', nth: 1 }, async () =>
           stage.storage.break('readText', 'project.json'),
         );
       },
@@ -284,7 +284,7 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
       (stage) => async () => {
         await lose(stage);
         // the repeat finds the place free; Y takes it before the stamp of the repeat
-        stage.storage.before('readText', 'project.json', 2, async () => {
+        stage.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
           await stage.world.put(SCHEMA_X.file, toJsonText(schemaOf('sch_y', 'x')));
           await stage.world.edit((all) => [
             ...all,
@@ -439,8 +439,8 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
 
     stage.dispatch({ type: 'removeContract', edgeId: 'e_1', contractId: 'c_1' });
     // the number of contracts changed too, so the sheet is written first
-    stage.storage.before('writeText', CONTRACTS_PATH_X, 1, () => {
-      stage.storage.before('readText', 'project.json', 1, async () => {
+    stage.storage.before({ op: 'writeText', ends: CONTRACTS_PATH_X, nth: 1 }, () => {
+      stage.storage.before({ op: 'readText', ends: 'project.json', nth: 1 }, async () => {
         await replace(stage, OF_SCHEMA_Z)();
       });
     });

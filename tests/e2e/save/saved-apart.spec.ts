@@ -161,7 +161,7 @@ async function start(
   await schemaItem(page, FIRST_SCHEMA).click();
   await expect(schemaItem(page, FIRST_SCHEMA)).toHaveAttribute('data-active', 'true');
   await expect(nodes(page)).toHaveCount(6);
-  await setAutosave(page, isAutosaveOn);
+  await setAutosave(page, { isOn: isAutosaveOn });
 
   return { contractsPath, schemaPath: contractsPath.replace(/\.contracts\.json$/, '.json') };
 }

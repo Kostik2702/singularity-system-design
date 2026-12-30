@@ -19,7 +19,7 @@ function parkRefused(room: Stage) {
     go = resolve;
   });
 
-  room.storage.before('writeText', CONTRACTS_PATH_X, 1, async () => {
+  room.storage.before({ op: 'writeText', ends: CONTRACTS_PATH_X, nth: 1 }, async () => {
     reach();
     await gate;
 

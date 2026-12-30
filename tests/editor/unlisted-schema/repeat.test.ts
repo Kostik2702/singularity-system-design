@@ -17,7 +17,7 @@ describe('the deletion of an unlisted schema asked for again', () => {
     const notices = watchNotices(room);
     const held = deferred();
 
-    room.storage.before('writeText', MANIFEST, 1, () => held.promise);
+    room.storage.before({ op: 'writeText', ends: MANIFEST, nth: 1 }, () => held.promise);
     const first = room.session.remove(ORDERS.id);
     const second = room.session.remove(ORDERS.id);
 

@@ -52,7 +52,7 @@ async function start(
   language: Language = 'ru',
   settings: Record<string, unknown> = {},
 ) {
-  await openOld(page, language, true, settings);
+  await openOld(page, { language, isAutosaveOn: true, settings });
   await installProbe(page, MANIFEST);
 }
 

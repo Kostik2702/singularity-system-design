@@ -240,7 +240,7 @@ describe('S-44 the former file of X itself is put where the written one lay (G-4
   const swapped = async (there: string, act: (one: Window) => Promise<unknown>) => {
     const { world, one } = await setup();
 
-    one.storage.before('readText', 'project.json', 2, async () => {
+    one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
       await dropEntry(world);
       await world.put(CONTRACTS_PATH_X, there);
     });
@@ -284,7 +284,7 @@ it.each<[string, string]>([
   const { world, one } = await setup();
 
   await world.put(CONTRACTS_PATH_X, '{oops');
-  one.storage.before('readText', 'project.json', 2, async () => {
+  one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
     await dropEntry(world);
     await world.put(CONTRACTS_PATH_X, back);
   });

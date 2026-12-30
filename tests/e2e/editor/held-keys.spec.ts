@@ -320,7 +320,7 @@ test.describe('S-7: выключатель под зажатой клавише�
       what: 'строка состояния',
       open: async (page: Page) => {
         await openWorld(page, AUTH_WORLD);
-        await setAutosave(page, false);
+        await setAutosave(page, { isOn: false });
 
         return byTestId(page, 'autosave-switch');
       },
@@ -329,7 +329,7 @@ test.describe('S-7: выключатель под зажатой клавише�
       what: '«Настройки» экрана проекта',
       open: async (page: Page) => {
         await openWorld(page, AUTH_WORLD);
-        await setAutosave(page, false);
+        await setAutosave(page, { isOn: false });
         await openSettings(page);
 
         return byTestId(page, 'settings-autosave');

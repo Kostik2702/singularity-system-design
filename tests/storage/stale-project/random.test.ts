@@ -503,9 +503,9 @@ async function run(
       };
 
       if (when === 'before') {
-        one.storage.before('writeText', '', 1, enter);
+        one.storage.before({ op: 'writeText', ends: '', nth: 1 }, enter);
       } else {
-        one.storage.before('readText', 'project.json', 2, enter);
+        one.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, enter);
       }
     }
 

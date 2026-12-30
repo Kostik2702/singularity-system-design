@@ -49,11 +49,11 @@ function storedContracts(page: Page) {
 test('S-16.5 / FR-98 черновик имени сообщения (группа 1) дважды: второй beforeunload учитывает второй черновик', async ({
   page,
 }) => {
-  await openEmptySheet(page, 'Chat', '/?storage=session');
-  const first = await place(page, 'service', 300, 300, 'Orders');
-  const queue = await place(page, 'queue', 700, 300, 'Bus');
+  await openEmptySheet(page, { project: 'Chat', url: '/?storage=session' });
+  const first = await place(page, { type: 'service', name: 'Orders', x: 300, y: 300 });
+  const queue = await place(page, { type: 'queue', name: 'Bus', x: 700, y: 300 });
 
-  await connect(page, first, 'right', queue, 'left');
+  await connect(page, { node: first, side: 'right' }, { node: queue, side: 'left' });
   await selectEdgeVia(page, first, 'Bus');
   await setType(page, EDGE_LABEL.async);
   await enterContracts(page);

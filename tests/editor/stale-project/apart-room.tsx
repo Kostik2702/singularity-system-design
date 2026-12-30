@@ -295,7 +295,7 @@ export async function laySchemaW(world: World): Promise<string> {
 /** The next `times` calls fail. */
 export function failTimes(tap: Tap, op: Op, ends: string, times: number) {
   for (let i = 0; i < times; i += 1) {
-    tap.before(op, ends, 1, () => {
+    tap.before({ op, ends, nth: 1 }, () => {
       throw new StorageError('io', `refused ${op}: ${ends}`, { path: ends });
     });
   }
@@ -309,7 +309,7 @@ export function hold(tap: Tap, op: Op, ends: string) {
     release = done;
   });
 
-  tap.before(op, ends, 1, () => {
+  tap.before({ op, ends, nth: 1 }, () => {
     reached = true;
 
     return gate;

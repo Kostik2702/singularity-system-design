@@ -306,7 +306,7 @@ describe('S-18 a row with an open field or question does not go from under the h
     const reached = vi.fn();
 
     await take(world, SCHEMA_Y);
-    tap.before('writeText', MANIFEST, 1, async () => {
+    tap.before({ op: 'writeText', ends: MANIFEST, nth: 1 }, async () => {
       reached();
       await gate.promise;
     });

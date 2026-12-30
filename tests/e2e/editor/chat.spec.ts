@@ -84,10 +84,10 @@ test.describe('Редактор: сценарий «чат»', () => {
   test('E2, E3, П1: от пустого листа собрать «чат» — 7 узлов, заметка, 6 связей', async ({
     page,
   }) => {
-    await openEmptySheet(page, 'Chat');
+    await openEmptySheet(page, { project: 'Chat' });
 
     for (const chatNode of CHAT_NODES) {
-      await place(page, chatNode.type, chatNode.x, chatNode.y, chatNode.name);
+      await place(page, chatNode);
     }
 
     await expect(nodes(page)).toHaveCount(8);
@@ -98,10 +98,8 @@ test.describe('Редактор: сценарий «чат»', () => {
 
       await connect(
         page,
-        nodeByName(page, chatEdge.from),
-        chatEdge.fromSide,
-        nodeByName(page, chatEdge.to),
-        chatEdge.toSide,
+        { node: nodeByName(page, chatEdge.from), side: chatEdge.fromSide },
+        { node: nodeByName(page, chatEdge.to), side: chatEdge.toSide },
       );
       await expect(edges(page), `связь ${chatEdge.from} -> ${chatEdge.to}`).toHaveCount(before + 1);
     }

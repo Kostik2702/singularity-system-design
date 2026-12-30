@@ -318,7 +318,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
       path: world.storage.join(world.project.dir, 'schemas', copies[0]!),
     });
     // the base is ours now: a second write copies nothing
-    editTitle(world, 'Again', 'e1', 'n1');
+    editTitle(world, 'Again', { edgeId: 'e1', contractId: 'n1' });
     await world.open().persistence.save();
     expect(backup(await world.names())).toHaveLength(1);
   });

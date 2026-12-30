@@ -79,7 +79,7 @@ describe('a schema that left the list while the sheet still waited for it', () =
   it('gives the sheet to the next one, and its late file is not told of', async () => {
     const held = deferred();
     const room = await begin(await shop(), (storage) =>
-      storage.before('readText', ORDERS.file, 1, () => held.promise),
+      storage.before({ op: 'readText', ends: ORDERS.file, nth: 1 }, () => held.promise),
     );
     const notices = watchNotices(room);
 

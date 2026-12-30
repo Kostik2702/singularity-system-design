@@ -180,7 +180,7 @@ async function expectClosesAtOnce(page: Page): Promise<void> {
 async function openApp(page: Page, settings?: Record<string, unknown>): Promise<void> {
   await serveBuilt(page, built);
   await fakeWithDisk(page, settings);
-  await openEmptySheet(page, 'Chat', APP_URL);
+  await openEmptySheet(page, { project: 'Chat', url: APP_URL });
 }
 
 async function reopen(page: Page): Promise<void> {
@@ -195,7 +195,7 @@ test.describe('S-10 the list of projects in the theme and the language of the se
   ]) {
     test(`${theme}, ${language}`, async ({ page }) => {
       await openApp(page, { theme, language });
-      await dropNode(page, 'service', 200, 200);
+      await dropNode(page, 'service', { x: 200, y: 200 });
       await expectState(page, 'saved');
       const before = await diskFiles(page);
 
@@ -219,11 +219,11 @@ test('S-11 what was not saved is gone, and new edits are asked about as usual', 
   await addSelectedNode(page, 'Kept');
   await expectState(page, 'saved');
   // a setting changed just before the fall
-  await setAutosave(page, false);
+  await setAutosave(page, { isOn: false });
   await expect
     .poll(async () => JSON.parse((await diskFiles(page))[SETTINGS_FILE]!) as unknown)
     .toMatchObject({ autosave: false });
-  await addSelectedNode(page, 'Lost', 500, 300);
+  await addSelectedNode(page, 'Lost', { x: 500, y: 300 });
   await expectState(page, 'dirty');
 
   await restart(page);
@@ -235,7 +235,7 @@ test('S-11 what was not saved is gone, and new edits are asked about as usual', 
   await expect(byTestId(page, 'btn-undo')).toBeDisabled();
   await expectState(page, 'saved');
 
-  await addSelectedNode(page, 'New', 500, 300);
+  await addSelectedNode(page, 'New', { x: 500, y: 300 });
   await expectState(page, 'dirty');
   await requestClose(page);
   await expect(question(page)).toBeVisible();
@@ -289,7 +289,7 @@ test.describe('S-12 a page that falls in the middle of closing leaves no trace',
         await holdWrites(page);
       }
 
-      await dropNode(page, 'service', 200, 200);
+      await dropNode(page, 'service', { x: 200, y: 200 });
       await until(page);
       await expect(question(page)).toBeVisible();
       expect(await destroyed(page), 'specimen: the closing is not decided').toBe(0);
@@ -423,7 +423,7 @@ test.describe('S-15 the process of the page really ends', () => {
       const want = TEXTS[language];
 
       await fakeWithDisk(page, { theme: 'light', language });
-      await openEmptySheet(page, 'Chat', url);
+      await openEmptySheet(page, { project: 'Chat', url });
       await keepDisk(page, await diskFiles(page));
 
       const cdp = await page.context().newCDPSession(page);
@@ -467,8 +467,8 @@ test.describe('S-15 the process of the page really ends', () => {
     page,
   }) => {
     await fakeWithDisk(page, { theme: 'light', language: 'uk' });
-    await openEmptySheet(page, 'Chat', url);
-    await dropNode(page, 'service', 200, 200);
+    await openEmptySheet(page, { project: 'Chat', url });
+    await dropNode(page, 'service', { x: 200, y: 200 });
     await expectState(page, 'saved');
     await keepDisk(page, await diskFiles(page));
 
@@ -570,7 +570,7 @@ async function addProject(page: Page, name: string): Promise<void> {
   await byTestId(page, 'btn-back').click();
   await expect(byTestId(page, 'project-row').first()).toBeVisible();
   await keepDisk(page, await diskFiles(page));
-  await openEmptySheet(page, name, APP_URL);
+  await openEmptySheet(page, { project: name, url: APP_URL });
 }
 
 test('SSD-852 S-2 "Open project" returns to the same project, without what was not saved', async ({
@@ -582,11 +582,11 @@ test('SSD-852 S-2 "Open project" returns to the same project, without what was n
   await addProject(page, 'Newer');
   await byTestId(page, 'btn-back').click();
   await reopen(page);
-  await setAutosave(page, false);
+  await setAutosave(page, { isOn: false });
   await expect
     .poll(async () => JSON.parse((await diskFiles(page))[SETTINGS_FILE]!) as unknown)
     .toMatchObject({ autosave: false });
-  await addSelectedNode(page, 'Sklad', 500, 300);
+  await addSelectedNode(page, 'Sklad', { x: 500, y: 300 });
   await expectState(page, 'dirty');
 
   await restart(page);
@@ -699,7 +699,7 @@ test('SSD-852 S-4 a project that brings the page down does not lock the app', as
   await serveBuilt(page, built);
   await fakeWithDisk(page);
   await faults(page);
-  await openEmptySheet(page, 'Chat', APP_URL);
+  await openEmptySheet(page, { project: 'Chat', url: APP_URL });
   await addProject(page, 'Other');
   await byTestId(page, 'btn-back').click();
   await expect(row(page, 'Chat')).toBeVisible();
@@ -746,7 +746,7 @@ test.describe('SSD-852 S-5 an unfinished leaving is not a leaving', () => {
   for (const { name, act } of moments) {
     test(name, async ({ page }) => {
       await openApp(page, { autosave: false });
-      await dropNode(page, 'service', 200, 200);
+      await dropNode(page, 'service', { x: 200, y: 200 });
       await expectState(page, 'dirty');
       await byTestId(page, 'btn-back').click();
       await expect(byTestId(page, 'leave-save')).toBeVisible();
@@ -792,7 +792,7 @@ test.describe('SSD-852 S-6 no message when there was nothing to lose or no crash
 
   test('development mode inside the app: nothing is written', async ({ page }) => {
     await fakeWithDisk(page);
-    await openEmptySheet(page, 'Chat', '/');
+    await openEmptySheet(page, { project: 'Chat', url: '/' });
     expect(await record(page)).toBeNull();
     await restart(page);
     await expect(row(page, 'Chat')).toBeVisible();
@@ -806,7 +806,7 @@ test.describe('SSD-852 S-6 no message when there was nothing to lose or no crash
   ] as const) {
     test(`${where}: nothing is written`, async ({ page }) => {
       await serveBuilt(page, built);
-      await openEmptySheet(page, 'Chat', url);
+      await openEmptySheet(page, { project: 'Chat', url });
       expect(await record(page)).toBeNull();
       await page.reload();
       await expect(byTestId(page, 'create-project')).toBeVisible();
@@ -894,7 +894,7 @@ test.describe('SSD-852 S-8 a refusing sessionStorage does not get in the way', (
       );
       const errors = errorsOf(page);
 
-      await openEmptySheet(page, 'Chat', APP_URL);
+      await openEmptySheet(page, { project: 'Chat', url: APP_URL });
       await byTestId(page, 'btn-back').click();
       await expect(row(page, 'Chat')).toBeVisible();
       await reopen(page);
@@ -922,7 +922,7 @@ test('SSD-852 S-9 a failed start does not eat the message', async ({ page }) => 
   await serveBuilt(page, built);
   await fakeWithDisk(page);
   await faults(page);
-  await openEmptySheet(page, 'Chat', APP_URL);
+  await openEmptySheet(page, { project: 'Chat', url: APP_URL });
   await flag(page, FAIL_START, true);
   await keepDisk(page, await diskFiles(page));
   await page.reload();
@@ -937,7 +937,7 @@ test('SSD-852 S-9 a failed start does not eat the message', async ({ page }) => 
 
 test('SSD-852 S-10 the message does not hold the window', async ({ page }) => {
   await openApp(page, { autosave: false });
-  await dropNode(page, 'service', 200, 200);
+  await dropNode(page, 'service', { x: 200, y: 200 });
   await expectState(page, 'dirty');
   await restart(page);
   await expect(dialog(page)).toHaveCount(1);
@@ -952,7 +952,7 @@ test('SSD-852 S-4 the fall comes before the project file itself is read', async 
   await serveBuilt(page, built);
   await fakeWithDisk(page);
   await faults(page);
-  await openEmptySheet(page, 'Chat', APP_URL);
+  await openEmptySheet(page, { project: 'Chat', url: APP_URL });
   await byTestId(page, 'btn-back').click();
   await expect(row(page, 'Chat')).toBeVisible();
 
@@ -1098,7 +1098,7 @@ async function fallInOlder(page: Page, keys: string[] = []): Promise<void> {
   await serveBuilt(page, built);
   await fakeWithDisk(page);
   await gates(page);
-  await openEmptySheet(page, 'Chat', APP_URL);
+  await openEmptySheet(page, { project: 'Chat', url: APP_URL });
   await addProject(page, 'Newer');
   await byTestId(page, 'btn-back').click();
   await reopen(page);
@@ -1206,7 +1206,7 @@ test.describe('SSD-852 AC-8 the window "Changes were not saved" above the list',
     await serveBuilt(page, built);
     await fakeWithDisk(page, { autosave: true });
     await gates(page);
-    await openEmptySheet(page, 'Chat', APP_URL);
+    await openEmptySheet(page, { project: 'Chat', url: APP_URL });
     await addProject(page, 'Newer');
     await byTestId(page, 'btn-back').click();
     await reopen(page);

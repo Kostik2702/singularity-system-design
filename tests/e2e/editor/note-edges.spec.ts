@@ -24,17 +24,17 @@ function rows(page: Page): Locator {
 
 /** Лист: Alpha (client) → Sigma (service) → Gamma (database), и Alpha → Delta (cache), которая Sigma не касается. */
 async function sheetWithEdges(page: Page) {
-  await openEmptySheet(page, 'Notes');
-  const first = await place(page, 'client', 60, 120, 'Alpha');
-  const sigma = await place(page, 'service', 420, 120, 'Sigma');
-  const third = await place(page, 'database', 780, 120, 'Gamma');
-  const fourth = await place(page, 'cache', 60, 420, 'Delta');
+  await openEmptySheet(page, { project: 'Notes' });
+  const first = await place(page, { type: 'client', name: 'Alpha', x: 60, y: 120 });
+  const sigma = await place(page, { type: 'service', name: 'Sigma', x: 420, y: 120 });
+  const third = await place(page, { type: 'database', name: 'Gamma', x: 780, y: 120 });
+  const fourth = await place(page, { type: 'cache', name: 'Delta', x: 60, y: 420 });
 
-  await connect(page, first, 'right', sigma, 'left');
+  await connect(page, { node: first, side: 'right' }, { node: sigma, side: 'left' });
   await expect(edges(page)).toHaveCount(1);
-  await connect(page, sigma, 'right', third, 'left');
+  await connect(page, { node: sigma, side: 'right' }, { node: third, side: 'left' });
   await expect(edges(page)).toHaveCount(2);
-  await connect(page, first, 'bottom', fourth, 'top');
+  await connect(page, { node: first, side: 'bottom' }, { node: fourth, side: 'top' });
   await expect(edges(page)).toHaveCount(3);
   await blank(page);
 
@@ -107,10 +107,10 @@ test.describe('SSD-212: заметка и связи', () => {
   test('N3: связь, протянутая к заметке, не создаётся; та же связь к сервису создаётся (контроль жеста)', async ({
     page,
   }) => {
-    await openEmptySheet(page, 'Notes');
-    const first = await place(page, 'client', 60, 120, 'Alpha');
-    const note = await place(page, 'note', 480, 120, 'Memo');
-    const second = await place(page, 'service', 60, 460, 'Beta');
+    await openEmptySheet(page, { project: 'Notes' });
+    const first = await place(page, { type: 'client', name: 'Alpha', x: 60, y: 120 });
+    const note = await place(page, { type: 'note', name: 'Memo', x: 480, y: 120 });
+    const second = await place(page, { type: 'service', name: 'Beta', x: 60, y: 460 });
 
     await expect(nodes(page)).toHaveCount(3);
 

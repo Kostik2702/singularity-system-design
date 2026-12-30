@@ -46,8 +46,8 @@ async function saveReloadSelect(page: Page, nodeName: string): Promise<void> {
 
 /** Узел, имя которого набрано в поле; возвращает имя узла до набора (наблюдаемое состояние до действия). */
 async function namedNode(page: Page): Promise<string> {
-  await startPersistent(page, false);
-  const node = await dropNode(page, 'service', 160, 160);
+  await startPersistent(page, { isAutosaveOn: false });
+  const node = await dropNode(page, 'service', { x: 160, y: 160 });
 
   await selectNode(page, node);
   const before = await name(page).inputValue();
@@ -81,7 +81,7 @@ test('AC1 Undo в нетронутом Description: имя в поле, на л�
 test('AC1 имя набрано с клавиатуры, Description выбран щелчком: Undo не трогает имя', async ({
   page,
 }) => {
-  await startPersistent(page, false);
+  await startPersistent(page, { isAutosaveOn: false });
   const node = await addSelectedNode(page, 'X');
 
   await name(page).fill('');
@@ -168,11 +168,15 @@ test('AC4 Undo и Redo вне поля — по-прежнему история 
 });
 
 test('связь: Undo в описании связи не откатывает её имя на листе', async ({ page }) => {
-  await startPersistent(page, false);
-  const first = await addSelectedNode(page, 'Alpha', 160, 160);
+  await startPersistent(page, { isAutosaveOn: false });
+  const first = await addSelectedNode(page, 'Alpha', { x: 160, y: 160 });
 
-  await addSelectedNode(page, 'Beta', 520, 160);
-  await connect(page, first, 'right', nodeByName(page, 'Beta'), 'left');
+  await addSelectedNode(page, 'Beta', { x: 520, y: 160 });
+  await connect(
+    page,
+    { node: first, side: 'right' },
+    { node: nodeByName(page, 'Beta'), side: 'left' },
+  );
   await expect(byTestId(page, 'canvas-edge')).toHaveCount(1);
   await selectEdgeVia(page, first, 'Beta');
   const edgeId = await byTestId(page, 'canvas-edge').getAttribute('data-edge-id');
