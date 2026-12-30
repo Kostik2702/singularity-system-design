@@ -10,8 +10,8 @@ import {
 
 test.use({ locale: 'en-US' });
 
-// beforeunload в Chrome показывается только после действия пользователя на странице;
-// все сценарии ниже кликали по странице, а S22 служит контролем: тот же путь, но с правкой, диалог даёт.
+// Chrome shows beforeunload only after a user action on the page: every case below has clicked, and the case with
+// an edit is the control that the dialog does appear.
 test.describe('Предупреждение beforeunload (веб-сборка)', () => {
   test('S22, §9: при несохранённых правках перезагрузка вызывает предупреждение', async ({
     page,

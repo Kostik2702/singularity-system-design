@@ -1,7 +1,6 @@
 /// <reference lib="dom" />
-// SSD-947: над закрытым листом узел из палитры видит «можно» только тогда, когда его и правда примут. Сценарии S-1…S-6
-// тикета, номер в названии. Настоящая мышь; диск держит сама проверка (held-support.ts): операция стоит, пока её не
-// отпустят. «Можно» - последний `dragover` над листом кончился с `copy`, «нельзя» - с `none`.
+// Over a closed sheet the palette node is told "can drop" only when the drop will really be taken. "Can" means the
+// last `dragover` over the sheet ended with `copy`. The disk is held by the test (held-support.ts).
 import { writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { nodes } from '@tests/e2e/editor/support';
@@ -57,7 +56,7 @@ test.beforeEach(async ({ page }) => {
   errors = [];
   page.on('pageerror', (error) => errors.push(String(error)));
   await heldDisk(page);
-  // эффект читают последними, когда ответили все
+  // The effect is read last, after every handler has answered.
   await page.addInitScript(() => {
     const seen: unknown[] = [];
 
@@ -71,18 +70,16 @@ test.beforeEach(async ({ page }) => {
       });
 
     window.addEventListener('dragover', note);
-    // бросок, который забрала обёртка листа, до окна не всплывает
+    // A drop taken by the sheet wrapper does not bubble to the window, hence the capture phase.
     window.addEventListener('drop', note, true);
   });
 });
 test.afterEach(() => expect(errors).toEqual([]));
 
-/** События перетаскивания с прошлого вызова. */
 function readSeen(page: Page): Promise<Seen[]> {
   return page.evaluate(() => (window as unknown as { __OVER__: Seen[] }).__OVER__.splice(0));
 }
 
-/** Закрыт ли лист. */
 async function closed(page: Page) {
   return (
     (await page
@@ -92,7 +89,6 @@ async function closed(page: Page) {
   );
 }
 
-/** Последний `dragover` был в точке `at` и кончился с `effect`. */
 async function answers(page: Page, at: Point, effect: 'copy' | 'none'): Promise<void> {
   const last = (await readSeen(page)).at(-1)!;
 
@@ -100,7 +96,7 @@ async function answers(page: Page, at: Point, effect: 'copy' | 'none'): Promise<
   expect(Math.abs(last.x - at.x) + Math.abs(last.y - at.y), 'событие над листом').toBeLessThan(3);
 }
 
-/** Узел держат, мышь чуть сдвинули: без движения Playwright `dragover` не повторяет. */
+// Playwright repeats `dragover` only when the mouse moves.
 async function nudge(page: Page, at: Point): Promise<void> {
   await readSeen(page);
   await page.mouse.move(at.x + 3, at.y);
@@ -111,7 +107,6 @@ async function drops(page: Page) {
   return (await readSeen(page)).filter((seen) => seen.type === 'drop').length;
 }
 
-/** Сколько Queue в файле каждой схемы. */
 async function queues(page: Page) {
   return Object.fromEntries(
     Object.entries((await disk(page)).sheets).map(([name, sheet]) => [
@@ -129,7 +124,17 @@ async function stamp(page: Page) {
   return middle((await byTestId(page, 'title-block').boundingBox())!);
 }
 
-/** Операция кончилась, узла нигде нет. Образец: тот же бросок теперь кладёт ровно один. */
+async function queuesInAll(page: Page): Promise<number> {
+  let total = 0;
+
+  for (const count of Object.values(await queues(page))) {
+    total += count;
+  }
+
+  return total;
+}
+
+// Control: the same drop now puts exactly one node, so the zero above is not a dead drop.
 async function nowhere(page: Page, list: string[], open: string): Promise<void> {
   await settled(page, list);
   await expect.poll(() => openName(page)).toBe(open);
@@ -143,9 +148,6 @@ async function nowhere(page: Page, list: string[], open: string): Promise<void> 
     .toBe(1);
 }
 
-// S-1 --------------------------------------------------------------------------------------------------
-
-/** X сдвинут и пишется: запись стоит. */
 async function saving(page: Page): Promise<void> {
   await shiftAlpha(page);
   await expectState(page, 'dirty');
@@ -263,12 +265,9 @@ for (const row of [
   });
 }
 
-// S-2 --------------------------------------------------------------------------------------------------
-
-/** Z на диске, подтверждённое во время создания стоит на своей записи project.json. */
 async function toQueued(page: Page): Promise<void> {
   await releaseTo(page, MANIFEST);
-  // отпустить только запись создания: следующая запись списка уже чужая
+  // Only the write of the creation is released: the next write of the list belongs to another operation.
   await page.evaluate(() => {
     const { parked } = (window as unknown as { __HELD__: { parked: { go(): void }[] } }).__HELD__;
 
@@ -279,7 +278,6 @@ async function toQueued(page: Page): Promise<void> {
   expect(await onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE]);
 }
 
-/** Нажатие на пустое место листа мимо поля, кнопку отпустили. */
 async function clickAside(page: Page): Promise<void> {
   const box = (await byTestId(page, 'canvas').boundingBox())!;
 
@@ -340,7 +338,7 @@ for (const row of QUEUED) {
     await answers(page, at, 'copy');
     await release(page);
     await expect.poll(() => onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE]);
-    // кнопка нажата: очередь стоит до отпускания, и узел всё ещё берут - в схему, которая осталась открытой (SSD-905)
+    // While the button is down the queue waits, so the node is still taken, into the schema left open.
     await nudge(page, at);
     expect(await closed(page), 'лист закрыт').toBe(true);
     await answers(page, at, 'copy');
@@ -353,8 +351,6 @@ for (const row of QUEUED) {
       .toEqual({ ...none(row.list), [DIAGRAM_ONE]: 1 });
   });
 }
-
-// S-3, S-4 --------------------------------------------------------------------------------------------
 
 async function plusOpen(page: Page) {
   await pressPlus(page);
@@ -388,7 +384,7 @@ for (const row of [
       await plusOpen(page);
       await clickAside(page);
       await waitParked(page);
-      // отпускание дошло: до него лист, на котором нажали, открыт (SSD-878)
+      // The release has arrived: until then the sheet that was pressed stays open.
       await expect.poll(() => closed(page)).toBe(true);
     },
     closed: true,
@@ -402,7 +398,7 @@ for (const row of [
       await hold(page);
       await clickAside(page);
       await waitParked(page);
-      // отпускание дошло: до него лист, на котором нажали, открыт (SSD-878)
+      // The release has arrived: until then the sheet that was pressed stays open.
       await expect.poll(() => closed(page)).toBe(true);
     },
     closed: true,
@@ -463,14 +459,8 @@ test('S-3: создали Z нажатием на узел X и сдвинули
   await page.mouse.up();
   await release(page);
   await settled(page, [DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE]);
-  await expect
-    .poll(async () => Object.values(await queues(page)).reduce((sum, value) => sum + value), {
-      timeout: 10_000,
-    })
-    .toBe(1);
+  await expect.poll(() => queuesInAll(page), { timeout: 10_000 }).toBe(1);
 });
-
-// S-5 --------------------------------------------------------------------------------------------------
 
 test('S-5: Y открылась, пока узел держат: «нельзя» сменилось на «можно», узел в Y', async ({
   page,
@@ -512,9 +502,6 @@ test('S-5: ушли к проектам, пока узел держат: «не�
   await nowhere(page, [DIAGRAM_ONE, DIAGRAM_TWO], DIAGRAM_ONE);
 });
 
-// S-6 --------------------------------------------------------------------------------------------------
-
-/** Файл с диска над `at`, затем бросок; сколько вкладок открыл браузер. */
 async function throwFile(page: Page, at: Point): Promise<number> {
   const path = test.info().outputPath('a.txt');
 
@@ -537,7 +524,7 @@ async function throwFile(page: Page, at: Point): Promise<number> {
     await own.send('Input.dispatchDragEvent', { type, ...at, data });
   }
 
-  // вкладка, открытая броском, появляется раньше той, что открыта после него
+  // A tab opened by the drop appears before one opened after it, so waiting for the later one is enough.
   const later = await context.newPage();
   const opened = (await tabs()).filter((id) => !before.includes(id));
 
@@ -578,7 +565,7 @@ for (const row of [
 
     expect(events[0]).toMatchObject({ type: 'dragover', effect: 'none' });
     expect(page.url()).toBe(url);
-    // образец: на пустой странице тот же файл открывает вкладку
+    // Control: on an empty page the same file does open a tab.
     const empty = await page.context().newPage();
 
     await empty.goto('about:blank');

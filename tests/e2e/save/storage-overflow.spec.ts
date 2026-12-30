@@ -1,6 +1,5 @@
-// SSD-504: in the web mode with `?storage=session` a write whose snapshot does not fit into sessionStorage is
-// rejected like a failed disk write: status `error` and the alert, never "saved"; memory and the old snapshot
-// stay as before, so a reload gives the last state that was really saved.
+// In the web mode with `?storage=session` a write whose snapshot does not fit into sessionStorage is rejected like
+// a failed disk write: memory and the old snapshot stay, so a reload gives the last state really saved.
 import { expect, test, type Page } from '@playwright/test';
 import { SNAPSHOT_KEY, nodeByName } from '@tests/e2e/editor/support';
 import {

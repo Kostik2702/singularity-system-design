@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
-// SSD-952: уход со схемы, выбранный с клавиатуры, пока на листе держат кнопку мыши. Сценарии S-1…S-8 тикета, номер в
-// названии. X открыта, в ней Alpha и Beta; Y и Flow 3 пустые. Настоящие мышь и клавиши, `dev`-сборка со StrictMode.
+// Leaving a schema from the keyboard while a mouse button is held on the sheet: X is open with Alpha and Beta, Y and
+// Flow 3 are empty. Real mouse and keys, the `dev` build with StrictMode.
 import { expect, test, type Page } from '@playwright/test';
 import { selectEdge, viewOf } from '@tests/e2e/contracts/support/world';
 import { edges } from '@tests/e2e/editor/support';
@@ -64,8 +64,21 @@ function shiftOf(left: Point, right: Point) {
   return { x: right.x - left.x, y: right.y - left.y };
 }
 
-async function createWorld(page: Page, autosave: boolean, what: Thing = 'node'): Promise<void> {
-  await start(page, { autosave, edge: what !== 'link', total: 3 });
+interface World {
+  isAutosaveOn: boolean;
+  what: Thing;
+}
+
+function createWorld(page: Page, what: Thing = 'node'): Promise<void> {
+  return buildWorld(page, { isAutosaveOn: true, what });
+}
+
+function createManualWorld(page: Page, what: Thing = 'node'): Promise<void> {
+  return buildWorld(page, { isAutosaveOn: false, what });
+}
+
+async function buildWorld(page: Page, { isAutosaveOn, what }: World): Promise<void> {
+  await start(page, { autosave: isAutosaveOn, edge: what !== 'link', total: 3 });
 
   if (what === 'bend') {
     await page.evaluate(() => {
@@ -122,15 +135,19 @@ async function createWorld(page: Page, autosave: boolean, what: Thing = 'node'):
   await slow(page, 10);
 }
 
-/** Берёт и ведёт; кнопка остаётся нажатой. `on` ведёт до `SHIFT` от места захвата (связь - до Beta). */
+function gripOf(page: Page, what: Thing) {
+  if (what === 'link') {
+    const port = nodeByName(page, 'Alpha').locator('.react-flow__handle-right').first();
+
+    return centre(page, port as never);
+  }
+
+  return centre(page, (what === 'bend' ? bend(page) : nodeByName(page, 'Alpha')) as never);
+}
+
+// The button stays down. `on` goes on to `SHIFT` from the point of the grab (a link goes to Beta).
 async function grab(page: Page, what: Thing = 'node', first = 40) {
-  const from =
-    what === 'link'
-      ? await centre(
-          page,
-          nodeByName(page, 'Alpha').locator('.react-flow__handle-right').first() as never,
-        )
-      : await centre(page, (what === 'bend' ? bend(page) : nodeByName(page, 'Alpha')) as never);
+  const from = await gripOf(page, what);
   const beta = await centre(page, nodeByName(page, 'Beta') as never);
 
   await page.mouse.move(from.x, from.y);
@@ -155,11 +172,11 @@ async function grab(page: Page, what: Thing = 'node', first = 40) {
   };
 }
 
-/** Фокус на строке и Enter: мышь занята. */
+// From the keyboard, because the mouse is busy.
 async function choose(page: Page, to: string): Promise<void> {
   const at = to === PROJECTS ? byTestId(page, 'btn-back') : row(page, to);
 
-  // первые 400 мс после открытия экрана Enter на кнопке проекта не действует (SSD-347)
+  // Enter on the project button does nothing during the first 400 ms of the screen.
   if (to === PROJECTS) {
     await pause(page, 450);
   }
@@ -189,8 +206,13 @@ async function arrived(page: Page, to: string): Promise<void> {
   }
 }
 
-/** Сдвиг в файле равен пути мыши с точностью до шага сетки. */
-async function movedInFile(page: Page, was: Point, zoom: number, node = 'n_a'): Promise<void> {
+interface Move {
+  was: Point;
+  zoom: number;
+  node?: string;
+}
+
+async function movedInFile(page: Page, { was, zoom, node = 'n_a' }: Move): Promise<void> {
   await expect
     .poll(async () => {
       const { x, y } = shiftOf(was, (await placeOf(page, DIAGRAM_ONE, node))!);
@@ -217,6 +239,58 @@ async function quiet(page: Page) {
   await expect(alerts(page)).toHaveCount(0);
 }
 
+interface Places {
+  zoom: number;
+  alpha: Point;
+  beta: Point;
+  bend: Point | null;
+}
+type Grip = Awaited<ReturnType<typeof grab>>;
+
+async function placesBefore(page: Page, what: Thing): Promise<Places> {
+  const alpha = (await placeOf(page, DIAGRAM_ONE, 'n_a'))!;
+  const beta = (await placeOf(page, DIAGRAM_ONE, 'n_b'))!;
+  const bend = what === 'bend' ? await bendInFile(page) : null;
+  const { zoom } = await viewOf(page);
+
+  return { zoom, alpha, beta, bend };
+}
+
+async function expectStillDragged(page: Page, what: Thing, grip: Grip): Promise<void> {
+  const thing = what === 'bend' ? bend(page) : nodeByName(page, 'Alpha');
+  const before = what === 'link' ? null : await centre(page, thing as never);
+
+  await grip.on();
+  await stays(page);
+
+  if (before === null) {
+    await expect(page.locator('.react-flow__connection')).toHaveCount(1);
+  } else {
+    expect((await centre(page, thing as never)).x - before.x).toBeGreaterThan(STEP);
+  }
+}
+
+async function expectGestureSaved(page: Page, what: Thing, places: Places): Promise<void> {
+  if (what === 'link') {
+    await expect
+      .poll(async () =>
+        (await disk(page)).sheets[DIAGRAM_ONE]!.edges.map((edge) => [edge.from.node, edge.to.node]),
+      )
+      .toEqual([['n_a', 'n_b']]);
+  } else if (what === 'bend') {
+    const { x, y } = shiftOf(places.bend!, await bendInFile(page));
+
+    expect(Math.abs(x - SHIFT / places.zoom)).toBeLessThanOrEqual(STEP);
+    expect(Math.abs(y - SHIFT / places.zoom)).toBeLessThanOrEqual(STEP);
+  } else {
+    await movedInFile(page, { was: places.alpha, zoom: places.zoom });
+
+    if (what === 'two') {
+      await movedInFile(page, { was: places.beta, zoom: places.zoom, node: 'n_b' });
+    }
+  }
+}
+
 test.describe('S-1: автосохранение включено, жест доведён до конца и записан', () => {
   for (const [what, to] of [
     ['node', DIAGRAM_TWO],
@@ -227,55 +301,18 @@ test.describe('S-1: автосохранение включено, жест до
     ['link', PROJECTS],
   ] as const) {
     test(`${what}, ${to}`, async ({ page }) => {
-      await createWorld(page, true, what);
-      const [firstPoint, secondPoint] = [
-        await placeOf(page, DIAGRAM_ONE, 'n_a'),
-        await placeOf(page, DIAGRAM_ONE, 'n_b'),
-      ];
-      const bent = what === 'bend' ? await bendInFile(page) : null;
-      const { zoom } = await viewOf(page);
+      await createWorld(page, what);
+      const places = await placesBefore(page, what);
       const asked = await countDialogs(page);
       const grip = await grab(page, what);
 
       await choose(page, to);
       await stays(page);
-      const thing = what === 'bend' ? bend(page) : nodeByName(page, 'Alpha');
-      const before = what === 'link' ? null : await centre(page, thing as never);
-
-      await grip.on();
-      await stays(page);
-
-      if (before === null) {
-        await expect(page.locator('.react-flow__connection')).toHaveCount(1);
-      } else {
-        expect((await centre(page, thing as never)).x - before.x).toBeGreaterThan(STEP);
-      }
-
+      await expectStillDragged(page, what, grip);
       await page.mouse.up();
       await arrived(page, to);
 
-      if (what === 'link') {
-        await expect
-          .poll(async () =>
-            (await disk(page)).sheets[DIAGRAM_ONE]!.edges.map((edge) => [
-              edge.from.node,
-              edge.to.node,
-            ]),
-          )
-          .toEqual([['n_a', 'n_b']]);
-      } else if (what === 'bend') {
-        const { x, y } = shiftOf(bent!, await bendInFile(page));
-
-        expect(Math.abs(x - SHIFT / zoom)).toBeLessThanOrEqual(STEP);
-        expect(Math.abs(y - SHIFT / zoom)).toBeLessThanOrEqual(STEP);
-      } else {
-        await movedInFile(page, firstPoint!, zoom);
-
-        if (what === 'two') {
-          await movedInFile(page, secondPoint!, zoom, 'n_b');
-        }
-      }
-
+      await expectGestureSaved(page, what, places);
       expect(await asked()).toBe(0);
     });
   }
@@ -290,7 +327,7 @@ test.describe('S-2: автосохранение выключено, вопро�
     ['two', DIAGRAM_TWO, 'save'],
   ] as const) {
     test(`${what}, ${to}, ${reply}`, async ({ page }) => {
-      await createWorld(page, false, what);
+      await createManualWorld(page, what);
       const was = (await placeOf(page, DIAGRAM_ONE, 'n_a'))!;
       const text = (await disk(page)).texts[DIAGRAM_ONE];
       const { zoom } = await viewOf(page);
@@ -324,7 +361,7 @@ test.describe('S-2: автосохранение выключено, вопро�
             .poll(async () => (await disk(page)).sheets[DIAGRAM_ONE]!.edges.length)
             .toBe(1);
         } else {
-          await movedInFile(page, was, zoom);
+          await movedInFile(page, { was, zoom });
         }
 
         if (what === 'two') {
@@ -338,7 +375,7 @@ test.describe('S-2: автосохранение выключено, вопро�
 });
 
 test('S-3: каждая запись X после отпускания отказывает', async ({ page }) => {
-  await createWorld(page, true);
+  await createWorld(page);
   const text = (await disk(page)).texts[DIAGRAM_ONE];
   const grip = await grab(page);
 
@@ -353,7 +390,7 @@ test('S-3: каждая запись X после отпускания отка�
     setInterval(refuse, 1);
   }, fileX);
   await grip.on();
-  // полоса с причиной сдвигает лист вниз: место берётся от неподвижной Beta
+  // The strip with the reason pushes the sheet down, so the place is measured from Beta, which does not move.
   const place = async () =>
     shiftOf(
       await centre(page, nodeByName(page, 'Beta') as never),
@@ -386,7 +423,7 @@ test.describe('S-4: нажатие на листе ничего не измен�
     [false, 'Ctrl и левой по узлу'],
   ] as const) {
     test(`${how}, автосохранение ${autosave ? 'включено' : 'выключено'}`, async ({ page }) => {
-      await createWorld(page, autosave);
+      await buildWorld(page, { isAutosaveOn: autosave, what: 'node' });
       const text = (await disk(page)).texts[DIAGRAM_ONE];
       const asked = await countDialogs(page);
       const at = how.includes('узлу')
@@ -440,12 +477,12 @@ test.describe('S-4: нажатие на листе ничего не измен�
 
 test.describe('S-5: ожидание кончается отпусканием, а не временем и не другой кнопкой', () => {
   const held = async (page: Page, first = 40) => {
-    await createWorld(page, true);
+    await createWorld(page);
     const was = (await placeOf(page, DIAGRAM_ONE, 'n_a'))!;
     const { zoom } = await viewOf(page);
     const grip = await grab(page, 'node', first);
 
-    return { ...grip, check: () => movedInFile(page, was, zoom) };
+    return { ...grip, check: () => movedInFile(page, { was, zoom }) };
   };
 
   test('5 с неподвижно, затем ведут и отпускают', async ({ page }) => {
@@ -485,7 +522,7 @@ test.describe('S-5: ожидание кончается отпусканием, 
     await page.mouse.up({ button: 'right' });
     await pause(page, 300);
     await stays(page);
-    // у края лист едет сам: место берётся от неподвижной Beta
+    // Near the edge the sheet pans by itself, so the place is measured from Beta, which does not move.
     const { zoom } = await viewOf(page);
     const [alpha, beta] = [
       (await nodeByName(page, 'Alpha').boundingBox())!,
@@ -545,72 +582,89 @@ test.describe('S-5: ожидание кончается отпусканием, 
     await stays(page);
     await page.mouse.move(gesture.from.x + 20, gesture.from.y + 20);
     await arrived(page, DIAGRAM_TWO);
-    // первый щелчок после потерянного отпускания глотает библиотека листа, и без ухода тоже: его не проверяют
+    // The sheet library swallows the first click after a lost release, with or without a leave: it is not checked.
     await quiet(page);
   });
 });
 
+interface Answering {
+  reply: string;
+  grip: Grip;
+  text: string;
+}
+interface Leaving {
+  reply: string;
+  text: string;
+  places: Places;
+}
+
+async function answerUnderGrip(page: Page, { reply, grip, text }: Answering): Promise<void> {
+  if (reply === 'над кнопкой') {
+    const over = await centre(page, byTestId(page, 'leave-discard') as never);
+
+    await page.mouse.move(over.x, over.y, { steps: 6 });
+    await page.mouse.up();
+    await pause(page, 400);
+    await expect(byTestId(page, 'leave-dialog')).toBeVisible();
+    await stays(page);
+    await answer(page, 'save');
+  } else {
+    await pressKey(page, `leave-${reply}`);
+    await pause(page, 300);
+    await stays(page);
+    expect((await disk(page)).texts[DIAGRAM_ONE]).toBe(text);
+    await grip.on();
+    await page.mouse.up();
+  }
+}
+
+async function expectStayedDirty(page: Page, text: string): Promise<void> {
+  await pause(page, 500);
+  await stays(page);
+  await expectState(page, 'dirty');
+  expect((await disk(page)).texts[DIAGRAM_ONE]).toBe(text);
+  await expect(page.locator('main [inert]')).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+s');
+  await expectState(page, 'saved');
+}
+
+async function expectLeftFiles(page: Page, { reply, text, places }: Leaving): Promise<void> {
+  if (reply === 'discard') {
+    expect((await disk(page)).texts[DIAGRAM_ONE]).toBe(text);
+  } else {
+    expect((await placeOf(page, DIAGRAM_ONE, 'n_b'))!.x).toBeGreaterThan(places.beta.x);
+
+    if (reply === 'над кнопкой') {
+      expect(await placeOf(page, DIAGRAM_ONE, 'n_a')).not.toEqual(places.alpha);
+    } else {
+      await movedInFile(page, { was: places.alpha, zoom: places.zoom });
+    }
+  }
+}
+
 test.describe('S-6: X уже изменена, вопрос встал, узел в руке', () => {
   for (const reply of ['save', 'discard', 'cancel', 'над кнопкой'] as const) {
     test(`ответ ${reply}`, async ({ page }) => {
-      await createWorld(page, false);
+      await createManualWorld(page);
       await nodeByName(page, 'Beta').click();
       await page.keyboard.press('ArrowRight');
       await expectState(page, 'dirty');
       const text = (await disk(page)).texts[DIAGRAM_ONE]!;
-      const [firstPoint, secondPoint] = [
-        (await placeOf(page, DIAGRAM_ONE, 'n_a'))!,
-        (await placeOf(page, DIAGRAM_ONE, 'n_b'))!,
-      ];
-      const { zoom } = await viewOf(page);
+      const places = await placesBefore(page, 'node');
       const asked = await countDialogs(page);
       const grip = await grab(page);
 
       await choose(page, DIAGRAM_TWO);
       await expect(byTestId(page, 'leave-dialog')).toBeVisible();
-
-      if (reply === 'над кнопкой') {
-        const over = await centre(page, byTestId(page, 'leave-discard') as never);
-
-        await page.mouse.move(over.x, over.y, { steps: 6 });
-        await page.mouse.up();
-        await pause(page, 400);
-        await expect(byTestId(page, 'leave-dialog')).toBeVisible();
-        await stays(page);
-        await answer(page, 'save');
-      } else {
-        await pressKey(page, `leave-${reply}`);
-        await pause(page, 300);
-        await stays(page);
-        expect((await disk(page)).texts[DIAGRAM_ONE]).toBe(text);
-        await grip.on();
-        await page.mouse.up();
-      }
+      await answerUnderGrip(page, { reply, grip, text });
 
       if (reply === 'cancel') {
-        await pause(page, 500);
-        await stays(page);
-        await expectState(page, 'dirty');
-        expect((await disk(page)).texts[DIAGRAM_ONE]).toBe(text);
-        await expect(page.locator('main [inert]')).toHaveCount(0);
-        await page.keyboard.press('ControlOrMeta+s');
-        await expectState(page, 'saved');
+        await expectStayedDirty(page, text);
       } else {
         await arrived(page, DIAGRAM_TWO);
       }
 
-      if (reply === 'discard') {
-        expect((await disk(page)).texts[DIAGRAM_ONE]).toBe(text);
-      } else {
-        expect((await placeOf(page, DIAGRAM_ONE, 'n_b'))!.x).toBeGreaterThan(secondPoint.x);
-
-        if (reply === 'над кнопкой') {
-          expect(await placeOf(page, DIAGRAM_ONE, 'n_a')).not.toEqual(firstPoint);
-        } else {
-          await movedInFile(page, firstPoint, zoom);
-        }
-      }
-
+      await expectLeftFiles(page, { reply, text, places });
       expect(await asked()).toBe(1);
     });
   }
@@ -657,18 +711,62 @@ test.describe('S-7: пока держат узел, делают ещё что-�
     ],
   ];
 
+  async function saveMovedBeta(page: Page): Promise<Point> {
+    await nodeByName(page, 'Beta').click();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ControlOrMeta+s');
+    await expectState(page, 'saved');
+    const moved = (await placeOf(page, DIAGRAM_ONE, 'n_b'))!;
+
+    expect(moved.x).toBeGreaterThan(600);
+
+    return moved;
+  }
+
+  async function expectAlphaMoved(page: Page, name: string, from: Move): Promise<void> {
+    if (name === 'Delete') {
+      await expect
+        .poll(async () => (await disk(page)).sheets[DIAGRAM_ONE]!.nodes.map((node) => node.name))
+        .toEqual(['Beta']);
+    } else {
+      await movedInFile(page, from);
+    }
+  }
+
+  async function expectWindowsAfter(
+    page: Page,
+    name: string,
+    asked: () => Promise<number>,
+  ): Promise<void> {
+    if (name === '«Экспорт»') {
+      await expect(exportWindow(page)).toBeVisible();
+      expect(await openName(page)).toBe(DIAGRAM_TWO);
+      await pause(page, 300);
+      expect(await asked()).toBe(1);
+    } else {
+      await pause(page, 300);
+      expect(await asked()).toBe(0);
+      await quiet(page);
+    }
+  }
+
+  async function expectNamesAfter(page: Page, name: string, to: string): Promise<void> {
+    if (to === 'Zed') {
+      expect(await onDisk(page)).toEqual([DIAGRAM_ONE, 'Zed', FLOW_THREE]);
+    }
+
+    if (name.startsWith('правят')) {
+      expect((await disk(page)).sheets[DIAGRAM_ONE]!.nodes.map((node) => node.name)).toContain(
+        'Alpha 7',
+      );
+    }
+  }
+
   for (const [name, to, act] of ACTS) {
     test(name, async ({ page }) => {
-      await createWorld(page, true);
+      await createWorld(page);
       const was = (await placeOf(page, DIAGRAM_ONE, 'n_a'))!;
-
-      await nodeByName(page, 'Beta').click();
-      await page.keyboard.press('ArrowRight');
-      await page.keyboard.press('ControlOrMeta+s');
-      await expectState(page, 'saved');
-      const moved = (await placeOf(page, DIAGRAM_ONE, 'n_b'))!;
-
-      expect(moved.x).toBeGreaterThan(600);
+      const moved = await saveMovedBeta(page);
       const { zoom } = await viewOf(page);
       const asked = await countDialogs(page);
       const grip = await grab(page);
@@ -682,45 +780,19 @@ test.describe('S-7: пока держат узел, делают ещё что-�
       await page.mouse.up();
       await arrived(page, to);
 
-      if (name === 'Delete') {
-        await expect
-          .poll(async () => (await disk(page)).sheets[DIAGRAM_ONE]!.nodes.map((node) => node.name))
-          .toEqual(['Beta']);
-      } else {
-        await movedInFile(page, was, zoom);
-      }
-
+      await expectAlphaMoved(page, name, { was, zoom });
       expect(await placeOf(page, DIAGRAM_ONE, 'n_b')).toEqual(
         name === 'Cmd+Z' ? { x: 600, y: 420 } : moved,
       );
-
-      if (name === '«Экспорт»') {
-        await expect(exportWindow(page)).toBeVisible();
-        expect(await openName(page)).toBe(DIAGRAM_TWO);
-        await pause(page, 300);
-        expect(await asked()).toBe(1);
-      } else {
-        await pause(page, 300);
-        expect(await asked()).toBe(0);
-        await quiet(page);
-      }
-
-      if (to === 'Zed') {
-        expect(await onDisk(page)).toEqual([DIAGRAM_ONE, 'Zed', FLOW_THREE]);
-      }
-
-      if (name.startsWith('правят')) {
-        expect((await disk(page)).sheets[DIAGRAM_ONE]!.nodes.map((node) => node.name)).toContain(
-          'Alpha 7',
-        );
-      }
+      await expectWindowsAfter(page, name, asked);
+      await expectNamesAfter(page, name, to);
     });
   }
 });
 
 test.describe('рядом со сценариями', () => {
   test('после отпускания лист закрыт, пока X пишется, потом Y живая', async ({ page }) => {
-    await createWorld(page, true);
+    await createWorld(page);
     const grip = await grab(page);
 
     await choose(page, DIAGRAM_TWO);
@@ -738,12 +810,10 @@ test.describe('рядом со сценариями', () => {
 
   for (const place of ['строка списка', 'кнопка шапки', 'поле справа'] as const) {
     test(`кнопку держат не на листе, ${place}: Y открывается сразу`, async ({ page }) => {
-      await createWorld(page, true);
+      await createWorld(page);
       await nodeByName(page, 'Alpha').click();
-      const at =
-        place === 'строка списка'
-          ? row(page, FLOW_THREE)
-          : byTestId(page, place === 'кнопка шапки' ? 'btn-back' : 'inspector-name');
+      const other = place === 'кнопка шапки' ? 'btn-back' : 'inspector-name';
+      const at = place === 'строка списка' ? row(page, FLOW_THREE) : byTestId(page, other);
       const point = await centre(page, at as never);
 
       await page.mouse.move(point.x, point.y);
@@ -759,7 +829,7 @@ test.describe('рядом со сценариями', () => {
 
   for (const first of ['сначала «Контракты»', 'сначала Y'] as const) {
     test(`нажали на листе, отпустили в «Контрактах», ${first}`, async ({ page }) => {
-      await createWorld(page, true);
+      await createWorld(page);
       await nodeByName(page, 'Alpha').click();
       await byTestId(page, 'inspector-edge-row').first().click();
       await expect(byTestId(page, 'contracts-entry')).toBeVisible();
@@ -775,7 +845,7 @@ test.describe('рядом со сценариями', () => {
       await pressKey(page, 'contracts-entry');
       await expect(byTestId(page, 'contracts-view')).toBeVisible();
 
-      // левой колонки в этом виде нет, выход один
+      // This view has no left column, so there is one way out.
       if (first !== 'сначала Y') {
         await choose(page, PROJECTS);
       }
@@ -800,7 +870,7 @@ test.describe('рядом со сценариями', () => {
       seen.push(dialog.type());
       void dialog.accept();
     });
-    await createWorld(page, false);
+    await createManualWorld(page);
     await grab(page);
     await choose(page, DIAGRAM_TWO);
     await page.keyboard.press('ControlOrMeta+a');
@@ -825,7 +895,7 @@ test.describe('начатое клавишей во время ожидания:
   };
 
   test('Cmd+S при выключенном автосохранении: вопроса нет', async ({ page }) => {
-    await createWorld(page, false);
+    await createManualWorld(page);
     const was = (await placeOf(page, DIAGRAM_ONE, 'n_b'))!;
     const file = await fileOf(page, DIAGRAM_ONE);
     const asked = await countDialogs(page);

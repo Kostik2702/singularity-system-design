@@ -6,19 +6,22 @@ import {
   openWorld,
   QUEUE_WORLD,
 } from '@tests/e2e/contracts/support/world';
-import { alerts, expectState, filesOf, PROJECT, reopen, setAutosave, byTestId } from './support';
+import {
+  alerts,
+  expectState,
+  filesOf,
+  PROJECT,
+  reopen,
+  setAutosave,
+  byTestId,
+  catchStorageMaps,
+  isFileLive,
+} from './support';
 
-// SSD-931, S-1, S-6 и S-10 глазами человека: другая программа убрала запись схемы и стёрла её контракты, человек правит
-// контракт, переименовывает схему (запись возвращается) и нажимает «Отменить». Внизу не «Сохранено», Ctrl+S кладёт
-// контракты на диск, после перезагрузки они на месте. Ожидания - из сценариев тикета.
+// Another program removes the schema entry and wipes its contracts; the person edits a contract, renames the schema
+// (the entry comes back) and undoes. Not "Saved": Ctrl+S writes the contracts and a reload finds them.
 
 test.use({ locale: 'en-US' });
-
-declare global {
-  interface Window {
-    __MAPS__?: Set<Map<unknown, unknown>>;
-  }
-}
 
 const MESSAGE = {
   id: 'm1',
@@ -32,12 +35,6 @@ function nameField(page: Page) {
   return page.getByRole('textbox', { name: 'Message name', exact: true }).first();
 }
 
-/** Файл хранилища страницы, каким его видит приложение: стирания у тестовой ручки нет, файл убирают из карты. */
-function live(page: Page, path: string): Promise<boolean> {
-  return page.evaluate((filePath) => [...window.__MAPS__!].some((map) => map.has(filePath)), path);
-}
-
-/** Правка контракта, схема возвращена переименованием, автосохранение выключено. */
 async function returned(page: Page) {
   const errors: string[] = [];
 
@@ -45,18 +42,7 @@ async function returned(page: Page) {
     message.type() === 'error' ? errors.push(message.text()) : undefined,
   );
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.addInitScript(() => {
-    const maps = (window.__MAPS__ = new Set());
-    const set = Map.prototype.set;
-
-    Map.prototype.set = function (key: unknown, value: unknown) {
-      if (typeof key === 'string' && key.startsWith('/projects')) {
-        maps.add(this);
-      }
-
-      return set.call(this, key, value);
-    };
-  });
+  await catchStorageMaps(page);
   const { contractsPath } = await openWorld(page, {
     ...QUEUE_WORLD,
     contracts: { e_oq: [MESSAGE] },
@@ -84,8 +70,8 @@ async function returned(page: Page) {
     },
     [manifest, JSON.stringify({ ...raw, schemas: rest }), contractsPath] as const,
   );
-  expect(await live(page, contractsPath)).toBe(false);
-  expect(await live(page, paths.schemaPath)).toBe(true);
+  expect(await isFileLive(page, contractsPath)).toBe(false);
+  expect(await isFileLive(page, paths.schemaPath)).toBe(true);
 
   await nameField(page).fill('Order changed');
   await nameField(page).press('Tab');
@@ -117,11 +103,10 @@ async function undo(page: Page): Promise<void> {
   await clickEdge(page, 'e_oq');
   await enterContracts(page);
   await expect(byTestId(page, 'contract-row')).toContainText('Order created');
-  // пока виды сменяются, на странице оба, и у каждого своя строка состояния
+  // While the views change both are on the page, each with its own status line.
   await expect(byTestId(page, 'save-status')).toHaveCount(1);
 }
 
-/** Перезагрузка, проект, контракты связи: в них прежнее название. */
 async function readAgain(page: Page): Promise<void> {
   await page.reload();
   await expect(byTestId(page, 'project-row').filter({ hasText: PROJECT })).toHaveCount(1);
@@ -140,10 +125,10 @@ test('S-1: переименовал, «Отменить»: внизу не «С�
   await undo(page);
   await expectState(page, 'dirty');
   await expect(byTestId(page, 'save-status')).toContainText('Unsaved');
-  expect(await live(page, paths.contractsPath)).toBe(false);
+  expect(await isFileLive(page, paths.contractsPath)).toBe(false);
   await page.keyboard.press('ControlOrMeta+s');
   await expectState(page, 'saved');
-  expect(await live(page, paths.contractsPath)).toBe(true);
+  expect(await isFileLive(page, paths.contractsPath)).toBe(true);
   expect((await filesOf(page, paths)).names).toEqual(['Order created']);
   await expect(alerts(page)).toHaveCount(0);
   await readAgain(page);
@@ -158,7 +143,7 @@ test('S-10: вместо Ctrl+S ушёл к проектам: вопрос, «Sa
   await expect(byTestId(page, 'leave-dialog')).toBeVisible();
   await byTestId(page, 'leave-save').click();
   await expect(byTestId(page, 'project-row').filter({ hasText: PROJECT })).toHaveCount(1);
-  expect(await live(page, paths.contractsPath)).toBe(true);
+  expect(await isFileLive(page, paths.contractsPath)).toBe(true);
   await readAgain(page);
   expect(errors).toEqual([]);
 });

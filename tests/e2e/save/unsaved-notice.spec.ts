@@ -21,9 +21,8 @@ import {
   byTestId,
 } from './support';
 
-// SSD-903, проверка тестером: полоса «Unsaved changes could not be saved» уходит, когда несохранённых правок не
-// осталось. Ожидания — из сценариев тикета (S-1, S-2, S-3, S-4). Полоса ищется и под открытым вопросом, где
-// страница скрыта от ролей, поэтому селектор по атрибуту, один на «есть» и на «нет».
+// The notice about unsaved changes goes once nothing is unsaved. It is looked up under an open dialog too, where
+// roles hide the page, so one attribute selector serves both presence and absence.
 
 test.use({ locale: 'en-US' });
 
@@ -43,7 +42,6 @@ function back(page: Page) {
   return page.getByRole('button', { name: /Back to projects/ });
 }
 
-/** «К проектам», в вопросе «Сохранить», запись отказывает: полоса видна, уход не случился. */
 async function refusedAtTheWayOut(page: Page, pathSuffix?: string): Promise<void> {
   if (pathSuffix === undefined) {
     await failNextWrite(page);
@@ -55,7 +53,6 @@ async function refusedAtTheWayOut(page: Page, pathSuffix?: string): Promise<void
   await byTestId(page, 'leave-save').click();
   await expect(dialog(page)).toHaveCount(0);
   await expect(strip(page)).toBeVisible();
-  // уход не случился: списка проектов нет
   await expect(byTestId(page, 'project-row')).toHaveCount(0);
 }
 

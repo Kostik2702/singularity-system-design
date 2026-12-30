@@ -5069,6 +5069,11 @@
       "count": 1
     }
   },
+  "tests/e2e/save/gone-support.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
   "tests/e2e/save/held-support.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 8
@@ -5272,48 +5277,12 @@
   },
   "tests/e2e/save/saved-apart.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 22
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 2
-    },
-    "local/named-argument": {
-      "count": 3
-    },
-    "local/no-await-in-condition": {
-      "count": 4
-    },
-    "local/no-russian-comment": {
-      "count": 17
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 1
-    },
-    "no-multi-assign": {
-      "count": 1
+      "count": 21
     }
   },
   "tests/e2e/save/schema-gone.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
-    },
-    "local/no-russian-comment": {
-      "count": 5
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "no-multi-assign": {
-      "count": 1
+      "count": 4
     }
   },
   "tests/e2e/save/schemas-gone-list.spec.ts": {
@@ -5322,140 +5291,47 @@
     },
     "local/named-argument": {
       "count": 2
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 6
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "no-multi-assign": {
-      "count": 1
     }
   },
   "tests/e2e/save/schemas.spec.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
     "local/named-argument": {
-      "count": 4
-    },
-    "local/no-russian-comment": {
-      "count": 12
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
+      "count": 2
     }
   },
   "tests/e2e/save/sheet-gesture.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 36
-    },
-    "local/max-ternary-lines": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 3
-    },
-    "local/named-argument": {
-      "count": 11
-    },
-    "local/no-nested-ternary": {
-      "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 9
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 1
+      "count": 34
     }
   },
   "tests/e2e/save/sheet-operation.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 12
-    },
-    "local/max-ternary-lines": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 5
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/e2e/save/sheet-promise.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 7
-    },
-    "local/no-reduce": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 19
-    },
-    "local/no-ticket-in-comment": {
-      "count": 9
     }
   },
   "tests/e2e/save/sheet-unasked.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
       "count": 4
     },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "no-multi-assign": {
+    "local/named-argument": {
       "count": 1
     }
   },
   "tests/e2e/save/storage-overflow.spec.ts": {
     "local/named-argument": {
       "count": 4
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/e2e/save/support.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
     },
-    "local/max-comment-lines": {
-      "count": 1
-    },
     "local/named-argument": {
       "count": 1
-    },
-    "local/no-await-in-condition": {
-      "count": 2
-    },
-    "local/no-condition-in-spread": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 13
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     },
     "max-params": {
       "count": 1
@@ -5463,87 +5339,33 @@
   },
   "tests/e2e/save/switch-begun.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 18
-    },
-    "local/max-test-expects": {
-      "count": 4
-    },
-    "local/max-test-lines": {
-      "count": 3
-    },
-    "local/no-russian-comment": {
-      "count": 17
-    },
-    "local/no-ticket-in-comment": {
-      "count": 4
-    },
-    "no-multi-assign": {
-      "count": 1
+      "count": 16
     }
   },
   "tests/e2e/save/switch-target.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
     },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 2
-    },
     "local/named-argument": {
       "count": 2
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 9
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/e2e/save/turn.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 10
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 6
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
+      "count": 8
     }
   },
   "tests/e2e/save/undone-contracts.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
+      "count": 4
     },
     "local/named-argument": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 5
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "no-multi-assign": {
       "count": 1
     }
   },
   "tests/e2e/save/unload.spec.ts": {
     "local/named-argument": {
       "count": 5
-    },
-    "local/no-russian-comment": {
-      "count": 1
     }
   },
   "tests/e2e/save/unsaved-notice.spec.ts": {
@@ -5552,12 +5374,6 @@
     },
     "local/named-argument": {
       "count": 3
-    },
-    "local/no-russian-comment": {
-      "count": 3
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/editor/contracts-close/close-draft.test.tsx": {

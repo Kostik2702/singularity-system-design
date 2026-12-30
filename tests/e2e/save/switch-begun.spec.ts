@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
-// SSD-924 (с SSD-945): начатое в левой колонке, «Экспорт», фокус и прокрутка при смене схемы. Сценарии S-1…S-5 и
-// S-11…S-14 тикета, номер в названии. Настоящие мышь и клавиши; диск держит сама проверка (held-support.ts).
+// What was begun in the left column, "Export", focus and scroll across a schema switch. Real mouse and keys; the
+// disk is held by the test (held-support.ts).
 import { expect, test, type Page } from '@playwright/test';
 import { nodes } from '@tests/e2e/editor/support';
 import {
@@ -46,7 +46,7 @@ import {
   watch,
   writesOf,
 } from './held-support';
-import { expectState, reloadAndReopen, schemaItem, byTestId } from './support';
+import { expectState, reloadAndReopen, schemaItem, byTestId, exported } from './support';
 
 test.use({ locale: 'en-US' });
 const FLOW_THREE = 'Flow 3';
@@ -71,7 +71,7 @@ function opened(page: Page, name: string) {
   return expect.poll(() => openOrNone(page), { timeout: 10_000 }).toBe(name);
 }
 
-/** Файл схемы на диске испорчен; журнал и снимок об этом не знают. */
+// Broken behind the back of the log and the snapshot.
 async function spoil(page: Page, name: string) {
   const file = await fileOf(page, name);
 
@@ -85,7 +85,6 @@ async function spoil(page: Page, name: string) {
   }, file);
 }
 
-/** Поле на странице то же самое, что при вызове. */
 async function markField(page: Page) {
   await field(page).evaluate((element) => {
     (window as never as { __F__: Element }).__F__ = element;
@@ -113,7 +112,7 @@ async function confirmTrash(page: Page, name: string) {
   await answerDelete(page, 'Delete');
 }
 
-/** Следующий щелчок, как в WebKit, фокуса кнопке не даёт. */
+// As in WebKit: the next click gives the button no focus.
 function noFocusNext(page: Page) {
   return page.evaluate(() =>
     document.addEventListener(
@@ -153,6 +152,95 @@ async function byDelete(page: Page): Promise<void> {
   await waitParked(page);
 }
 
+type Frames = Awaited<ReturnType<typeof watch>>;
+interface Survived {
+  open: string;
+  same: () => Promise<boolean>;
+  frames: Frames;
+}
+interface Confirmed {
+  name: string;
+  total: number;
+  what: string | null;
+  how: string;
+  file: string;
+}
+
+async function typeIntoField(page: Page, begin: Begin, what: string | null) {
+  await begin(page);
+
+  if (what === null) {
+    await pressPlus(page);
+  } else {
+    await pencil(page, what);
+  }
+
+  await expect(field(page)).toBeFocused();
+  await page.keyboard.type('abc');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowRight');
+
+  return markField(page);
+}
+
+async function expectStillSwitching(page: Page, what: string | null, was: string): Promise<void> {
+  // The field takes the row of X, so the list marks no schema as open: the title block of the sheet names it.
+  if (what === DIAGRAM_ONE) {
+    await expect(byTestId(page, 'title-block')).toContainText(DIAGRAM_ONE);
+  } else {
+    expect(await openOrNone(page), 'смена ещё идёт').toBe(was);
+  }
+}
+
+async function expectFieldSurvived(page: Page, { open, same, frames }: Survived): Promise<void> {
+  await opened(page, open);
+
+  if (open === '') {
+    await expect.poll(() => onDisk(page)).toEqual([]);
+  }
+
+  await expect(page.locator('main [inert]')).toHaveCount(0);
+  await pause(page, 300);
+  expect(await same()).toBe(true);
+  expect(await caret(page)).toEqual(['abc', 1, 1, true]);
+  expect(new Set((await frames()).map((frame) => `${frame.value} ${frame.focused}`))).toEqual(
+    new Set(['abc true']),
+  );
+}
+
+function namesAfter({ name, total, what, how }: Confirmed): string[] {
+  const list = (total === 1 ? [] : ALL).filter(
+    (title) => !name.startsWith('удаление') || title !== DIAGRAM_ONE,
+  );
+
+  if (how === 'Escape') {
+    return list;
+  }
+
+  if (what === null) {
+    return [...list, 'aQbc'];
+  }
+
+  return list.map((title) => (title === what ? 'aQbc' : title));
+}
+
+async function expectNameConfirmed(page: Page, confirmed: Confirmed & { file: string }) {
+  const { what, how, file } = confirmed;
+  const done = namesAfter(confirmed);
+
+  await expect(field(page)).toHaveCount(0);
+  await expect.poll(() => onDisk(page)).toEqual(done);
+  await pause(page, 300);
+  expect(await onDisk(page)).toEqual(done);
+  expect(await shownNames(page)).toEqual(done);
+
+  if (how === 'Escape') {
+    expect(await writesOf(page, 'project.json')).toBe(0);
+  } else if (what !== null) {
+    expect(await writesOf(page, file)).toBe(1);
+  }
+}
+
 test.describe('S-1: поле с буквами переживает смену схемы', () => {
   const ROWS: [string, number, Begin, string | null, string, string][] = [
     ['Y мышью, имя W', 4, byMouse, FLOW_THREE, DIAGRAM_TWO, 'Enter'],
@@ -174,80 +262,21 @@ test.describe('S-1: поле с буквами переживает смену �
       }
 
       const was = await openOrNone(page);
+      const same = await typeIntoField(page, begin, what);
 
-      await begin(page);
-
-      if (what === null) {
-        await pressPlus(page);
-      } else {
-        await pencil(page, what);
-      }
-
-      await expect(field(page)).toBeFocused();
-      await page.keyboard.type('abc');
-      await page.keyboard.press('Home');
-      await page.keyboard.press('ArrowRight');
-      const same = await markField(page);
-
-      // строка самой X занята полем, отметки открытой в списке нет: её называет штамп листа
-      if (what === DIAGRAM_ONE) {
-        await expect(byTestId(page, 'title-block')).toContainText(DIAGRAM_ONE);
-      } else {
-        expect(await openOrNone(page), 'смена ещё идёт').toBe(was);
-      }
-
+      await expectStillSwitching(page, what, was);
       const frames = await watch(page);
 
       await release(page);
 
-      await opened(page, open);
-
-      if (open === '') {
-        await expect.poll(() => onDisk(page)).toEqual([]);
-      }
-
-      await expect(page.locator('main [inert]')).toHaveCount(0);
-      await pause(page, 300);
-      expect(await same()).toBe(true);
-      expect(await caret(page)).toEqual(['abc', 1, 1, true]);
-      expect(new Set((await frames()).map((frame) => `${frame.value} ${frame.focused}`))).toEqual(
-        new Set(['abc true']),
-      );
+      await expectFieldSurvived(page, { open, same, frames });
       await page.keyboard.type('Q');
       expect(await caret(page)).toEqual(['aQbc', 2, 2, true]);
       const file = what === null || what === DIAGRAM_ONE ? '' : await fileOf(page, what);
 
       await slow(page, 0);
       await page.keyboard.press(how);
-      const list = (total === 1 ? [] : ALL).filter(
-        (title) => !name.startsWith('удаление') || title !== DIAGRAM_ONE,
-      );
-
-      const expectedList = () => {
-        if (how === 'Escape') {
-          return list;
-        }
-
-        if (what === null) {
-          return [...list, 'aQbc'];
-        }
-
-        return list.map((title) => (title === what ? 'aQbc' : title));
-      };
-
-      const done = expectedList();
-
-      await expect(field(page)).toHaveCount(0);
-      await expect.poll(() => onDisk(page)).toEqual(done);
-      await pause(page, 300);
-      expect(await onDisk(page)).toEqual(done);
-      expect(await shownNames(page)).toEqual(done);
-
-      if (how === 'Escape') {
-        expect(await writesOf(page, 'project.json')).toBe(0);
-      } else if (what !== null) {
-        expect(await writesOf(page, file)).toBe(1);
-      }
+      await expectNameConfirmed(page, { name, total, what, how, file });
     });
   }
 });
@@ -272,7 +301,9 @@ test('S-2: составной ввод не обрывается сменой с
   await pencil(page, FLOW_THREE);
   await expect(field(page)).toBeFocused();
   await page.evaluate(() => {
-    const seen: string[] = ((window as never as { __events__: string[] }).__events__ = []);
+    const seen: string[] = [];
+
+    (window as never as { __events__: string[] }).__events__ = seen;
 
     for (const type of ['compositionstart', 'compositionend', 'blur']) {
       document.addEventListener(type, () => seen.push(type), true);
@@ -344,13 +375,59 @@ test.describe('S-3: вопрос об удалении стоит до отве�
       await opened(page, open);
       await pause(page, 200);
       expect(await writesOf(page, 'project.json')).toBe(reply === 'Delete' ? 1 : 0);
-      // после ответа фокус в колонке, не в шапке
       expect(await focusAt(page)).toMatch(/^row /);
       await reloadAndReopen(page, open);
       expect(await shownNames(page)).toEqual(list);
     });
   }
 });
+
+async function beginDoomedSwitch(page: Page, how: string): Promise<void> {
+  if (how !== 'refuse') {
+    await spoil(page, DIAGRAM_TWO);
+  }
+
+  if (how === 'choose') {
+    await byMouse(page);
+  } else {
+    await byDelete(page);
+  }
+
+  if (how === 'refuse') {
+    await page.evaluate(() => window.__SSD_TEST__!.failNextWrite('/project.json'));
+  }
+}
+
+async function beginOnOldSheet(page: Page, begun: string): Promise<void> {
+  if (begun === 'field') {
+    await pencil(page, FLOW_THREE);
+    await page.keyboard.type('abc');
+  } else {
+    await trash(page, FLOW_THREE);
+    await expect.poll(() => focusInDialog(page)).toBe(true);
+  }
+}
+
+async function expectBegunFinished(page: Page, begun: string, left: string[]): Promise<void> {
+  const file = await fileOf(page, FLOW_THREE);
+
+  await slow(page, 0);
+
+  if (begun === 'field') {
+    expect(await caret(page)).toEqual(['abc', 3, 3, true]);
+    await page.keyboard.press('Enter');
+    await settled(
+      page,
+      left.map((title) => (title === FLOW_THREE ? 'abc' : title)),
+    );
+    expect(await writesOf(page, file)).toBe(1);
+  } else {
+    await expect(dialogs(page)).toContainText(FLOW_THREE);
+    expect(await focusInDialog(page)).toBe(true);
+    await answerDelete(page, 'Delete');
+    await settled(page, [DIAGRAM_TWO, FLOW_FOUR]);
+  }
+}
 
 test.describe('S-4: смена не удалась, начатое цело', () => {
   const ROWS: [string, 'choose' | 'refuse' | 'next', 'field' | 'question', string][] = [
@@ -363,30 +440,10 @@ test.describe('S-4: смена не удалась, начатое цело', ()
   for (const [name, how, begun, open] of ROWS) {
     test(name, async ({ page }) => {
       await start(page, { total: 4 });
-
-      if (how !== 'refuse') {
-        await spoil(page, DIAGRAM_TWO);
-      }
-
-      if (how === 'choose') {
-        await byMouse(page);
-      } else {
-        await byDelete(page);
-      }
-
-      if (how === 'refuse') {
-        await page.evaluate(() => window.__SSD_TEST__!.failNextWrite('/project.json'));
-      }
-
-      if (begun === 'field') {
-        await pencil(page, FLOW_THREE);
-        await page.keyboard.type('abc');
-      } else {
-        await trash(page, FLOW_THREE);
-        await expect.poll(() => focusInDialog(page)).toBe(true);
-      }
-
+      await beginDoomedSwitch(page, how);
+      await beginOnOldSheet(page, begun);
       await release(page);
+
       await expect(page.locator('[role=alert]')).toHaveCount(1);
       await opened(page, open);
       await pause(page, 300);
@@ -398,55 +455,12 @@ test.describe('S-4: смена не удалась, начатое цело', ()
       const left = how === 'next' ? [DIAGRAM_TWO, FLOW_THREE, FLOW_FOUR] : ALL;
 
       expect(await onDisk(page)).toEqual(left);
-      const file = await fileOf(page, FLOW_THREE);
-
-      await slow(page, 0);
-
-      if (begun === 'field') {
-        expect(await caret(page)).toEqual(['abc', 3, 3, true]);
-        await page.keyboard.press('Enter');
-        await settled(
-          page,
-          left.map((title) => (title === FLOW_THREE ? 'abc' : title)),
-        );
-        expect(await writesOf(page, file)).toBe(1);
-      } else {
-        await expect(dialogs(page)).toContainText(FLOW_THREE);
-        expect(await focusInDialog(page)).toBe(true);
-        await answerDelete(page, 'Delete');
-        await settled(page, [DIAGRAM_TWO, FLOW_FOUR]);
-      }
-
+      await expectBegunFinished(page, begun, left);
       await opened(page, open);
     });
   }
 });
 
-/** «Экспорт» на экране: выгружает «Текущую схему» и отдаёт все записанные файлы. */
-async function exported(page: Page): Promise<string> {
-  await expect(byTestId(page, 'export-folder')).not.toBeEmpty();
-  await byTestId(page, 'export-scope').getByText('Current diagram', { exact: true }).click();
-  await byTestId(page, 'export-format-markdown').click();
-  await byTestId(page, 'export-run').click();
-  await expect(byTestId(page, 'export-result')).toBeVisible({ timeout: 15_000 });
-
-  return page.evaluate(() => {
-    const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
-      nodes: { path: string; data?: string }[];
-    };
-
-    return snap.nodes
-      .filter((node) => node.path.includes('/export/') && node.data !== undefined)
-      .map((node) =>
-        new TextDecoder().decode(
-          Uint8Array.from(atob(node.data!), (character) => character.charCodeAt(0)),
-        ),
-      )
-      .join('\n');
-  });
-}
-
-/** В Y очередь, открыта X с Alpha и Beta. */
 async function twoSheets(page: Page) {
   await start(page, { total: 4 });
   await choose(page, DIAGRAM_TWO);
@@ -461,6 +475,54 @@ async function twoSheets(page: Page) {
 
 function pressExport(page: Page) {
   return byTestId(page, 'btn-export').click();
+}
+
+type Count = () => Promise<number>;
+
+async function expectRefusalForgotten(page: Page, windows: Count): Promise<void> {
+  await expect(page.locator('main [role=alert]')).toHaveCount(1);
+  await pause(page, 700);
+  expect(await windows()).toBe(0);
+  expect(await openOrNone(page)).toBe(DIAGRAM_ONE);
+  // The refusal remembers nothing: the next press opens the window.
+  await pressExport(page);
+  await expect(exportWindow(page)).toBeVisible();
+}
+
+async function expectExportOfSecond(page: Page, windows: Count, frames: Frames): Promise<void> {
+  await expect(exportWindow(page)).toBeVisible();
+  await pause(page, 500);
+  expect(await windows()).toBe(1);
+  const during = (await frames()).filter((frame) => frame.window === 'export');
+
+  expect(new Set(during.map((frame) => frame.open))).toEqual(new Set([DIAGRAM_TWO]));
+  const text = await exported(page);
+
+  expect(text).toContain(DIAGRAM_TWO);
+  expect(text).not.toContain('Alpha');
+  expect(await openName(page)).toBe(DIAGRAM_TWO);
+}
+
+async function expectNoWindowWhileDeleting(page: Page, windows: Count): Promise<void> {
+  await pressExport(page);
+  await pause(page, 200);
+  expect(await windows(), 'до конца удаления окна нет').toBe(0);
+  await release(page);
+  await settled(page, []);
+  expect(await openOrNone(page)).toBe('');
+  await pause(page, 500);
+  expect(await windows(), 'схем нет, окна тоже').toBe(0);
+}
+
+async function expectExportOfNew(page: Page, windows: Count): Promise<void> {
+  await pressExport(page);
+  await expect(exportWindow(page)).toBeVisible();
+  expect(await windows()).toBe(1);
+  const text = await exported(page);
+
+  expect(text).toContain('New');
+  expect(text).not.toContain('Alpha');
+  expect(await openName(page)).toBe('New');
 }
 
 test.describe('S-5: «Экспорт», нажатый во время смены', () => {
@@ -517,29 +579,11 @@ test.describe('S-5: «Экспорт», нажатый во время смен�
       expect(await windows(), 'до конца смены окна нет').toBe(0);
       await release(page);
 
-      if (!shown) {
-        await expect(page.locator('main [role=alert]')).toHaveCount(1);
-        await pause(page, 700);
-        expect(await windows()).toBe(0);
-        expect(await openOrNone(page)).toBe(DIAGRAM_ONE);
-        // отказ ничего не запомнил: следующее нажатие открывает окно
-        await pressExport(page);
-        await expect(exportWindow(page)).toBeVisible();
-
-        return;
+      if (shown) {
+        await expectExportOfSecond(page, windows, frames);
+      } else {
+        await expectRefusalForgotten(page, windows);
       }
-
-      await expect(exportWindow(page)).toBeVisible();
-      await pause(page, 500);
-      expect(await windows()).toBe(1);
-      const during = (await frames()).filter((frame) => frame.window === 'export');
-
-      expect(new Set(during.map((frame) => frame.open))).toEqual(new Set([DIAGRAM_TWO]));
-      const text = await exported(page);
-
-      expect(text).toContain(DIAGRAM_TWO);
-      expect(text).not.toContain('Alpha');
-      expect(await openName(page)).toBe(DIAGRAM_TWO);
     });
   }
 
@@ -563,36 +607,22 @@ test.describe('S-5: «Экспорт», нажатый во время смен�
     await byDelete(page);
     const windows = await countDialogs(page);
 
-    await pressExport(page);
-    await pause(page, 200);
-    expect(await windows(), 'до конца удаления окна нет').toBe(0);
-    await release(page);
-    await settled(page, []);
-    expect(await openOrNone(page)).toBe('');
-    await pause(page, 500);
-    expect(await windows(), 'схем нет, окна тоже').toBe(0);
+    await expectNoWindowWhileDeleting(page, windows);
     await pressPlus(page);
     await expect(field(page)).toBeFocused();
     await page.keyboard.type('New');
     await page.keyboard.press('Enter');
     await expect.poll(() => onDisk(page)).toEqual(['New']);
-    // забытое нажатие держало бы открытие: схема записана, а на листе её нет
+    // A press left pending would hold the opening back: the schema written but not on the sheet.
     await opened(page, 'New');
     await pause(page, 500);
     expect(await windows(), 'прежнее нажатие окна не открыло').toBe(0);
-    await pressExport(page);
-    await expect(exportWindow(page)).toBeVisible();
-    expect(await windows()).toBe(1);
-    const text = await exported(page);
 
-    expect(text).toContain('New');
-    expect(text).not.toContain('Alpha');
-    expect(await openName(page)).toBe('New');
+    await expectExportOfNew(page, windows);
   });
 });
 
 test.describe('G-27: кнопку шапки нажали до открытия Y, отпустили после', () => {
-  /** Y выбрана, её файл прочитан, пока кнопка `button` нажата `ms`. */
   async function over(page: Page, button: string, ms: number) {
     await byMouse(page);
     const box = (await byTestId(page, button).boundingBox())!;
@@ -605,7 +635,7 @@ test.describe('G-27: кнопку шапки нажали до открытия 
 
     await page.mouse.up();
 
-    // «К проектам» после открытия Y уводит: Y видна миг (SSD-949, G-6)
+    // "To projects" leaves once Y is open, so Y is seen only for a moment.
     if (button !== 'btn-back') {
       await opened(page, DIAGRAM_TWO);
     }
@@ -635,7 +665,7 @@ test.describe('G-27: кнопку шапки нажали до открытия 
   for (const button of ['btn-undo', 'btn-redo', 'btn-save', 'btn-back']) {
     test(`${button}: ни X, ни Y не изменились`, async ({ page }) => {
       await twoSheets(page);
-      // у X есть что отменить и что вернуть
+      // X gets something to undo and to redo.
       await shiftAlpha(page);
       await expectState(page, 'saved');
       await shiftAlpha(page);
@@ -650,7 +680,7 @@ test.describe('G-27: кнопку шапки нажали до открытия 
       expect((await disk(page)).texts).toEqual(before);
 
       if (button === 'btn-back') {
-        // уход, выбранный во время смены, выполняется после неё (SSD-949, G-6)
+        // A leave chosen during the switch runs after it.
         await expect(byTestId(page, 'project-row')).toHaveCount(1);
 
         return;
@@ -747,7 +777,7 @@ test.describe('S-11: начатое после выбора схемы её от
   }
 });
 
-// имя ждёт очереди и записывается само (SSD-949, G-5); создание во время чужой операции по-прежнему не принимается
+// A name waits for the queue and is written by itself; a creation during another operation is still refused.
 test.describe('S-12: подтверждённое во время чужой операции', () => {
   const ROWS: [string, Begin, string | null, string[], string][] = [
     ['открытие Y, «+»', byMouse, null, [...ALL, 'New'], 'New'],
@@ -817,6 +847,12 @@ test.describe('S-12: подтверждённое во время чужой о�
   }
 });
 
+interface Kept {
+  then: string;
+  focus: string;
+  top: number;
+}
+
 test.describe('S-13: после выбора схемы фокус на её строке', () => {
   const FAR = 'Flow 27';
   const press: Record<string, Begin> = {
@@ -853,49 +889,82 @@ test.describe('S-13: после выбора схемы фокус на её с�
     [300, 'щелчком без фокуса', 'Enter', `row ${FAR}`, 'half'],
   ];
 
+  async function scrollToRow(page: Page, shown: 'whole' | 'half'): Promise<number> {
+    await row(page, FAR).evaluate((element, half) => {
+      const box = document.querySelector('aside')!;
+      const gap = () => element.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom;
+
+      box.scrollTop += half ? gap() - element.getBoundingClientRect().height / 2 : gap() + 60;
+    }, shown === 'half');
+    const top = await column(page).evaluate((element) => element.scrollTop);
+
+    expect(top).toBeGreaterThan(0);
+
+    if (shown === 'half') {
+      const cut = await row(page, FAR).evaluate(
+        (element) =>
+          (element.getBoundingClientRect().bottom -
+            document.querySelector('aside')!.getBoundingClientRect().bottom) /
+          element.getBoundingClientRect().height,
+      );
+
+      expect(cut).toBeGreaterThan(0.3);
+      expect(cut).toBeLessThan(0.7);
+    }
+
+    return top;
+  }
+
+  async function chooseRow(page: Page, how: string, shown: 'whole' | 'half'): Promise<void> {
+    if (shown === 'whole') {
+      await press[how]!(page);
+
+      return;
+    }
+
+    // A click on the visible upper third: Playwright's own click would scroll the row to the middle.
+    const box = (await row(page, FAR).boundingBox())!;
+
+    if (how === 'щелчком без фокуса') {
+      await noFocusNext(page);
+    }
+
+    await page.mouse.click(box.x + 60, box.y + box.height / 4);
+  }
+
+  async function expectScrollKept(page: Page, { then, focus, top }: Kept): Promise<void> {
+    const reads = (await calls(page)).filter((call) => call.startsWith('read')).length;
+
+    await page.keyboard.press(then);
+    await pause(page, 700);
+    expect(await column(page).evaluate((element) => element.scrollTop)).toBe(top);
+
+    if (then === 'Tab') {
+      expect(
+        await page.evaluate(() => {
+          const element = document.activeElement!;
+          const name = element.closest<HTMLElement>('[data-schema-id]')!.innerText.trim();
+
+          return `${element.getAttribute('aria-label')} ${name}`;
+        }),
+      ).toBe(`${focus} ${FAR}`);
+    } else {
+      expect(await focusAt(page)).toBe(focus);
+      expect((await calls(page)).filter((call) => call.startsWith('read')).length).toBe(reads);
+    }
+  }
+
   for (const [ms, how, then, focus, shown] of ROWS) {
     test(`${ms} мс, ${how}, затем «${then}», строка видна ${shown === 'half' ? 'наполовину' : 'вся'}`, async ({
       page,
     }) => {
       await start(page, { total: 28 });
-      await row(page, FAR).evaluate((element, half) => {
-        const box = document.querySelector('aside')!;
-        const gap = () =>
-          element.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom;
-
-        box.scrollTop += half ? gap() - element.getBoundingClientRect().height / 2 : gap() + 60;
-      }, shown === 'half');
-      const top = await column(page).evaluate((element) => element.scrollTop);
-
-      expect(top).toBeGreaterThan(0);
-
-      if (shown === 'half') {
-        const cut = await row(page, FAR).evaluate(
-          (element) =>
-            (element.getBoundingClientRect().bottom -
-              document.querySelector('aside')!.getBoundingClientRect().bottom) /
-            element.getBoundingClientRect().height,
-        );
-
-        expect(cut).toBeGreaterThan(0.3);
-        expect(cut).toBeLessThan(0.7);
-      }
+      const top = await scrollToRow(page, shown);
 
       await slow(page, ms);
       const frames = await watch(page);
 
-      if (shown === 'half') {
-        // щелчок по видимой верхней трети: сам Playwright доводил бы строку до середины
-        const box = (await row(page, FAR).boundingBox())!;
-
-        if (how === 'щелчком без фокуса') {
-          await noFocusNext(page);
-        }
-
-        await page.mouse.click(box.x + 60, box.y + box.height / 4);
-      } else {
-        await press[how]!(page);
-      }
+      await chooseRow(page, how, shown);
 
       await opened(page, FAR);
       await pause(page, 500);
@@ -903,33 +972,13 @@ test.describe('S-13: после выбора схемы фокус на её с�
       expect(new Set((await frames()).map((frame) => frame.top))).toEqual(
         new Set([Math.round(top)]),
       );
-      const reads = (await calls(page)).filter((call) => call.startsWith('read')).length;
-
-      await page.keyboard.press(then);
-      await pause(page, 700);
-      expect(await column(page).evaluate((element) => element.scrollTop)).toBe(top);
-
-      if (then === 'Tab') {
-        expect(
-          await page.evaluate(() => {
-            const element = document.activeElement!;
-            const name = element.closest<HTMLElement>('[data-schema-id]')!.innerText.trim();
-
-            return `${element.getAttribute('aria-label')} ${name}`;
-          }),
-        ).toBe(`${focus} ${FAR}`);
-      } else {
-        expect(await focusAt(page)).toBe(focus);
-        expect((await calls(page)).filter((call) => call.startsWith('read')).length).toBe(reads);
-      }
-
+      await expectScrollKept(page, { then, focus, top });
       expect(await openName(page)).toBe(FAR);
     });
   }
 });
 
 test.describe('S-14: фокус прочих действий, палитра кладёт в открытую схему', () => {
-  /** Удержанный Enter из проекта не уводит. */
   async function heldEnter(page: Page) {
     for (let i = 0; i < 6; i += 1) {
       await page.keyboard.down('Enter');
@@ -940,6 +989,11 @@ test.describe('S-14: фокус прочих действий, палитра к
     await expect(byTestId(page, 'schema-list')).toBeVisible();
   }
 
+  async function expectFocusSettled(page: Page, at: string): Promise<void> {
+    await expect.poll(() => focusAt(page), { timeout: 8000 }).toBe(at);
+    await expect(page.locator('main [inert]')).toHaveCount(0, { timeout: 8000 });
+  }
+
   for (const ms of [0, 300]) {
     test(`${ms} мс: создание, удаление открытой, удаление единственной`, async ({ page }) => {
       await start(page, { total: 2 });
@@ -948,21 +1002,17 @@ test.describe('S-14: фокус прочих действий, палитра к
       await page.keyboard.type('New');
       await page.keyboard.press('Enter');
       await opened(page, 'New');
-      await expect.poll(() => focusAt(page), { timeout: 8000 }).toBe('btn-back');
-      await expect(page.locator('main [inert]')).toHaveCount(0, { timeout: 8000 });
+      await expectFocusSettled(page, 'btn-back');
       await confirmTrash(page, 'New');
       await opened(page, DIAGRAM_TWO);
-      await expect.poll(() => focusAt(page), { timeout: 8000 }).toBe(`row ${DIAGRAM_TWO}`);
-      await expect(page.locator('main [inert]')).toHaveCount(0, { timeout: 8000 });
+      await expectFocusSettled(page, `row ${DIAGRAM_TWO}`);
       await confirmTrash(page, DIAGRAM_ONE);
       await expect.poll(() => onDisk(page)).toEqual([DIAGRAM_TWO]);
-      await expect.poll(() => focusAt(page), { timeout: 8000 }).toBe(`row ${DIAGRAM_TWO}`);
-      await expect(page.locator('main [inert]')).toHaveCount(0, { timeout: 8000 });
+      await expectFocusSettled(page, `row ${DIAGRAM_TWO}`);
       await confirmTrash(page, DIAGRAM_TWO);
       await opened(page, '');
       await expect.poll(() => onDisk(page)).toEqual([]);
-      await expect.poll(() => focusAt(page), { timeout: 8000 }).toBe('create-schema');
-      await expect(page.locator('main [inert]')).toHaveCount(0, { timeout: 8000 });
+      await expectFocusSettled(page, 'create-schema');
       await expect(byTestId(page, 'palette-item')).toHaveCount(0);
     });
 

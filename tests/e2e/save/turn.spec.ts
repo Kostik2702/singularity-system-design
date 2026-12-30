@@ -1,7 +1,6 @@
 /// <reference lib="dom" />
-// SSD-949: подтверждённое ждёт очереди, уход идёт последним, начатое после «К проектам» его отменяет, окно «Экспорт»
-// одно на лист и «Контракты». Сценарии S-5, S-6, S-8, S-9, S-10, S-13, S-16, S-18 тикета, номер в названии. Настоящие
-// мышь и клавиши; диск держит сама проверка (held-support.ts). Уровень сессии: tests/editor/turn.
+// Confirmed operations wait their turn, a leave goes last, anything begun after "To projects" cancels it, and a sheet
+// has one "Export" window. The disk is held by the test (held-support.ts); the session level is tests/editor/turn.
 import { expect, test, type Page } from '@playwright/test';
 import { clickEdge } from '@tests/e2e/contracts/support/world';
 import { nodes } from '@tests/e2e/editor/support';
@@ -43,7 +42,7 @@ import {
   watch,
   writesOf,
 } from './held-support';
-import { expectState, reloadAndReopen, schemaItem, byTestId } from './support';
+import { expectState, reloadAndReopen, schemaItem, byTestId, exported } from './support';
 
 test.use({ locale: 'en-US' });
 test.setTimeout(60_000);
@@ -118,7 +117,7 @@ async function spoil(page: Page, name: string) {
   }, file);
 }
 
-/** Каждая запись файла X отказывает, пока не снимут: метка отказа ставится снова раньше следующей записи. */
+// The refusal is one-shot, so it is armed again before the next write of X.
 async function refuseXAlways(page: Page) {
   const file = await fileOf(page, DIAGRAM_ONE);
 
@@ -141,7 +140,6 @@ function free(page: Page) {
   return expect(page.locator('main [inert]')).toHaveCount(0);
 }
 
-/** Правка X сделана, её запись стоит. */
 async function writingX(page: Page) {
   await hold(page);
   await shiftAlpha(page);
@@ -153,46 +151,53 @@ async function moved(page: Page, whose = DIAGRAM_ONE) {
   return at!.x !== PLACE.x || at!.y !== PLACE.y;
 }
 
-/** «Экспорт» на экране: выгружает «Текущую схему» и отдаёт все записанные файлы. */
-async function exported(page: Page): Promise<string> {
-  await expect(byTestId(page, 'export-folder')).not.toBeEmpty();
-  await byTestId(page, 'export-scope').getByText('Current diagram', { exact: true }).click();
-  await byTestId(page, 'export-format-markdown').click();
-  await byTestId(page, 'export-run').click();
-  await expect(byTestId(page, 'export-result')).toBeVisible({ timeout: 15_000 });
+type Count = () => Promise<number>;
+type Frames = Awaited<ReturnType<typeof watch>>;
 
-  return page.evaluate(() => {
-    const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
-      nodes: { path: string; data?: string }[];
-    };
+async function queueBehindHeldSwitch(page: Page): Promise<void> {
+  await choose(page, FLOW_FOUR);
+  await opened(page, FLOW_FOUR);
+  await getPaletteItem(page, 'queue').click();
+  await expect.poll(() => typesIn(page, FLOW_FOUR)).toEqual(['queue']);
+  await expectState(page, 'saved');
+  await choose(page, DIAGRAM_ONE);
+  await opened(page, DIAGRAM_ONE);
+  await hold(page);
+  await choose(page, DIAGRAM_TWO);
+  await waitParked(page);
+  await confirmName(page, FLOW_THREE, 'W2');
+  await choose(page, FLOW_FOUR);
+}
 
-    return snap.nodes
-      .filter((node) => node.path.includes('/export/') && node.data !== undefined)
-      .map((node) =>
-        new TextDecoder().decode(
-          Uint8Array.from(atob(node.data!), (character) => character.charCodeAt(0)),
-        ),
-      )
-      .join('\n');
-  });
+async function expectRenameRefused(page: Page, windows: Count): Promise<void> {
+  await expect(alert(page)).toHaveCount(1);
+  await opened(page, DIAGRAM_TWO);
+  await pause(page, 800);
+  expect(await windows()).toBe(0);
+  expect(await openOrNone(page)).toBe(DIAGRAM_TWO);
+  await expect(alert(page)).toContainText(/renam/i);
+  expect(await onDisk(page)).toEqual(ALL);
+}
+
+async function expectExportOfLast(page: Page, windows: Count, frames: Frames): Promise<void> {
+  await expect(exportWindow(page)).toBeVisible();
+  await pause(page, 500);
+  expect(await windows()).toBe(1);
+  const during = (await frames()).filter((frame) => frame.window === 'export');
+
+  expect(new Set(during.map((frame) => frame.open))).toEqual(new Set([FLOW_FOUR]));
+  const text = await exported(page);
+
+  expect(text).toContain(FLOW_FOUR);
+  expect(text).not.toContain('Alpha');
+  expect(await onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, 'W2', FLOW_FOUR]);
 }
 
 test.describe('S-5: «Экспорт» ждёт последней выбранной схемы', () => {
   for (const refused of [false, true]) {
     test(refused ? 'запись имени W отказала' : 'всё удалось', async ({ page }) => {
       await start(page, { total: 4 });
-      await choose(page, FLOW_FOUR);
-      await opened(page, FLOW_FOUR);
-      await getPaletteItem(page, 'queue').click();
-      await expect.poll(() => typesIn(page, FLOW_FOUR)).toEqual(['queue']);
-      await expectState(page, 'saved');
-      await choose(page, DIAGRAM_ONE);
-      await opened(page, DIAGRAM_ONE);
-      await hold(page);
-      await choose(page, DIAGRAM_TWO);
-      await waitParked(page);
-      await confirmName(page, FLOW_THREE, 'W2');
-      await choose(page, FLOW_FOUR);
+      await queueBehindHeldSwitch(page);
 
       if (refused) {
         await failManifest(page);
@@ -207,28 +212,10 @@ test.describe('S-5: «Экспорт» ждёт последней выбран�
       await release(page);
 
       if (refused) {
-        await expect(alert(page)).toHaveCount(1);
-        await opened(page, DIAGRAM_TWO);
-        await pause(page, 800);
-        expect(await windows()).toBe(0);
-        expect(await openOrNone(page)).toBe(DIAGRAM_TWO);
-        await expect(alert(page)).toContainText(/renam/i);
-        expect(await onDisk(page)).toEqual(ALL);
-
-        return;
+        await expectRenameRefused(page, windows);
+      } else {
+        await expectExportOfLast(page, windows, frames);
       }
-
-      await expect(exportWindow(page)).toBeVisible();
-      await pause(page, 500);
-      expect(await windows()).toBe(1);
-      const during = (await frames()).filter((frame) => frame.window === 'export');
-
-      expect(new Set(during.map((frame) => frame.open))).toEqual(new Set([FLOW_FOUR]));
-      const text = await exported(page);
-
-      expect(text).toContain(FLOW_FOUR);
-      expect(text).not.toContain('Alpha');
-      expect(await onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, 'W2', FLOW_FOUR]);
     });
   }
 });
@@ -342,7 +329,7 @@ test.describe('S-8: уход идёт последним', () => {
         await expect(nodes(page)).toHaveCount(2);
       }
 
-      // уход снова возможен и один
+      // Leaving is possible again, and happens once.
       await slow(page, 0);
       await back(page);
       await expect(projects(page)).toHaveCount(1);
@@ -360,7 +347,7 @@ test.describe('S-8: уход идёт последним', () => {
     await expect(projects(page)).toHaveCount(1);
     expect(await moved(page)).toBe(true);
   });
-  /** V не удалилась, об этом сказано; имя W ещё пишется. */
+  // V was not deleted and the alert says so; the name of W is still being written.
   const refusedInQueue = async (page: Page, first?: string) => {
     await start(page, { total: 4 });
     await hold(page);

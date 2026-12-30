@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
-// SSD-958: имя, удаление и создание, подтверждённые с клавиатуры, пока на листе держат кнопку мыши. Сценарии S-1…S-8
-// тикета, номер в названии. X открыта, в ней Alpha и Beta; Y и Flow 3 пустые, Zulu создаётся. Настоящие мышь и клавиши.
+// Rename, delete and create confirmed from the keyboard while a mouse button is held on the sheet: X is open with
+// Alpha and Beta, Y and Flow 3 are empty, Zulu gets created. Real mouse and keys.
 import { expect, test, type Page } from '@playwright/test';
 import { viewOf } from '@tests/e2e/contracts/support/world';
 import {
@@ -50,20 +50,32 @@ test.afterEach(() => expect(errors).toEqual([]));
 
 type Thing = 'node' | 'link';
 
-async function createWorld(page: Page, autosave = true): Promise<void> {
-  await start(page, { autosave, edge: false, total: 3 });
+function createWorld(page: Page): Promise<void> {
+  return buildWorld(page, { isAutosaveOn: true });
+}
+
+function createManualWorld(page: Page): Promise<void> {
+  return buildWorld(page, { isAutosaveOn: false });
+}
+
+async function buildWorld(page: Page, { isAutosaveOn }: { isAutosaveOn: boolean }): Promise<void> {
+  await start(page, { autosave: isAutosaveOn, edge: false, total: 3 });
   await slow(page, 10);
 }
 
-/** Берёт и ведёт; кнопка остаётся нажатой. `on` ведёт дальше: связь - до Beta, узел - на `SHIFT`. */
+function gripOf(page: Page, what: Thing) {
+  const alpha = nodeByName(page, 'Alpha');
+
+  if (what === 'link') {
+    return centre(page, alpha.locator('.react-flow__handle-right').first() as never);
+  }
+
+  return centre(page, alpha as never);
+}
+
+// The button stays down. `on` drags further: a link goes to Beta, a node by `SHIFT`.
 async function grab(page: Page, what: Thing) {
-  const from =
-    what === 'link'
-      ? await centre(
-          page,
-          nodeByName(page, 'Alpha').locator('.react-flow__handle-right').first() as never,
-        )
-      : await centre(page, nodeByName(page, 'Alpha') as never);
+  const from = await gripOf(page, what);
   const beta = await centre(page, nodeByName(page, 'Beta') as never);
 
   await page.mouse.move(from.x, from.y);
@@ -126,7 +138,6 @@ async function quiet(page: Page): Promise<void> {
   await expect(alerts(page)).toHaveCount(0);
 }
 
-/** Alpha сдвинут в файле на путь мыши. */
 async function movedInFile(page: Page, was: Point): Promise<void> {
   const { zoom } = await viewOf(page);
 
@@ -393,7 +404,7 @@ test.describe('S-7: операция отказала, жест цел', () => {
 test('S-8: автосохранение выключено, «Не сохранять» с узлом в руке оставляет X с прежней правкой', async ({
   page,
 }) => {
-  await createWorld(page, false);
+  await createManualWorld(page);
   const text = (await disk(page)).texts[DIAGRAM_ONE];
 
   await shiftAlpha(page);
@@ -403,7 +414,7 @@ test('S-8: автосохранение выключено, «Не сохран�
 
   await create(page);
   await expect(byTestId(page, 'leave-dialog')).toBeVisible();
-  // мышь занята: отвечают клавишей, щелчок отпустил бы узел
+  // Answered with a key: a click would release the node the mouse holds.
   await byKey(page, byTestId(page, 'leave-discard'));
   await expect.poll(() => onDisk(page)).toContain(ZULU);
   await on();
@@ -420,7 +431,7 @@ test('S-8: автосохранение выключено, «Не сохран�
   expect((await disk(page)).texts[DIAGRAM_ONE]).toBe(text);
 });
 
-// Сверх сценариев: другая кнопка, отпускание за краем окна, клавиша удаления по живому листу, изгиба нет.
+// Extra cases: another button, a release outside the window, the delete key on a live sheet, no bend.
 test.describe('рядом со сценариями', () => {
   for (const button of ['right', 'middle'] as const) {
     test(`на пустом месте держат кнопку ${button}: Zulu открыта после отпускания`, async ({

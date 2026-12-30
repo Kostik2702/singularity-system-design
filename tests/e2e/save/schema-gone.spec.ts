@@ -1,123 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
-import {
-  clickEdge,
-  enterContracts,
-  fileText,
-  openWorld,
-  QUEUE_WORLD,
-} from '@tests/e2e/contracts/support/world';
-import { alerts, expectState, filesOf, PROJECT, reopen, byTestId } from './support';
+import { clickEdge, enterContracts } from '@tests/e2e/contracts/support/world';
+import { alerts, expectState, filesOf, PROJECT, reopen, byTestId, isFileLive } from './support';
+import { openEdited, rename, takeOut } from './gone-support';
 
-// SSD-798, S-23 и S-41: открытую схему убирают из проекта снаружи (git, синхронизация), а человек продолжает правку.
-// Ожидания - из сценариев тикета. Стирания файла у тестовой ручки страницы нет, поэтому файл убирают из карты,
-// в которой хранилище страницы держит файлы: карту ловит скрипт, поставленный до загрузки приложения.
+// The open schema is removed from the project from outside (git, a sync tool) while the person goes on editing.
 
 test.use({ locale: 'en-US' });
 
-declare global {
-  interface Window {
-    __MAPS__?: Set<Map<unknown, unknown>>;
-  }
-}
-
-const MESSAGE = {
-  id: 'm1',
-  form: 'async',
-  name: 'Order created',
-  channel: 'orders',
-  direction: 'forward',
-};
 const REVERSED = 'Edge from Orders Queue to Order Service';
 const FORWARD = 'Edge from Order Service to Orders Queue';
 
 function edge(page: Page) {
   return page.locator('[data-testid=canvas-edge][data-edge-id="e_oq"]');
-}
-
-function nameField(page: Page) {
-  return page.getByRole('textbox', { name: 'Message name', exact: true }).first();
-}
-
-type Paths = { contractsPath: string; schemaPath: string };
-
-/** Файл хранилища страницы, каким его видит приложение: снимок обновляет только запись самого приложения. */
-function live(page: Page, path: string): Promise<boolean> {
-  return page.evaluate((filePath) => [...window.__MAPS__!].some((map) => map.has(filePath)), path);
-}
-
-async function takeOut(page: Page, paths: Paths, files: string[]): Promise<void> {
-  const manifest = paths.contractsPath.replace(/\/schemas\/.*$/, '/project.json');
-  const raw = JSON.parse((await fileText(page, manifest))!) as { schemas: { file: string }[] };
-
-  expect(raw.schemas.map((schema) => paths.schemaPath.endsWith(schema.file))).toContain(true);
-  await page.evaluate(
-    async ([path, text, gone]) => {
-      await window.__SSD_TEST__!.putFile(path, text);
-
-      for (const map of window.__MAPS__!) {
-        for (const file of gone) {
-          map.delete(file);
-        }
-      }
-    },
-    [
-      manifest,
-      JSON.stringify({
-        ...raw,
-        schemas: raw.schemas.filter((schema) => !paths.schemaPath.endsWith(schema.file)),
-      }),
-      files,
-    ] as const,
-  );
-
-  for (const file of files) {
-    expect(await live(page, file)).toBe(false);
-  }
-}
-
-/** Контракт связи изменён и сохранён, человек остался в поле имени. */
-async function edited(page: Page): Promise<{ paths: Paths; errors: string[] }> {
-  const errors: string[] = [];
-
-  page.on('console', (message) =>
-    message.type() === 'error' ? errors.push(message.text()) : undefined,
-  );
-  page.on('pageerror', (error) => errors.push(error.message));
-  await page.addInitScript(() => {
-    const maps = (window.__MAPS__ = new Set());
-    const set = Map.prototype.set;
-
-    Map.prototype.set = function (key: unknown, value: unknown) {
-      if (typeof key === 'string' && key.startsWith('/projects')) {
-        maps.add(this);
-      }
-
-      return set.call(this, key, value);
-    };
-  });
-  const { contractsPath } = await openWorld(page, {
-    ...QUEUE_WORLD,
-    contracts: { e_oq: [MESSAGE] },
-  });
-
-  await clickEdge(page, 'e_oq');
-  await enterContracts(page);
-  await byTestId(page, 'contract-row').first().locator('[data-row-key]').click();
-  await page.getByRole('button', { name: 'Edit' }).click();
-  await rename(page, 'Order created v2');
-  const paths = { contractsPath, schemaPath: contractsPath.replace(/\.contracts\.json$/, '.json') };
-
-  await expect
-    .poll(async () => (await fileText(page, contractsPath)) ?? '')
-    .toContain('Order created v2');
-  await expectState(page, 'saved');
-
-  return { paths, errors };
-}
-
-async function rename(page: Page, value: string): Promise<void> {
-  await nameField(page).fill(value);
-  await nameField(page).press('Tab');
 }
 
 async function toSheet(page: Page): Promise<void> {
@@ -137,7 +31,6 @@ async function quiet(page: Page) {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
-/** Перезагрузка, проект, контракты связи: в них `name`. */
 async function readAgain(page: Page, name: string, label: string): Promise<void> {
   await page.reload();
   await expect(byTestId(page, 'project-row').filter({ hasText: PROJECT })).toHaveCount(1);
@@ -175,7 +68,7 @@ for (const { act, from, direction, name, label } of [
   test(`S-23: схему убрали вместе с файлами, человек ${act}: схема и контракты на диске`, async ({
     page,
   }) => {
-    const { paths, errors } = await edited(page);
+    const { paths, errors } = await openEdited(page);
     const { place } = await filesOf(page, paths);
 
     if (act !== 'правит поле контракта') {
@@ -193,8 +86,8 @@ for (const { act, from, direction, name, label } of [
       await byTestId(page, 'inspector-reverse').click();
     }
 
-    await expect.poll(() => live(page, paths.contractsPath), { timeout: 10_000 }).toBe(true);
-    // SSD-835: схема вернулась с правками, и об этом говорит окно; контракты на месте, второй фразы нет
+    await expect.poll(() => isFileLive(page, paths.contractsPath), { timeout: 10_000 }).toBe(true);
+    // The schema came back with its edits and the window says so; the contracts are in place, so no second sentence.
     const apart = page.getByRole('dialog', { name: 'Diagram saved separately' });
 
     await expect(apart).toHaveCount(1);
@@ -220,14 +113,14 @@ for (const { act, from, direction, name, label } of [
 test('S-41: убрали запись и контракты, файл схемы на месте: узел двинули, контракты вернулись', async ({
   page,
 }) => {
-  const { paths, errors } = await edited(page);
+  const { paths, errors } = await openEdited(page);
   const { place } = await filesOf(page, paths);
 
   await toSheet(page);
   await takeOut(page, paths, [paths.contractsPath]);
-  expect(await live(page, paths.schemaPath)).toBe(true);
+  expect(await isFileLive(page, paths.schemaPath)).toBe(true);
   await moveNode(page);
-  await expect.poll(() => live(page, paths.contractsPath), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => isFileLive(page, paths.contractsPath), { timeout: 10_000 }).toBe(true);
   await quiet(page);
   const files = await filesOf(page, paths);
 
