@@ -13,7 +13,7 @@ export const NODE_TYPES = [
 ] as const;
 export type NodeType = (typeof NODE_TYPES)[number];
 
-/** Названия типов в реестре (спецификация §7): английские во всех языках. */
+/** Type names of the registry: English in every language. */
 export const NODE_LABEL: Record<NodeType, string> = {
   client: 'Client',
   service: 'Service',
@@ -37,6 +37,27 @@ export type EdgeType = keyof typeof EDGE_LABEL;
 
 export type Side = 'top' | 'right' | 'bottom' | 'left';
 
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface Box extends Point {
+  width: number;
+  height: number;
+}
+
+export function isOverlapping(left: Box, right: Box): boolean {
+  const isSharedAcross = left.x < right.x + right.width && right.x < left.x + left.width;
+  const isSharedDown = left.y < right.y + right.height && right.y < left.y + left.height;
+
+  return isSharedAcross && isSharedDown;
+}
+
+export function shifted(point: Point, x: number, y = 0): Point {
+  return { x: point.x + x, y: point.y + y };
+}
+
 export function byTestId(page: Page, id: string): Locator {
   return page.getByTestId(id);
 }
@@ -53,7 +74,35 @@ export function edges(page: Page): Locator {
   return byTestId(page, 'canvas-edge');
 }
 
-/** Подпись связи: она лежит в слое подписей над всеми линиями, а не внутри элемента связи (SSD-99). */
+export function bendHandles(page: Page): Locator {
+  return byTestId(page, 'canvas-waypoint');
+}
+
+export function paletteItem(page: Page, type: NodeType): Locator {
+  return page.locator(`[data-testid=palette-item][data-node-type=${type}]`);
+}
+
+export function nameField(page: Page): Locator {
+  return byTestId(page, 'inspector-name');
+}
+
+export function descriptionField(page: Page): Locator {
+  return byTestId(page, 'inspector-description');
+}
+
+export function undoButton(page: Page): Locator {
+  return byTestId(page, 'btn-undo');
+}
+
+export function redoButton(page: Page): Locator {
+  return byTestId(page, 'btn-redo');
+}
+
+export function pressUndo(page: Page): Promise<void> {
+  return page.keyboard.press('ControlOrMeta+z');
+}
+
+/** A link label: it lies in the label layer above all lines, not inside the element of its link. */
 export function edgeLabel(page: Page, edgeId: string): Locator {
   return page.locator(`[data-testid=canvas-edge-label][data-edge-id="${edgeId}"]`);
 }
@@ -68,7 +117,7 @@ interface OpenSheetOptions {
   viewport?: { width: number; height: number };
 }
 
-/** Проект → открыть → новая схема, всё через интерфейс. Возвращает страницу с пустым листом. */
+/** Project, open, new diagram, all through the interface. Leaves the page on an empty sheet. */
 export async function openEmptySheet(
   page: Page,
   { project = 'Chat', url = '/', viewport = { width: 1440, height: 900 } }: OpenSheetOptions = {},
@@ -78,7 +127,7 @@ export async function openEmptySheet(
   await byTestId(page, 'create-project').click();
   await page.getByRole('dialog').locator('input').fill(project);
   await page.keyboard.press('Enter');
-  // A-12 (SSD-348): новый проект открывается сам — сразу его редактор без схем, без щелчка по строке.
+  // a new project opens by itself on its editor with no diagrams, with no click on its row
   await expect(byTestId(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
   await byTestId(page, 'create-first-schema').click();
   await expect(byTestId(page, 'title-block')).toBeVisible();
@@ -90,7 +139,7 @@ export async function counts(page: Page): Promise<{ nodes: number; edges: number
   return { nodes: await nodes(page).count(), edges: await edges(page).count() };
 }
 
-/** Бросает пункт палитры на лист в точку (x, y) относительно левого верхнего угла листа. */
+/** Drops a palette item on the sheet at (x, y) from the top left corner of the sheet. */
 export async function dropNode(
   page: Page,
   type: NodeType,
@@ -107,8 +156,8 @@ export async function dropNode(
 }
 
 /**
- * Узлы лежат целиком в пределах листа, не перекрывают друг друга и штамп. Лист не перецентровывается,
- * узел остаётся там, куда брошен, и жесты по координатам экрана попадают только туда, где узлы разведены.
+ * Nodes lie wholly inside the sheet, clear of each other and of the title block. The sheet does not recentre, a node
+ * stays where it was dropped, so gestures by screen coordinates hit only nodes kept apart.
  */
 export async function expectNodesApart(page: Page): Promise<void> {
   const sheet = (await canvasOf(page).boundingBox())!;
@@ -121,15 +170,6 @@ export async function expectNodesApart(page: Page): Promise<void> {
     items.push({ name: ((await node.textContent()) ?? '').slice(0, 24), ...nodeBox });
   }
 
-  const overlap = (
-    left: { x: number; y: number; width: number; height: number },
-    right: typeof left,
-  ) =>
-    left.x < right.x + right.width &&
-    right.x < left.x + left.width &&
-    left.y < right.y + right.height &&
-    right.y < left.y + left.height;
-
   for (const item of items) {
     expect(item.x, `${item.name}: левый край в пределах листа`).toBeGreaterThanOrEqual(sheet.x);
     expect(item.y, `${item.name}: верхний край в пределах листа`).toBeGreaterThanOrEqual(sheet.y);
@@ -141,20 +181,21 @@ export async function expectNodesApart(page: Page): Promise<void> {
     );
 
     if (stamp) {
-      expect(overlap(item, stamp), `${item.name} не лежит на штампе`).toBe(false);
+      expect(isOverlapping(item, stamp), `${item.name} не лежит на штампе`).toBe(false);
     }
   }
 
   for (const [i, first] of items.entries()) {
     for (const item of items.slice(i + 1)) {
-      expect(overlap(first, item), `узлы «${first.name}» и «${item.name}» не перекрываются`).toBe(
-        false,
-      );
+      expect(
+        isOverlapping(first, item),
+        `узлы «${first.name}» и «${item.name}» не перекрываются`,
+      ).toBe(false);
     }
   }
 }
 
-/** Клик по пустому месту листа (правый верхний угол) снимает выделение. */
+/** A click on an empty place of the sheet (top right corner) clears the selection. */
 export async function blank(page: Page): Promise<void> {
   const canvasBox = (await canvasOf(page).boundingBox())!;
 
@@ -176,9 +217,9 @@ interface ConnectionEnd {
   side: Side;
 }
 
-/** Тянет связь мышью от точки соединения одного узла к точке другого. */
+/** Drags a link with the mouse from a connection point of one node to a point of another. */
 export async function connect(page: Page, from: ConnectionEnd, to: ConnectionEnd): Promise<void> {
-  await from.node.hover(); // точки соединения проявляются при наведении
+  await from.node.hover(); // connection points show on hover
   const start = await handleCentre(from.node, from.side);
   const end = await handleCentre(to.node, to.side);
 
@@ -188,7 +229,7 @@ export async function connect(page: Page, from: ConnectionEnd, to: ConnectionEnd
   await page.mouse.up();
 }
 
-/** Выделяет узел кликом и ждёт, пока панель свойств покажет его. */
+/** Selects a node by a click and waits for the properties panel to show it. */
 export async function selectNode(page: Page, node: Locator): Promise<void> {
   await node.click();
   await expect(node).toHaveAttribute('data-selected', 'true');
@@ -198,13 +239,13 @@ export async function setName(page: Page, name: string): Promise<void> {
   await byTestId(page, 'inspector-name').fill(name);
 }
 
-/** Меняет тип выделенного узла или связи в выпадающем списке панели свойств. */
+/** Changes the type of the selected node or link in the list of the properties panel. */
 export async function setType(page: Page, label: string): Promise<void> {
   await byTestId(page, 'inspector-type').click();
   await page.getByRole('option', { name: label, exact: true }).click();
 }
 
-/** Выделяет связь через строку «связи узла» панели свойств соседнего узла. */
+/** Selects a link through the "node links" row of the panel of a neighbouring node. */
 export async function selectEdgeVia(page: Page, node: Locator, neighbour: string): Promise<void> {
   await blank(page);
   await selectNode(page, node);
@@ -219,7 +260,7 @@ interface PlaceOptions {
   y: number;
 }
 
-/** Размещает узел заданного типа в точке и сразу называет его. */
+/** Puts a node of the given type at a point and names it at once. */
 export async function place(page: Page, { type, name, x, y }: PlaceOptions): Promise<Locator> {
   const node = await dropNode(page, type, { x, y });
 
@@ -239,9 +280,8 @@ export type Snapshot = {
 };
 
 /**
- * Снимок состояния листа по DOM: узлы (id, тип, подпись, положение на экране) и связи
- * (id, тип, подпись, геометрия линии — по ней видно, к каким узлам она приходит).
- * Выделение в снимок не входит: оно не часть данных.
+ * The sheet as the DOM shows it: nodes (id, type, label, screen position) and links (id, type, label, line geometry,
+ * which tells what they join). Selection is not data and is left out.
  */
 export async function takeSnapshot(page: Page): Promise<Snapshot> {
   return page.evaluate(() => {
@@ -256,7 +296,7 @@ export async function takeSnapshot(page: Page): Promise<Snapshot> {
         y: Math.round(rect.y),
       };
     });
-    // подпись связи лежит в слое подписей (SSD-99), её находят по id связи
+    // a link label lies in the label layer, it is found by the link id
     const labels = new Map(
       [...document.querySelectorAll('[data-testid=canvas-edge-label]')].map((element) => [
         (element as HTMLElement).dataset.edgeId ?? '',
@@ -294,14 +334,12 @@ export async function numberIn(locator: Locator): Promise<number> {
   return Number(match[0]);
 }
 
-/** Ключ снимка хранилища веб-сборки при `?storage=session`: файлы проекта в base64 в sessionStorage. */
+/** Key of the storage snapshot of the web build with `?storage=session`: project files in base64 in sessionStorage. */
 export const SNAPSHOT_KEY = 'ssd.web-storage.v1';
 
 /**
- * Подменяет файл единственной пустой схемы в снимке хранилища текстом `text` (id схемы остаётся
- * прежним: на него ссылается файл проекта; имя берётся прежнее, если в тексте его нет). Вызывать на
- * странице, открытой с `?storage=session` после `openEmptySheet`, затем перезагрузить страницу.
- * Возвращает записанные данные (base64), чтобы сверить с ними файл после операции.
+ * Puts `text` in place of the file of the only empty diagram in the storage snapshot (the id and, if absent, the name
+ * stay). Use on a `?storage=session` page after `openEmptySheet`, then reload. Returns the written base64 data.
  */
 export async function replaceEmptySheet(page: Page, text: string): Promise<string> {
   const written = await page.evaluate(
@@ -352,4 +390,47 @@ export async function replaceEmptySheet(page: Page, text: string): Promise<strin
   expect(written.length, 'в снимке одна пустая схема: её файл заменён').toBe(1);
 
   return written[0]!;
+}
+
+export async function edgeIdsOf(page: Page): Promise<string[]> {
+  return (await takeSnapshot(page)).edges.map((edge) => edge.id);
+}
+
+export async function rectOf(locator: Locator): Promise<Box> {
+  const rect = await locator.boundingBox();
+
+  if (!rect) {
+    throw new Error('no bounding box');
+  }
+
+  return rect;
+}
+
+/** The id of the only edge that is not in `before`. */
+export async function newEdge(page: Page, before: string[]): Promise<string> {
+  const added = (await edgeIdsOf(page)).filter((id) => !before.includes(id));
+
+  expect(added, 'ровно одна новая связь').toHaveLength(1);
+
+  const [id = ''] = added;
+
+  return id;
+}
+
+export async function selectEdgeById(page: Page, node: Locator, id: string): Promise<void> {
+  await blank(page);
+  await selectNode(page, node);
+  await byTestId(page, 'inspector-edge-row')
+    .and(page.locator(`[data-edge-id="${id}"]`))
+    .click();
+  await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
+}
+
+/** Two nodes on one level in a project kept in the session: what the lane suites start from. */
+export async function openLanePair(page: Page) {
+  await openEmptySheet(page, { project: 'Chat', url: '/?storage=session' });
+  const first = await place(page, { type: 'client', name: 'Alpha', x: 300, y: 300 });
+  const second = await place(page, { type: 'service', name: 'Beta', x: 750, y: 300 });
+
+  return { first, second };
 }

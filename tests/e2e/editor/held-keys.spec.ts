@@ -1,7 +1,6 @@
 /// <reference lib="dom" />
-// SSD-921: зажатый Enter или пробел действует только там, где клавишу нажали. Сценарии S-1…S-4, S-6 и S-7 тикета,
-// каждая строка Examples; S-5 (окно «Схема сохранена отдельно») - в tests/e2e/save/saved-apart.spec.ts. Ожидания - из
-// FR-1…FR-6. Повтор настоящий: `keyboard.down` без `up` приходит с `repeat: true` тому, кто в фокусе.
+// A held Enter or space acts only where the key was pressed. The window "diagram saved apart" is in
+// tests/e2e/save/saved-apart.spec.ts. The repeat is real: `keyboard.down` without `up` gives `repeat: true`.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { blockOf, editor } from '@tests/fixtures/contracts/two-files';
 import {
@@ -43,7 +42,7 @@ function undo(page: Page) {
   return page.locator('[data-testid=btn-undo]:visible');
 }
 
-/** Два кадра: фокус переведён раньше следующего повтора, как между повторами настоящей клавиши. */
+/** Two frames: focus has moved before the next repeat, as between the repeats of a real key. */
 function drawn(page: Page) {
   return page.evaluate(
     () =>
@@ -58,7 +57,7 @@ async function press(page: Page, key: Key, times: number): Promise<void> {
   }
 }
 
-/** Нажатие, `repeats` автоповторов, отпускание. Проверяет, что повторы до страницы дошли. */
+/** A press, `repeats` auto repeats and a release. Checks that the repeats reached the page. */
 async function hold(page: Page, key: Key, repeats: number): Promise<void> {
   await page.evaluate(() => {
     const seen = { repeats: 0 };
@@ -76,7 +75,7 @@ async function hold(page: Page, key: Key, repeats: number): Promise<void> {
   expect(seen).toBe(repeats);
 }
 
-/** Считает, сколько раз на странице появлялся `selector`: мигание видно, даже если конец случайно верен. */
+/** Counts how many times `selector` appeared on the page: a flicker shows even if the end happens to be right. */
 async function countShown(page: Page, selector: string): Promise<() => Promise<number>> {
   await page.evaluate((selection) => {
     const seen = { shown: 0 };
@@ -206,7 +205,7 @@ test.describe('S-3: удержание на том же элементе пре�
     await expect(nodes(page)).toHaveCount(3);
     await undo(page).focus();
     await press(page, 'Enter', 2);
-    await expect(nodes(page)).toHaveCount(1); // шаг за шагом: нажатие и один повтор - два шага
+    await expect(nodes(page)).toHaveCount(1); // step by step: the press and one repeat make two steps
     await press(page, 'Enter', 6);
     await page.keyboard.up('Enter');
     await expect(nodes(page)).toHaveCount(0);
@@ -290,10 +289,10 @@ test.describe('S-6: экран сменился под зажатым Enter', ()
   test('«К проектам»: открыт список проектов, проект не открыт', async ({ page }) => {
     await openWorld(page, AUTH_WORLD);
     await byTestId(page, 'btn-back').focus();
-    // первые 400 мс после смены экрана кнопка не слушает клавишу, которой его открыли (SSD-377)
+    // for 400 ms after a screen change the button ignores the key that opened the screen
     await page.evaluate(() => new Promise((done) => setTimeout(done, 450)));
     await page.keyboard.down('Enter');
-    // фокус сам встаёт на строку проекта: повторы идут ей
+    // focus lands on the project row by itself: the repeats go to it
     await expect(byTestId(page, 'project-row')).toBeFocused();
     await press(page, 'Enter', 5);
     await page.keyboard.up('Enter');
@@ -342,7 +341,9 @@ test.describe('S-7: выключатель под зажатой клавише�
         await openSettings(page);
         const autosave = byTestId(page, 'settings-autosave');
 
-        if (await autosave.isChecked()) {
+        const isOn = await autosave.isChecked();
+
+        if (isOn) {
           await autosave.click();
         }
 
@@ -414,7 +415,7 @@ test.describe('S-7: выключатель под зажатой клавише�
   }
 });
 
-// Правило держит экран проекта целиком, а не только лист: «Настройки» открыты, список языка под клавишей не раскрыт.
+// The rule covers the whole projects screen, not only the sheet: "Settings" open, the language list stays closed.
 test.describe('правило действует на каждом виде экрана проекта (FR-3)', () => {
   const heldSettings = async (page: Page) => {
     const shown = await countShown(page, '[role=listbox]');

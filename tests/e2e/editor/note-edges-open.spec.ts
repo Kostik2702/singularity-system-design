@@ -13,9 +13,8 @@ import {
   byTestId,
 } from './support';
 
-// SSD-266 / SSD-272: a file edited by hand may hold edges at a note. Opening it drops those edges with
-// their layout entries, tells the number, and does not count as an edit: the file on disk stays as it was
-// until the first ordinary save, which then writes it without them.
+// A file edited by hand may hold links at a note. Opening drops them with their layout entries and tells the number,
+// and is not an edit: the file stays as it was until the first ordinary save writes it without them.
 
 test.beforeEach(({ page }) => {
   recordDialogs(page);
@@ -105,7 +104,12 @@ async function reopen(page: Page): Promise<void> {
   await expect(nodes(page)).toHaveCount(4);
 }
 
-/** The bar of the dropped edges: yellow, in the area of the bars (SSD-186). */
+async function expectUntouched(page: Page, written: string): Promise<void> {
+  await expectState(page, 'saved');
+  expect(await storedData(page)).toBe(written);
+}
+
+/** The bar of the dropped links: yellow, in the area of the bars. */
 function noteBar(page: Page) {
   return byTestId(page, 'warning-bars').getByRole('status');
 }
@@ -118,8 +122,8 @@ test.describe('SSD-266: opening a schema with edges at a note', () => {
   }) => {
     const written = await openWithFile(page, sheet(WITH_NOTE_EDGES));
 
-    // the sheet does not draw an edge at a note even before SSD-266, so the model is asked too: the
-    // properties panel of Alpha lists its edges from the model — only Alpha → Beta is left
+    // the sheet never draws a link at a note, so the model is asked too: the properties panel of Alpha lists
+    // its links from the model, and only Alpha → Beta is left
     await expect(edges(page)).toHaveCount(1);
     await expect(edges(page)).toHaveAttribute('data-edge-id', 'e_keep');
     await selectNode(page, nodeByName(page, 'Alpha'));
@@ -130,16 +134,20 @@ test.describe('SSD-266: opening a schema with edges at a note', () => {
     await expect(message).toHaveCount(1);
     await expect(message).toBeVisible();
     await expect(message).toContainText('Opening the diagram removed 4 edges attached to notes');
-    await expectState(page, 'saved');
+    await expectUntouched(page, written);
     await expect(byTestId(page, 'btn-undo')).toBeDisabled();
-    expect(await storedData(page)).toBe(written);
 
     // a second opening of the untouched file: the same message, and still no write
     await reopen(page);
     await expect(edges(page)).toHaveCount(1);
     await expect(noteBar(page)).toContainText('removed 4 edges');
-    await expectState(page, 'saved');
-    expect(await storedData(page)).toBe(written);
+    await expectUntouched(page, written);
+  });
+
+  test('O1: the first edit writes the file without the edges at a note, and the next opening has nothing to tell', async ({
+    page,
+  }) => {
+    const written = await openWithFile(page, sheet(WITH_NOTE_EDGES));
 
     // the first edit: the ordinary save writes the file without the edges and their layout entries
     await selectNode(page, nodeByName(page, 'Alpha'));
@@ -173,8 +181,7 @@ test.describe('SSD-266: opening a schema with edges at a note', () => {
     await expect(edges(page)).toHaveCount(2);
     await expect(noteBar(page)).toHaveCount(0);
     await expect(page.getByRole('alert')).toHaveCount(0);
-    await expectState(page, 'saved');
-    expect(await storedData(page)).toBe(written);
+    await expectUntouched(page, written);
   });
 });
 

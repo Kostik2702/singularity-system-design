@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { edges, openEmptySheet, replaceEmptySheet, byTestId } from './support';
 
-// Снимок листа со связью с изломами: линия ломаной со скруглёнными углами и ручки изломов у выделенной
-// связи. Сравнение пикселей с эталоном только на macOS (эталоны сняты на darwin, как у галереи дизайн-системы).
+// A link with bends on the sheet: rounded polyline and the bend handles of a selected link. Pixels are compared with
+// the
+// baseline on macOS only, where the baselines were taken (as for the design system gallery).
 const PIXEL_SKIP_REASON =
   'сравнение пикселей с эталоном только на macOS (darwin): эталоны сняты на darwin, на других платформах рендеринг отличается';
 
@@ -39,7 +40,7 @@ async function openBent(page: Page): Promise<void> {
   await expect(byTestId(page, 'canvas-node')).toHaveCount(2);
 }
 
-// Штамп с датой изменения закрыт маской: дата меняется каждый день
+// the title block with the modification date is masked: the date changes daily
 function options(page: Page) {
   return {
     animations: 'disabled' as const,
@@ -65,7 +66,7 @@ test.describe('Снимок листа: связь с изломами', () => {
   test('связь выделена: ручки трёх изломов на месте и совпадают с эталоном', async ({ page }) => {
     test.skip(process.platform !== 'darwin', PIXEL_SKIP_REASON);
     await openBent(page);
-    // выделение связи щелчком по её линии: середина первого отрезка от узла до первого излома
+    // select the link by clicking its line: the middle of the first segment from the node to the first bend
     const at = await edges(page)
       .first()
       .locator('.react-flow__edge-path')
@@ -95,7 +96,7 @@ test.describe('Снимок листа: связь с изломами', () => {
     test.skip(process.platform !== 'darwin', PIXEL_SKIP_REASON);
     await openBent(page);
     await page.mouse.move(2, 2);
-    // эталон выделенной связи с ручками не совпадает с листом без выделения
+    // the baseline of the selected link with handles differs from the sheet without a selection
     await expect(byTestId(page, 'canvas')).not.toHaveScreenshot(
       'edge-waypoints-selected.png',
       options(page),

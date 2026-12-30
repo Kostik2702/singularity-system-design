@@ -19,19 +19,13 @@ import {
   takeSnapshot,
   byTestId,
   type EdgeType,
+  undoButton,
+  redoButton,
 } from './support';
 
 test.use({ locale: 'en-US' });
 
-function undo(page: Page) {
-  return byTestId(page, 'btn-undo');
-}
-
-function redo(page: Page) {
-  return byTestId(page, 'btn-redo');
-}
-
-/** Положение узла на листе, в пикселях экрана. */
+/** Position of a node on the sheet, screen pixels. */
 async function boxOf(node: Locator) {
   return (await node.boundingBox())!;
 }
@@ -43,8 +37,42 @@ async function edgeDash(page: Page, type: EdgeType): Promise<string> {
     .evaluate((element) => getComputedStyle(element).strokeDasharray);
 }
 
+/** Four nodes and three edges; the edge B-C is of type Data. */
+async function buildLinkedSheet(page: Page) {
+  await openEmptySheet(page);
+  const first = await place(page, { type: 'client', name: 'Alpha', x: 60, y: 200 });
+  const second = await place(page, { type: 'service', name: 'Beta', x: 400, y: 200 });
+  const third = await place(page, { type: 'database', name: 'Gamma', x: 740, y: 200 });
+  const fourth = await place(page, { type: 'queue', name: 'Delta', x: 400, y: 480 });
+
+  await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' }); // A-B
+  await connect(page, { node: second, side: 'right' }, { node: third, side: 'left' }); // B-C
+  await connect(page, { node: fourth, side: 'top' }, { node: first, side: 'bottom' }); // D-A, which does not touch Beta
+  await expect(edges(page)).toHaveCount(3);
+  await selectEdgeVia(page, second, 'Gamma');
+  await setType(page, 'Data');
+  await blank(page);
+
+  return { first, second };
+}
+
+interface Counts {
+  nodes: number;
+  edges: number;
+}
+
+async function expectSheetCounts(page: Page, expected: Counts): Promise<void> {
+  await expect(nodes(page)).toHaveCount(expected.nodes);
+  await expect(edges(page)).toHaveCount(expected.edges);
+}
+
+async function expectCounters(page: Page, expected: { nodes: string; edges: string }) {
+  await expect(byTestId(page, 'node-count')).toContainText(expected.nodes);
+  await expect(byTestId(page, 'edge-count')).toContainText(expected.edges);
+}
+
 test.describe('Редактор: операции на листе', () => {
-  /** Допуск 8 px: точка броска лежит внутри рамки узла. */
+  /** An 8 px tolerance: the drop point lies inside the node box. */
   async function expectDropInside(
     canvas: { x: number; y: number },
     target: { x: number; y: number },
@@ -68,7 +96,7 @@ test.describe('Редактор: операции на листе', () => {
     await openEmptySheet(page);
     const canvas = (await canvasOf(page).boundingBox())!;
 
-    // положение первого узла на пустом листе проверяет E4d; здесь он только занимает лист
+    // the place of the first node of an empty sheet is not what is checked here, it only takes the sheet
     await dropNode(page, 'cache', { x: 40, y: 40 });
     const centres: { x: number; y: number }[] = [];
 
@@ -85,7 +113,7 @@ test.describe('Редактор: операции на листе', () => {
       centres.push({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
     }
 
-    // контроль: места действительно разные
+    // control: the places really differ
     expect(
       new Set(centres.map((centre) => `${Math.round(centre.x)}:${Math.round(centre.y)}`)).size,
     ).toBe(3);
@@ -134,13 +162,12 @@ test.describe('Редактор: операции на листе', () => {
     await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
     await expect(edges(page)).toHaveCount(1);
     await expect(byTestId(page, 'edge-count')).toContainText('1');
-    // и это ровно одна связь, а не две
+    // and it is exactly one link, not two
     await page.waitForTimeout(150);
     expect((await counts(page)).edges).toBe(1);
   });
 
-  // E7, E7b (связь узла с самим собой; решение владельца 2026-12-06, SSD-88/SSD-89):
-  // см. tests/e2e/editor/self-loop.spec.ts. Прежний запрет отменён.
+  // A link from a node to itself is allowed, see tests/e2e/editor/self-loop.spec.ts.
 
   test('E8, E9, E10, П4: правка в панели свойств сразу видна на листе', async ({ page }) => {
     await openEmptySheet(page);
@@ -148,7 +175,7 @@ test.describe('Редактор: операции на листе', () => {
 
     await selectNode(page, node);
     await setName(page, 'Billing API');
-    // без потери фокуса и без нажатия Enter
+    // without losing focus and without Enter
     await expect(byTestId(page, 'inspector-name')).toBeFocused();
     await expect(nodeByName(page, 'Billing API')).toHaveCount(1);
     await expect(nodeByName(page, 'Billing API')).toContainText('Billing API');
@@ -163,7 +190,7 @@ test.describe('Редактор: операции на листе', () => {
     await nodes(page).first().click();
     await expect(byTestId(page, 'inspector-description')).toHaveValue('Хранит счета и платежи');
     await expect(byTestId(page, 'inspector-name')).toHaveValue('Billing API');
-    // контроль: у другого узла описание другое
+    // control: another node has another description
     const other = await dropNode(page, 'cache', { x: 300, y: 450 });
 
     await selectNode(page, other);
@@ -211,7 +238,7 @@ test.describe('Редактор: операции на листе', () => {
       looks.set(type, look);
     }
 
-    // спецификация §7: пунктир — асинхронное сообщение, сплошная — запрос и ответ
+    // a dashed line is an asynchronous message, a solid one is a request and its answer
     expect(looks.get('async')!.dash).not.toBe('none');
     expect(looks.get('http')!.dash).toBe('none');
 
@@ -219,7 +246,7 @@ test.describe('Редактор: операции на листе', () => {
       expect(looks.get(solid)!.dash, `${solid} сплошная`).toBe('none');
     }
 
-    // стрелка на конце есть у всех; на начале (двусторонние) — хотя бы у одного типа, но не у всех
+    // every type has an arrow at the end; at the start (two-way) at least one type has one, but not all
     for (const type of types) {
       expect(looks.get(type)!.end, `${type} marker-end`).toBe(true);
     }
@@ -231,23 +258,8 @@ test.describe('Редактор: операции на листе', () => {
     expect(await edgeDash(page, 'generic')).toBe('none');
   });
 
-  test('E12, E13, П6: удаление узла удаляет его связи, отмена возвращает всё, повтор удаляет снова', async ({
-    page,
-  }) => {
-    await openEmptySheet(page);
-    const first = await place(page, { type: 'client', name: 'Alpha', x: 60, y: 200 });
-    const second = await place(page, { type: 'service', name: 'Beta', x: 400, y: 200 });
-    const third = await place(page, { type: 'database', name: 'Gamma', x: 740, y: 200 });
-    const fourth = await place(page, { type: 'queue', name: 'Delta', x: 400, y: 480 });
-
-    await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' }); // A-B
-    await connect(page, { node: second, side: 'right' }, { node: third, side: 'left' }); // B-C
-    await connect(page, { node: fourth, side: 'top' }, { node: first, side: 'bottom' }); // D-A, не касается Beta
-    await expect(edges(page)).toHaveCount(3);
-    await selectEdgeVia(page, second, 'Gamma');
-    await setType(page, 'Data');
-    await blank(page);
-
+  test('E12, E13, П6: удаление узла удаляет его связи, отмена возвращает всё', async ({ page }) => {
+    const { first, second } = await buildLinkedSheet(page);
     const before = await takeSnapshot(page);
 
     expect(before.nodes).toHaveLength(4);
@@ -255,28 +267,34 @@ test.describe('Редактор: операции на листе', () => {
 
     await selectNode(page, second);
     await byTestId(page, 'inspector-delete').click();
-    await expect(nodes(page)).toHaveCount(3);
-    await expect(edges(page)).toHaveCount(1); // остаётся только D-A
-    await expect(byTestId(page, 'node-count')).toContainText('3');
-    await expect(byTestId(page, 'edge-count')).toContainText('1');
+    await expectSheetCounts(page, { nodes: 3, edges: 1 }); // only D-A is left
+    await expectCounters(page, { nodes: '3', edges: '1' });
     await expect(nodeByName(page, 'Beta')).toHaveCount(0);
     await selectNode(page, first);
     await expect(byTestId(page, 'inspector-edge-row')).toHaveCount(1);
     await expect(byTestId(page, 'inspector-edge-row')).toContainText('Delta');
-    const after = await takeSnapshot(page);
 
-    await undo(page).click();
-    await expect(nodes(page)).toHaveCount(4);
-    await expect(edges(page)).toHaveCount(3);
-    expect(await takeSnapshot(page)).toEqual(before); // те же id, типы, места и линии
+    await undoButton(page).click();
+    await expectSheetCounts(page, { nodes: 4, edges: 3 });
+    expect(await takeSnapshot(page)).toEqual(before); // the same ids, types, places and lines
     await nodeByName(page, 'Beta').click();
     await expect(byTestId(page, 'inspector-edge-row')).toHaveCount(2);
+  });
 
-    await redo(page).click();
-    await expect(nodes(page)).toHaveCount(3);
-    await expect(edges(page)).toHaveCount(1);
+  test('E12, E13: повтор после отмены снова удаляет узел и его связи', async ({ page }) => {
+    const { second } = await buildLinkedSheet(page);
+
+    await selectNode(page, second);
+    await byTestId(page, 'inspector-delete').click();
+    await expectSheetCounts(page, { nodes: 3, edges: 1 });
+    const after = await takeSnapshot(page);
+
+    await undoButton(page).click();
+    await expectSheetCounts(page, { nodes: 4, edges: 3 });
+    await redoButton(page).click();
+    await expectSheetCounts(page, { nodes: 3, edges: 1 });
     expect(await takeSnapshot(page)).toEqual(after);
-    await expect(redo(page)).toBeDisabled();
+    await expect(redoButton(page)).toBeDisabled();
   });
 
   test('E24: клавиша Delete удаляет выделенный узел на листе, но не при вводе в поле', async ({

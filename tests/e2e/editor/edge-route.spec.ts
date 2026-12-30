@@ -1,7 +1,6 @@
 /// <reference lib="dom" />
-// SSD-363 (проверка SSD-342, UX-02): маршрут связи после изломов. Оракулы — правила P1–P4 спеки
-// docs/ux-review/2026-12-12-ux-epic.md «UX-02», проверяются по DOM (d пути, прямоугольники узлов),
-// а не по коду маршрутизатора.
+// The route of a link after bends. The oracles are the routing rules of docs/ux-review/2026-12-12-ux-epic.md, checked
+// in the DOM (the `d` of the path, the rectangles of the nodes), not against the code of the router.
 import { promises as fs } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
@@ -20,15 +19,12 @@ import {
   place,
   replaceEmptySheet,
   byTestId,
+  bendHandles,
 } from './support';
 
 test.use({ locale: 'en-US' });
 type Point = { x: number; y: number };
 type Box = { x: number; y: number; width: number; height: number };
-
-function handles(page: Page): Locator {
-  return byTestId(page, 'canvas-waypoint');
-}
 
 function pathElement(page: Page, id?: string): Locator {
   return (id ? edges(page).and(page.locator(`[data-edge-id="${id}"]`)) : edges(page).first())
@@ -37,8 +33,8 @@ function pathElement(page: Page, id?: string): Locator {
 }
 
 /**
- * `d` as painted once the editor is idle: a bent line is looked for in a render that follows the
- * one that moved its handle or node (SSD-342), so it is read after two frames, never mid-way.
+ * `d` as painted once the editor is idle: a bent line is looked for in a render that follows the one that moved its
+ * handle or node, so it is read after two frames, never mid-way.
  */
 async function pathDataOf(page: Page, id?: string) {
   await page.evaluate(
@@ -51,13 +47,20 @@ async function pathDataOf(page: Page, id?: string) {
 
 /** Handles that are on screen: an element in the DOM that the user cannot see is not a handle. */
 function shownHandles(page: Page): Locator {
-  return handles(page).filter({ visible: true });
+  return bendHandles(page).filter({ visible: true });
 }
 
-/** Углы ломаной из d (M/L/Q, абсолютные): точки M и L и вершины Q; точки посреди прямой убраны. */
+/**
+ * Corners of the polyline of `d` (absolute M, L, Q): the M and L points and the Q vertices, mid-straight points
+ * dropped.
+ */
 function parseCorners(pathData: string): Point[] {
+  return withoutStraight(withoutRepeats(pointsOf(pathData)));
+}
+
+function pointsOf(pathData: string): Point[] {
   const tokens = pathData.match(/[MLQ]|-?\d+(?:\.\d+)?(?:e-?\d+)?/gi) ?? [];
-  const raw: Point[] = [];
+  const points: Point[] = [];
   let i = 0;
 
   while (i < tokens.length) {
@@ -67,104 +70,152 @@ function parseCorners(pathData: string): Point[] {
       throw new Error(`d: ${pathData}`);
     }
 
-    raw.push({ x: +tokens[i]!, y: +tokens[i + 1]! });
+    points.push({ x: +tokens[i]!, y: +tokens[i + 1]! });
     i += command === 'Q' ? 4 : 2;
   }
 
-  const out: Point[] = [];
+  return points;
+}
 
-  for (const point of raw) {
-    const previous = out[out.length - 1];
+function withoutRepeats(points: Point[]): Point[] {
+  const kept: Point[] = [];
+
+  for (const point of points) {
+    const previous = kept[kept.length - 1];
 
     if (previous && previous.x === point.x && previous.y === point.y) {
       continue;
     }
 
-    out.push(point);
+    kept.push(point);
   }
 
-  const result: Point[] = [];
+  return kept;
+}
 
-  for (let index = 0; index < out.length; index++) {
-    const previousPoint = result[result.length - 1],
-      point = out[index]!,
-      nextPoint = out[index + 1];
-    const straight =
-      previousPoint &&
-      nextPoint &&
-      ((previousPoint.x === point.x &&
-        point.x === nextPoint.x &&
-        (point.y - previousPoint.y) * (nextPoint.y - point.y) > 0) ||
-        (previousPoint.y === point.y &&
-          point.y === nextPoint.y &&
-          (point.x - previousPoint.x) * (nextPoint.x - point.x) > 0));
+function withoutStraight(points: Point[]): Point[] {
+  const corners: Point[] = [];
 
-    if (!straight) {
-      result.push(point);
+  for (let index = 0; index < points.length; index++) {
+    const previous = corners[corners.length - 1];
+    const point = points[index]!;
+    const next = points[index + 1];
+    const isMiddle = previous && next && isStraightThrough(previous, point, next);
+
+    if (!isMiddle) {
+      corners.push(point);
     }
   }
 
-  return result;
+  return corners;
+}
+
+function isStraightThrough(previous: Point, point: Point, next: Point): boolean {
+  const isColumn = previous.x === point.x && point.x === next.x;
+
+  if (isColumn && (point.y - previous.y) * (next.y - point.y) > 0) {
+    return true;
+  }
+
+  const isRow = previous.y === point.y && point.y === next.y;
+
+  return isRow && (point.x - previous.x) * (next.x - point.x) > 0;
+}
+
+function isOnLeg(point: Point, { start, end }: Segment): boolean {
+  const isInColumn = end.x === point.x && start.x === point.x;
+
+  if (isInColumn && (point.y - end.y) * (point.y - start.y) <= 0) {
+    return true;
+  }
+
+  const isInRow = end.y === point.y && start.y === point.y;
+
+  return isInRow && (point.x - end.x) * (point.x - start.x) <= 0;
 }
 
 function signsOf(left: Point, right: Point): [number, number] {
   return [Math.sign(right.x - left.x), Math.sign(right.y - left.y)];
 }
 
-/** P3: ни разворота на 180°, ни двух отрезков на одной прямой с общим участком. Возвращает нарушения. */
+/** No 180° turn and no two segments of one straight line sharing a part. Returns what breaks this. */
 function p3(points: Point[]): string[] {
-  const diagonals: string[] = [];
+  return [...diagonalsOf(points), ...turnsOf(points), ...overlapsOf(points)];
+}
+
+function diagonalsOf(points: Point[]): string[] {
+  const found: string[] = [];
 
   for (let i = 1; i < points.length; i++) {
     if (points[i]!.x !== points[i - 1]!.x && points[i]!.y !== points[i - 1]!.y) {
-      diagonals.push(`diag ${i}`);
+      found.push(`diag ${i}`);
     }
   }
 
-  for (let i = 2; i < points.length; i++) {
-    const first = signsOf(points[i - 2]!, points[i - 1]!),
-      second = signsOf(points[i - 1]!, points[i]!);
-
-    if (first[0] === -second[0] && first[1] === -second[1]) {
-      diagonals.push(`u-turn at ${JSON.stringify(points[i - 1])}`);
-    }
-  }
-
-  for (let i = 1; i < points.length; i++) {
-    for (let index = i + 1; index < points.length; index++) {
-      const [firstPoint, secondPoint, thirdPoint, fourthPoint] = [
-        points[i - 1]!,
-        points[i]!,
-        points[index - 1]!,
-        points[index]!,
-      ];
-      const overlaps = (a1: number, a2: number, b1: number, b2: number) =>
-        Math.min(Math.max(a1, a2), Math.max(b1, b2)) > Math.max(Math.min(a1, a2), Math.min(b1, b2));
-
-      if (
-        firstPoint.y === secondPoint.y &&
-        thirdPoint.y === fourthPoint.y &&
-        firstPoint.y === thirdPoint.y &&
-        overlaps(firstPoint.x, secondPoint.x, thirdPoint.x, fourthPoint.x)
-      ) {
-        diagonals.push(`overlap row ${firstPoint.y}`);
-      }
-
-      if (
-        firstPoint.x === secondPoint.x &&
-        thirdPoint.x === fourthPoint.x &&
-        firstPoint.x === thirdPoint.x &&
-        overlaps(firstPoint.y, secondPoint.y, thirdPoint.y, fourthPoint.y)
-      ) {
-        diagonals.push(`overlap col ${firstPoint.x}`);
-      }
-    }
-  }
-
-  return diagonals;
+  return found;
 }
 
-/** Точки линии на экране через каждые 2 px длины и её экранная матрица. */
+function turnsOf(points: Point[]): string[] {
+  const found: string[] = [];
+
+  for (let i = 2; i < points.length; i++) {
+    const first = signsOf(points[i - 2]!, points[i - 1]!);
+    const second = signsOf(points[i - 1]!, points[i]!);
+
+    if (first[0] === -second[0] && first[1] === -second[1]) {
+      found.push(`u-turn at ${JSON.stringify(points[i - 1])}`);
+    }
+  }
+
+  return found;
+}
+
+interface Segment {
+  start: Point;
+  end: Point;
+}
+
+function isRangeShared([a1, a2]: [number, number], [b1, b2]: [number, number]): boolean {
+  return (
+    Math.min(Math.max(a1, a2), Math.max(b1, b2)) > Math.max(Math.min(a1, a2), Math.min(b1, b2))
+  );
+}
+
+function isSharedRow(first: Segment, second: Segment): boolean {
+  const { y } = first.start;
+  const isOneRow = first.end.y === y && second.start.y === y && second.end.y === y;
+
+  return isOneRow && isRangeShared([first.start.x, first.end.x], [second.start.x, second.end.x]);
+}
+
+function isSharedColumn(first: Segment, second: Segment): boolean {
+  const { x } = first.start;
+  const isOneColumn = first.end.x === x && second.start.x === x && second.end.x === x;
+
+  return isOneColumn && isRangeShared([first.start.y, first.end.y], [second.start.y, second.end.y]);
+}
+
+function overlapsOf(points: Point[]): string[] {
+  const segments = points.slice(1).map((end, i) => ({ start: points[i]!, end }));
+
+  return segments.flatMap((first, i) =>
+    segments.slice(i + 1).flatMap((second) => {
+      const found: string[] = [];
+
+      if (isSharedRow(first, second)) {
+        found.push(`overlap row ${first.start.y}`);
+      }
+
+      if (isSharedColumn(first, second)) {
+        found.push(`overlap col ${first.start.x}`);
+      }
+
+      return found;
+    }),
+  );
+}
+
+/** Screen points of the line every 2 px of its length, through its screen matrix. */
 async function readSamples(page: Page, id?: string): Promise<Point[]> {
   return pathElement(page, id).evaluate((element) => {
     const path = element as unknown as SVGPathElement;
@@ -204,30 +255,28 @@ async function toScreen(page: Page, point: Point): Promise<Point> {
 }
 
 function strictlyIn(point: Point, box: Box, margin = 2) {
-  return (
-    point.x > box.x + margin &&
-    point.x < box.x + box.width - margin &&
-    point.y > box.y + margin &&
-    point.y < box.y + box.height - margin
-  );
+  const isInColumn = point.x > box.x + margin && point.x < box.x + box.width - margin;
+  const isInRow = point.y > box.y + margin && point.y < box.y + box.height - margin;
+
+  return isInColumn && isInRow;
 }
 
-/** P2 по экрану: ни одна точка линии не лежит внутри прямоугольника узла. */
+/** How many screen points of the line lie inside a node rectangle; a routed line has none. */
 async function p2(page: Page, boxes: Box[], id?: string): Promise<number> {
   const samples = await readSamples(page, id);
 
   return samples.filter((point) => boxes.some((box) => strictlyIn(point, box))).length;
 }
 
-/** P1 на входе: последние 10 px линии лежат вне узла и идут к его стороне снаружи. */
+/** The last 10 px of the line must lie outside the node and head for its side from outside. */
 async function entersFromOutside(page: Page, box: Box, id?: string): Promise<string> {
   const samples = await readSamples(page, id);
   const end = samples[samples.length - 1]!;
-  const before = samples[samples.length - 6]!; // ~10 px до конца
+  const before = samples[samples.length - 6]!; // about 10 px before the end
   const inside = strictlyIn(before, box, 0);
   const dx = end.x - before.x,
     dy = end.y - before.y;
-  // направление внутрь: к центру узла
+  // inwards means towards the node centre
   const centerX = box.x + box.width / 2,
     centerY = box.y + box.height / 2;
   const towards = dx * (centerX - end.x) + dy * (centerY - end.y) > 0;
@@ -244,7 +293,7 @@ async function entersFromOutside(page: Page, box: Box, id?: string): Promise<str
 }
 
 async function dragHandle(page: Page, to: Point): Promise<void> {
-  const box = (await handles(page).first().boundingBox())!;
+  const box = (await bendHandles(page).first().boundingBox())!;
 
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
@@ -302,6 +351,58 @@ async function nodeBox(page: Page, name: string): Promise<Box> {
   return (await nodeByName(page, name).boundingBox())!;
 }
 
+interface Leg {
+  first: string;
+  legs: Point[];
+  i: number;
+  log: string[];
+}
+
+/** Double clicks the leg at the first place that is on the line; false when no place on it can be clicked. */
+async function expectClickOnLegKeepsShape(page: Page, { first, legs, i, log }: Leg) {
+  const [start, end] = [legs[i - 1]!, legs[i]!];
+
+  for (const fraction of [0.5, 0.35, 0.65, 0.2, 0.8]) {
+    const point = await toScreen(page, {
+      x: start.x + (end.x - start.x) * fraction,
+      y: start.y + (end.y - start.y) * fraction,
+    });
+    const onEdge = await page.evaluate(({ x, y }) => {
+      const element = document.elementFromPoint(x, y);
+
+      return (
+        !!element?.closest('[data-testid=canvas-edge]') &&
+        !element?.closest('[data-testid=canvas-waypoint]')
+      );
+    }, point);
+
+    if (!onEdge) {
+      continue;
+    }
+
+    const n0 = await shownHandles(page).count();
+
+    expect(n0, 'every handle in the DOM is on screen').toBe(await bendHandles(page).count());
+    await page.mouse.dblclick(point.x, point.y);
+    // extra bends at corners are allowed, the shape of the line must stay
+    await expect
+      .poll(() => shownHandles(page).count(), `ручек после щелчка по отрезку ${i}`)
+      .toBeGreaterThan(n0);
+    const now = await pathDataOf(page);
+
+    log.push(
+      `leg ${i} ${JSON.stringify(start)}→${JSON.stringify(end)} f=${fraction} same=${now === first}`,
+    );
+    expect(now, `отрезок ${i} (${JSON.stringify(start)}→${JSON.stringify(end)})`).toBe(first);
+
+    return true;
+  }
+
+  log.push(`leg ${i} ${JSON.stringify(start)}→${JSON.stringify(end)}: NOT CLICKABLE`);
+
+  return false;
+}
+
 test.describe('UX-02: маршрут связи после изломов', () => {
   test('R1 B-02 (+): излом над целью справа — линия входит в левую сторону снаружи, не сквозь узлы', async ({
     page,
@@ -315,7 +416,7 @@ test.describe('UX-02: маршрут связи после изломов', () =
     const at = await lineAt(page, 0.35);
 
     await page.mouse.dblclick(at.x, at.y);
-    await expect(handles(page)).toHaveCount(1);
+    await expect(bendHandles(page)).toHaveCount(1);
     const targetBox = await nodeBox(page, 'Tgt');
 
     await dragHandle(page, { x: targetBox.x + targetBox.width + 60, y: targetBox.y - 80 });
@@ -346,8 +447,8 @@ test.describe('UX-02: маршрут связи после изломов', () =
     const at = await lineAt(page, 0.3);
 
     await page.mouse.dblclick(at.x, at.y);
-    await expect(handles(page)).toHaveCount(1);
-    const handleBox = (await handles(page).first().boundingBox())!;
+    await expect(bendHandles(page)).toHaveCount(1);
+    const handleBox = (await bendHandles(page).first().boundingBox())!;
 
     await dragHandle(page, {
       x: handleBox.x + handleBox.width / 2 + 200,
@@ -362,7 +463,7 @@ test.describe('UX-02: маршрут связи после изломов', () =
 
     expect(await entersFromOutside(page, databaseBox), `d=${pathData}`).toBe('ok');
     expect(await p2(page, [await nodeBox(page, 'Tgt'), databaseBox]), `d=${pathData}`).toBe(0);
-    // линия ушла вбок (обход), а не осталась прямой: есть точка правее обоих узлов
+    // the line went around instead of staying straight: some point is to the right of both nodes
     const samples = await readSamples(page);
 
     expect(Math.max(...samples.map((point) => point.x))).toBeGreaterThan(
@@ -382,48 +483,10 @@ test.describe('UX-02: маршрут связи после изломов', () =
     let added = 1; // the edge has one bend already; its handle shows once the edge is selected
 
     for (let i = 1; i < legs.length; i++) {
-      const [start, end] = [legs[i - 1]!, legs[i]!];
-      let done = false;
+      const isClicked = await expectClickOnLegKeepsShape(page, { first, legs, i, log });
 
-      for (const fraction of [0.5, 0.35, 0.65, 0.2, 0.8]) {
-        const point = await toScreen(page, {
-          x: start.x + (end.x - start.x) * fraction,
-          y: start.y + (end.y - start.y) * fraction,
-        });
-        const onEdge = await page.evaluate(({ x, y }) => {
-          const element = document.elementFromPoint(x, y);
-
-          return (
-            !!element?.closest('[data-testid=canvas-edge]') &&
-            !element?.closest('[data-testid=canvas-waypoint]')
-          );
-        }, point);
-
-        if (!onEdge) {
-          continue;
-        }
-
-        const n0 = await shownHandles(page).count();
-
-        expect(n0, 'every handle in the DOM is on screen').toBe(await handles(page).count());
-        await page.mouse.dblclick(point.x, point.y);
+      if (isClicked) {
         added++;
-        // SSD-342 lead decision on F3: extra bends at corners are allowed, the shape must stay
-        await expect
-          .poll(() => shownHandles(page).count(), `ручек после щелчка по отрезку ${i}`)
-          .toBeGreaterThan(n0);
-        const now = await pathDataOf(page);
-
-        log.push(
-          `leg ${i} ${JSON.stringify(start)}→${JSON.stringify(end)} f=${fraction} same=${now === first}`,
-        );
-        expect(now, `отрезок ${i} (${JSON.stringify(start)}→${JSON.stringify(end)})`).toBe(first);
-        done = true;
-        break;
-      }
-
-      if (!done) {
-        log.push(`leg ${i} ${JSON.stringify(start)}→${JSON.stringify(end)}: NOT CLICKABLE`);
       }
     }
 
@@ -443,7 +506,7 @@ test.describe('UX-02: маршрут связи после изломов', () =
     const mid = await lineAt(page, 0.1);
 
     await page.mouse.click(mid.x, mid.y);
-    await expect(handles(page)).toHaveCount(1);
+    await expect(bendHandles(page)).toHaveCount(1);
     await dragHandle(page, { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 });
     await blank(page);
     const pathData = await pathDataOf(page);
@@ -483,16 +546,7 @@ test.describe('UX-02: маршрут связи после изломов', () =
     expect(await entersFromOutside(page, bounds), pathData).toBe('ok');
     const corners = parseCorners(pathData);
     const onLine = (point: Point) =>
-      corners.some(
-        (spot, i) =>
-          i > 0 &&
-          ((spot.x === point.x &&
-            corners[i - 1]!.x === point.x &&
-            (point.y - spot.y) * (point.y - corners[i - 1]!.y) <= 0) ||
-            (spot.y === point.y &&
-              corners[i - 1]!.y === point.y &&
-              (point.x - spot.x) * (point.x - corners[i - 1]!.x) <= 0)),
-      );
+      corners.some((end, i) => i > 0 && isOnLeg(point, { start: corners[i - 1]!, end }));
 
     expect(onLine({ x: 588, y: 144 }) && onLine({ x: 588, y: 300 }), `P4 d=${pathData}`).toBe(true);
   });
@@ -520,48 +574,52 @@ test.describe('UX-02: маршрут связи после изломов', () =
   });
 });
 
+async function openRouteSheet(page: Page): Promise<void> {
+  const schema = {
+    formatVersion: 1,
+    id: 'sch_route001',
+    kind: 'architecture',
+    name: 'Route',
+    nodes: [
+      { id: 'n_a', type: 'service', name: 'Alpha' },
+      { id: 'n_b', type: 'database', name: 'Beta' },
+    ],
+    edges: [{ id: 'e_1', type: 'http', from: { node: 'n_a' }, to: { node: 'n_b' } }],
+    layout: {
+      nodes: { n_a: { x: 0, y: 0 }, n_b: { x: 480, y: 0 } },
+      edges: { e_1: { waypoints: [{ x: -100, y: 32 }] } },
+    },
+  };
+
+  await seedProjects(page, [
+    {
+      folder: 'route',
+      id: 'prj_route001',
+      name: 'RouteP',
+      schemas: [
+        {
+          id: 'sch_route001',
+          file: 'schemas/route.json',
+          name: 'Route',
+          text: JSON.stringify(schema),
+        },
+      ],
+    },
+  ]);
+  await openSeeded(page, 'RouteP', 'Route');
+}
+
 test.describe('UX-02: экспорт', () => {
   test.use({ locale: 'ru-RU' });
   test('R7 экспорт: SVG содержит тот же путь, что редактор; PNG сохраняется для осмотра; обход за изломом не обрезан', async ({
     page,
   }) => {
-    const schema = {
-      formatVersion: 1,
-      id: 'sch_route001',
-      kind: 'architecture',
-      name: 'Route',
-      nodes: [
-        { id: 'n_a', type: 'service', name: 'Alpha' },
-        { id: 'n_b', type: 'database', name: 'Beta' },
-      ],
-      edges: [{ id: 'e_1', type: 'http', from: { node: 'n_a' }, to: { node: 'n_b' } }],
-      layout: {
-        nodes: { n_a: { x: 0, y: 0 }, n_b: { x: 480, y: 0 } },
-        edges: { e_1: { waypoints: [{ x: -100, y: 32 }] } },
-      },
-    };
-
-    await seedProjects(page, [
-      {
-        folder: 'route',
-        id: 'prj_route001',
-        name: 'RouteP',
-        schemas: [
-          {
-            id: 'sch_route001',
-            file: 'schemas/route.json',
-            name: 'Route',
-            text: JSON.stringify(schema),
-          },
-        ],
-      },
-    ]);
-    await openSeeded(page, 'RouteP', 'Route');
+    await openRouteSheet(page);
     await expect(edges(page)).toHaveCount(1);
     const editorPathData = await pathDataOf(page);
     const ys = parseCorners(editorPathData).map((point) => point.y);
 
-    // обход уходит за пределы изломов и узлов (иначе случай не проверяет рамку)
+    // the detour leaves the box of the bends and nodes, otherwise the case does not test the export frame
     expect(Math.min(...ys) < 0 || Math.max(...ys) > 64, editorPathData).toBe(true);
     await runExport(page, 'Текущая схема', 'svg');
     const svg = await writtenFiles(page, '.svg');
@@ -583,10 +641,9 @@ test.describe('UX-02: экспорт', () => {
   });
 });
 
-// SSD-363 r4, решение владельца 2026-12-12: пока тянут ручку излома или узел, изогнутая линия рисуется
-// старым способом (без поиска обхода); поиск — один раз при отпускании. Оракул без кода маршрутизатора:
-// излом стоит над целью, старый способ идёт от него вниз сквозь цель к её левой стороне (точки внутри
-// узла есть), найденная линия входит в цель снаружи (P2: точек внутри нет).
+// While a bend handle or a node is dragged the bent line is drawn the simple way, the detour is searched once on
+// release.
+// The bend is above the target, so the simple line runs through it and the searched one enters from outside.
 test.describe('UX-02: линия при перетаскивании', () => {
   const OVER_TARGET = [{ id: 'e_1', from: 'n_a', to: 'n_b', waypoints: [{ x: 880, y: 140 }] }];
   const NODE_A_AND_NODE_B = { nodeA: { x: 100, y: 200 }, nodeB: { x: 800, y: 200 } };
@@ -602,8 +659,8 @@ test.describe('UX-02: линия при перетаскивании', () => {
     const near = await lineAt(page, 0.04);
 
     await page.mouse.click(near.x, near.y);
-    await expect(handles(page)).toHaveCount(1);
-    const box = (await handles(page).first().boundingBox())!;
+    await expect(bendHandles(page)).toHaveCount(1);
+    const box = (await bendHandles(page).first().boundingBox())!;
     const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 
     await page.mouse.move(centre.x, centre.y);
@@ -644,7 +701,7 @@ test.describe('UX-02: линия при перетаскивании', () => {
       await page.mouse.move(centre.x - 4 * step, centre.y + 3 * step);
       await pathDataOf(page);
 
-      // первый ход только начинает перетаскивание в React Flow
+      // the first move only starts the drag in React Flow
       if (step > 1) {
         expect(await p2(page, [bounds]), `ход ${step}: старым способом`).toBeGreaterThan(0);
       }
@@ -657,8 +714,8 @@ test.describe('UX-02: линия при перетаскивании', () => {
     const near = await lineAt(page, 0.04);
 
     await page.mouse.click(near.x, near.y);
-    await expect(handles(page)).toHaveCount(1);
-    const box = (await handles(page).first().boundingBox())!;
+    await expect(bendHandles(page)).toHaveCount(1);
+    const box = (await bendHandles(page).first().boundingBox())!;
 
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
@@ -666,7 +723,7 @@ test.describe('UX-02: линия при перетаскивании', () => {
     await pathDataOf(page);
     expect(await p2(page, [bounds]), 'ход ручки: старым способом').toBeGreaterThan(0);
     await page.keyboard.press('Escape');
-    await expect(handles(page), 'Esc снимает выделение: ручек нет').toHaveCount(0);
+    await expect(bendHandles(page), 'Esc снимает выделение: ручек нет').toHaveCount(0);
     await pathDataOf(page);
     expect(
       await p2(page, [bounds]),

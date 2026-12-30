@@ -10,11 +10,11 @@ import {
   setType,
   takeSnapshot,
   byTestId,
+  edgeIdsOf,
 } from './support';
 
-// SSD-212: заметка не принимает связей. Смена типа на Note удаляет все связи узла одним шагом отмены;
-// связь к заметке протянуть нельзя. Проверки — по листу (линии), по панели свойств (связи узла из модели)
-// и по повторной смене типа обратно: если связи остались в модели, они проявятся снова.
+// A note takes no links: a change of type to Note removes them in one undo step and none can be drawn to it. Checked by
+// the lines, the properties panel and a change back: links left in the model would show up again.
 
 test.use({ locale: 'en-US' });
 
@@ -22,7 +22,7 @@ function rows(page: Page): Locator {
   return byTestId(page, 'inspector-edge-row');
 }
 
-/** Лист: Alpha (client) → Sigma (service) → Gamma (database), и Alpha → Delta (cache), которая Sigma не касается. */
+/** Alpha (client) → Sigma (service) → Gamma (database), and Alpha → Delta (cache), which does not touch Sigma. */
 async function sheetWithEdges(page: Page) {
   await openEmptySheet(page, { project: 'Notes' });
   const first = await place(page, { type: 'client', name: 'Alpha', x: 60, y: 120 });
@@ -41,10 +41,6 @@ async function sheetWithEdges(page: Page) {
   return { a: first, sigmaNode: sigma, c: third, d: fourth };
 }
 
-async function edgeIdsOf(page: Page): Promise<string[]> {
-  return (await takeSnapshot(page)).edges.map((edge) => edge.id);
-}
-
 test.describe('SSD-212: заметка и связи', () => {
   test('N1: смена типа на Note убирает входящую и исходящую связи, чужая связь остаётся; один Ctrl/Cmd+Z возвращает тип и связи', async ({
     page,
@@ -53,7 +49,7 @@ test.describe('SSD-212: заметка и связи', () => {
     const sigmaId = (await sigmaNode.getAttribute('data-node-id'))!;
     const sigma = page.locator(`[data-testid=canvas-node][data-node-id="${sigmaId}"]`);
 
-    // контроль: до смены типа панель свойств показывает обе связи узла
+    // control: before the change of type the properties panel shows both links of the node
     await selectNode(page, sigma);
     await expect(rows(page)).toHaveCount(2);
     await blank(page);
@@ -63,12 +59,12 @@ test.describe('SSD-212: заметка и связи', () => {
 
     await selectNode(page, sigma);
     await setType(page, 'Note');
-    // SSD-267: у узла со связями смена на Note сначала спрашивает; ответ «Change»
+    // a node with links asks before turning into Note; the answer is "Change"
     await byTestId(page, 'change-type-confirm-ok').click();
     await expect(sigma).toHaveAttribute('data-node-type', 'note');
-    // на листе осталась только связь Alpha → Delta
+    // only the link Alpha → Delta is left on the sheet
     await expect(edges(page)).toHaveCount(1);
-    // и в модели у узла связей нет: панель свойств их не перечисляет
+    // nor does the model have links of the node: the properties panel lists none
     await expect(rows(page)).toHaveCount(0);
 
     await blank(page);
@@ -77,7 +73,7 @@ test.describe('SSD-212: заметка и связи', () => {
     await expect(edges(page)).toHaveCount(3);
     expect(await takeSnapshot(page)).toEqual(before);
 
-    // повтор снова убирает обе связи
+    // redo removes both links again
     await page.keyboard.press('ControlOrMeta+Shift+z');
     await expect(sigma).toHaveAttribute('data-node-type', 'note');
     await expect(edges(page)).toHaveCount(1);
@@ -95,7 +91,7 @@ test.describe('SSD-212: заметка и связи', () => {
 
     await selectNode(page, sigma);
     await setType(page, 'Note');
-    // SSD-267: у узла со связями смена на Note сначала спрашивает; ответ «Change»
+    // a node with links asks before turning into Note; the answer is "Change"
     await byTestId(page, 'change-type-confirm-ok').click();
     await expect(sigma).toHaveAttribute('data-node-type', 'note');
     await setType(page, 'Service');
@@ -114,7 +110,7 @@ test.describe('SSD-212: заметка и связи', () => {
 
     await expect(nodes(page)).toHaveCount(3);
 
-    // к телу заметки: точек соединения у неё нет, жест кончается над её телом
+    // to the body of the note: it has no connection points, the gesture ends over its body
     const box = (await note.boundingBox())!;
 
     await first.hover();
@@ -126,7 +122,7 @@ test.describe('SSD-212: заметка и связи', () => {
     await page.mouse.up();
     await expect(note.locator('.react-flow__handle')).toHaveCount(0);
 
-    // контроль: тот же жест к телу сервиса создаёт связь
+    // control: the same gesture to the body of a service makes a link
     const target = (await second.boundingBox())!;
 
     await first.hover();
@@ -138,7 +134,7 @@ test.describe('SSD-212: заметка и связи', () => {
     await page.mouse.up();
     await expect(edges(page)).toHaveCount(1);
 
-    // у заметки связей нет и в модели
+    // the model has no links of the note either
     await blank(page);
     await selectNode(page, note);
     await expect(rows(page)).toHaveCount(0);

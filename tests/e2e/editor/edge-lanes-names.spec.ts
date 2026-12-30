@@ -1,5 +1,6 @@
-// SSD-355, D1 (раунд 2): подписи связей одной пары, переносящиеся на 2-3 строки, не перекрываются —
-// на листе (прямая и Z-форма) и в экспорте SVG (по координатам) и PNG.
+// Labels of the links of one pair that wrap to two or three lines must not overlap: on the sheet, straight and
+// Z-shaped,
+// and in the SVG (by coordinates) and PNG export.
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -9,33 +10,14 @@ import {
   connect,
   edgeLabel,
   edges,
-  openEmptySheet,
-  place,
-  selectNode,
   setType,
-  takeSnapshot,
   byTestId,
+  newEdge,
+  selectEdgeById,
+  openLanePair,
 } from './support';
 
 const SHOTS = process.env.LANES_SHOTS;
-
-async function newEdge(page: Page, before: string[]): Promise<string> {
-  const now = (await takeSnapshot(page)).edges.map((edge) => edge.id);
-  const added = now.filter((id) => !before.includes(id));
-
-  expect(added, 'ровно одна новая связь').toHaveLength(1);
-
-  return added[0]!;
-}
-
-async function selectEdge(page: Page, node: Locator, id: string): Promise<void> {
-  await blank(page);
-  await selectNode(page, node);
-  await byTestId(page, 'inspector-edge-row')
-    .and(page.locator(`[data-edge-id="${id}"]`))
-    .click();
-  await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
-}
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -43,14 +25,6 @@ async function shot(page: Page, name: string): Promise<void> {
   if (SHOTS) {
     await page.screenshot({ path: path.join(SHOTS, name) });
   }
-}
-
-async function twoNodes(page: Page) {
-  await openEmptySheet(page, { project: 'Chat', url: '/?storage=session' });
-  const first = await place(page, { type: 'client', name: 'Alpha', x: 300, y: 300 });
-  const second = await place(page, { type: 'service', name: 'Beta', x: 750, y: 300 });
-
-  return { first, second };
 }
 
 test.use({ locale: 'ru-RU' });
@@ -66,7 +40,7 @@ type Spec = { dir: 'ab' | 'ba'; name: string; type?: string };
 type Built = { ids: string[]; first: Locator; second: Locator };
 
 async function build(page: Page, specs: Spec[]): Promise<Built> {
-  const { first, second } = await twoNodes(page);
+  const { first, second } = await openLanePair(page);
   const ids_: string[] = [];
 
   for (const spec of specs) {
@@ -80,7 +54,7 @@ async function build(page: Page, specs: Spec[]): Promise<Built> {
     const id = await newEdge(page, ids_);
 
     ids_.push(id);
-    await selectEdge(page, first, id);
+    await selectEdgeById(page, first, id);
 
     if (spec.type) {
       await setType(page, spec.type);
@@ -93,7 +67,7 @@ async function build(page: Page, specs: Spec[]): Promise<Built> {
   return { ids: ids_, first, second };
 }
 
-/** Минимальный зазор между bbox подписей по всем парам (px); > 0 = не пересекаются. */
+/** The smallest gap between label boxes over all pairs, px: above 0 means they do not overlap. */
 function minGap(boxes: Box[]): number {
   let smallest = Infinity;
 
@@ -130,7 +104,7 @@ async function check(page: Page, tag: string, list: string[]): Promise<void> {
   let smallestGap = -Infinity;
   let heights = '';
 
-  // измерение высот и перекладка полос оседают за несколько кадров: ждём итоговое состояние
+  // measuring the heights and re-laying the lanes settle over several frames: wait for the final state
   await expect(async () => {
     const boxes = await labelBoxes(page, list);
 
@@ -246,7 +220,7 @@ test('D1 экспорт SVG и PNG: длинные подписи пары не 
   expect(svg).toHaveLength(1);
   expect(png).toHaveLength(1);
   const text = asText(svg[0]!);
-  // подписи в SVG: div с transform: matrix(1, 0, 0, 1, x, y) и размером width/height в стиле
+  // labels in the SVG are divs with transform: matrix(1, 0, 0, 1, x, y) and width and height in the style
   const pattern =
     /<div data-testid="canvas-edge-label" data-edge-id="([^"]+)"[^>]*?style="([^"]*)"/g;
   const inSvg: Box[] = [];

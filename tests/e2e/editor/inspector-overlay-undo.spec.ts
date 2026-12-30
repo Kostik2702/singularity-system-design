@@ -1,14 +1,6 @@
-// SSD-405 (проверка SSD-408): пока открыто модальное окно, поля инспектора за ним не меняются нативным
-// undo браузера из текстового поля окна (стек нативных правок общий на документ), и правка не уходит
-// в модель. После закрытия окна поля снова редактируемы, отмена в поле и на листе работает как прежде.
-//
-// В окнах продукта текстовых полей нет, поэтому поле окна подкладывается тестом:
-// - в настоящее окно настроек (Radix Dialog: role=dialog, aria-modal, aria-hidden на соседях, ловушка
-//   фокуса) вставляется <input> внутрь содержимого окна;
-// - «окно по атрибутам»: заранее вставленный в body блок с полем становится окном через setAttribute
-//   (role=dialog, aria-modal, aria-hidden на #root) — так открывается и закрывается окно без вставки узлов;
-// - «слой без роли»: блок с полем и aria-hidden на #root (так прячут страницу списки и поповеры Radix);
-// - «inert»: блок с полем и inert на #root.
+// While a modal window is open the native undo of its text field must not change the inspector fields behind it.
+// The product windows have no text fields, so the test plants one.
+// See docs/code/testing.md, "tests/e2e/editor: windows over the inspector".
 import { expect, test, type Page } from '@playwright/test';
 import { closeSettings, openSettings } from '@tests/e2e/projects/support';
 import {
@@ -21,7 +13,7 @@ import {
   startPersistent,
   byTestId,
 } from '@tests/e2e/save/support';
-import { blank } from './support';
+import { blank, nameField, descriptionField } from './support';
 
 test.use({ locale: 'en-US' });
 test.beforeEach(({ page }) => {
@@ -32,33 +24,24 @@ const UNDO = 'ControlOrMeta+z';
 const NAME = 'Under';
 const DESCRIPTION = 'Behind the window';
 
-function name(page: Page) {
-  return byTestId(page, 'inspector-name');
-}
-
-function description(page: Page) {
-  return byTestId(page, 'inspector-description');
-}
-
 function testWindowInput(page: Page) {
   return byTestId(page, 'acc-window-input');
 }
 
 /**
- * Узел с именем NAME и описанием DESC, набранными в полях инспектора: у обоих полей есть шаги
- * нативной истории (сверху — описание, под ним — имя).
+ * A node NAME with description DESC typed in the inspector: both fields have native history, the description on top.
  */
 async function withHistory(page: Page): Promise<void> {
   await startPersistent(page, { isAutosaveOn: false });
   await addSelectedNode(page, NAME);
-  await description(page).fill(DESCRIPTION);
-  await expect(description(page)).toHaveValue(DESCRIPTION);
+  await descriptionField(page).fill(DESCRIPTION);
+  await expect(descriptionField(page)).toHaveValue(DESCRIPTION);
 }
 
-/** Поля инспектора и узел на листе прежние. */
+/** The inspector fields and the node on the sheet are as before. */
 async function expectUnchanged(page: Page): Promise<void> {
-  await expect(name(page)).toHaveValue(NAME);
-  await expect(description(page)).toHaveValue(DESCRIPTION);
+  await expect(nameField(page)).toHaveValue(NAME);
+  await expect(descriptionField(page)).toHaveValue(DESCRIPTION);
   await expect(nodeByName(page, NAME)).toHaveCount(1);
 }
 
@@ -68,7 +51,7 @@ type TestWindow = {
   close: (page: Page) => Promise<void>;
 };
 
-/** Блок с полем окна в body рядом с #root (как портал), пока без признаков окна. */
+/** A block with a window field in the body beside #root, as a portal, with no signs of a window yet. */
 async function addHost(page: Page): Promise<void> {
   await page.evaluate(() => {
     const host = document.createElement('div');
@@ -82,7 +65,12 @@ async function addHost(page: Page): Promise<void> {
   });
 }
 
-async function setOverlay(page: Page, attributes: { host: string[]; root: string }, on: boolean) {
+interface Overlay {
+  attributes: { host: string[]; root: string };
+  isOn: boolean;
+}
+
+async function setOverlay(page: Page, { attributes, isOn }: Overlay) {
   await page.evaluate(
     ({ attributes, on }) => {
       const host = document.getElementById('acc-host')!;
@@ -106,7 +94,7 @@ async function setOverlay(page: Page, attributes: { host: string[]; root: string
         root.removeAttribute(rootKey);
       }
     },
-    { attributes, on },
+    { attributes, on: isOn },
   );
 }
 
@@ -118,12 +106,12 @@ function syntheticTestWindow(
     title,
     open: async (page) => {
       await addHost(page);
-      await setOverlay(page, attributes, true);
+      await setOverlay(page, { attributes, isOn: true });
       await testWindowInput(page).focus();
       await expect(testWindowInput(page)).toBeFocused();
     },
     close: async (page) => {
-      await setOverlay(page, attributes, false);
+      await setOverlay(page, { attributes, isOn: false });
       await page.evaluate(() => document.getElementById('acc-host')!.remove());
       await expect(testWindowInput(page)).toHaveCount(0);
     },
@@ -196,56 +184,54 @@ for (const testWindow of WINDOWS) {
       await testWindow.open(page);
       await page.keyboard.press(UNDO);
       await testWindow.close(page);
-      await expect(name(page)).not.toHaveAttribute('readonly');
-      await expect(description(page)).not.toHaveAttribute('readonly');
-      // правка в поле доходит до модели
-      await name(page).fill('After');
+      await expect(nameField(page)).not.toHaveAttribute('readonly');
+      await expect(descriptionField(page)).not.toHaveAttribute('readonly');
+      // an edit in the field reaches the model
+      await nameField(page).fill('After');
       await expect(nodeByName(page, 'After')).toHaveCount(1);
-      // нативная отмена в самом поле возвращает прежнее имя
+      // native undo in the field itself brings the old name back
       await page.keyboard.press(UNDO);
-      await expect(name(page)).toHaveValue(NAME);
+      await expect(nameField(page)).toHaveValue(NAME);
       await expect(nodeByName(page, NAME)).toHaveCount(1);
-      // правка описания и отмена на листе
-      await description(page).fill('Edited');
+      // an edit of the description, then undo on the sheet
+      await descriptionField(page).fill('Edited');
       await blank(page);
       await page.keyboard.press(UNDO);
       await nodeByName(page, NAME).click();
-      await expect(description(page)).toHaveValue(DESCRIPTION);
+      await expect(descriptionField(page)).toHaveValue(DESCRIPTION);
     });
   });
 }
 
-// SSD-431 (решение владельца по SSD-405 Q1): поле, оставшееся в фокусе при открытии окна без увода
-// фокуса, теряет его как при обычном уходе из поля: черновик сброшен к значению модели (эталон — тот же
-// ввод и уход из поля), модель не получает лишней правки; после закрытия поле снова редактируемо.
+// A field still focused when a window opens without taking focus loses it as on an ordinary leave: the draft is reset
+// to the model value, the model gets no extra edit, and the field is editable again after the window closes.
 test('Окно без увода фокуса: поле теряет фокус, черновик сброшен к модели, после закрытия ввод работает', async ({
   page,
 }) => {
   await withHistory(page);
-  await name(page).click();
+  await nameField(page).click();
   await page.keyboard.press('End');
   await page.keyboard.type('  ');
-  // до окна поле показывает черновик, модель обрезает пробелы
-  await expect(name(page)).toHaveValue(`${NAME}  `);
+  // before the window the field shows the draft, the model trims the spaces
+  await expect(nameField(page)).toHaveValue(`${NAME}  `);
   const testWindow = WINDOWS[1]!;
 
   await addHost(page);
-  await setOverlay(
-    page,
-    { host: ['role=dialog', 'aria-modal=true'], root: 'aria-hidden=true' },
-    true,
-  );
-  await expect(name(page)).not.toBeFocused();
-  await expect(name(page)).toHaveAttribute('readonly');
-  // как при обычном уходе из поля: значение модели без хвостовых пробелов
-  await expect(name(page)).toHaveValue(NAME);
+  await setOverlay(page, {
+    attributes: { host: ['role=dialog', 'aria-modal=true'], root: 'aria-hidden=true' },
+    isOn: true,
+  });
+  await expect(nameField(page)).not.toBeFocused();
+  await expect(nameField(page)).toHaveAttribute('readonly');
+  // as on an ordinary leave of the field: the model value without trailing spaces
+  await expect(nameField(page)).toHaveValue(NAME);
   await expect(nodeByName(page, NAME)).toHaveCount(1);
   await testWindow.close(page);
-  await expect(name(page)).not.toHaveAttribute('readonly');
-  await name(page).click();
+  await expect(nameField(page)).not.toHaveAttribute('readonly');
+  await nameField(page).click();
   await page.keyboard.press('End');
   await page.keyboard.type('X');
-  await expect(name(page)).toHaveValue(`${NAME}X`);
+  await expect(nameField(page)).toHaveValue(`${NAME}X`);
   await expect(nodeByName(page, `${NAME}X`)).toHaveCount(1);
 });
 
@@ -263,7 +249,7 @@ test('Три отмены под окном настроек, сохранени
   await saveButton(page).click();
   await expectState(page, 'saved');
   await reloadAndReopen(page);
-  // имя на диске: на листе один узел, и он называется NAME
+  // the name on disk: one node on the sheet, called NAME
   await expect(byTestId(page, 'canvas-node')).toHaveCount(1);
   await expect(nodeByName(page, NAME)).toHaveCount(1);
   await nodeByName(page, NAME).click();

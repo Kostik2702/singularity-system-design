@@ -1,5 +1,5 @@
-// SSD-431 (проверка): поле инспектора, оставшееся в фокусе при открытии окна, теряет фокус; ввод в модели
-// один раз (один шаг истории); после закрытия окна ввод работает; Ctrl/Cmd+Z под окном не меняет модель.
+// An inspector field still focused when a window opens loses focus, its input reaches the model once, as one history
+// step; after the window closes typing works; Ctrl/Cmd+Z under the window leaves the model alone.
 import { expect, test, type Page } from '@playwright/test';
 import {
   addSelectedNode,
@@ -8,7 +8,7 @@ import {
   startPersistent,
   byTestId,
 } from '@tests/e2e/save/support';
-import { blank } from './support';
+import { blank, nameField } from './support';
 
 test.use({ locale: 'en-US' });
 test.beforeEach(({ page }) => {
@@ -16,10 +16,6 @@ test.beforeEach(({ page }) => {
 });
 const UNDO = 'ControlOrMeta+z';
 const NAME = 'Under';
-
-function name(page: Page) {
-  return byTestId(page, 'inspector-name');
-}
 
 type TestWindow = { title: string; opener: string; closer: string; dialog: string };
 const WINS: TestWindow[] = [
@@ -42,11 +38,11 @@ async function setup(page: Page) {
 
   await blank(page);
   await node.click();
-  await name(page).click();
+  await nameField(page).click();
   await page.keyboard.press('End');
   await page.keyboard.type('Q');
   await expect(nodeByName(page, NAME + 'Q')).toHaveCount(1);
-  await expect(name(page)).toBeFocused();
+  await expect(nameField(page)).toBeFocused();
 }
 
 test('Эталон одного шага: ввод и щелчок по пустому листу, одна отмена возвращает исходное имя', async ({
@@ -55,7 +51,7 @@ test('Эталон одного шага: ввод и щелчок по пуст
   await setup(page);
   await blank(page);
   await page.keyboard.press(UNDO);
-  // эталон (запись истории: имя узла сливается в один шаг): одна отмена возвращает исходное имя
+  // reference: typing a node name is one history step, so one undo brings back the first name
   await expect(nodeByName(page, 'Service')).toHaveCount(1);
   await expect(byTestId(page, 'canvas-node')).toHaveCount(1);
 });
@@ -75,11 +71,11 @@ for (const testWindow of WINS) {
       }
 
       await expect(byTestId(page, testWindow.dialog)).toBeVisible();
-      // К1: поле не в фокусе
+      // the field is not focused
       expect(await readActive(page)).not.toBe('INPUT#inspector-name');
       await expect(nodeByName(page, NAME + 'Q')).toHaveCount(1);
 
-      // К2: отмена под окном не меняет модель
+      // undo under the window does not change the model
       for (let i = 0; i < 3; i++) {
         await page.keyboard.press(UNDO);
       }
@@ -87,8 +83,8 @@ for (const testWindow of WINS) {
       await expect(nodeByName(page, NAME + 'Q')).toHaveCount(1);
       await byTestId(page, testWindow.closer).click();
       await expect(byTestId(page, testWindow.dialog)).toBeHidden();
-      await expect(name(page)).not.toHaveAttribute('readonly');
-      // один шаг: щелчок по листу и одна отмена возвращают значение до ввода целиком (эталон REF)
+      await expect(nameField(page)).not.toHaveAttribute('readonly');
+      // one step: a click on the sheet and one undo bring back the value from before the typing as a whole
       await blank(page);
       await page.keyboard.press(UNDO);
       await expect(nodeByName(page, 'Service')).toHaveCount(1);
@@ -97,16 +93,16 @@ for (const testWindow of WINS) {
         UNDO.replace('z', 'Shift+z').replace('Meta+Shift+Shift+z', 'Meta+Shift+z'),
       );
       await nodeByName(page, NAME + 'Q').click();
-      await name(page).click();
+      await nameField(page).click();
       await page.keyboard.press('End');
       await page.keyboard.type('W');
       await expect(nodeByName(page, NAME + 'QW')).toHaveCount(1);
-      await expect(name(page)).toHaveValue(NAME + 'QW');
+      await expect(nameField(page)).toHaveValue(NAME + 'QW');
     });
   }
 }
 
-// Окно без автофокуса (атрибуты на #root, как в inspector-overlay-undo.spec.ts): поле остаётся в фокусе
+// A window with no autofocus (attributes on #root, as in inspector-overlay-undo.spec.ts): the field keeps focus
 test('окно без забора фокуса: поле теряет фокус, ввод один раз, после закрытия ввод работает', async ({
   page,
 }) => {
@@ -121,7 +117,7 @@ test('окно без забора фокуса: поле теряет фоку�
     document.body.append(host);
     document.getElementById('root')!.setAttribute('aria-hidden', 'true');
   });
-  await expect(name(page)).toHaveAttribute('readonly');
+  await expect(nameField(page)).toHaveAttribute('readonly');
   expect(await readActive(page)).not.toBe('INPUT#inspector-name');
   await expect(nodeByName(page, NAME + 'Q')).toHaveCount(1);
 
@@ -134,8 +130,8 @@ test('окно без забора фокуса: поле теряет фоку�
     document.getElementById('acc-host')!.remove();
     document.getElementById('root')!.removeAttribute('aria-hidden');
   });
-  await expect(name(page)).not.toHaveAttribute('readonly');
-  await name(page).click();
+  await expect(nameField(page)).not.toHaveAttribute('readonly');
+  await nameField(page).click();
   await page.keyboard.press('End');
   await page.keyboard.type('W');
   await expect(nodeByName(page, NAME + 'QW')).toHaveCount(1);

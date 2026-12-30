@@ -1,6 +1,6 @@
-// SSD-346 (UX-06) / проверка SSD-392: длинные имена, критерии 1-4, 6, 7.
+// Long names of projects, diagrams, nodes and links: the header, the sheet, the lists and the export stay readable.
 import { writeFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Locator } from '@playwright/test';
 import {
   runExport,
   seedProjects,
@@ -9,7 +9,7 @@ import {
   asText,
   type SeedProject,
 } from '@tests/e2e/export/support';
-import { selectEdgeVia } from './support';
+import { selectEdgeVia, isOverlapping } from './support';
 
 test.use({ locale: 'en-US' });
 
@@ -27,7 +27,7 @@ const NODE60 = 'Мобильное приложение для клиентов 
 const UNSPACED_NODE_NAME_60 = 'Z'.repeat(60);
 const EDGE60 = 'Синхронный вызов платёжного шлюза с повтором при ошибке сети'.slice(0, 60);
 
-function schemaJson(id: string, name: string, withEdge = true): string {
+function schemaJson(id: string, name: string): string {
   const nodes = [
     { id: 'n1', type: 'client', name: NODE60 },
     { id: 'n2', type: 'service', name: UNSPACED_NODE_NAME_60 },
@@ -40,12 +40,10 @@ function schemaJson(id: string, name: string, withEdge = true): string {
     kind: 'architecture',
     name,
     nodes,
-    edges: withEdge
-      ? [
-          { id: 'e1', type: 'http', name: EDGE60, from: { node: 'n1' }, to: { node: 'n3' } },
-          { id: 'e2', type: 'http', name: 'x', from: { node: 'n2' }, to: { node: 'n3' } },
-        ]
-      : [],
+    edges: [
+      { id: 'e1', type: 'http', name: EDGE60, from: { node: 'n1' }, to: { node: 'n3' } },
+      { id: 'e2', type: 'http', name: 'x', from: { node: 'n2' }, to: { node: 'n3' } },
+    ],
     layout: {
       nodes: { n1: { x: 20, y: 60 }, n2: { x: 330, y: 60 }, n3: { x: 640, y: 300 } },
       edges: { e1: { waypoints: [] }, e2: { waypoints: [] } },
@@ -69,11 +67,15 @@ function projectOf(name: string, schema: string): SeedProject {
   };
 }
 
+interface Opened {
+  project: string;
+  schema: string;
+  viewportSize?: { width: number; height: number };
+}
+
 async function open(
   page: Page,
-  project: string,
-  schema: string,
-  viewportSize = { width: 1280, height: 720 },
+  { project, schema, viewportSize = { width: 1280, height: 720 } }: Opened,
 ) {
   await seedProjects(page, [projectOf(project, schema)]);
   await page.setViewportSize(viewportSize);
@@ -84,6 +86,84 @@ async function open(
   await expect(byTestId(page, 'canvas-node')).toHaveCount(3);
 }
 
+async function isAnyTitleCut(header: Locator): Promise<boolean> {
+  return header.evaluate((target) =>
+    [...target.querySelectorAll('span[title]')].some(
+      (target) => target.scrollWidth > target.clientWidth,
+    ),
+  );
+}
+
+async function measureLines(nameElement: Locator) {
+  return nameElement.evaluate((element) => {
+    const lineHeight = parseFloat(getComputedStyle(element).lineHeight);
+
+    return {
+      lineHeight,
+      height: element.getBoundingClientRect().height,
+      sh: element.scrollHeight,
+    };
+  });
+}
+
+function lineCountOfShortName(nodes: Locator): Promise<number> {
+  return nodes
+    .filter({ hasText: 'Short' })
+    .getByTestId('canvas-node-name')
+    .evaluate(
+      (element) =>
+        element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight),
+    );
+}
+
+/** Puts the SVG on the page and reads where its nodes, names and labels stand inside the frame. */
+function measureInSvg(page: Page, svgText: string) {
+  return page.evaluate((source) => {
+    const host = document.createElement('div');
+
+    host.style.cssText = 'position:fixed;left:0;top:0;z-index:99999;background:#fff';
+    host.innerHTML = source;
+    document.body.appendChild(host);
+    const svgElement = host.querySelector('svg')!;
+    const frameRect = svgElement.getBoundingClientRect();
+    const out: {
+      id: string;
+      x: number;
+      y: number;
+      rightGap: number;
+      bottomGap: number;
+      height: number;
+      lineHeight: number;
+    }[] = [];
+
+    for (const element of host.querySelectorAll(
+      '[data-testid=canvas-node] .text-title,[data-testid=canvas-edge-label],[data-testid=canvas-node]',
+    )) {
+      const rect = element.getBoundingClientRect();
+
+      out.push({
+        id:
+          (element.getAttribute('data-testid') ?? 'canvas-node-name') +
+          ':' +
+          (element.textContent ?? '').slice(0, 12),
+        x: rect.left - frameRect.left,
+        y: rect.top - frameRect.top,
+        rightGap: frameRect.right - rect.right,
+        bottomGap: frameRect.bottom - rect.bottom,
+        height: rect.height,
+        lineHeight: parseFloat(getComputedStyle(element).lineHeight),
+      });
+    }
+
+    const width = frameRect.width,
+      height = frameRect.height;
+
+    host.remove();
+
+    return { out, w: width, height };
+  }, svgText);
+}
+
 for (const [label, path, text] of [
   ['с пробелами', SPACED_NAME_80, SCHEMA_NAME_80],
   ['без пробелов', UNSPACED_NAME_80, UNSPACED_NAME_80],
@@ -91,7 +171,7 @@ for (const [label, path, text] of [
   test(`кр.1: шапка в 1280x720 в одну строку, имена 80 (${label})`, async ({ page }) => {
     expect(path.length).toBe(80);
     expect(text.length).toBe(80);
-    await open(page, path, text);
+    await open(page, { project: path, schema: text });
     const header = page.locator('header').first();
 
     await expect(header.getByTestId('btn-export')).toBeVisible();
@@ -105,14 +185,10 @@ for (const [label, path, text] of [
       Math.abs(settingsBox.y - schemaX.y),
       'Настройки и Экспорт на одной строке',
     ).toBeLessThanOrEqual(2);
-    // кнопки справа в окне
+    // the buttons on the right stay inside the window
     expect(settingsBox.x + settingsBox.width).toBeLessThanOrEqual(1280);
-    // контроль: обрезка реальна — имя проекта обрезано (scrollWidth > clientWidth) хотя бы у одного из имён
-    const cut = await header.evaluate((target) =>
-      [...target.querySelectorAll('span[title]')].some(
-        (target) => target.scrollWidth > target.clientWidth,
-      ),
-    );
+    // control: the cut is real, at least one of the names is wider than its box
+    const cut = await isAnyTitleCut(header);
 
     expect(cut, 'контроль: имя обрезано многоточием').toBe(true);
     await page.screenshot({
@@ -125,7 +201,7 @@ for (const [label, path, text] of [
 test('кр.2+7: имя узла в 2 строки, высота узла не меняется, title и aria-label', async ({
   page,
 }) => {
-  await open(page, 'P', 'S');
+  await open(page, { project: 'P', schema: 'S' });
   const all = byTestId(page, 'canvas-node');
   const heights: number[] = [];
 
@@ -150,15 +226,7 @@ test('кр.2+7: имя узла в 2 строки, высота узла не м
       `Node ${full}`,
     );
     const nameElement = node.getByTestId('canvas-node-name');
-    const measured = await nameElement.evaluate((element) => {
-      const lineHeight = parseFloat(getComputedStyle(element).lineHeight);
-
-      return {
-        lineHeight,
-        height: element.getBoundingClientRect().height,
-        sh: element.scrollHeight,
-      };
-    });
+    const measured = await measureLines(nameElement);
 
     expect(measured.height, 'не более двух строк').toBeLessThanOrEqual(measured.lineHeight * 2 + 1);
     expect(measured.height, 'контроль: именно две строки, не одна').toBeGreaterThan(
@@ -166,24 +234,30 @@ test('кр.2+7: имя узла в 2 строки, высота узла не м
     );
   }
 
-  // контроль: короткое имя в одну строку
-  const scrollHeight = await all
-    .filter({ hasText: 'Short' })
-    .getByTestId('canvas-node-name')
-    .evaluate(
-      (element) =>
-        element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight),
-    );
+  // control: a short name takes one line
+  const scrollHeight = await lineCountOfShortName(all);
 
   expect(scrollHeight).toBeLessThan(1.5);
   await all.first().screenshot({ path: `${OUT}/node-sheet.png` });
   await byTestId(page, 'canvas').screenshot({ path: `${OUT}/sheet.png` });
 });
 
+async function zoomOutFourSteps(page: Page): Promise<void> {
+  const out = page.getByRole('button', { name: 'Zoom out', exact: true });
+
+  for (let i = 0; i < 4; i++) {
+    const isClickable = await out.isEnabled();
+
+    if (isClickable) {
+      await out.click();
+    }
+  }
+}
+
 test('кр.3: подпись связи <= 240*масштаб, не за левым краем, title, заготовки не пересекают подпись', async ({
   page,
 }) => {
-  await open(page, 'P', 'S');
+  await open(page, { project: 'P', schema: 'S' });
   const lab = page.locator('[data-testid=canvas-edge-label][data-edge-id=e1]');
 
   await expect(lab).toHaveAttribute('title', EDGE60);
@@ -208,7 +282,6 @@ test('кр.3: подпись связи <= 240*масштаб, не за лев�
   expect(result.box.height, 'контроль: подпись многострочная (выше однострочной)').toBeGreaterThan(
     one.height * 1.5,
   );
-  // выделить связь и проверить заготовки
   const edge = page.locator('[data-testid=canvas-edge][data-edge-id=e1]');
 
   await selectEdgeVia(page, byTestId(page, 'canvas-node').filter({ hasText: NODE60 }), 'Short');
@@ -221,24 +294,12 @@ test('кр.3: подпись связи <= 240*масштаб, не за лев�
 
   for (let i = 0; i < count; i++) {
     const ghostBox = (await ghost.nth(i).boundingBox())!;
-    const hit =
-      ghostBox.x < labelBox.x + labelBox.width &&
-      ghostBox.x + ghostBox.width > labelBox.x &&
-      ghostBox.y < labelBox.y + labelBox.height &&
-      ghostBox.y + ghostBox.height > labelBox.y;
 
-    expect(hit, `заготовка ${i} пересекает подпись`).toBe(false);
+    expect(isOverlapping(ghostBox, labelBox), `заготовка ${i} пересекает подпись`).toBe(false);
   }
 
   expect(count, 'контроль: заготовки есть').toBeGreaterThan(0);
-  // масштаб
-  const out = page.getByRole('button', { name: 'Zoom out', exact: true });
-
-  for (let i = 0; i < 4; i++) {
-    if (await out.isEnabled()) {
-      await out.click();
-    }
-  }
+  await zoomOutFourSteps(page);
 
   const r2 = await check('zoomed out');
 
@@ -270,7 +331,7 @@ test('кр.4: title у обрезанных строк проекта и схе�
     await t2.evaluate((target) => target.scrollWidth > target.clientWidth),
     'контроль: обрезано',
   ).toBe(true);
-  // путь папки на экране проектов
+  // the folder path on the projects screen
   await byTestId(page, 'btn-back').click();
   await expect(byTestId(page, 'project-row').first()).toBeVisible();
   const withTitle = await page
@@ -287,7 +348,7 @@ test('кр.4: title у обрезанных строк проекта и схе�
 test.describe('экспорт', () => {
   test.use({ locale: 'ru-RU' });
   test('кр.6: экспорт SVG и PNG: две строки, внутри рамки', async ({ page }) => {
-    await open(page, 'P', 'S', { width: 1440, height: 900 });
+    await open(page, { project: 'P', schema: 'S', viewportSize: { width: 1440, height: 900 } });
 
     for (const format of ['svg', 'png'] as const) {
       await runExport(page, 'Текущая схема', format);
@@ -300,50 +361,7 @@ test.describe('экспорт', () => {
     const text = asText(svg);
 
     writeFileSync(`${OUT}/export.svg`, text);
-    const result = await page.evaluate((source) => {
-      const host = document.createElement('div');
-
-      host.style.cssText = 'position:fixed;left:0;top:0;z-index:99999;background:#fff';
-      host.innerHTML = source;
-      document.body.appendChild(host);
-      const svgElement = host.querySelector('svg')!;
-      const frameRect = svgElement.getBoundingClientRect();
-      const out: {
-        id: string;
-        x: number;
-        y: number;
-        rightGap: number;
-        bottomGap: number;
-        height: number;
-        lineHeight: number;
-      }[] = [];
-
-      for (const element of host.querySelectorAll(
-        '[data-testid=canvas-node] .text-title,[data-testid=canvas-edge-label],[data-testid=canvas-node]',
-      )) {
-        const rect = element.getBoundingClientRect();
-
-        out.push({
-          id:
-            (element.getAttribute('data-testid') ?? 'canvas-node-name') +
-            ':' +
-            (element.textContent ?? '').slice(0, 12),
-          x: rect.left - frameRect.left,
-          y: rect.top - frameRect.top,
-          rightGap: frameRect.right - rect.right,
-          bottomGap: frameRect.bottom - rect.bottom,
-          height: rect.height,
-          lineHeight: parseFloat(getComputedStyle(element).lineHeight),
-        });
-      }
-
-      const width = frameRect.width,
-        height = frameRect.height;
-
-      host.remove();
-
-      return { out, w: width, height };
-    }, text);
+    const result = await measureInSvg(page, text);
 
     console.log('SVGBOX', JSON.stringify(result));
     expect(result.out.length, 'контроль: узлы и подпись найдены в SVG').toBeGreaterThanOrEqual(5);

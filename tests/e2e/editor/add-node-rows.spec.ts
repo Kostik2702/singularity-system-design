@@ -1,26 +1,21 @@
 import { expect, test, type Page } from '@playwright/test';
-import { canvasOf, nodes, openEmptySheet, byTestId, NODE_TYPES, type NodeType } from './support';
-
-type Box = { x: number; y: number; width: number; height: number };
-
-function overlap(left: Box, right: Box) {
-  return (
-    left.x < right.x + right.width &&
-    right.x < left.x + left.width &&
-    left.y < right.y + right.height &&
-    right.y < left.y + left.height
-  );
-}
-
-function item(page: Page, type: NodeType) {
-  return page.locator(`[data-testid=palette-item][data-node-type=${type}]`);
-}
+import {
+  canvasOf,
+  nodes,
+  openEmptySheet,
+  byTestId,
+  NODE_TYPES,
+  type NodeType,
+  isOverlapping,
+  type Box,
+  paletteItem,
+} from './support';
 
 /** Enter on the palette item `type`, then the box of the node it added (read from the DOM). */
 async function pressEnter(page: Page, type: NodeType): Promise<Box> {
   const before = await nodes(page).count();
 
-  await item(page, type).focus();
+  await paletteItem(page, type).focus();
   await page.keyboard.press('Enter');
   await expect(nodes(page)).toHaveCount(before + 1);
   const last = nodes(page).last();
@@ -41,16 +36,17 @@ async function expectInsideAndClear(page: Page, boxes: Box[]) {
     expect(box.y, `${line}: top`).toBeGreaterThanOrEqual(sheet.y - 0.5);
     expect(box.x + box.width, `${line}: right`).toBeLessThanOrEqual(sheet.x + sheet.width + 0.5);
     expect(box.y + box.height, `${line}: bottom`).toBeLessThanOrEqual(sheet.y + sheet.height + 0.5);
-    expect(overlap(box, stamp), `${line}: under the stamp`).toBe(false);
+    expect(isOverlapping(box, stamp), `${line}: under the stamp`).toBe(false);
   });
 }
 
 function expectNoOverlap(boxes: Box[]) {
   for (let i = 0; i < boxes.length; i++) {
     for (let index = i + 1; index < boxes.length; index++) {
-      expect(overlap(boxes[i]!, boxes[index]!), `nodes ${i + 1} and ${index + 1} overlap`).toBe(
-        false,
-      );
+      expect(
+        isOverlapping(boxes[i]!, boxes[index]!),
+        `nodes ${i + 1} and ${index + 1} overlap`,
+      ).toBe(false);
     }
   }
 }
@@ -103,7 +99,7 @@ for (const viewportSize of VIEWPORTS) {
       // 1280x720 holds 19 cells off the stamp; the 20th falls back to the diagonal and may lie over a node
       expectNoOverlap(viewportSize.height >= 900 ? boxes : boxes.slice(0, 19));
       expectRows(boxes);
-      // the first node: centred on the sheet, as before (UX-01)
+      // the first node is centred on the sheet
       const sheet = (await canvasOf(page).boundingBox())!;
       const box = boxes[0]!;
 

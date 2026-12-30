@@ -1,16 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
-import { canvasOf, dropNode, nodes, openEmptySheet, byTestId, type NodeType } from './support';
-
-type Box = { x: number; y: number; width: number; height: number };
-
-function overlap(left: Box, right: Box) {
-  return (
-    left.x < right.x + right.width &&
-    right.x < left.x + left.width &&
-    left.y < right.y + right.height &&
-    right.y < left.y + left.height
-  );
-}
+import {
+  canvasOf,
+  dropNode,
+  nodes,
+  openEmptySheet,
+  byTestId,
+  type NodeType,
+  isOverlapping,
+} from './support';
 
 async function expectClear(page: Page, node: ReturnType<Page['locator']>, label: string) {
   const sheet = (await canvasOf(page).boundingBox())!;
@@ -25,7 +22,7 @@ async function expectClear(page: Page, node: ReturnType<Page['locator']>, label:
   expect(nodeBox.y + nodeBox.height, `${label}: bottom in sheet`).toBeLessThanOrEqual(
     sheet.y + sheet.height + 0.5,
   );
-  expect(overlap(nodeBox, stamp), `${label}: not under the stamp`).toBe(false);
+  expect(isOverlapping(nodeBox, stamp), `${label}: not under the stamp`).toBe(false);
 }
 
 async function numberAt(page: Page, id: string) {
@@ -33,9 +30,9 @@ async function numberAt(page: Page, id: string) {
 }
 
 /**
- * Presses the zoom button until the first level at or beyond the target (below it when zooming out,
- * above it when zooming in). The steps are 1.2x, so 50 is not always a level (UX-04: the range is 25-200,
- * the way down from 100 gives 48). A disabled button is never clicked.
+ * Presses the zoom button until the first level at or beyond the target. The steps are 1.2x, so the target itself is
+ * not
+ * always a level (the way down from 100 gives 48, not 50). A disabled button is never clicked.
  */
 async function zoomTo(page: Page, target: number) {
   const out = target < 100;
@@ -46,7 +43,19 @@ async function zoomTo(page: Page, target: number) {
     return out ? level <= target : level >= target;
   };
 
-  for (let i = 0; i < 20 && !(await reached()) && (await button.isEnabled()); i++) {
+  for (let i = 0; i < 20; i++) {
+    const isReached = await reached();
+
+    if (isReached) {
+      break;
+    }
+
+    const isClickable = await button.isEnabled();
+
+    if (!isClickable) {
+      break;
+    }
+
     await button.click();
   }
 
@@ -100,7 +109,6 @@ for (const viewportSize of VIEWPORTS) {
 
     await expectClear(page, node, 'gateway BR');
     expect(await numberAt(page, 'node-count')).toBe(1);
-    // inspector selection after drop is B-13 (UX-05), out of UX-01 by lead decision
   });
 }
 

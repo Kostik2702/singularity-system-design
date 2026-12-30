@@ -1,6 +1,6 @@
-// SSD-837: пока лист показан недоступным, ни одна клавиша не меняет документ и не добавляет шаг истории.
-// Занятость держит медленное хранилище. Перед клавишей и после неё проверено, что область листа `inert`:
-// нажатие, попавшее мимо занятости, роняет тест, а не проходит молча.
+// While the sheet is shown as unavailable no key may change the document or add a history step. The area is checked to
+// be `inert` before and after each key, so a press that misses the busy time fails the test instead of passing
+// silently.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   enterContracts,
@@ -21,7 +21,7 @@ import { canvasOf, edges, nodeByName, nodes, byTestId } from './support';
 
 test.use({ locale: 'en-US' });
 
-/** Задержка одной операции хранилища: запись состоит из нескольких, занятость длится дольше секунды. */
+/** Delay of one storage operation: a write takes several of them, so the sheet stays busy for over a second. */
 const DELAY = 700;
 const LONG = 40_000;
 const FIRST = 'Diagram 1';
@@ -51,7 +51,7 @@ async function expectIdle(page: Page): Promise<void> {
   await expect(canvasOf(page)).toBeVisible();
 }
 
-/** Нажатие, которое целиком пришлось на занятый лист. */
+/** A press that falls wholly on the busy sheet. */
 async function pressBusy(page: Page, key: string): Promise<void> {
   await expectBusy(page);
   await page.keyboard.press(key);
@@ -64,7 +64,7 @@ function selectedItems(page: Page) {
   );
 }
 
-/** Что видно на листе и в верхней панели: места узлов, число связей, есть ли что отменить и повторить. */
+/** What the sheet and the top bar show: places of the nodes, number of links, whether undo and redo are possible. */
 async function sheetState(page: Page) {
   return {
     places: await page
@@ -145,7 +145,7 @@ async function openSchema(page: Page, name: string): Promise<void> {
   await expect(byTestId(page, 'title-block')).toBeVisible();
 }
 
-/** Имена узлов и id связей файла той схемы, где лежит узел Charlie (его ни один сценарий не выделяет). */
+/** Node names and link ids of the diagram file that holds Charlie, a node no scenario selects. */
 async function schemaFile(page: Page): Promise<{ nodes: string[]; edges: string[] }[]> {
   return page.evaluate(() => {
     const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
@@ -171,7 +171,7 @@ interface Row {
   second?: boolean;
   dirty?: boolean;
   act(page: Page): Promise<void>;
-  /** Дождаться конца операции и вернуться к листу первой схемы. */
+  /** Waits for the operation to end and comes back to the sheet of the first diagram. */
   back(page: Page): Promise<void>;
 }
 const stays = expectIdle;
@@ -281,7 +281,7 @@ test.describe('SSD-837 S-1: Delete и Backspace на занятом листе �
       await setDelay(page, 0);
       await expect(nodes(page)).toHaveCount(3);
       await expect(edges(page)).toHaveCount(1);
-      // явное сохранение: удаление, дошедшее до документа, дошло бы и до файла
+      // an explicit save: a deletion that reached the document would reach the file too
       await page.keyboard.press('ControlOrMeta+s');
       await expectState(page, 'saved');
       expect(await schemaFile(page)).toEqual([
@@ -305,7 +305,7 @@ test.describe('SSD-837 S-2: операция не удалась, лист ве�
       await endBusy(page);
       await expect(alerts(page).first()).toBeVisible();
       expect(await sheetState(page)).toEqual(before);
-      // поле имени после отказа остаётся открытым и держит фокус: Esc закрывает его, а выделение листа не трогает
+      // after a refusal the name field stays open and focused: Esc closes it and leaves the sheet selection alone
       const field = page.getByRole('textbox', { name: 'Diagram name' });
 
       await expect(field).toHaveCount(op === 'переименование' ? 1 : 0);
@@ -425,7 +425,7 @@ test.describe('SSD-837 S-6: сочетания и кнопка истории н
       expect(await sheetState(page)).toEqual(before);
       await endBusy(page);
       expect(await sheetState(page)).toEqual(before);
-      // контроль: то же действие на доступном листе видно
+      // control: the same action on an available sheet is visible
       await go();
       await expect.poll(() => sheetState(page)).not.toEqual(before);
     });
@@ -456,7 +456,7 @@ test.describe('SSD-837 S-7: клавиши, которые React Flow слуша
       expect(await sheetState(page)).toEqual(before);
       await endBusy(page);
       expect(await sheetState(page)).toEqual(before);
-      // контроль и G-8: после щелчка стрелка снова двигает
+      // control: after a click the arrow moves the node again
       await click();
       await page.keyboard.press('ArrowRight');
       await expect.poll(async () => (await sheetState(page)).places).not.toEqual(before.places);
@@ -499,7 +499,7 @@ test.describe('SSD-837 S-9: палитра на занятом экране не
       expect(await sheetState(page)).toEqual(before);
       await endBusy(page);
       expect(await sheetState(page)).toEqual(before);
-      // то же действие после занятости добавляет ровно один узел; фокус с пункта не уходил
+      // the same action after the busy time adds exactly one node; focus never left the palette item
       await go();
       await expect(nodes(page)).toHaveCount(4);
       await byTestId(page, 'btn-undo').click();
@@ -512,7 +512,7 @@ test.describe('SSD-837 S-9: палитра на занятом экране не
 test('SSD-837 S-10: вход в контракты не отдаёт Delete спрятанному листу', async ({ page }) => {
   await openWorld(page, WORLD);
   await select(page, 'edge');
-  // Delete уходит в той же задаче, где лист спрятан: наблюдатель зовётся сразу после правки разметки
+  // Delete goes out in the same task that hides the sheet: the observer is called right after the markup changes
   await page.evaluate(() => {
     const sheet = document.querySelector('[data-testid=canvas]')!;
 
@@ -523,7 +523,7 @@ test('SSD-837 S-10: вход в контракты не отдаёт Delete сп
 
       observer.disconnect();
       document.documentElement.dataset.sent = String(sheet.isConnected);
-      // только нажатие: отпускание в той же задаче React Flow принял бы за «не нажата», и проверка была бы пустой
+      // the press only: a release in the same task is taken by React Flow as "not pressed", which makes the check empty
       document.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Delete', code: 'Delete', bubbles: true }),
       );
@@ -537,7 +537,7 @@ test('SSD-837 S-10: вход в контракты не отдаёт Delete сп
   await expect(byTestId(page, 'contracts-view')).toHaveCount(0);
   await expect(edges(page)).toHaveCount(1);
   await expect(byTestId(page, 'btn-undo')).toBeDisabled();
-  // лист вернулся доступным: та же клавиша удаляет выделенную связь
+  // the sheet is available again: the same key removes the selected link
   await page.keyboard.press('Delete');
   await expect(edges(page)).toHaveCount(0);
   await expect(nodes(page)).toHaveCount(3);

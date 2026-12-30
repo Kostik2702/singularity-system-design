@@ -1,5 +1,4 @@
-// SSD-99, SSD-123: подпись связи лежит в слое подписей выше всех линий (src/canvas/edge-label.tsx),
-// а не внутри элемента связи. Кейсы E25, E26 в tests/e2e/editor/TEST-CASES.md (предложены, SSD-123).
+// A link label lies in a label layer above all lines (src/canvas/edge-label.tsx), not inside the element of its link.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   EDGE_LABEL,
@@ -30,12 +29,10 @@ async function readRect(locator: Locator): Promise<Rect> {
 }
 
 function isInside(rect: Rect, point: Point): boolean {
-  return (
-    point.x > rect.x &&
-    point.x < rect.x + rect.width &&
-    point.y > rect.y &&
-    point.y < rect.y + rect.height
-  );
+  const isInColumn = point.x > rect.x && point.x < rect.x + rect.width;
+  const isInRow = point.y > rect.y && point.y < rect.y + rect.height;
+
+  return isInColumn && isInRow;
 }
 
 function centre(rect: Rect): Point {
@@ -46,7 +43,7 @@ function edgeElement(page: Page, id: string): Locator {
   return page.locator(`[data-testid=canvas-edge][data-edge-id="${id}"]`);
 }
 
-/** Точки линии связи на экране: `count` точек с равным шагом по длине пути. */
+/** Screen points of the link line: `count` points at equal steps along the path. */
 async function pathPoints(page: Page, id: string, count: number): Promise<Point[]> {
   return edgeElement(page, id)
     .locator('.react-flow__edge-path')
@@ -67,7 +64,7 @@ async function pathPoints(page: Page, id: string, count: number): Promise<Point[
     }, count);
 }
 
-/** Верхний элемент в точке экрана: id связи, если это её подпись, иначе описание элемента. */
+/** The topmost element at a screen point: the link id if it is its label, else a description of the element. */
 async function topAt(page: Page, point: Point): Promise<string> {
   return page.evaluate(({ x, y }) => {
     const element = document.elementFromPoint(x, y);
@@ -86,7 +83,7 @@ async function topAt(page: Page, point: Point): Promise<string> {
   }, point);
 }
 
-/** Две связи: вертикальная линия второй идёт под подписью первой. */
+/** Two links: the vertical line of the second runs under the label of the first. */
 async function twoCrossingEdges(page: Page) {
   await openEmptySheet(page);
   const client = await place(page, { type: 'client', name: 'Alpha', x: 150, y: 300 });
@@ -118,7 +115,7 @@ test.describe('Редактор: подписи связей в слое над 
 
     const expectLabelOnTop = async (stage: string) => {
       const box = await readRect(firstLabel);
-      // условие опыта: линия второй связи проходит под подписью первой (иначе проверять нечего)
+      // precondition: the line of the second link passes under the label of the first, else there is nothing to check
       const crossing = (await pathPoints(page, second, 400)).filter((spot) => isInside(box, spot));
 
       expect(
@@ -138,14 +135,14 @@ test.describe('Редактор: подписи связей в слое над 
 
     await expectLabelOnTop('без выделения');
 
-    // выделенная связь: библиотека поднимает её линию над остальными
+    // a selected link: the library raises its line above the others
     const point = (await pathPoints(page, second, 10))[1]!;
 
     await page.mouse.click(point.x, point.y);
     await expect(edgeElement(page, second)).toHaveAttribute('data-selected', 'true');
     await expectLabelOnTop('вторая связь выделена');
 
-    // выделенный узел: библиотека поднимает линии его связей
+    // a selected node: the library raises the lines of its links
     await blank(page);
     await selectNode(page, database);
     await expect(edgeElement(page, second)).toHaveAttribute('data-selected', 'false');
@@ -159,14 +156,14 @@ test.describe('Редактор: подписи связей в слое над 
     const firstBox = await readRect(edgeLabel(page, first));
     const secondBox = await readRect(edgeLabel(page, second));
 
-    // подпись второй связи: выбрана только она, в панели свойств связь
+    // the label of the second link: only that link gets selected, the properties panel shows a link
     await page.mouse.click(centre(secondBox).x, centre(secondBox).y);
     await expect(edgeElement(page, second)).toHaveAttribute('data-selected', 'true');
     await expect(edgeElement(page, first)).toHaveAttribute('data-selected', 'false');
     await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
     await expect(byTestId(page, 'inspector-type')).toHaveText(EDGE_LABEL.generic);
 
-    // подпись первой связи в точке, под которой идёт линия второй (и не лежит подпись второй)
+    // the label of the first link at a point under which the second line runs and no label of the second lies
     await blank(page);
     await expect(edgeElement(page, second)).toHaveAttribute('data-selected', 'false');
     const under = (await pathPoints(page, second, 400)).filter(

@@ -1,8 +1,5 @@
-// SSD-844 (tester, T-full): numbers the application does not understand, through the window. S-7: «Другие свойства»
-// and the Markdown export show the characters of the file, a save writes the same ones, and the inner mark is seen
-// nowhere (the page with its attributes, the files, the spec, a picture). S-13: a file with the key of the mark is told
-// damaged and stays as it was. S-15: the bar of a save when the key has come into project.json.
-// The files are read as text: `JSON.parse` loses such numbers itself.
+// Numbers the application does not understand, through the window: the panel, the exports and a saved file keep the
+// characters of the file and the inner mark shows nowhere. Files are read as text: `JSON.parse` loses such numbers.
 import { expect, test, type Page } from '@playwright/test';
 import {
   asText,
@@ -172,25 +169,42 @@ test.afterEach(() => {
   expect(problems).toEqual([]);
 });
 
-test('S-7: «Другие свойства», the file and the spec have the characters of the file, the mark is nowhere', async ({
-  page,
-}) => {
+async function openPropsSheet(page: Page): Promise<void> {
   const text = sheetText(PROPS);
 
   // the file of the person has `1.0`: the number is the same, the application writes it as `1`
   await seedProjects(page, project(text.replace('"count": 1,', '"count": 1.0,')));
   await openSeeded(page, 'Магазин', 'Склад');
   await selectNode(page, nodeByName(page, 'Заказы'));
-  await expect(byTestId(page, 'inspector-other')).toBeVisible();
-  const shown = [
+}
+
+/** What the "other properties" panel shows for the node, sorted as the test compares it. */
+function shownProps() {
+  return [
     ['count', '1'],
     ['ratio', RATIO],
     ['text', BIG],
     ['ticket', BIG],
     ['ext', '{\n  "list": [\n    1e400,\n    -0\n  ]\n}'],
-  ];
+  ].sort();
+}
 
-  expect((await otherProps(page)).sort()).toEqual(shown.sort());
+function expectExactMarkdown(markdown: string): void {
+  expect(markdown).toContain('Заявки');
+  expect(markdown).toContain(`count: 1. ratio: ${RATIO}. text: ${BIG}. ticket: ${BIG}.`);
+  expect(markdown).toContain('limit: -1e400.');
+
+  for (const wrong of [...MARK_LOOKS, 'Infinity']) {
+    expect(markdown).not.toContain(wrong);
+  }
+}
+
+test('S-7: «Другие свойства», the file and the spec have the characters of the file, the mark is nowhere', async ({
+  page,
+}) => {
+  await openPropsSheet(page);
+  await expect(byTestId(page, 'inspector-other')).toBeVisible();
+  expect((await otherProps(page)).sort()).toEqual(shownProps());
   await expect(byTestId(page, 'inspector-field-tech')).toHaveValue('');
   await expectPageClean(page);
 
@@ -208,13 +222,17 @@ test('S-7: «Другие свойства», the file and the spec have the cha
   const [spec] = await writtenFiles(page, '.md');
   const markdown = asText(spec!);
 
-  expect(markdown).toContain('Заявки');
-  expect(markdown).toContain(`count: 1. ratio: ${RATIO}. text: ${BIG}. ticket: ${BIG}.`);
-  expect(markdown).toContain('limit: -1e400.');
+  expectExactMarkdown(markdown);
 
-  for (const wrong of [...MARK_LOOKS, 'Infinity']) {
-    expect(markdown).not.toContain(wrong);
-  }
+  await expectPageClean(page);
+});
+
+test('S-7: the SVG picture and the page opened again have the characters of the file', async ({
+  page,
+}) => {
+  await openPropsSheet(page);
+  await rename(page, 'Заказы', 'Заявки');
+  await save(page);
 
   expect(await runExport(page, 'Текущая схема', 'svg')).toHaveLength(1);
   const [picture] = await writtenFiles(page, '.svg');
@@ -228,11 +246,10 @@ test('S-7: «Другие свойства», the file and the spec have the cha
 
   await expectPageClean(page);
 
-  // opened again: the same characters on the page
   await page.reload();
   await openSeeded(page, 'Магазин', 'Склад');
   await selectNode(page, nodeByName(page, 'Заявки'));
-  expect((await otherProps(page)).sort()).toEqual(shown);
+  expect((await otherProps(page)).sort()).toEqual(shownProps());
 });
 
 test('a value typed into «Технология», undone and redone, leaves the numbers beside it', async ({

@@ -19,10 +19,8 @@ import {
   byTestId,
 } from './support';
 
-// SSD-267 (решение владельца Q23): смена типа узла со связями на тип без связей (Note) в панели свойств
-// сначала спрашивает «Изменить/Отмена» с числом связей. «Изменить» — тип и связи одной записью истории;
-// «Отмена» и Esc — ничего не меняется; клавиши листа под вопросом не работают; без связей и для других
-// типов — без вопроса. Проверки — по листу (узлы, линии), по селекту типа и по истории (Ctrl/Cmd+Z).
+// Changing a node with links to a type without links (Note) asks first. "Change" is one history entry for the type and
+// the links; "Cancel" and Esc change nothing; sheet keys are dead under the question; other changes ask nothing.
 
 test.use({ locale: 'en-US' });
 
@@ -34,7 +32,7 @@ function typeSelect(page: Page): Locator {
   return byTestId(page, 'inspector-type');
 }
 
-/** Лист: Alpha (client) → Sigma (service) → Gamma (database), и Alpha → Delta (cache), которая Sigma не касается. */
+/** Alpha (client) → Sigma (service) → Gamma (database), and Alpha → Delta (cache), which does not touch Sigma. */
 async function sheetWithEdges(page: Page, url = '/') {
   await openEmptySheet(page, { project: 'Chat', url });
   const first = await place(page, { type: 'client', name: 'Alpha', x: 60, y: 120 });
@@ -55,7 +53,7 @@ async function sheetWithEdges(page: Page, url = '/') {
   return { a: first, sigma, c: third, fourth };
 }
 
-/** Выделяет Sigma и выбирает Note: вопрос открыт, а лист и селект ещё прежние. */
+/** Selects Sigma and picks Note: the question is open, the sheet and the select still show the old state. */
 async function askNote(page: Page, sigma: Locator) {
   await selectNode(page, sigma);
   await setType(page, 'Note');
@@ -119,7 +117,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
       await expect(sigma).toHaveAttribute('data-node-type', 'service');
       expect(await takeSnapshot(page)).toEqual(before);
 
-      // последняя запись истории — связь Alpha → Delta, а не смена типа
+      // the last history entry is the link Alpha → Delta, not a change of type
       await blank(page);
       await page.keyboard.press('ControlOrMeta+z');
       await expect(edges(page)).toHaveCount(2);
@@ -132,7 +130,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
   }) => {
     const { sigma } = await sheetWithEdges(page);
 
-    // в истории есть что отменить и что повторить: связь Alpha → Delta отменена
+    // there is something to undo and to redo: the link Alpha → Delta is undone
     await page.keyboard.press('ControlOrMeta+z');
     await expect(edges(page)).toHaveCount(2);
     const before = await takeSnapshot(page);
@@ -151,7 +149,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
     await expect(confirm(page)).toHaveCount(0);
     expect(await takeSnapshot(page)).toEqual(before);
 
-    // контроль: без вопроса те же клавиши работают на этом листе
+    // control: without the question the same keys work on this sheet
     await blank(page);
     await page.keyboard.press('ControlOrMeta+Shift+z');
     await expect(edges(page)).toHaveCount(3);
@@ -165,7 +163,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
   }) => {
     const { sigma, fourth } = await sheetWithEdges(page);
 
-    // контроль запроса: у узла со связями тот же выбор Note открывает вопрос
+    // control for the query: on a node with links the same choice of Note opens the question
     await askNote(page, sigma);
     await byTestId(page, 'change-type-confirm-cancel').click();
     await expect(confirm(page)).toHaveCount(0);

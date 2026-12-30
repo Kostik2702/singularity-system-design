@@ -1,6 +1,6 @@
-// SSD-841: после последнего шага истории «Отменить» и «Повторить» верхней панели держат фокус, кнопка объявлена
-// недоступной через `aria-disabled`, вид прежний. Сценарии S-1, S-3, S-6 тикета: потерю фокуса и вычисленные стили
-// показывает только браузер. Остальное - tests/editor/history-focus.test.tsx. Ожидания - из FR-1…FR-4.
+// After the last history step Undo and Redo keep focus, are announced unavailable by `aria-disabled` and look as
+// before.
+// Only a browser shows focus loss and computed styles; the rest is in tests/editor/history-focus.test.tsx.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { REDO, rows, UNDO } from '@tests/fixtures/contracts/two-files';
@@ -18,14 +18,14 @@ test.use({ locale: 'en-US' });
 
 type Name = 'Undo' | 'Redo';
 
-// оба вида могут быть в DOM: берётся видимая кнопка
+// both layouts may be in the DOM: take the visible button
 function button(page: Page, name: Name): Locator {
   return page.locator(`[data-testid=btn-${name.toLowerCase()}]:visible`);
 }
 
 const NEXT: Record<Name, string> = { Undo: 'btn-redo', Redo: 'btn-save' };
 
-/** Уходы фокуса с кнопки, в том числе те, после которых фокус вернули. */
+/** Every way focus leaves the button, including those after which it was brought back. */
 function watchBlur(element: Locator) {
   return element.evaluate((target) => {
     target.setAttribute('data-blurs', '0');
@@ -36,7 +36,7 @@ function watchBlur(element: Locator) {
 }
 
 async function expectSpent(element: Locator): Promise<void> {
-  // браузер забирает фокус у `disabled` при отрисовке, а не сразу: смотреть надо после неё
+  // the browser takes focus from a `disabled` element on rendering, not at once: look after it
   await element.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   );
@@ -52,9 +52,9 @@ async function clickAt(page: Page, element: Locator): Promise<void> {
 }
 
 interface View {
-  /** Делает `count` шагов истории. */
+  /** Makes `count` steps of history. */
   make(page: Page, count: number): Promise<void>;
-  /** Сколько из них сейчас в документе. */
+  /** How many of them are in the document now. */
   made(page: Page): Promise<number>;
 }
 
@@ -142,7 +142,7 @@ test.describe('S-1: последний шаг не уводит фокус с к
     });
   }
 
-  // G-9: шаг сделан клавишей истории, пока фокус на кнопке
+  // a step made by a history key while focus is on the button
   test('схема, шаги клавишей истории при фокусе на кнопке', async ({ page }) => {
     await SCHEMA.make(page, 2);
 
@@ -187,11 +187,11 @@ test('S-3: удержанный Enter проходит все шаги и ост
   }
 
   await page.keyboard.up('Enter');
-  await expect(undo).toHaveAttribute('data-downs', 'drrrrrrr'); // все восемь пришли на эту кнопку
+  await expect(undo).toHaveAttribute('data-downs', 'drrrrrrr'); // all eight reached this button
   await expect.poll(() => SCHEMA.made(page)).toBe(0);
   await expectSpent(undo);
   await expect(undo).toHaveAttribute('data-blurs', '0');
-  // «Повторить» хранит ровно три шага
+  // Redo holds exactly three steps
   const redo = button(page, 'Redo');
 
   for (const made of [1, 2, 3]) {
@@ -203,7 +203,7 @@ test('S-3: удержанный Enter проходит все шаги и ост
   await expect(redo).toHaveAttribute('aria-disabled', 'true');
 });
 
-/** Стили кнопки и значка, когда переходы закончены. */
+/** Styles of the button and its icon once the transitions are over. */
 function look(element: Locator) {
   return element.evaluate(async (target) => {
     await Promise.all(
@@ -245,6 +245,30 @@ async function away(page: Page): Promise<void> {
   await expect(page.getByRole('tooltip')).toHaveCount(0);
 }
 
+/** A copy of the button with a real `disabled`: how an unavailable button used to be painted. */
+async function addDisabledTwin(button: Locator): Promise<void> {
+  await button.evaluate((target) => {
+    const twin = target.cloneNode(true) as HTMLButtonElement;
+
+    twin.removeAttribute('aria-disabled');
+    twin.disabled = true;
+    twin.dataset['testid'] = 'twin';
+    target.after(twin);
+  });
+}
+
+async function scanHeader(page: Page) {
+  const result = await new AxeBuilder({ page }).include('header').analyze();
+  const bad = result.violations.filter((violation) =>
+    ['serious', 'critical'].includes(violation.impact ?? ''),
+  );
+  const seen = [...result.passes, ...result.incomplete].flatMap((outcome) =>
+    outcome.nodes.map((node) => node.html),
+  );
+
+  return { bad, seen };
+}
+
 test.describe('S-6: недоступная кнопка выглядит как прежде', () => {
   for (const theme of ['light', 'dark'] as const) {
     test(`тема ${theme}: покой, мышь, фокус, подсказка, axe`, async ({ page }) => {
@@ -255,15 +279,7 @@ test.describe('S-6: недоступная кнопка выглядит как 
       await expect(undo).toHaveAttribute('aria-disabled', 'true');
       await away(page);
 
-      // образец: та же кнопка с настоящим `disabled`, как рисовалось до правки
-      await undo.evaluate((target) => {
-        const twin = target.cloneNode(true) as HTMLButtonElement;
-
-        twin.removeAttribute('aria-disabled');
-        twin.disabled = true;
-        twin.dataset['testid'] = 'twin';
-        target.after(twin);
-      });
+      await addDisabledTwin(undo);
       const twin = page.getByTestId('twin');
       const rest = await look(undo);
 
@@ -274,15 +290,14 @@ test.describe('S-6: недоступная кнопка выглядит как 
 
       await twin.evaluate((target) => target.remove());
 
-      const tip = await tipOf(page, undo); // подсказка видна - наведение дошло
+      await tipOf(page, undo); // the tooltip shows, so the hover arrived
       const hover = await look(undo);
 
-      expect(hover).toEqual(rest);
-      expect(hover).toEqual(twinHover);
+      expect({ asAtRest: hover, asTwin: hover }).toEqual({ asAtRest: rest, asTwin: twinHover });
       await expect(undo).toHaveAccessibleName('Undo');
       await away(page);
 
-      // фокус с клавиатуры: кнопка стоит сразу перед «Повторить», та перед «Сохранить»
+      // focus from the keyboard: the button stands right before Redo and that one before Save
       await page.locator('[data-testid=btn-save]:visible').focus();
       await page.keyboard.press('Shift+Tab');
       await page.keyboard.press('Shift+Tab');
@@ -290,23 +305,25 @@ test.describe('S-6: недоступная кнопка выглядит как 
       expect(await look(undo)).toEqual(rest);
       expect(await outline(undo)).toBeGreaterThanOrEqual(2);
 
-      const result = await new AxeBuilder({ page }).include('header').analyze();
-      const bad = result.violations.filter((violation) =>
-        ['serious', 'critical'].includes(violation.impact ?? ''),
-      );
+      const { bad, seen } = await scanHeader(page);
 
       expect(
         bad.map((violation) => [violation.id, violation.nodes.map((node) => node.target)]),
       ).toEqual([]);
-      const seen = [...result.passes, ...result.incomplete].flatMap((outcome) =>
-        outcome.nodes.map((node) => node.html),
-      );
-
       expect(
         seen.some((html) => html.includes('btn-undo') && html.includes('aria-disabled="true"')),
       ).toBe(true);
+    });
 
-      // контроль: у доступной кнопки мышь меняет фон, подсказка и имя те же
+    test(`тема ${theme}: доступная кнопка под мышью меняет фон, подсказка и имя те же`, async ({
+      page,
+    }) => {
+      await openWorld(page, AUTH_WORLD);
+      await setTheme(page, theme);
+      const undo = button(page, 'Undo');
+      const tip = await tipOf(page, undo);
+
+      // control: on an available button the mouse changes the background, the tooltip and the name stay
       await selectNode(page, nodeByName(page, 'Billing'));
       await setName(page, 'Pay');
       await expect(undo).toBeEnabled();

@@ -1,6 +1,5 @@
-// SSD-364 (проверка SSD-353, UX-13): кольцо фокуса узла, пустые «Связи узла», ID не виден,
-// разбивка выделения, затемнение под диалогом, контраст новых состояний в двух темах.
-// Критерии: docs/ux-review/2026-12-12-ux-epic.md, «### UX-13», п. 1–5, 7, 9.
+// Focus ring of a node, empty "node links", a hidden ID, the breakdown of a multiple selection, the scrim under a
+// dialog and contrast in both themes. Criteria: docs/ux-review/2026-12-12-ux-epic.md, the inspector section.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { chooseTheme, closeSettings, expectTheme, openSettings } from '@tests/e2e/projects/support';
@@ -18,7 +17,10 @@ function getCount(page: Page) {
 
 const NO_EDGES = 'У узла нет связей. Протяните линию от его точки соединения.';
 
-/** Цвет токена акцента, вычисленный браузером (rgb), — эталон цвета кольца берётся из токена, не из узла. */
+/**
+ * The accent token as the browser computes it (rgb): the reference colour of the ring comes from the token, not the
+ * node.
+ */
 function accentRgb(page: Page): Promise<string> {
   return page.evaluate(() => {
     const probe = document.createElement('span');
@@ -33,7 +35,7 @@ function accentRgb(page: Page): Promise<string> {
   });
 }
 
-/** Вычисленный стиль кольца и выделения у `canvas-node` внутри обёртки. */
+/** Computed style of the ring and the selection of `canvas-node` inside its wrapper. */
 function ringOf(node: Locator) {
   return node.evaluate((element) => {
     const style = getComputedStyle(element);
@@ -48,7 +50,7 @@ function ringOf(node: Locator) {
   });
 }
 
-/** Клавиатурой: фокус на палитре, затем Tab, пока фокус не встанет на обёртку узла. */
+/** By keyboard: focus the palette, then Tab until focus lands on the node wrapper. */
 async function tabToNode(page: Page): Promise<string> {
   await page.locator('[data-testid=palette-item]').first().focus();
 
@@ -96,7 +98,7 @@ test.describe('UX-13 п.1–2: кольцо фокуса узла', () => {
     await expect(nodeById(page, id)).toHaveAttribute('data-selected', 'true');
     const mouse = await ringOf(nodeById(page, id));
 
-    // контроль: фокус действительно на обёртке, но не «видимый»
+    // control: the focus really is on the wrapper, only not "visible"
     expect(mouse.wrapperFocusVisible).toBe(false);
     expect(mouse.style === 'none' || mouse.width === '0px').toBe(true);
   });
@@ -119,7 +121,7 @@ test.describe('UX-13 п.1–2: кольцо фокуса узла', () => {
     expect(both.wrapperFocusVisible).toBe(true);
     expect(both.style).not.toBe('none');
     expect(both.color).toBe(accent);
-    // выделение — box-shadow цвета акцента, которого не было до выделения
+    // selection is a box-shadow of the accent colour that was not there before
     expect(both.shadow).toContain(accent);
     expect(before.shadow).not.toContain(accent);
   });
@@ -175,7 +177,7 @@ test.describe('UX-13 п.3–4: панель узла и связи', () => {
     await expect(heading).toHaveAttribute('title', edgeId!);
     await expect(page.getByText(/^ID:/)).toHaveCount(0);
 
-    // контроль запроса: тот же getByText находит подставленный образец
+    // control of the query: the same getByText finds a planted specimen
     await inspector(page).evaluate((panel) => {
       const element = document.createElement('span');
 
@@ -186,76 +188,84 @@ test.describe('UX-13 п.3–4: панель узла и связи', () => {
   });
 });
 
+async function connectThreeNodes(page: Page): Promise<void> {
+  await openEmptySheet(page, { project: 'Multi' });
+  await dropNode(page, 'service', { x: 200, y: 300 });
+  await dropNode(page, 'database', { x: 500, y: 300 });
+  await dropNode(page, 'cache', { x: 800, y: 300 });
+  const [first, second, third] = [0, 1, 2].map((i) => nodes(page).nth(i)) as [
+    Locator,
+    Locator,
+    Locator,
+  ];
+
+  await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
+  await expect(edges(page)).toHaveCount(1);
+  await connect(page, { node: second, side: 'right' }, { node: third, side: 'left' });
+  await expect(edges(page)).toHaveCount(2);
+  await blank(page);
+}
+
+// a link is a thin line: click the middle of its path by the SVG geometry, not the centre of the group box
+async function clickEdge(page: Page, panel: Locator, { isAdding }: { isAdding: boolean }) {
+  const measured = await panel.evaluate((element) => {
+    const path = element.querySelector('path')!;
+    const point = path.getPointAtLength(path.getTotalLength() / 2);
+    const matrix = path.getScreenCTM()!;
+
+    return {
+      x: point.x * matrix.a + point.y * matrix.c + matrix.e,
+      y: point.x * matrix.b + point.y * matrix.d + matrix.f,
+    };
+  });
+
+  if (isAdding) {
+    await page.keyboard.down('ControlOrMeta');
+  }
+
+  await page.mouse.click(measured.x, measured.y);
+
+  if (isAdding) {
+    await page.keyboard.up('ControlOrMeta');
+  }
+}
+
+function addToSelection(element: Locator) {
+  return element.click({ modifiers: ['ControlOrMeta'] });
+}
+
 test.describe('UX-13 п.5: разбивка множественного выделения (Cmd/Ctrl+клик)', () => {
   test('S1: 3 узла и 2 связи; 2 узла; 1 узел и 1 связь; 2 связи', async ({ page }) => {
-    await openEmptySheet(page, { project: 'Multi' });
-    await dropNode(page, 'service', { x: 200, y: 300 });
-    await dropNode(page, 'database', { x: 500, y: 300 });
-    await dropNode(page, 'cache', { x: 800, y: 300 });
-    const [first, second, third] = [0, 1, 2].map((i) => nodes(page).nth(i)) as [
-      Locator,
-      Locator,
-      Locator,
-    ];
-
-    await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
-    await expect(edges(page)).toHaveCount(1);
-    await connect(page, { node: second, side: 'right' }, { node: third, side: 'left' });
-    await expect(edges(page)).toHaveCount(2);
-    await blank(page);
+    await connectThreeNodes(page);
     const [n1, n2, n3] = await nodes(page).all();
     const [e1, e2] = await edges(page).all();
-    const add = (element: Locator) => element.click({ modifiers: ['ControlOrMeta'] });
-    // связь — тонкая линия: клик в середину её пути (по геометрии SVG), а не в центр рамки группы
-    const onEdge = async (panel: Locator, withModifier: boolean) => {
-      const measured = await panel.evaluate((element) => {
-        const path = element.querySelector('path')!;
-        const point = path.getPointAtLength(path.getTotalLength() / 2);
-        const matrix = path.getScreenCTM()!;
-
-        return {
-          x: point.x * matrix.a + point.y * matrix.c + matrix.e,
-          y: point.x * matrix.b + point.y * matrix.d + matrix.f,
-        };
-      });
-
-      if (withModifier) {
-        await page.keyboard.down('ControlOrMeta');
-      }
-
-      await page.mouse.click(measured.x, measured.y);
-
-      if (withModifier) {
-        await page.keyboard.up('ControlOrMeta');
-      }
-    };
 
     await n1!.click();
-    await add(n2!);
-    await add(n3!);
-    await onEdge(e1!, true);
-    await onEdge(e2!, true);
+    await addToSelection(n2!);
+    await addToSelection(n3!);
+    await clickEdge(page, e1!, { isAdding: true });
+    await clickEdge(page, e2!, { isAdding: true });
     await expect(inspector(page)).toHaveAttribute('data-mode', 'multiple');
     await expect(getCount(page)).toHaveText('Выбрано: 3 узла, 2 связи');
 
     await blank(page);
     await n1!.click();
-    await add(n2!);
+    await addToSelection(n2!);
     await expect(getCount(page)).toHaveText('Выбрано: 2 узла');
 
     await blank(page);
     await n1!.click();
-    await onEdge(e2!, true);
+    await clickEdge(page, e2!, { isAdding: true });
     await expect(getCount(page)).toHaveText('Выбрано: 1 узел, 1 связь');
 
     await blank(page);
-    await onEdge(e1!, false);
-    await onEdge(e2!, true);
+    await clickEdge(page, e1!, { isAdding: false });
+    await clickEdge(page, e2!, { isAdding: true });
     await expect(getCount(page)).toHaveText('Выбрано: 2 связи');
   });
 });
 
-/** Средняя яркость (Rec. 709 по значениям sRGB, 0–255) пикселей снимка вне прямоугольника `box`. */
+/** Mean brightness (Rec. 709 over sRGB values, 0–255) of the screenshot pixels outside the rectangle `box`. */
 async function meanLuma(
   page: Page,
   png: Buffer,
@@ -281,13 +291,10 @@ async function meanLuma(
 
       for (let y = 0; y < image.height; y += 1) {
         for (let x = 0; x < image.width; x += 1) {
-          const inside =
-            x >= box.x * ratio &&
-            x < (box.x + box.width) * ratio &&
-            y >= box.y * ratio &&
-            y < (box.y + box.height) * ratio;
+          const isInColumn = x >= box.x * ratio && x < (box.x + box.width) * ratio;
+          const isInRow = y >= box.y * ratio && y < (box.y + box.height) * ratio;
 
-          if (inside) {
+          if (isInColumn && isInRow) {
             continue;
           }
 
@@ -304,7 +311,7 @@ async function meanLuma(
   );
 }
 
-/** Падение средней яркости вне окна настроек: 1 - (с окном / без окна). */
+/** Drop of mean brightness outside the settings window: 1 - (with the window / without). */
 async function scrimDrop(page: Page, theme: 'light' | 'dark'): Promise<number> {
   await openEmptySheet(page, { project: 'Scrim' });
   await dropNode(page, 'service', { x: 300, y: 300 });
@@ -314,7 +321,7 @@ async function scrimDrop(page: Page, theme: 'light' | 'dark'): Promise<number> {
   await expectTheme(page, theme);
   const dialog = byTestId(page, 'settings-dialog');
   const box = (await dialog.boundingBox())!;
-  // подложка без анимации: ждём, пока её цвет устоится (два одинаковых снимка подряд)
+  // the scrim has no animation to wait for: take shots until two in a row show the same colour
   let shot = await page.screenshot({ animations: 'disabled' });
 
   await expect
@@ -350,8 +357,8 @@ test.describe('UX-13 п.7: затемнение под диалогом', () => 
     expect(drop, `падение яркости ${drop}`).toBeGreaterThanOrEqual(0.15);
   });
 
-  // База (3c97221, bg-canvas/70) в тёмной теме дала падение 0.1164 (замер SSD-364 тем же кодом);
-  // «не хуже прежнего» — затемнение не слабее базового.
+  // The dark theme with the earlier scrim (bg-canvas/70) dropped 0.1164 by this same measure: a new scrim must not dim
+  // less than that.
   const DARK_BASE_DROP = 0.1164;
 
   test('D2: тёмная тема — затемнение не слабее базы', async ({ page }) => {
@@ -381,7 +388,7 @@ test.describe('UX-13 п.9: контраст новых состояний в д�
       expect(
         result.violations.map((violation) => violation.nodes.map((node) => node.target)),
       ).toEqual([]);
-      // контроль: правило видело само пояснение (оно среди проверенных узлов)
+      // control: the rule saw the explanation text itself, it is among the checked nodes
       const checked = [...result.passes, ...result.incomplete]
         .filter((outcome) => outcome.id === 'color-contrast')
         .flatMap((outcome) => outcome.nodes.map((node) => node.html));

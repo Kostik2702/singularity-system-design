@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   EDGE_LABEL,
   NODE_LABEL,
@@ -21,10 +21,8 @@ import {
   type NodeType,
 } from './support';
 
-// Пример из спецификации §6 (эталон tests/fixtures/format/good/chat-full.schema.json).
-// Координаты — центр узла относительно листа (900×828 в окне 1440×900); узел 184×64, заметка 184×88.
-// Лист не перецентровывается: узлы стоят там, куда брошены, поэтому они целиком в пределах листа
-// и не перекрываются; линия «клиент — чат-сервис» идёт ниже шлюза, а не через него.
+// The reference chat of tests/fixtures/format/good/chat-full.schema.json. Coordinates are node centres from the sheet
+// corner, chosen so that nodes neither overlap nor leave the sheet and no line runs through the gateway.
 const CHAT_NODES: { type: NodeType; name: string; x: number; y: number }[] = [
   { type: 'client', name: 'Web Client', x: 120, y: 330 },
   { type: 'gateway', name: 'API Gateway', x: 400, y: 230 },
@@ -54,9 +52,40 @@ const CHAT_EDGES: {
     toSide: 'right',
     type: 'generic',
   },
-  // клиент -> чат-сервис: от верхней точки к верхней
+  // client to chat service: from the top point to the top one, under the gateway
   { from: 'Web Client', fromSide: 'top', to: 'Chat Service', toSide: 'top', type: 'websocket' },
 ];
+
+async function buildChat(page: Page): Promise<void> {
+  await openEmptySheet(page, { project: 'Chat' });
+
+  for (const chatNode of CHAT_NODES) {
+    await place(page, chatNode);
+  }
+
+  await expect(nodes(page)).toHaveCount(8);
+  await expectNodesApart(page);
+
+  for (const chatEdge of CHAT_EDGES) {
+    const before = await edges(page).count();
+
+    await connect(
+      page,
+      { node: nodeByName(page, chatEdge.from), side: chatEdge.fromSide },
+      { node: nodeByName(page, chatEdge.to), side: chatEdge.toSide },
+    );
+    await expect(edges(page), `связь ${chatEdge.from} -> ${chatEdge.to}`).toHaveCount(before + 1);
+  }
+
+  // the app gives every new link a default type, and the reference chat needs its own types
+  for (const chatEdge of CHAT_EDGES) {
+    await selectEdgeVia(page, nodeByName(page, chatEdge.from), chatEdge.to);
+    await setType(page, EDGE_LABEL[chatEdge.type]);
+    await expect(byTestId(page, 'inspector-type')).toContainText(EDGE_LABEL[chatEdge.type]);
+  }
+
+  await blank(page);
+}
 
 test.describe('Редактор: сценарий «чат»', () => {
   test('E1: новая схема — пустой лист, палитра из 8 типов реестра', async ({ page }) => {
@@ -73,7 +102,7 @@ test.describe('Редактор: сценарий «чат»', () => {
 
     expect(types.sort()).toEqual([...NODE_TYPES].sort());
 
-    // контроль: имя типа — из реестра, на экране
+    // control: the type name from the registry is on screen
     for (const nodeType of NODE_TYPES) {
       await expect(
         page.locator(`[data-testid=palette-item][data-node-type=${nodeType}]`),
@@ -84,36 +113,8 @@ test.describe('Редактор: сценарий «чат»', () => {
   test('E2, E3, П1: от пустого листа собрать «чат» — 7 узлов, заметка, 6 связей', async ({
     page,
   }) => {
-    await openEmptySheet(page, { project: 'Chat' });
+    await buildChat(page);
 
-    for (const chatNode of CHAT_NODES) {
-      await place(page, chatNode);
-    }
-
-    await expect(nodes(page)).toHaveCount(8);
-    await expectNodesApart(page);
-
-    for (const chatEdge of CHAT_EDGES) {
-      const before = await edges(page).count();
-
-      await connect(
-        page,
-        { node: nodeByName(page, chatEdge.from), side: chatEdge.fromSide },
-        { node: nodeByName(page, chatEdge.to), side: chatEdge.toSide },
-      );
-      await expect(edges(page), `связь ${chatEdge.from} -> ${chatEdge.to}`).toHaveCount(before + 1);
-    }
-
-    // типы связей: по умолчанию их назначает приложение, спецификация требует типы из §7
-    for (const chatEdge of CHAT_EDGES) {
-      await selectEdgeVia(page, nodeByName(page, chatEdge.from), chatEdge.to);
-      await setType(page, EDGE_LABEL[chatEdge.type]);
-      await expect(byTestId(page, 'inspector-type')).toContainText(EDGE_LABEL[chatEdge.type]);
-    }
-
-    await blank(page);
-
-    // типы узлов
     const gotNodes = await nodes(page).evaluateAll((elements) =>
       elements.map((element) => ({
         type: (element as HTMLElement).dataset.nodeType,
@@ -131,14 +132,17 @@ test.describe('Редактор: сценарий «чат»', () => {
     expect(gotNodes.filter((gotNode) => gotNode.type === 'note')).toHaveLength(1);
     expect(gotNodes).toHaveLength(8);
 
-    // типы связей: ровно 6, мультимножество равно эталону
     const gotEdges = await edges(page).evaluateAll((elements) =>
       elements.map((element) => (element as HTMLElement).dataset.edgeType),
     );
 
     expect(gotEdges.sort()).toEqual(CHAT_EDGES.map((chatEdge) => chatEdge.type).sort());
+  });
 
-    // концы связей: у каждого узла в панели свойств столько строк связей, сколько у него связей в эталоне
+  test('E2, E3, П1: у собранного «чата» концы связей, счётчики и штамп верны', async ({ page }) => {
+    await buildChat(page);
+
+    // every node lists as many link rows in the properties panel as it has links in the reference
     for (const chatNode of CHAT_NODES) {
       const expected = CHAT_EDGES.filter(
         (chatEdge) => chatEdge.from === chatNode.name || chatEdge.to === chatNode.name,
@@ -154,7 +158,7 @@ test.describe('Редактор: сценарий «чат»', () => {
         const row = byTestId(page, 'inspector-edge-row').filter({ hasText: other });
 
         await expect(row, `${chatNode.name} <-> ${other}`).toHaveCount(1);
-        // направление: у начала связи она исходящая, у конца входящая; двусторонняя видна с обеих сторон
+        // the start of a link sees it as outgoing and the end as incoming; a two-way link reads so from both sides
         const direction = await row.getAttribute('data-direction');
         const outgoing = edge.from === chatNode.name;
 
@@ -167,7 +171,6 @@ test.describe('Редактор: сценарий «чат»', () => {
 
     await blank(page);
 
-    // счётчики и штамп
     expect(await numberIn(byTestId(page, 'node-count'))).toBe(8);
     expect(await numberIn(byTestId(page, 'edge-count'))).toBe(6);
     const stamp = byTestId(page, 'title-block');

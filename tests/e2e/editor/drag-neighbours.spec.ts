@@ -1,9 +1,20 @@
 /// <reference lib="dom" />
-// SSD-848: a bend drag ends for good when anyone else changes the bends of the link, and after a drag any
+// A bend drag ends for good when anyone else changes the bends of the link, and after a drag any
 // press gives the middle button and the menu back to the sheet, whatever pointer it is of.
 // The mouse is real; the pen and the finger come through CDP, where a pen always has the same id.
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
-import { blank, connect, edges, nodeByName, openEmptySheet, place, byTestId } from './support';
+import {
+  blank,
+  connect,
+  edges,
+  nodeByName,
+  openEmptySheet,
+  place,
+  byTestId,
+  bendHandles,
+  shifted,
+  pressUndo,
+} from './support';
 
 type Point = { x: number; y: number };
 type Act = (page: Page) => Promise<void>;
@@ -11,13 +22,9 @@ type Act = (page: Page) => Promise<void>;
 /** An empty place of the sheet, right of and above the link. */
 const EMPTY: Point = { x: 1000, y: 200 };
 
-function handles(page: Page) {
-  return byTestId(page, 'canvas-waypoint');
-}
-
 /** The line: where each handle stands, in order. */
 function line(page: Page): Promise<string[]> {
-  return handles(page).evaluateAll((elements) =>
+  return bendHandles(page).evaluateAll((elements) =>
     elements.map((element) => element.getAttribute('transform') ?? ''),
   );
 }
@@ -27,27 +34,25 @@ function drawn(page: Page) {
   return edges(page).first().locator('.react-flow__edge-path').first().getAttribute('d');
 }
 
-function plus(point: Point, x: number, y = 0): Point {
-  return { x: point.x + x, y: point.y + y };
-}
-
-function undo(page: Page): Promise<void> {
-  return page.keyboard.press('ControlOrMeta+z');
-}
-
 function redo(page: Page): Promise<void> {
   return page.keyboard.press('ControlOrMeta+Shift+z');
 }
 
 async function centre(page: Page, index: number): Promise<Point> {
-  const box = (await handles(page).nth(index).boundingBox())!;
+  const box = (await bendHandles(page).nth(index).boundingBox())!;
 
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
+interface BendAt {
+  index: number;
+  to: Point;
+  label: string;
+}
+
 /** The bend stands under the pointer: within half a grid step, and a pixel of rounding. */
-async function follows(page: Page, index: number, to: Point, label: string): Promise<void> {
-  const scale = await handles(page)
+async function follows(page: Page, { index, to, label }: BendAt): Promise<void> {
+  const scale = await bendHandles(page)
     .nth(index)
     .evaluate((element) => (element as unknown as SVGGElement).getScreenCTM()!.a);
 
@@ -108,7 +113,7 @@ async function sheet(page: Page): Promise<string[]> {
       }, part);
 
     await page.mouse.dblclick(at.x, at.y);
-    await expect(handles(page)).toHaveCount(count);
+    await expect(bendHandles(page)).toHaveCount(count);
   }
 
   return line(page);
@@ -125,10 +130,10 @@ async function hold(page: Page, index: number, still = false): Promise<Point> {
     return point;
   }
 
-  const to = plus(point, 60, 36);
+  const to = shifted(point, 60, 36);
 
   await page.mouse.move(to.x, to.y, { steps: 3 });
-  await follows(page, index, to, 'the drag has begun');
+  await follows(page, { index, to, label: 'the drag has begun' });
 
   return to;
 }
@@ -170,8 +175,8 @@ const CHANGES: { name: string; index: number; still?: boolean; undone?: boolean;
     index: 0,
     act: (page) => page.keyboard.press('ArrowRight'),
   },
-  { name: 'undo', index: 0, act: undo },
-  { name: 'undo before the first move', index: 0, still: true, act: undo },
+  { name: 'undo', index: 0, act: pressUndo },
+  { name: 'undo before the first move', index: 0, still: true, act: pressUndo },
   { name: 'redo before the first move', index: 0, still: true, undone: true, act: redo },
 ];
 
@@ -180,7 +185,7 @@ for (const { name, index, still, undone, act } of CHANGES) {
     await sheet(page);
 
     if (undone) {
-      await changed(page, undo);
+      await changed(page, pressUndo);
     }
 
     const at = await hold(page, index, still);
@@ -193,10 +198,10 @@ for (const { name, index, still, undone, act } of CHANGES) {
 
     await page.mouse.move(point.x, point.y);
     await page.mouse.down();
-    const to = plus(point, -96, -48);
+    const to = shifted(point, -96, -48);
 
     await page.mouse.move(to.x, to.y, { steps: 3 });
-    await follows(page, 0, to, 'the next drag');
+    await follows(page, { index: 0, to, label: 'the next drag' });
     await page.mouse.up();
   });
 }
@@ -208,8 +213,8 @@ test('S-2 the drag and the removal are undone one at a time, and redone', async 
   const removed = await changed(page, removeNext);
 
   await twoMovesAndRelease(page, at);
-  expect(await changed(page, undo)).toEqual(moved);
-  expect(await changed(page, undo)).toEqual(start);
+  expect(await changed(page, pressUndo)).toEqual(moved);
+  expect(await changed(page, pressUndo)).toEqual(start);
   expect(await changed(page, redo)).toEqual(moved);
   expect(await changed(page, redo)).toEqual(removed);
   await expect(byTestId(page, 'btn-redo')).toBeDisabled();
@@ -220,7 +225,7 @@ test('S-5 undo in the middle of a drag keeps the redo', async ({ page }) => {
   const at = await hold(page, 0);
   const moved = await line(page);
 
-  await changed(page, undo);
+  await changed(page, pressUndo);
   await twoMovesAndRelease(page, at);
   expect(await line(page)).toEqual(start);
   expect(await changed(page, redo)).toEqual(moved);
@@ -228,7 +233,7 @@ test('S-5 undo in the middle of a drag keeps the redo', async ({ page }) => {
 
 for (const [name, act] of [
   ['an arrow', (page) => page.keyboard.press('ArrowRight')],
-  ['undo', undo],
+  ['undo', pressUndo],
 ] as [string, Act][]) {
   test(`S-1 the line stays after ${name} that follows a move within one cell`, async ({ page }) => {
     await sheet(page);
@@ -253,7 +258,7 @@ test('S-11 a removal taken back at once ends the drag too, and its redo is kept'
   const moved = await line(page);
   const removed = await changed(page, removeNext);
 
-  expect(await changed(page, undo)).toEqual(moved);
+  expect(await changed(page, pressUndo)).toEqual(moved);
   await twoMovesAndRelease(page, at);
   expect(await line(page)).toEqual(moved);
   expect(await changed(page, redo)).toEqual(removed);
@@ -268,14 +273,14 @@ test('S-7 a lost capture is not a change of the bends: the drag goes on past the
   await page.mouse.down({ button: 'right' });
   await page.mouse.up({ button: 'right' });
 
-  for (const to of [plus(at, 200), plus(at, -150, 90)]) {
+  for (const to of [shifted(at, 200), shifted(at, -150, 90)]) {
     await page.mouse.move(to.x, to.y);
-    await follows(page, 0, to, 'a jump off the handle');
+    await follows(page, { index: 0, to, label: 'a jump off the handle' });
   }
 
   expect((await line(page))[1]).toBe(start[1]);
   await page.mouse.up();
-  expect(await changed(page, undo)).toEqual(start);
+  expect(await changed(page, pressUndo)).toEqual(start);
 });
 
 test('S-7 a drag there and back, within a cell and through the same cells, is one step', async ({
@@ -286,25 +291,25 @@ test('S-7 a drag there and back, within a cell and through the same cells, is on
 
   for (const offset of [2, 4, 2, 60, 4, 60, 2, -56, 2, -56]) {
     await page.mouse.move(at.x + offset, at.y + offset / 2);
-    await follows(page, 0, plus(at, offset, offset / 2), `at ${offset}`);
+    await follows(page, { index: 0, to: shifted(at, offset, offset / 2), label: `at ${offset}` });
   }
 
   await page.mouse.up();
   expect((await line(page))[1]).toBe(start[1]);
-  expect(await changed(page, undo)).toEqual(start);
+  expect(await changed(page, pressUndo)).toEqual(start);
 });
 
 // ---- The pen and the finger
 
 type Mouse = 'mousePressed' | 'mouseMoved' | 'mouseReleased';
 
-function pen(
-  cdp: CDPSession,
-  type: Mouse,
-  point: Point,
-  button: 'none' | 'left' | 'right',
-  buttons: number,
-) {
+interface PenState {
+  point: Point;
+  button: 'none' | 'left' | 'right';
+  buttons: number;
+}
+
+function pen(cdp: CDPSession, type: Mouse, { point, button, buttons }: PenState) {
   return cdp.send('Input.dispatchMouseEvent', {
     type,
     ...point,
@@ -327,13 +332,13 @@ async function penDrag(page: Page): Promise<{ cdp: CDPSession; at: Point }> {
   const cdp = await page.context().newCDPSession(page);
   const point = await centre(page, 0);
 
-  await pen(cdp, 'mouseMoved', point, 'none', 0);
-  await pen(cdp, 'mousePressed', point, 'left', 1);
-  await pen(cdp, 'mousePressed', point, 'right', 3);
-  const at = plus(point, 60, 36);
+  await pen(cdp, 'mouseMoved', { point, button: 'none', buttons: 0 });
+  await pen(cdp, 'mousePressed', { point, button: 'left', buttons: 1 });
+  await pen(cdp, 'mousePressed', { point, button: 'right', buttons: 3 });
+  const at = shifted(point, 60, 36);
 
-  await pen(cdp, 'mouseMoved', at, 'left', 3);
-  await follows(page, 0, at, 'the pen pulls the bend');
+  await pen(cdp, 'mouseMoved', { point: at, button: 'left', buttons: 3 });
+  await follows(page, { index: 0, to: at, label: 'the pen pulls the bend' });
 
   return { cdp, at };
 }
@@ -405,7 +410,7 @@ const LOST: [string, (page: Page, cdp: CDPSession) => Promise<void>][] = [
     'the secondary button opens the menu with the link not selected',
     async (page) => {
       await page.keyboard.press('Escape');
-      await expect(handles(page)).toHaveCount(0);
+      await expect(bendHandles(page)).toHaveCount(0);
       await menuOpens(page);
     },
   ],
@@ -427,7 +432,7 @@ for (const [name, act] of LOST) {
     await sheet(page);
     const { cdp, at } = await penDrag(page);
 
-    await pen(cdp, 'mouseReleased', at, 'left', 2);
+    await pen(cdp, 'mouseReleased', { point: at, button: 'left', buttons: 2 });
     const left = await drawn(page);
 
     await act(page, cdp);
@@ -445,10 +450,10 @@ for (const [name, act] of [
     const moved = await line(page);
 
     await act(page);
-    await pen(cdp, 'mouseMoved', plus(at, 96, 60), 'left', 3);
-    await pen(cdp, 'mouseReleased', plus(at, 96, 60), 'left', 0);
+    await pen(cdp, 'mouseMoved', { point: shifted(at, 96, 60), button: 'left', buttons: 3 });
+    await pen(cdp, 'mouseReleased', { point: shifted(at, 96, 60), button: 'left', buttons: 0 });
     expect(await line(page)).toEqual(moved);
-    expect(await changed(page, undo)).toEqual(start);
+    expect(await changed(page, pressUndo)).toEqual(start);
     // a late move would have written over what was undone
     expect(await changed(page, redo)).toEqual(moved);
   });
@@ -460,14 +465,14 @@ test('S-8 a finger on the sheet does not end the drag of a pen', async ({ page }
   const before = await sheetAt(page);
 
   await finger(cdp, 'touchStart', { x: 1100, y: 700 });
-  const to = plus(at, 72, 48);
+  const to = shifted(at, 72, 48);
 
-  await pen(cdp, 'mouseMoved', to, 'left', 3);
-  await follows(page, 0, to, 'the pen goes on');
+  await pen(cdp, 'mouseMoved', { point: to, button: 'left', buttons: 3 });
+  await follows(page, { index: 0, to, label: 'the pen goes on' });
   expect(await menusOf(page, menuKey)).toEqual([true]);
   expect(shift(before, await sheetAt(page))).toEqual([0, 0]);
   await finger(cdp, 'touchEnd');
-  await pen(cdp, 'mouseReleased', to, 'left', 0);
+  await pen(cdp, 'mouseReleased', { point: to, button: 'left', buttons: 0 });
 });
 
 for (const [held, gone] of [
@@ -480,22 +485,26 @@ for (const [held, gone] of [
     const point = await centre(page, held);
 
     await finger(cdp, 'touchStart', point);
-    await finger(cdp, 'touchMove', plus(point, 40, 24));
-    await finger(cdp, 'touchMove', plus(point, 60, 36));
-    await follows(page, held, plus(point, 60, 36), 'the finger pulls the bend');
+    await finger(cdp, 'touchMove', shifted(point, 40, 24));
+    await finger(cdp, 'touchMove', shifted(point, 60, 36));
+    await follows(page, {
+      index: held,
+      to: shifted(point, 60, 36),
+      label: 'the finger pulls the bend',
+    });
     const moved = await line(page);
 
-    await handles(page).nth(gone).focus();
+    await bendHandles(page).nth(gone).focus();
     const left = await changed(page, (browserPage) => browserPage.keyboard.press('Delete'));
 
     expect(left).toEqual([moved[held]]);
-    await finger(cdp, 'touchMove', plus(point, 132, 84));
-    await finger(cdp, 'touchMove', plus(point, 0, 120));
+    await finger(cdp, 'touchMove', shifted(point, 132, 84));
+    await finger(cdp, 'touchMove', shifted(point, 0, 120));
     await finger(cdp, 'touchEnd');
     expect(await line(page)).toEqual(left);
     // a move after the removal would be one more step here
-    expect(await changed(page, undo)).toEqual(moved);
-    expect(await changed(page, undo)).toEqual(start);
+    expect(await changed(page, pressUndo)).toEqual(moved);
+    expect(await changed(page, pressUndo)).toEqual(start);
   });
 }
 
@@ -512,13 +521,17 @@ test('S-10 a finger on the second handle ends the drag of the mouse, and its own
   await page.mouse.move(at.x + 90, at.y + 90);
   await page.mouse.up();
   expect(await line(page)).toEqual(moved);
-  await finger(cdp, 'touchMove', plus(second, 40, 40));
-  await finger(cdp, 'touchMove', plus(second, 60, 60));
-  await follows(page, 1, plus(second, 60, 60), 'the finger pulls the second bend');
+  await finger(cdp, 'touchMove', shifted(second, 40, 40));
+  await finger(cdp, 'touchMove', shifted(second, 60, 60));
+  await follows(page, {
+    index: 1,
+    to: shifted(second, 60, 60),
+    label: 'the finger pulls the second bend',
+  });
   await finger(cdp, 'touchEnd');
   expect((await line(page))[0]).toBe(moved[0]);
-  expect(await changed(page, undo)).toEqual(moved);
-  expect(await changed(page, undo)).toEqual(start);
+  expect(await changed(page, pressUndo)).toEqual(moved);
+  expect(await changed(page, pressUndo)).toEqual(start);
 });
 
 test('S-4 a pen and a finger pull a bend as the mouse does: one step each', async ({ page }) => {
@@ -526,28 +539,32 @@ test('S-4 a pen and a finger pull a bend as the mouse does: one step each', asyn
   const cdp = await page.context().newCDPSession(page);
   const point = await centre(page, 0);
 
-  await pen(cdp, 'mouseMoved', point, 'none', 0);
-  await pen(cdp, 'mousePressed', point, 'left', 1);
+  await pen(cdp, 'mouseMoved', { point, button: 'none', buttons: 0 });
+  await pen(cdp, 'mousePressed', { point, button: 'left', buttons: 1 });
 
   for (const offset of [24, 48, 72]) {
-    await pen(cdp, 'mouseMoved', plus(point, offset, offset), 'left', 1);
+    await pen(cdp, 'mouseMoved', {
+      point: shifted(point, offset, offset),
+      button: 'left',
+      buttons: 1,
+    });
   }
 
-  await pen(cdp, 'mouseReleased', plus(point, 72, 72), 'left', 0);
-  await follows(page, 0, plus(point, 72, 72), 'the pen');
+  await pen(cdp, 'mouseReleased', { point: shifted(point, 72, 72), button: 'left', buttons: 0 });
+  await follows(page, { index: 0, to: shifted(point, 72, 72), label: 'the pen' });
   const byPen = await line(page);
   const from = await centre(page, 0);
 
   await finger(cdp, 'touchStart', from);
 
   for (const offset of [24, 48, 72]) {
-    await finger(cdp, 'touchMove', plus(from, -offset, offset));
+    await finger(cdp, 'touchMove', shifted(from, -offset, offset));
   }
 
-  await follows(page, 0, plus(from, -72, 72), 'the finger');
+  await follows(page, { index: 0, to: shifted(from, -72, 72), label: 'the finger' });
   await finger(cdp, 'touchEnd');
-  expect(await changed(page, undo)).toEqual(byPen);
-  expect(await changed(page, undo)).toEqual(start);
+  expect(await changed(page, pressUndo)).toEqual(byPen);
+  expect(await changed(page, pressUndo)).toEqual(start);
 });
 
 // ---- What else can happen to the link in the middle of a drag
@@ -580,16 +597,16 @@ test('the type of the link is changed in the middle of a drag: the bends are the
 
   expect(type, 'the type is another one').not.toBe(was);
   expect(await line(page)).toEqual(moved);
-  const to = plus(at, 72, 48);
+  const to = shifted(at, 72, 48);
 
   await page.mouse.move(to.x, to.y);
-  await follows(page, 0, to, 'the drag goes on');
+  await follows(page, { index: 0, to, label: 'the drag goes on' });
   await page.mouse.up();
-  expect(await changed(page, undo)).toEqual(moved);
+  expect(await changed(page, pressUndo)).toEqual(moved);
   expect(await typeOf()).toBe(type);
-  await undo(page);
+  await pressUndo(page);
   await expect.poll(typeOf).toBe(was);
-  expect(await changed(page, undo)).toEqual(start);
+  expect(await changed(page, pressUndo)).toEqual(start);
 });
 
 test('a node is selected and moved by keys in the middle of a drag: the bends of the link stay where they are', async ({
@@ -609,7 +626,7 @@ test('a node is selected and moved by keys in the middle of a drag: the bends of
 
   await twoMovesAndRelease(page, at);
   expect(await drawn(page)).toBe(left);
-  await undo(page);
+  await pressUndo(page);
   await expect.poll(async () => (await nodeByName(page, 'Beta').boundingBox())!.x).toBe(box.x);
   await middlePans(page);
 });
@@ -625,8 +642,8 @@ test('the link is turned round in the middle of a drag: its bends change places,
   expect(turned).toEqual([...moved].reverse());
   await twoMovesAndRelease(page, at);
   expect(await line(page)).toEqual(turned);
-  expect(await changed(page, undo)).toEqual(moved);
-  expect(await changed(page, undo)).toEqual(start);
+  expect(await changed(page, pressUndo)).toEqual(moved);
+  expect(await changed(page, pressUndo)).toEqual(start);
 });
 
 test('the bends are reset in the inspector in the middle of a drag: none comes back', async ({
@@ -640,12 +657,12 @@ test('the bends are reset in the inspector in the middle of a drag: none comes b
     [],
   );
   await twoMovesAndRelease(page, at);
-  await expect(handles(page)).toHaveCount(0);
+  await expect(bendHandles(page)).toHaveCount(0);
   await expect(edges(page)).toHaveCount(1);
-  await undo(page);
+  await pressUndo(page);
   await expect(byTestId(page, 'btn-redo')).toBeEnabled();
   expect(await line(page)).toEqual(moved);
-  expect(await changed(page, undo)).toEqual(start);
+  expect(await changed(page, pressUndo)).toEqual(start);
 });
 
 test('the node at the end of the link is removed in the middle of a drag: nothing comes back', async ({
@@ -659,7 +676,7 @@ test('the node at the end of the link is removed in the middle of a drag: nothin
   await expect(edges(page)).toHaveCount(0);
   await twoMovesAndRelease(page, at);
   await expect(edges(page)).toHaveCount(0);
-  await undo(page);
+  await pressUndo(page);
   await expect(edges(page)).toHaveCount(1);
   await middlePans(page);
 });
@@ -668,7 +685,7 @@ test('another diagram is opened in the middle of a drag: its sheet is not touche
   page,
 }) => {
   await sheet(page);
-  // SSD-958: a creation waits for the button now, so another diagram comes under a drag by the deletion of the open one
+  // a creation waits for the button, so another diagram comes under a drag by deleting the open one
   await click(page, 'create-schema');
   await byTestId(page, 'schema-name-editor').locator('input').fill('Another');
   await page.keyboard.press('Enter');
@@ -676,7 +693,7 @@ test('another diagram is opened in the middle of a drag: its sheet is not touche
   const row = (name: string) => byTestId(page, 'schema-item').filter({ hasText: name });
 
   await row('Diagram 1').getByText('Diagram 1', { exact: true }).click();
-  // the handles of the bends come with the selection of the link
+  // ends of bends come with the selection of the link
   const on = await edges(page)
     .first()
     .locator('.react-flow__edge-path')
@@ -693,7 +710,7 @@ test('another diagram is opened in the middle of a drag: its sheet is not touche
     });
 
   await page.mouse.click(on.x, on.y);
-  await expect(handles(page)).toHaveCount(2);
+  await expect(bendHandles(page)).toHaveCount(2);
   const at = await hold(page, 0);
   const press = (element: Element) => (element as HTMLElement).click();
 

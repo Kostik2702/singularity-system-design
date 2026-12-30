@@ -55,3 +55,12 @@ The expected values are written by hand for each case; the run with an ordinary 
 
 `src/model/schema/drop-note-edges.registry.test.ts` holds the registry contract of `dropNoteEdges`: the decision
 table, a single count, and `takesEdges` taken from the registry. The expectations are written by hand.
+
+## tests/e2e/editor: windows over the inspector
+
+`inspector-overlay-undo.spec.ts` holds that the native undo of a text field in a modal window changes neither the
+inspector fields behind it nor the model. No window of the product has a text field, so the suite plants one, in four
+ways: inside the real settings window (a Radix dialog: `role=dialog`, `aria-modal`, `aria-hidden` on siblings, focus
+trap); in a block added to `body` beforehand and turned into a window by attributes (`role=dialog`, `aria-modal`,
+`aria-hidden` on `#root`), so that opening and closing insert no nodes; as a layer with no role and `aria-hidden` on
+`#root` (how Radix lists and popovers hide the page); and as a layer with `inert` on `#root`.

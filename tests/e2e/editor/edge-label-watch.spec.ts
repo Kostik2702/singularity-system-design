@@ -1,8 +1,17 @@
 /// <reference lib="dom" />
-// SSD-427: размер подписи не устаревает у связи, ставшей выделенной, и после смены текста или шрифта.
-// Ожидание — геометрия: заготовки излома у выделенной связи не пересекаются с подписью по её ТЕКУЩЕМУ размеру.
+// The size of a label must not go stale when its link gets selected or its text or font changes: the bend ghosts of a
+// selected link must not cross the label as large as it is now.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { blank, connect, edges, openEmptySheet, place, byTestId } from './support';
+import {
+  blank,
+  connect,
+  edges,
+  openEmptySheet,
+  place,
+  byTestId,
+  isOverlapping,
+  type Box,
+} from './support';
 
 function ghosts(page: Page): Locator {
   return byTestId(page, 'canvas-waypoint-ghost');
@@ -14,17 +23,6 @@ function labelOf(page: Page): Locator {
 
 const LONG =
   'Очень длинное имя связи, которое обязано перенестись на несколько строк внутри подписи, чтобы она выросла в высоту';
-
-type Box = { x: number; y: number; width: number; height: number };
-
-function overlap(left: Box, right: Box) {
-  return (
-    left.x < right.x + right.width &&
-    right.x < left.x + left.width &&
-    left.y < right.y + right.height &&
-    right.y < left.y + left.height
-  );
-}
 
 test.use({ locale: 'en-US' });
 
@@ -66,7 +64,7 @@ async function expectGhostsClear(page: Page, what: string): Promise<Box> {
     const ghostBox = (await ghosts(page).nth(i).boundingBox())!;
 
     expect(
-      overlap(ghostBox, labelBox),
+      isOverlapping(ghostBox, labelBox),
       `${what}: заготовка ${i} не под подписью ${JSON.stringify(labelBox)}`,
     ).toBe(false);
   }
@@ -139,7 +137,7 @@ test.describe('SSD-427 размер подписи и заготовки изл�
         await selectEdge(page);
       }
 
-      // ждём, пока наблюдатель размера успеет сработать (кадры), затем меряем заготовки
+      // wait some frames for the size observer to fire, then measure the ghosts
       await page.evaluate(
         () =>
           new Promise<void>((done) =>
@@ -157,7 +155,7 @@ test.describe('SSD-427 размер подписи и заготовки изл�
     await selectEdge(page);
     await byTestId(page, 'inspector-name').fill(LONG);
     await blank(page);
-    // имя переустанавливается при снятой связи: эффект подписи идёт заново уже без наблюдателя
+    // the name is set again while the link is not selected: the label effect runs anew with no observer
     await page.keyboard.press('ControlOrMeta+z');
     await page.keyboard.press('ControlOrMeta+Shift+z');
     await expect(labelOf(page)).toHaveText(LONG);

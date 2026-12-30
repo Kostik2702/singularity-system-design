@@ -1,31 +1,32 @@
-// SSD-129 (по SSD-127): под открытым окном или раскрытым списком клавиши не принадлежат листу.
+// Under an open window or an unfolded list the keys do not belong to the sheet.
 import { expect, test, type Page } from '@playwright/test';
 import { openExportDialog } from '@tests/e2e/export/support';
-import { dropNode, nodes, openEmptySheet, selectNode, takeSnapshot, byTestId } from './support';
+import {
+  dropNode,
+  nodes,
+  openEmptySheet,
+  selectNode,
+  takeSnapshot,
+  byTestId,
+  undoButton,
+  redoButton,
+} from './support';
 
 test.use({ locale: 'en-US' });
 
-function undo(page: Page) {
-  return byTestId(page, 'btn-undo');
-}
-
-function redo(page: Page) {
-  return byTestId(page, 'btn-redo');
-}
-
 /**
- * Два узла на листе, у обоих в истории есть что отменять и что повторять (третий узел брошен и отменён),
- * первый выделен. Без этого проверки «Control+z не меняет» были бы пустыми.
+ * Two nodes, the first selected, with history both to undo and to redo (a third node dropped and undone):
+ * without that a check that "Control+z changes nothing" would be empty.
  */
 async function prepareSheet(page: Page): Promise<void> {
   await openEmptySheet(page, { project: 'Keys' });
   await dropNode(page, 'service', { x: 300, y: 300 });
   await dropNode(page, 'client', { x: 600, y: 300 });
   await dropNode(page, 'database', { x: 450, y: 520 });
-  await undo(page).click();
+  await undoButton(page).click();
   await expect(nodes(page)).toHaveCount(2);
-  await expect(undo(page)).toBeEnabled();
-  await expect(redo(page)).toBeEnabled();
+  await expect(undoButton(page)).toBeEnabled();
+  await expect(redoButton(page)).toBeEnabled();
   await selectNode(page, nodes(page).first());
 }
 
@@ -34,8 +35,8 @@ async function sheetState(page: Page) {
 
   return {
     nodes: shot.nodes,
-    undo: await undo(page).isEnabled(),
-    redo: await redo(page).isEnabled(),
+    undo: await undoButton(page).isEnabled(),
+    redo: await redoButton(page).isEnabled(),
   };
 }
 
@@ -65,7 +66,7 @@ async function expectFocusInside(page: Page, dialog: string): Promise<void> {
     .toBe(true);
 }
 
-/** Нажимает клавишу и убеждается, что ни лист, ни история не изменились; ждёт состояния, а не времени. */
+/** Presses the key and makes sure neither the sheet nor the history changed; waits for a state, not for time. */
 async function expectKeyIgnored(
   page: Page,
   key: string,
@@ -133,7 +134,7 @@ for (const testWindow of WINDOWS) {
       if (testWindow.dialog === 'settings-dialog') {
         await byTestId(page, 'settings-language').click();
         await expect(page.getByRole('option').first()).toBeVisible();
-        await page.keyboard.press('Escape'); // сначала закрывается список
+        await page.keyboard.press('Escape'); // the list closes first
         await expect(page.getByRole('option')).toHaveCount(0);
         await expect(byTestId(page, testWindow.dialog)).toBeVisible();
       }
