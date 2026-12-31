@@ -184,27 +184,30 @@ The save of an unedited schema that the window holds as removed. Only what the d
 
 ### `ContractsBase`
 
-What lay on disk when the contracts were loaded, or after "Start over". It decides whether the first write needs a copy.
+What the window knows of the contracts file. It decides whether a write reads the file first and whether it copies it. Each kind may carry `attempted`: the document of the last write that got no confirmation, which the file may hold.
 
-- `ours` with `file` (the contracts file that was read or written last, relative to the project folder): a write to another path reads what lies there first. Without `file` no read is made.
-- `unsure`: a write was refused and what lies there may be another's by now, so it is read by the rules of a write that moved to another path. It is also the base of a window that saw contracts of edges it does not have, with `seen`.
-- `isUntouched`: the window has no edits of the contracts of its own. A file of this schema that says the same is not written again, one that says otherwise is copied first.
-- `shouldKeep`: nothing is edited at all and the schema file on disk is left, so a contracts file of this schema is not written whatever it says.
+- `ours`: the window read or wrote the file. `file` is its path relative to the project folder (a write to another path reads first), `mark` its `fileMark` then (null: unknown, every write reads), `doc` the last confirmed content as the store holds it, `hasDropped` that the file held contracts of edges the session never had when it was last read.
+- `absent`: no file was read. It is also the base after the document is released.
+- `leftover`: the file of a schema that is not in the project was read; `ownerId` is its schema.
+
+`isUntouched` and `shouldKeep` are not part of the base: `ContractsToSave` carries them for one call.
 
 ### `ContractsWriteFailure`
 
 A write of the contracts that did not finish.
 
-- `isWritten`: the contracts file itself already lies on disk and only the stamp in `project.json` failed, so the base of the caller is `ours` and the file is not to be copied again.
+- `isWritten`: the contracts file itself already lies on disk and only the stamp in `project.json` failed.
+- `base`: what the window knows from now on, on a success too; absent when the call learnt nothing.
 - `aside`: the path of the copy made before the failure, null when none was made.
 - `hasDropped`: the copied file held contracts of edges that are not in `known`.
+- `other`: the copied file was not this schema's: the schema of the project it belongs to and the name to give it back, or `unknown`.
+- `isChanged`: the copied file was this schema's, changed outside the app since the window read or wrote it.
 - `isRepeated`: the call was run once more (`writeContracts`) and failed, so another writer had a hand in the files while it ran.
 
 ### `ContractsWriteOptions`
 
 - `reuseAside`: the copy that an earlier write of the contracts made before it failed (`isWritten: false`, `aside`). It is kept instead of making another copy of the same file when it is a copy of the contracts file of this schema (in its folder, named `<stem>.<stamp>[-n].bak.json`, case aside) and its bytes are the bytes of the file that lies there now. A file that changed since, and any other path, gets a copy of its own.
 - `known`: the ids of the edges that the session has had. Contracts of another edge in a file that was read are copied before they are written over.
-- `onFile`: told each text of the file of this schema that the call read or wrote.
 
 ## `storage/settings.ts`: `SettingsLoadNote`
 

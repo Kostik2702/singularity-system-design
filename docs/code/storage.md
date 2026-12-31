@@ -413,8 +413,8 @@ files, whose a file is, the removal of the files of a deleted schema) stays in t
 
 Reads the contracts file of a schema. It waits for the writes of the project started before the call, as `loadSchema`.
 Outcomes: `ours`, `absent`, `leftover` (file of a schema that is gone), `foreign` (file of another live schema). With
-`shouldIncludeText` the answer `ours` carries the text of the file. Errors: `corrupt`, `newer_version`, `io`,
-`schema_not_found`, `unsafe_path`, `contracts_path_conflict`. Nothing is ever written.
+`shouldAskMark` the answer `ours` carries `mark`, the `fileMark` of the file asked before it was read. Errors:
+`corrupt`, `newer_version`, `io`, `schema_not_found`, `unsafe_path`, `contracts_path_conflict`. Nothing is ever written.
 
 ### `placeOf`, `placeWithDiskEntries`, `checkSchemaFile`
 
@@ -449,35 +449,51 @@ entries (`placeWithDiskEntries`). A `project.json` that cannot be read is refuse
 `isWritten: false`, `aside: null`): no copy, no write; so is a schema whose file would not be written by a save of it
 (`checkSchemaFile`).
 
-What lies at the path is not taken for what the window knows (`isDoubted`) with base `ours` that names another file
-than this one, with base `unsure`, on the repeat with base `ours`, and for a schema whose file is not there. Then it is
-read first: none or a file of this schema is written over, a file of another schema of the project is refused
-(`schema_mismatch`, no copy), anything else is copied first. On the repeat that refusal holds for every base.
+The text of the document is made first, then the mark of the path is asked (`fileMark`; no such method, `null` or a
+failure is "unknown"). The same mark as that of an `ours` base of this very file, with neither `isUntouched` nor
+`shouldKeep`, writes at once: nothing comes between the answer and `writeText`. With `hasDropped` on such a base the
+file is read and copied first, unparsed; only when the next mark is unknown is it parsed, for what is never replaced.
 
-- Whatever the base, a file of this schema that was read and holds contracts of an edge outside `options.known` is
-  copied before it is written over, and the answer says `hasDropped` next to `aside`. The text `seen` of the base is not
-  parsed again.
-- No file but one of this schema that the window worked with (base `ours` or `unsure`) is replaced without a copy.
-- With `isUntouched` a file of this schema that differs from `doc` is copied first, and one that says the same as `doc`
-  is left as it is when `project.json` has the entry: nothing is written.
-- With `shouldKeep` any file of this schema is left so, without a copy; with no entry the answer is `isLost`, so that the
-  schema brings its record back.
-- A schema whose file is not there is not taken for saved: refused (`schema_not_found`, `isSchemaLost`), with or without
-  an entry or `project.json`, so that the schema is saved first. When its contracts lie at the path, they get `doc` and
-  `project.json` is left alone: success with `isLost` and the project as it was.
-- The repeat takes the copy of the first run for the same bytes.
-- With any other base (`absent`, `leftover`) whatever lies there is copied next to the contracts file first (`aside` is
-  the path of the copy), the remnant that was read at the load too. When the copy fails nothing is written and the error
-  is returned.
-- A file of a newer version that appeared is not copied over and not replaced: `newer_version`. That rule outranks the
-  copy. In doubt whether it is one of another schema of the project, it is neither written nor copied.
+In every other case the file is read and judged (`judge.ts`):
 
-After a successful write the base of the caller is `ours`. When only the stamp in `project.json` fails, the result is a
-failure with `isWritten: true` and the `aside` that was made: the file and the copy lie on disk, the base of the caller is
-`ours` and the copy is told. A path given to another schema by then is the exception: the file is removed again
-(`stampSchema`). Another file named for this schema by then, its entry lost since the first read together with the
-schema file, or the file just written gone while the entry is, repeats the whole write, with the same `base` and
-`options` (`writeContracts`); a second such answer is `io` on `project.json`.
+- No file: written, no copy.
+- The text is that of the document to write, of `base.attempted` or of `base.doc`: known, written without a copy.
+- A file of a newer version: `newer_version`. A file of another schema of the project is refused (`schema_mismatch`)
+  with base `ours`, on the repeat, for a schema whose file is not there and with `isUntouched` or `shouldKeep`; else it
+  is copied. Neither is copied when refused.
+- A file of no known schema, or one that does not parse, is copied; `other` says whose it is. One of this schema that
+  does not parse says `isChanged` when the base is `ours`.
+- A file of this schema: with `shouldKeep` it is left as it is. With contracts of an edge outside `options.known` it is
+  copied and the answer says `hasDropped`. Else it is compared with the same three documents, the empty lists of other
+  edges dropped: equal to one of them is known, anything else is copied, with `isChanged` when the base is `ours`.
+- With `isUntouched` a file that says the same as `doc` is left as it is when `project.json` has the entry: nothing is
+  written. With no entry, a file left as it is answers `isLost`, so that the schema brings its record back.
+
+A file that was read is asked its mark again right before the write, unless the first answer was unknown. Another mark
+means one more round of reading and judging, after which the write goes through without asking. The mark is asked once
+more right after `writeText`, before the stamp.
+
+One call makes one copy of the same bytes; `options.reuseAside` is tried for its first copy only. Every answer, a
+refusal and a file left as it is too, carries the last copy made and what is said of it. When the copy fails nothing is
+written and the error is returned. A file that cannot be read is an `io` marked `isReading`.
+
+A schema whose file is not there is not taken for saved: refused (`schema_not_found`, `isSchemaLost`), with or without
+an entry or `project.json`, so that the schema is saved first. When its contracts lie at the path, they get `doc` and
+`project.json` is left alone: success with `isLost` and the project as it was.
+
+`base` of the answer is what the window knows from now on, and is absent when the call learnt nothing:
+
+- the last run wrote the file and the answer is a success or `isWritten`: `ours` with the file, its mark and `doc`;
+- `writeText` was called without that confirmation: the base given in, or the one learnt, with `attempted: doc`;
+- a known document was found and nothing was written: `ours` with that document and the mark asked before the read;
+- what was read is not known (refused, left as it is, the copy failed): the `ours` base with `mark: null`, the rest of
+  it unchanged, so that the next write reads again.
+
+When only the stamp in `project.json` fails, the result is a failure with `isWritten: true` and the `aside` that was
+made: the file and the copy lie on disk and the copy is told. A path given to another schema by then is the exception:
+the file is removed again (`stampSchema`). Another file named for this schema by then, its entry lost since the first
+read together with the schema file, or the file just written gone while the entry is, repeats the whole write, with
+the same `base` and `options` (`writeContracts`); a second such answer is `io` on `project.json`.
 
 When the file itself fails after the copy (`isWritten: false`, `aside`), the caller passes that `aside` back as
 `options.reuseAside` on the repeat: the copy is not made twice (see `ContractsWriteOptions`).
@@ -488,7 +504,8 @@ A file that cannot be read counts as written here (a mark too many costs one wri
 
 `writeContracts` is a write of the contracts in the write queue of the project, run once more when the file
 `project.json` names for the schema changes under it, the entry goes with that file, or the contracts written are gone
-before their entry comes back (`repeatIfMoved`). The copy told is the first one made. A repeat that fails says
+before their entry comes back (`repeatIfMoved`). The copy told by "Start over" is the first one made; `saveContracts`
+names its last one. A repeat that fails says
 `isRepeated`; after a move it did not get past, `isWritten` is what `holds` says of the contracts file of the last one
 noticed, nothing outside `schemas/` being read.
 
@@ -505,6 +522,8 @@ landed.
 A copy of the present contracts file next to it (if there is one; never over an existing file), then an empty one.
 
 - When the copy fails nothing on disk changes.
+- The mark of the empty file is asked right after it is written; `base` of a success, or of `isWritten`, is `ours` with
+  it and the empty document.
 - A file of a newer version is refused (`newer_version`): it is never replaced, not even after a copy.
 - A `project.json` that cannot be read is refused before the copy and the empty file (`manifest_unreadable`,
   `written: false`, `aside: null`).

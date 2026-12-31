@@ -10,6 +10,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - In the English interface, contracts, the undo step and file messages now say “diagram” too; they used to say “schema”.
 
+### Fixed
+
+- A contracts file changed outside the app (git, sync, an edit by hand) while its diagram is open is no longer overwritten without a copy: the changed file is copied next to it before the save, and a yellow bar names the copy.
+- When the contracts file was meanwhile replaced by one from a newer version of the app or by that of another diagram of the project, the save no longer overwrites it: it fails and says why.
+
 ## [0.1.1] - 2026-12-29
 
 Second release. **Alpha:** expect rough edges; data formats and features may still change. The main change is contracts on connections.

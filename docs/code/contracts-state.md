@@ -58,10 +58,14 @@ call of `run` and the release after it are described in the architecture. In add
 
 ## The write of the contracts part (`write`)
 
-The persistence writes the contracts through the queue of the project, with the base of the write.
+The persistence writes the contracts through the queue of the project, with the base of the write. `base` of the
+session is read when the queue reaches the write and replaced there by the `base` of the answer, so a write sees what
+the one ahead of it learnt. A load that entered the view sets it after the store took the document; a cancelled load and
+a read for an export leave it. A released document makes it `absent`, so the session holds no reference to it.
 
 - `isUntouched`: the document has no edits of its own. An empty one is then not written at all.
-  Another one leaves a file that says the same as it is, and copies one that says otherwise.
+  Another one leaves a file that says the same as it is, and copies one that says otherwise, unless that content
+  is one the window knows (`base.doc`, `base.attempted`).
 - `shouldKeep`: nothing at all is edited, and the sheet on the disk was left as it lay. Any file of this
   schema is left as it is, and an empty document is not written either.
 - The write resolves with `isSchemaLost` when the file was written for a schema that has no record in
