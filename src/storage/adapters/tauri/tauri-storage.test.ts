@@ -666,6 +666,8 @@ describe('tauri storage: fileId', () => {
     isFile: true,
     isDirectory: false,
     isSymlink: false,
+    mtime: new Date(0),
+    size: 0,
     dev,
     ino,
   });
@@ -745,5 +747,75 @@ describe('tauri storage: fileId', () => {
     await write;
     await id; // The fake fills no dev/ino: the value is null, the order is what counts
     expect(fsModule.stat).toHaveBeenCalledWith('/work/a.json');
+  });
+});
+
+describe('tauri storage: fileMark', () => {
+  const storage = createTauriStorage();
+  const file = {
+    isFile: true,
+    isDirectory: false,
+    isSymlink: false,
+    mtime: new Date(1_700_000_000_000),
+    size: 10,
+    dev: 1,
+    ino: 7,
+  };
+  const markFor = async (info: typeof file) => {
+    fsModule.stat.mockResolvedValueOnce(info);
+
+    return storage.fileMark?.('/work/a.json');
+  };
+
+  beforeEach(() => fake.reset());
+
+  it('is the same for the same answer of stat', async () => {
+    const mark = await markFor(file);
+
+    expect(mark).toEqual(expect.any(String));
+    expect(await markFor({ ...file })).toBe(mark);
+    expect(fsModule.stat).toHaveBeenCalledWith('/work/a.json');
+  });
+
+  it.each([
+    ['the time by 1 ms', { mtime: new Date(1_700_000_000_001) }],
+    ['the size', { size: 11 }],
+    ['the inode', { ino: 8 }],
+    ['the device', { dev: 2 }],
+  ])('differs when only %s differs', async (_name, change) => {
+    const mark = await markFor(file);
+
+    expect(await markFor({ ...file, ...change })).not.toBe(mark);
+  });
+
+  it('is made of the time and the size where the plugin has no inode (Windows)', async () => {
+    const windows = { ...file, dev: null, ino: null };
+
+    fsModule.stat.mockResolvedValueOnce(windows);
+    const mark = await storage.fileMark?.('/work/a.json');
+
+    fsModule.stat
+      .mockResolvedValueOnce({ ...windows, mtime: new Date(1_700_000_000_001) })
+      .mockResolvedValueOnce({ ...windows, size: 11 });
+
+    expect(mark).toEqual(expect.any(String));
+    expect(await storage.fileMark?.('/work/a.json')).not.toBe(mark);
+    expect(await storage.fileMark?.('/work/a.json')).not.toBe(mark);
+  });
+
+  it.each([
+    ['no time', null],
+    ['a time that is no date', new Date(Number.NaN)],
+  ])('is null when stat gives %s', async (_name, mtime) => {
+    fsModule.stat.mockResolvedValueOnce({ ...file, mtime });
+
+    expect(await storage.fileMark?.('/work/a.json')).toBeNull();
+  });
+
+  it('is null, not an error, when stat fails', async () => {
+    await storage.writeText('/work/a.json', 'x');
+    fake.failOn('stat');
+
+    expect(await storage.fileMark?.('/work/a.json')).toBeNull();
   });
 });

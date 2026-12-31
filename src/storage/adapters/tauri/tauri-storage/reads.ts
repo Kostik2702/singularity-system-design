@@ -1,4 +1,5 @@
 import { exists as fsExists, readDir, readFile, readTextFile, stat } from '@tauri-apps/plugin-fs';
+import type { FileInfo } from '@tauri-apps/plugin-fs';
 import type { StorageEntry, StorageEntryKind } from '@/common/types/storage/adapter';
 import type { KeyedTaskQueue } from '@/common/types/storage/serialization/encode-sliced';
 import { STORAGE_ERROR } from '@/common/constants/storage/storage-error';
@@ -69,16 +70,41 @@ export async function listAt(ordered: KeyedTaskQueue, dir: string): Promise<Stor
   return result.sort((left, right) => compareCodeUnits(left.name, right.name));
 }
 
+/** The device and the inode as one string. The plugin fills them on Unix only; on Windows they are null. */
+function inodeOf(info: FileInfo): string | null {
+  return typeof info.dev === 'number' && typeof info.ino === 'number'
+    ? `${info.dev}:${info.ino}`
+    : null;
+}
+
 export async function fileIdAt(ordered: KeyedTaskQueue, path: string): Promise<string | null> {
   await afterChanges(ordered, path);
 
   try {
-    const info = await stat(path);
+    return inodeOf(await stat(path));
+  } catch {
+    return null;
+  }
+}
 
-    // The plugin fills dev and ino on Unix only; on Windows they are null.
-    return typeof info.dev === 'number' && typeof info.ino === 'number'
-      ? `${info.dev}:${info.ino}`
-      : null;
+function markOf(info: FileInfo): string | null {
+  const modifiedMs = info.mtime?.getTime() ?? Number.NaN;
+
+  if (!info.isFile || !Number.isFinite(modifiedMs)) {
+    return null;
+  }
+
+  const mark = `${modifiedMs}:${info.size}`;
+  const inode = inodeOf(info);
+
+  return inode === null ? mark : `${mark}:${inode}`;
+}
+
+export async function fileMarkAt(ordered: KeyedTaskQueue, path: string): Promise<string | null> {
+  await afterChanges(ordered, path);
+
+  try {
+    return markOf(await stat(path));
   } catch {
     return null;
   }

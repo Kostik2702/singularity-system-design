@@ -1,11 +1,13 @@
 import type { StorageAdapter, StorageEntry } from '@/common/types/storage/adapter';
 import type {
   StoredNode,
+  StoredFileNode,
   StorageLogEntry,
   MemoryStorageOptions,
   InjectedWriteFailure,
   SnapshotKeeper,
 } from '@/common/types/storage/memory-storage';
+import { STORAGE_ENTRY_KIND } from '@/common/constants/storage/storage-entry-kind';
 import { STORAGE_ERROR } from '@/common/constants/storage/storage-error';
 import { STORAGE_OP } from '@/common/constants/storage/storage-op';
 import { joinPath } from '@/storage/adapter';
@@ -49,6 +51,10 @@ export class MemoryStorage implements StorageAdapter {
   private readonly ordered = orderedByKey();
 
   private readonly keeper: SnapshotKeeper;
+
+  /** By node, not by path: every write puts a new node, so it gets a new mark even for the same bytes. */
+  private readonly marks = new WeakMap<StoredFileNode, string>();
+  private markCount = 0;
 
   constructor(options: MemoryStorageOptions = {}) {
     const { snapshot } = options;
@@ -156,6 +162,16 @@ export class MemoryStorage implements StorageAdapter {
     return key === ROOT_KEY || this.nodes.has(key);
   }
 
+  /** Null for a folder and a missing path. Same read guarantee as `readText`. */
+  async fileMark(path: string): Promise<string | null> {
+    this.record(STORAGE_OP.fileMark, path);
+    await this.pause();
+    await this.afterChanges(path);
+    const node = this.nodes.get(pathKey(path));
+
+    return node?.kind === STORAGE_ENTRY_KIND.file ? this.markOfNode(node) : null;
+  }
+
   async list(dir: string): Promise<StorageEntry[]> {
     this.record(STORAGE_OP.list, dir);
     await this.pause();
@@ -210,6 +226,18 @@ export class MemoryStorage implements StorageAdapter {
     if (pending !== undefined) {
       await pending;
     }
+  }
+
+  private markOfNode(node: StoredFileNode): string {
+    let mark = this.marks.get(node);
+
+    if (mark === undefined) {
+      this.markCount += 1;
+      mark = String(this.markCount);
+      this.marks.set(node, mark);
+    }
+
+    return mark;
   }
 
   private record(op: StorageLogEntry['op'], path: string): void {

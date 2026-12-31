@@ -233,6 +233,75 @@ describe('ScriptedStorage.hold', () => {
   });
 });
 
+describe('ScriptedStorage.fileMark', () => {
+  it('answers with the mark of the inner storage and logs the call', async () => {
+    const { inner, storage } = await setup();
+    const mark = await storage.fileMark('/d/a.txt');
+
+    expect(mark).toEqual(expect.any(String));
+    expect(mark).toBe(await inner.fileMark('/d/a.txt'));
+    expect(storage.log).toEqual([{ op: 'fileMark', path: '/d/a.txt' }]);
+  });
+
+  it('answers null when the inner storage has no such method', async () => {
+    const { inner } = await setup();
+    const storage = new ScriptedStorage(Object.assign(inner, { fileMark: undefined }));
+
+    expect(await storage.fileMark('/d/a.txt')).toBeNull();
+  });
+
+  it('can be failed and held', async () => {
+    const { storage } = await setup();
+
+    storage.failOn('fileMark');
+    expect(await codeOf(storage.fileMark('/d/a.txt'))).toBe('io');
+    const gate = storage.hold('fileMark');
+    const marked = storage.fileMark('/d/a.txt');
+
+    await gate.reached;
+    await storage.remove('/d/a.txt');
+    gate.release();
+
+    expect(await marked).toBeNull();
+  });
+
+  it.each(['by-hand', null])('answers %j set by hand until it is cleared', async (mark) => {
+    const { storage } = await setup();
+    const own = await storage.fileMark('/d/a.txt');
+
+    storage.setFileMark('/d/a.txt', mark);
+    await storage.writeText('/d/a.txt', 'new');
+    await storage.writeText('/d/b.txt', 'new');
+
+    expect(await storage.fileMark('/d/a.txt')).toBe(mark);
+    expect(await storage.fileMark('/d/b.txt')).not.toBe(mark);
+    storage.clearFileMark('/d/a.txt');
+    expect(await storage.fileMark('/d/a.txt')).not.toBe(own);
+    expect(await storage.fileMark('/d/a.txt')).toEqual(expect.any(String));
+  });
+});
+
+describe('ScriptedStorage.failOn with isAfterInner', () => {
+  it('writes to the inner storage and rejects all the same, once', async () => {
+    const { inner, storage } = await setup();
+
+    storage.failOn('writeText', { isAfterInner: true });
+
+    expect(await codeOf(storage.writeText('/d/a.txt', 'new'))).toBe('io');
+    expect(await inner.readText('/d/a.txt')).toBe('new');
+    expect(await codeOf(storage.writeText('/d/a.txt', 'next'))).toBe('resolved');
+  });
+
+  it('rejects with the given error', async () => {
+    const { storage } = await setup();
+    const error = new Error('late');
+
+    storage.failOn('writeText', { isAfterInner: true, error });
+
+    await expect(storage.writeText('/d/a.txt', 'new')).rejects.toBe(error);
+  });
+});
+
 describe('results', () => {
   it('unwrap returns the value of an ok result and throws for an error result', () => {
     expect(unwrap({ ok: true, value: 7 })).toBe(7);

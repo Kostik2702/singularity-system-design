@@ -246,6 +246,20 @@ describe('MemoryStorage: the changes of one path go in the order of the calls', 
     await second;
   });
 
+  it('fileMark waits for the long write called before it', async () => {
+    const storage = await newStorage();
+
+    await storage.writeText('/w/c.json', 'old');
+    const before = await storage.fileMark('/w/c.json');
+    const write = storage.writeText('/w/c.json', long);
+
+    const after = await storage.fileMark('/w/c.json');
+
+    expect(after).toEqual(expect.any(String));
+    expect(after).not.toBe(before);
+    await write;
+  });
+
   it('a failed long write does not hold the changes after it: remove and write go through', async () => {
     const storage = await newStorage();
 

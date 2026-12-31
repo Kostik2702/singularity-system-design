@@ -3,6 +3,7 @@ import type { FailureScript, PathMatch } from '@/common/types/storage/scripted-s
 import { STORAGE_OP } from '@/common/constants/storage/storage-op';
 import { STORAGE_ERROR } from '@/common/constants/storage/storage-error';
 import { StorageError } from '@/storage/errors';
+import { pathKey } from '@/storage/adapters/encode-sliced';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 
 export type StorageOp =
@@ -14,7 +15,8 @@ export type StorageOp =
   | typeof STORAGE_OP.list
   | typeof STORAGE_OP.mkdir
   | typeof STORAGE_OP.remove
-  | typeof STORAGE_OP.removeEmptyDir;
+  | typeof STORAGE_OP.removeEmptyDir
+  | typeof STORAGE_OP.fileMark;
 
 export interface HeldCall {
   /** Settles when a call has reached the hold: it is parked and has not touched the inner storage yet. */
@@ -35,6 +37,7 @@ interface Failure {
   isMatch: (path: string) => boolean;
   times: number;
   error: Error | undefined;
+  isAfterInner: boolean;
 }
 
 interface Hold {
@@ -50,8 +53,8 @@ function matcherOf(match: PathMatch): (path: string) => boolean {
 
 /**
  * A storage that does what the inner one does, except where the test scripted otherwise: a call can be made
- * to fail (`failOn`) or be parked until the test lets it go (`hold`). Both act BEFORE the inner storage is
- * reached, as an atomic adapter that fails leaves the old content. Every call is logged at its start.
+ * to fail (`failOn`) or be parked (`hold`). Both act BEFORE the inner storage, as a failing atomic adapter keeps the
+ * old content; only `isAfterInner` fails a call after it. Every call is logged at its start.
  */
 export class ScriptedStorage<
   Adapter extends StorageAdapter = StorageAdapter,
@@ -59,6 +62,7 @@ export class ScriptedStorage<
   readonly log: LoggedCall[] = [];
   private readonly failures: Failure[] = [];
   private readonly holds: Hold[] = [];
+  private readonly marks = new Map<string, string | null>();
 
   constructor(readonly inner: Adapter) {}
 
@@ -66,8 +70,10 @@ export class ScriptedStorage<
    * The next `times` calls of `op` on a path accepted by `match` (every path by default) reject with an `io`
    * `StorageError`, or with `error`. `Infinity` keeps failing until `clearFailures()`.
    */
-  failOn(op: StorageOp, { match = () => true, times = 1, error }: FailureScript = {}): void {
-    this.failures.push({ op, isMatch: matcherOf(match), times, error });
+  failOn(op: StorageOp, script: FailureScript = {}): void {
+    const { match = () => true, times = 1, error, isAfterInner = false } = script;
+
+    this.failures.push({ op, isMatch: matcherOf(match), times, error, isAfterInner });
   }
 
   clearFailures(): void {
@@ -97,6 +103,15 @@ export class ScriptedStorage<
       fail: (error) =>
         reject(error ?? new StorageError(STORAGE_ERROR.io, `Injected ${op} failure (held)`)),
     };
+  }
+
+  /** `fileMark` of `path` answers `mark` instead of the inner storage, until `clearFileMark(path)`. */
+  setFileMark(path: string, mark: string | null): void {
+    this.marks.set(pathKey(path), mark);
+  }
+
+  clearFileMark(path: string): void {
+    this.marks.delete(pathKey(path));
   }
 
   readText(path: string): Promise<string> {
@@ -135,27 +150,55 @@ export class ScriptedStorage<
     return this.run(STORAGE_OP.removeEmptyDir, path, () => this.inner.removeEmptyDir(path));
   }
 
+  fileMark(path: string): Promise<string | null> {
+    return this.run(STORAGE_OP.fileMark, path, () => this.answerMark(path));
+  }
+
   join(...parts: string[]): string {
     return this.inner.join(...parts);
   }
 
-  private run<Value>(op: StorageOp, path: string, call: () => Promise<Value>): Promise<Value> {
-    this.log.push({ op, path });
+  private answerMark(path: string): Promise<string | null> {
+    const scripted = this.marks.get(pathKey(path));
+
+    if (scripted !== undefined) {
+      return Promise.resolve(scripted);
+    }
+
+    return this.inner.fileMark?.(path) ?? Promise.resolve(null);
+  }
+
+  /** The failure scripted for this call, one of its `times` spent. */
+  private takeFailure(op: StorageOp, path: string): Failure | undefined {
     const failAt = this.failures.findIndex((entry) => entry.op === op && entry.isMatch(path));
 
-    if (failAt >= 0) {
-      const failure = this.failures[failAt]!;
+    if (failAt < 0) {
+      return undefined;
+    }
 
-      failure.times -= 1;
+    const failure = this.failures[failAt]!;
 
-      if (failure.times <= 0) {
-        this.failures.splice(failAt, 1);
-      }
+    failure.times -= 1;
 
-      return Promise.reject(
+    if (failure.times <= 0) {
+      this.failures.splice(failAt, 1);
+    }
+
+    return failure;
+  }
+
+  private run<Value>(op: StorageOp, path: string, call: () => Promise<Value>): Promise<Value> {
+    this.log.push({ op, path });
+    const failure = this.takeFailure(op, path);
+
+    if (failure !== undefined) {
+      const error =
         failure.error ??
-          new StorageError(STORAGE_ERROR.io, `Injected ${op} failure: ${path}`, { path }),
-      );
+        new StorageError(STORAGE_ERROR.io, `Injected ${op} failure: ${path}`, { path });
+
+      return failure.isAfterInner
+        ? call().then(() => Promise.reject(error))
+        : Promise.reject(error);
     }
 
     const holdAt = this.holds.findIndex((entry) => entry.op === op && entry.isMatch(path));

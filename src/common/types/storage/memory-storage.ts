@@ -41,7 +41,8 @@ export interface StorageLogEntry {
     | typeof STORAGE_OP.list
     | typeof STORAGE_OP.mkdir
     | typeof STORAGE_OP.remove
-    | typeof STORAGE_OP.removeEmptyDir;
+    | typeof STORAGE_OP.removeEmptyDir
+    | typeof STORAGE_OP.fileMark;
   path: string;
 }
 

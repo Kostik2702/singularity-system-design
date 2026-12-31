@@ -9,9 +9,11 @@ import { TAURI_COMMAND } from '@/common/constants/storage/tauri-command';
 
 type Node =
   | { kind: typeof STORAGE_ENTRY_KIND.dir }
-  | { kind: typeof STORAGE_ENTRY_KIND.file; bytes: Uint8Array };
+  | { kind: typeof STORAGE_ENTRY_KIND.file; bytes: Uint8Array; modifiedMs: number };
 
 const nodes = new Map<string, Node>();
+// A clock of the writes, not of the wall: two writes never share a time. Folders show the latest one.
+let lastModifiedMs = 0;
 const failures: { operation: string; isMatch: (path: string) => boolean; error: Error }[] = [];
 
 function key(path: string): string {
@@ -99,7 +101,17 @@ function put(path: string, bytes: Uint8Array, operation: string): void {
     throw new Error(`Is a directory (os error 21): ${path}`);
   }
 
-  nodes.set(key(path), { kind: STORAGE_ENTRY_KIND.file, bytes: bytes.slice() });
+  lastModifiedMs += 1;
+  nodes.set(key(path), {
+    kind: STORAGE_ENTRY_KIND.file,
+    bytes: bytes.slice(),
+    modifiedMs: lastModifiedMs,
+  });
+}
+
+// Nullable as the plugin types it, so that a test can answer without a time.
+function mtimeOf(node: Node): Date | null {
+  return new Date(node.kind === STORAGE_ENTRY_KIND.file ? node.modifiedMs : lastModifiedMs);
 }
 
 const decoder = new TextDecoder();
@@ -123,6 +135,8 @@ export const fsModule = {
       isFile: node.kind === STORAGE_ENTRY_KIND.file,
       isDirectory: node.kind === STORAGE_ENTRY_KIND.dir,
       isSymlink: false,
+      mtime: mtimeOf(node),
+      size: node.kind === STORAGE_ENTRY_KIND.file ? node.bytes.length : 0,
     };
   }),
   readDir: vi.fn(async (path: string) => {

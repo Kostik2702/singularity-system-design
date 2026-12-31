@@ -60,6 +60,13 @@ export interface StorageAdapter {
    */
   fileId?(path: string): Promise<string | null>;
 
+  /**
+   * Optional. The same mark at two moments means the file was not written between them. Null means
+   * "unknown" (no file, a folder, no answer of the disk), never "changed": read the file then.
+   * Never throws. See docs/code/core-types.md.
+   */
+  fileMark?(path: string): Promise<string | null>;
+
   /** Joins path parts, see `joinPath`. */
   join(...parts: string[]): string;
 }

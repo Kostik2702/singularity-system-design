@@ -57,4 +57,16 @@ describe('tauri storage: a read sees a change called before it and not awaited',
     await expect(id).resolves.toBe('1:7');
     await written;
   });
+
+  it('fileMark of a file whose write is still going on', async () => {
+    await storage.writeText('/work/a.txt', 'x');
+    const before = await storage.fileMark?.('/work/a.txt');
+    const written = storage.writeText('/work/a.txt', 'x');
+
+    const after = await storage.fileMark?.('/work/a.txt');
+
+    expect(after).toEqual(expect.any(String));
+    expect(after).not.toBe(before);
+    await written;
+  });
 });

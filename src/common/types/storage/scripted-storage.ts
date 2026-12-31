@@ -6,4 +6,6 @@ export interface FailureScript {
   match?: PathMatch;
   times?: number;
   error?: Error;
+  /** The inner call is made and the call rejects all the same: a write that lands and reports a failure. */
+  isAfterInner?: boolean;
 }

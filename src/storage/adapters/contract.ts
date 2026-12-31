@@ -393,6 +393,62 @@ export function describeStorageContract(name: string, factory: StorageContractFa
       });
     });
 
+    // Optional in the contract: an adapter without the method has nothing to answer here.
+    describe('fileMark', () => {
+      const markOf = async (path: string) => adapter.fileMark?.(path);
+
+      it('stays the same while the file is not written', async () => {
+        if (adapter.fileMark === undefined) {
+          return;
+        }
+
+        await adapter.writeText(at('f'), 'x');
+        const mark = await markOf(at('f'));
+
+        await adapter.readText(at('f'));
+        await adapter.writeText(at('other'), 'x');
+
+        expect(mark).toEqual(expect.any(String));
+        expect(await markOf(at('f'))).toBe(mark);
+      });
+
+      it('changes after every writeText and writeBytes, of the same bytes too', async () => {
+        if (adapter.fileMark === undefined) {
+          return;
+        }
+
+        const marks: unknown[] = [];
+
+        await adapter.writeText(at('f'), 'x');
+        marks.push(await markOf(at('f')));
+        await adapter.writeText(at('f'), 'x');
+        marks.push(await markOf(at('f')));
+        await adapter.writeBytes(at('f'), new Uint8Array([0x78]));
+        marks.push(await markOf(at('f')));
+        await adapter.writeBytes(at('f'), new Uint8Array([0x78]));
+        marks.push(await markOf(at('f')));
+
+        expect(marks).not.toContain(null);
+        expect(new Set(marks).size).toBe(4);
+      });
+
+      it('is null for a folder, a missing path, a removed file and a path below a file', async () => {
+        if (adapter.fileMark === undefined) {
+          return;
+        }
+
+        await adapter.mkdir(at('d'));
+        await adapter.writeText(at('f'), 'x');
+        await adapter.writeText(at('gone'), 'x');
+        await adapter.remove(at('gone'));
+
+        expect(await markOf(at('d'))).toBeNull();
+        expect(await markOf(at('missing'))).toBeNull();
+        expect(await markOf(at('gone'))).toBeNull();
+        expect(await markOf(at('f', 'child'))).toBeNull();
+      });
+    });
+
     describe('join', () => {
       it('returns a string synchronously, not a Promise', () => {
         const joined: unknown = adapter.join('a', 'b');

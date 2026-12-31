@@ -28,7 +28,7 @@ The key is the normalised path (`pathKey` in `adapters/encode-sliced.ts`: the se
 `//a//b/` and `/a/b` are one key). It is only ever too coarse (two paths with one key wait for each other), never too
 fine for the spellings of one path. The memory adapter and the Tauri adapter use the same key.
 
-Read guarantee (`readText`, `readBytes`, `exists`, `list`, `fileId`): a read called after a change of the same path was
+Read guarantee (`readText`, `readBytes`, `exists`, `list`, `fileId`, `fileMark`): a read called after a change of the same path was
 called sees that change, whether or not the caller awaited the change. A read with no change pending may lag by a
 microtask, so it is no proof that nothing was called before it. In the memory adapter `afterChanges` awaits nothing
 when no change is pending; the read still takes its own microtasks.

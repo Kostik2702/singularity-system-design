@@ -10,4 +10,5 @@ export const STORAGE_OP = {
   removeEmptyDir: 'removeEmptyDir',
   readText: 'readText',
   writeText: 'writeText',
+  fileMark: 'fileMark',
 } as const;

@@ -311,3 +311,48 @@ describe('MemoryStorage log', () => {
     expect(storage.takeLog()).toEqual([{ op: 'readText', path: '/missing' }]);
   });
 });
+
+describe('MemoryStorage.fileMark', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('takes the delay, as the other reads do: a delayed write called before it is seen', async () => {
+    vi.useFakeTimers();
+    const storage = new MemoryStorage();
+
+    await storage.writeText('/f.txt', 'x');
+    const before = await storage.fileMark('/f.txt');
+
+    storage.setDelay(500);
+    const written = storage.writeBytes('/f.txt', new Uint8Array([0x78]));
+    const marked = storage.fileMark('/f.txt');
+
+    await vi.advanceTimersByTimeAsync(500);
+    await written;
+
+    expect(await marked).not.toBe(before);
+    expect(await marked).toEqual(expect.any(String));
+  });
+
+  it('stays the same after a write that failed', async () => {
+    const storage = new MemoryStorage();
+
+    await storage.writeText('/f.txt', 'old');
+    const before = await storage.fileMark('/f.txt');
+
+    storage.failNextWrite();
+    await codeOf(storage.writeText('/f.txt', 'new'));
+
+    expect(await storage.fileMark('/f.txt')).toBe(before);
+  });
+
+  it('is logged with its path', async () => {
+    const storage = new MemoryStorage();
+
+    storage.startLog();
+    await storage.fileMark('/missing');
+
+    expect(storage.takeLog()).toEqual([{ op: 'fileMark', path: '/missing' }]);
+  });
+});

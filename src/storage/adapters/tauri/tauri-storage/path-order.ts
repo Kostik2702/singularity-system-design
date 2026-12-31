@@ -11,8 +11,8 @@ export function queueChange<Result>(
   return ordered(pathKey(path), task);
 }
 
-// Read guarantee (readText, readBytes, exists, list, fileId): a read called after a change of the same path was
-// called sees that change, awaited or not; a read with no change pending may lag by a microtask.
+// Read guarantee (readText, readBytes, exists, list, fileId, fileMark): a read called after a change of the same path
+// was called sees that change, awaited or not; a read with no change pending may lag by a microtask.
 export async function afterChanges(ordered: KeyedTaskQueue, path: string): Promise<void> {
   const pending = ordered.settled(pathKey(path));
 

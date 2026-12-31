@@ -117,6 +117,8 @@ Every operation is asynchronous except `join`, which is pure string work. Paths 
 
 `fileId` is optional. It is the id that the file system gives the file at `path`: two paths with one id are one file, whatever their spelling (APFS folds names that the string key of `pathKey` keeps apart). It is null when the file is missing, the platform has no such id or the check failed, and it never throws. Null means "unknown", never "another file": the caller falls back to comparing the paths as strings. An adapter whose paths compare exactly as strings, like the memory one, leaves it out.
 
+`fileMark` is optional. The same mark of `path` at two moments means the file was not written between them; the mark is opaque and only compared for equality. It is null for a folder or a missing file, when the check failed or the platform gives no modification time, and it never throws. Null means "unknown", never "changed": the caller reads the file then. The Tauri adapter builds it from the modification time in milliseconds, the size and, on Unix, the device and the inode; without those (Windows), a write of the same size within the same millisecond is not told apart. The memory adapter gives every write a new mark.
+
 ## `storage/errors.ts`: `StorageErrorCode`
 
 This table binds every `StorageAdapter` implementation. `describeStorageContract` checks it.

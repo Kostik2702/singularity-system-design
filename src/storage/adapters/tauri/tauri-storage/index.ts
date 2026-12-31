@@ -2,7 +2,7 @@ import type { StorageAdapter } from '@/common/types/storage/adapter';
 import { joinPath } from '@/storage/adapter';
 import { orderedByKey } from '@/storage/adapters/encode-sliced';
 import { makeDirAt, removeAt, removeEmptyDirAt, writeBytesTo, writeTextTo } from './changes';
-import { existsAt, fileIdAt, listAt, readBytesAt, readTextAt } from './reads';
+import { existsAt, fileIdAt, fileMarkAt, listAt, readBytesAt, readTextAt } from './reads';
 
 // Nothing in this folder touches a Tauri API at load time: every plugin call is inside a function.
 
@@ -20,6 +20,7 @@ export function createTauriStorage(): StorageAdapter {
     remove: (path) => removeAt(ordered, path),
     removeEmptyDir: (path) => removeEmptyDirAt(ordered, path),
     fileId: (path) => fileIdAt(ordered, path),
+    fileMark: (path) => fileMarkAt(ordered, path),
     join: (...parts) => joinPath(...parts),
   };
 }
