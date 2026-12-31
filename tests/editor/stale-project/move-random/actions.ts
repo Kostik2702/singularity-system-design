@@ -4,12 +4,13 @@ import { contractsFileOf } from '@/storage/projects';
 import { SCHEMA_D, SCHEMA_X, SCHEMA_Z } from '@tests/storage/stale-project/support';
 import type { RawEntry } from '@tests/storage/stale-project/support';
 import { docOf, guardOf } from '@tests/editor/stale-project/move';
-import { note } from './counts';
+import { GIVEN_UP, note } from './counts';
 import { last, json, flat } from './documents';
 import type { Kind, Step } from './draw';
 import { isHalf, judgeLeft } from './end-rules';
 import type { Sheet, Doc, Turn, CameBack, Run } from './shapes';
-import { changes, foundSheet, hasX, rest, returns, saveAsked, wait } from './watch';
+import { isSheetRefused } from './sheet-rules';
+import { changes, endPasses, foundSheet, hasX, rest, returns, saveAsked, wait } from './watch';
 import { judgeEvents } from './write-rules';
 
 async function waitQuestion({ stage }: Run, out: () => boolean) {
@@ -114,7 +115,7 @@ async function judgeCameBack(
   turn: Turn,
   { entry, at }: CameBack,
 ): Promise<string | null> {
-  const { label, doc, isPressed } = turn;
+  const { label, doc, isPressed, step } = turn;
   const there = json(await run.room.get(contractsFileOf(entry.file)).catch(() => null));
   const sheetFile = run.room.path(entry.file);
   // Refused before, that save goes on here: over the sheet of X what lies there stays
@@ -128,6 +129,8 @@ async function judgeCameBack(
     note(run, 'created, X came back whole');
   } else if (isRacedAt(run, entry, at)) {
     note(run, 'let: the contracts were changed right at the write of project.json');
+  } else if (step.answer === 'discard' && isSheetRefused(run, sheetFile)) {
+    note(run, GIVEN_UP);
   } else {
     return `${label}: X came back without its contracts, and is closed`;
   }
@@ -209,6 +212,8 @@ async function readAgain(run: Run, turn: Turn): Promise<string | null> {
 
   // The window has now what the disk had
   run.isSheetTheirs = true;
+  run.openedAt = run.meddler.now();
+  endPasses(run);
   run.isHalfLoaded = isHalf(
     stage.editor().schema as unknown as Sheet,
     docOf(stage) as unknown as Doc,

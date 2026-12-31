@@ -5,6 +5,7 @@ import { OF_SCHEMA_Z } from '@tests/editor/stale-project/move';
 import { CHANGED_COPIED, TAKEN_FOR_OWN, UNSEEN, UNSEEN_CONTRACTS, note } from './counts';
 import { last, json, flat, hasLying, entriesIn, sheetOf } from './documents';
 import type { Kind } from './draw';
+import { judgeReturned } from './sheet-rules';
 import type { Sheet, Doc, Change, Judging, Judged, Echo, Run, Turn } from './shapes';
 import { bringsBack, isLook, isLookBetween, returns } from './watch';
 
@@ -350,6 +351,12 @@ function judgeEvent(run: Run, event: Event, judging: Judged): string | null {
 
   if (unasked !== null) {
     return unasked;
+  }
+
+  const overReturned = judgeReturned(run, event);
+
+  if (overReturned !== null) {
+    return overReturned;
   }
 
   if (event.path === manifest) {

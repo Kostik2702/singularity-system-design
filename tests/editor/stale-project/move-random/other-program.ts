@@ -8,9 +8,10 @@ import {
   toJsonText,
 } from '@tests/storage/stale-project/support';
 import { mine } from '@tests/editor/stale-project/move';
-import { mark } from './documents';
+import { note } from './counts';
+import { json, mark } from './documents';
 import type { Outside } from './draw';
-import type { Run, Scene } from './shapes';
+import type { Run, Scene, Sheet } from './shapes';
 import { windowFile } from './watch';
 
 async function put({ foreign, room }: Run, file: string, content: string) {
@@ -76,6 +77,29 @@ function changeContracts(run: Run, { windowContractsPath }: Scene) {
   );
 }
 
+async function putOtherSheet(run: Run, { sheetFile }: Scene) {
+  note(run, 'S is of another schema');
+
+  return put(run, sheetFile, toJsonText(schemaOf(`sch_s${run.outsideCount}`, 'x')));
+}
+
+async function putNewerSheet(run: Run, { sheetFile }: Scene) {
+  note(run, 'S is newer');
+  const sheet = { ...json<object>(run.first.schemaText), name: `newer ${run.outsideCount}` };
+
+  return put(run, sheetFile, toJsonText({ ...sheet, formatVersion: 99 }));
+}
+
+/** A sheet of X from elsewhere, from git say: the window never had it. */
+async function returnOtherSheet(run: Run, { sheetFile }: Scene) {
+  note(run, 'S returns changed');
+  const sheet = JSON.parse(run.first.schemaText) as Sheet;
+
+  sheet.layout.nodes.n_1.x = 3000 + run.outsideCount;
+
+  return run.room.put(sheetFile, toJsonText(sheet));
+}
+
 function putContracts(content: (count: number) => string) {
   return (run: Run, scene: Scene) => put(run, scene.windowContractsPath, content(run.outsideCount));
 }
@@ -87,6 +111,11 @@ function eraseSheet(run: Run, { sheetFile }: Scene) {
 function eraseContracts(run: Run, { windowContractsPath }: Scene) {
   return erase(run, windowContractsPath);
 }
+
+const putContractsOfOther = putContracts((count) =>
+  toJsonText(contractsOf(SCHEMA_Z.id, `/z${count}`)),
+);
+const putNewerContracts = putContracts((count) => mine(`newer ${count}`, { formatVersion: 99 }));
 
 const OUTSIDE_ACTIONS: Record<Outside, (run: Run, scene: Scene) => Promise<unknown>> = {
   'X goes with its files': goWithFiles,
@@ -104,16 +133,17 @@ const OUTSIDE_ACTIONS: Record<Outside, (run: Run, scene: Scene) => Promise<unkno
     room.put(windowContractsPath, first.contracts),
   'C changes': changeContracts,
   'the entry goes, C changes': changeContracts,
-  'the entry goes, C is of Z': putContracts((count) =>
-    toJsonText(contractsOf(SCHEMA_Z.id, `/z${count}`)),
-  ),
+  'the entry goes, C is of Z': putContractsOfOther,
+  'C is of Z': putContractsOfOther,
   'the entry goes, C is of a gone schema': putContracts((count) =>
     toJsonText(contractsOf('sch_gone', `/gone${count}`)),
   ),
-  'the entry goes, C is newer': putContracts((count) =>
-    mine(`newer ${count}`, { formatVersion: 99 }),
-  ),
+  'the entry goes, C is newer': putNewerContracts,
+  'C is newer': putNewerContracts,
   'Y takes the place': takePlace,
+  'S is of another schema': putOtherSheet,
+  'S is newer': putNewerSheet,
+  'S returns changed': returnOtherSheet,
 };
 
 export async function act(run: Run, what: Outside): Promise<void> {

@@ -41,7 +41,11 @@ const OUTSIDE = [
   'Y takes the place',
 ] as const;
 
-export type Outside = (typeof OUTSIDE)[number];
+/** Drawn by `drawRefusal` alone: one more in the list above would change every run of a seed. */
+type OutsideRefusing =
+  'S is of another schema' | 'S is newer' | 'S returns changed' | 'C is of Z' | 'C is newer';
+
+export type Outside = (typeof OUTSIDE)[number] | OutsideRefusing;
 const HANDS = ['sheet', 'field', 'reverse', 'undo', 'save'] as const;
 
 export type Hand = (typeof HANDS)[number];
@@ -56,8 +60,12 @@ export interface Step {
   hands?: { callNumber: number; act: Hand }[];
 }
 
+function pickerOf(random: () => number) {
+  return <Item>(all: readonly Item[]): Item => all[Math.floor(random() * all.length)]!;
+}
+
 export function draw(random: () => number): Step {
-  const pick = <Item>(all: readonly Item[]): Item => all[Math.floor(random() * all.length)]!;
+  const pick = pickerOf(random);
   const kind = pick(KINDS);
   const many = random();
   const mid: Step['mid'] = [];
@@ -121,4 +129,104 @@ export function drawScene(random: () => number): Step[] {
     save(pick(back)),
     save(random() < 0.5 ? pick(back) : undefined),
   ];
+}
+
+const REFUSING_SHEETS = ['S is of another schema', 'S is newer'] as const;
+const REFUSING_CONTRACTS = ['C is of Z', 'C is newer'] as const;
+const SHEET_AFTER = [
+  undefined,
+  'S goes',
+  'S returns',
+  'S returns changed',
+  'S returns changed',
+  'S returns, C changes',
+  'X returns whole',
+] as const;
+const CONTRACTS_AFTER = [undefined, 'C goes', 'C returns', 'C changes'] as const;
+/** The first calls of a save: `project.json`, the sheet, then the mark and the contracts, or a write of the sheet. */
+const CALLS_TO_FAIL = [1, 2, 3, 4] as const;
+
+interface Refusing {
+  isMeanwhile: boolean;
+  autosave: boolean;
+}
+
+function plainStep(kind: Kind, between?: Outside): Step {
+  return { kind, between, mid: [], failures: [], answer: 'save' };
+}
+
+/** The disk fails in the save that follows a refusal; what lies there may have changed or not. */
+function drawFailing(random: () => number, between?: Outside): Step {
+  return { ...plainStep('save', between), failures: [pickerOf(random)(CALLS_TO_FAIL)] };
+}
+
+/**
+ * The saves after a refusal and "Undo". In a part of the runs a refusal of another kind comes first, by the disk or,
+ * for the contracts, over a sheet that is not of X either: the first refusal has to outlive it.
+ */
+function drawNext(random: () => number, isOfSheet: boolean): Step[] {
+  const pick = pickerOf(random);
+  const after = isOfSheet ? SHEET_AFTER : CONTRACTS_AFTER;
+  const next = plainStep('save', pick(after));
+  const way = random();
+
+  if (way < 0.5) {
+    return [next];
+  }
+
+  if (isOfSheet || way < 0.7) {
+    return [drawFailing(random, random() < 0.5 ? undefined : pick(after)), next];
+  }
+
+  const refused = plainStep('save', pick(REFUSING_SHEETS));
+
+  return [refused, drawFailing(random), plainStep('save', 'S returns, C changes')];
+}
+
+/**
+ * Undone inside a good write, and the write that follows at once is refused, over what another program has put there
+ * or by the disk: the disk keeps what was undone. With autosave on the edit itself is written.
+ */
+function drawLag(random: () => number, { autosave }: Refusing): Step[] {
+  const pick = pickerOf(random);
+  const isOfSheet = random() < 0.5;
+  const callNumber = isOfSheet ? 6 : 8;
+  const refusing = pick(isOfSheet || random() < 0.7 ? REFUSING_SHEETS : REFUSING_CONTRACTS);
+  const isByDisk = random() < 0.2;
+  const inside: Partial<Step> = {
+    hands: [{ callNumber: 4, act: 'undo' }],
+    mid: isByDisk ? [] : [{ callNumber, act: refusing }],
+    failures: isByDisk ? [callNumber] : [],
+  };
+  const edit = plainStep(isOfSheet ? 'sheet' : 'field');
+  const next = drawNext(random, refusing.startsWith('S'));
+
+  return autosave
+    ? [{ ...edit, ...inside }, ...next]
+    : [edit, { ...plainStep('save'), ...inside }, ...next];
+}
+
+/** The way to a write refused over what is not of X, "Undo" and what the other program does next. */
+export function drawRefusal(random: () => number, setting: Refusing): Step[] {
+  const pick = pickerOf(random);
+  const when = setting.isMeanwhile ? random() : 0;
+
+  if (when > 0.5) {
+    return drawLag(random, setting);
+  }
+
+  const isOfSheet = random() < 0.7;
+  const edit = plainStep(
+    pick(isOfSheet ? ['sheet', 'sheet', 'field', 'reverse'] : ['field', 'reverse']),
+  );
+  const refused = plainStep('save', pick(isOfSheet ? REFUSING_SHEETS : REFUSING_CONTRACTS));
+  const next = drawNext(random, isOfSheet);
+
+  if (when < 0.3) {
+    return [edit, refused, plainStep('undo'), ...next];
+  }
+
+  const callNumber = 1 + Math.floor(random() * 8);
+
+  return [edit, { ...refused, hands: [{ callNumber, act: 'undo' }] }, ...next];
 }

@@ -108,6 +108,12 @@ export function foundSheet(
   });
 }
 
+export function endPasses({ meddler, passes }: Run) {
+  for (const pass of passes) {
+    pass.until = Math.min(pass.until, meddler.now());
+  }
+}
+
 export function follow(run: Run) {
   const { persistence, store } = run.stage.open();
 
@@ -118,8 +124,14 @@ export function follow(run: Run) {
   run.followed = persistence;
 
   persistence.subscribe(() => {
+    const at = run.meddler.now();
+
     if (persistence.status === 'saving') {
-      run.passes.push({ at: run.meddler.now(), isDirty: store.getState().hasUnsavedSchema });
+      const isDirty = store.getState().hasUnsavedSchema;
+
+      run.passes.push({ at, isDirty, sheet: sheetInWindow(run), until: Infinity });
+    } else {
+      endPasses(run);
     }
   });
 }

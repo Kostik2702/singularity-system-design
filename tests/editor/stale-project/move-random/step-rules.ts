@@ -7,7 +7,9 @@ import { note } from './counts';
 import { last, json, flat } from './documents';
 import type { Step } from './draw';
 import { judgeLeft, judgeSaved } from './end-rules';
+import { noteLag } from './lag-rules';
 import { act, erase } from './other-program';
+import { isSheetNewer, isSheetOwn, noteOutlived, noteRefusals, noteReturned } from './sheet-rules';
 import type { Sheet, Doc, Turn, Run } from './shapes';
 import { follow, hand, rest, sheetInWindow, isUnedited, wait, windowFile } from './watch';
 import { judgeEvents } from './write-rules';
@@ -143,6 +145,8 @@ async function judgeStatus(run: Run, { label }: Turn): Promise<string | null> {
   }
 
   if (stage.status() !== 'saved') {
+    noteLag(run);
+
     return null;
   }
 
@@ -170,6 +174,9 @@ export async function judgeAfter(run: Run, turn: Turn): Promise<string | null> {
 
   markByEvents(run, file, turn);
   markReplaced(run, file, turn);
+  noteRefusals(run, turn);
+  noteOutlived(run, turn);
+  noteReturned(run, turn);
   const wrong = await judgeEvents(run, turn);
 
   if (wrong !== null) {
@@ -194,16 +201,15 @@ export async function judgeAfter(run: Run, turn: Turn): Promise<string | null> {
 async function clearTheWay(run: Run) {
   const { meddler, room } = run;
   // The entry of X over the file of Y: Y came right before the write of project.json
-  const sheetFile = (await room.entries()).find(
-    (listedEntry) => listedEntry.id === SCHEMA_X.id,
-  )?.file;
+  const entry = (await room.entries()).find((listedEntry) => listedEntry.id === SCHEMA_X.id);
+  const sheetFile = entry?.file ?? windowFile(run);
+  const there = await room.get(sheetFile).catch(() => null);
 
-  if (sheetFile !== undefined) {
-    const there = json<Sheet>(await room.get(sheetFile).catch(() => null));
+  // With no entry the file of another schema is gone round, a newer sheet of X is not
+  const isInTheWay = entry === undefined ? isSheetNewer(there) : !isSheetOwn(there);
 
-    if (there?.id !== SCHEMA_X.id) {
-      await meddler.outside(() => erase(run, sheetFile));
-    }
+  if (isInTheWay) {
+    await meddler.outside(() => erase(run, sheetFile));
   }
 
   const windowContractsPath = contractsFileOf(windowFile(run));

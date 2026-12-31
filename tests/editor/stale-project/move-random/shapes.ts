@@ -12,6 +12,10 @@ export interface Sheet {
   layout: { nodes: { n_1: { x: number } } };
 }
 
+export interface SheetFile extends Sheet {
+  formatVersion: number;
+}
+
 export interface Doc {
   schemaId: string;
   edges: { e_1?: { responsibility: { from?: string } }[] };
@@ -47,6 +51,10 @@ export interface LeftThere {
 export interface Pass {
   at: number;
   isDirty: boolean;
+  /** The sheet in the window then. */
+  sheet: string;
+  /** The clock when it ended; `Infinity` while it runs. */
+  until: number;
 }
 
 /** One run: the window, the other program, the counters, what was handed out and what was asked to be saved. */
@@ -80,6 +88,8 @@ export interface Run extends Setting {
    */
   bare: BareSave | null;
   left: LeftThere | null;
+  /** Writes with an edit undone since that a save of a gone X was let to leave on the disk. */
+  leftLagging: Set<Event>;
   /** The clock at the start of every step. */
   starts: number[];
   /**
@@ -88,6 +98,8 @@ export interface Run extends Setting {
    */
   passes: Pass[];
   followed: unknown;
+  /** The clock when X was last opened: what the window knew of its files before is gone. */
+  openedAt: number;
   /** The user in the middle of an action asks for a save, or the step does. */
   isSaving: boolean;
   /**
@@ -142,14 +154,12 @@ export interface Written {
   isCameBack: boolean;
 }
 
-export interface Others {
+/** The sheet or the contracts of X, in a form that two of them are compared by. */
+export interface Part {
+  name: 'sheet' | 'contracts';
   path: string;
-  back: number;
-}
-
-export interface Refusal {
-  doc: ReturnType<typeof docOf>;
-  wrote: number;
+  now: string;
+  read: (content: string | null) => string | null;
 }
 
 export interface Seen {

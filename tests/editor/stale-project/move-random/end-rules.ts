@@ -1,12 +1,12 @@
 // The rules about what lies on the disk when the window has said its word.
 import { contractsFileOf } from '@/storage/projects';
-import { SCHEMA_X, SCHEMA_Z } from '@tests/storage/stale-project/support';
+import { SCHEMA_X } from '@tests/storage/stale-project/support';
 import type { RawEntry } from '@tests/storage/stale-project/support';
 import type { Event } from '@tests/storage/stale-project/meddler';
 import { docOf } from '@tests/editor/stale-project/move';
-import { REFUSED, note } from './counts';
+import { note } from './counts';
 import { last, json, flat, sheetOf } from './documents';
-import type { Sheet, Doc, Beside, Written, Others, Refusal, Seen, Begun, Run } from './shapes';
+import type { Sheet, Doc, Beside, Written, Seen, Begun, Run } from './shapes';
 import {
   changes,
   foundSheet,
@@ -18,6 +18,8 @@ import {
   windowFile,
   wroteSheet,
 } from './watch';
+import { judgeLag } from './lag-rules';
+import { areContractsKept, judgeRefused } from './sheet-rules';
 import { isWriteOfX } from './write-rules';
 
 /** The record went after that save: what lay beside the sheet and stayed is remembered all the same. */
@@ -157,18 +159,6 @@ function judgeWritten(
   return null;
 }
 
-function wasRefused(ours: Event[], { doc, wrote }: Refusal) {
-  // The write was refused over contracts of another schema or of a newer format, and "Undo" brought the window back
-  // to what it had written: it says "saved" and has written no contracts since
-  const look = json<Doc & { formatVersion: number }>(
-    ours.findLast((event) => event.op === 'readBytes' && event.at > wrote)?.after,
-  );
-  const isRefused = look?.schemaId === SCHEMA_Z.id || look?.formatVersion === 99;
-  const written = ours.findLast((event) => event.op === 'writeText')?.after;
-
-  return isRefused && flat(json(written)) === flat(doc);
-}
-
 function lastWrite(ours: Event[]) {
   return ours.findLast((event) => event.op === 'writeText')?.at ?? 0;
 }
@@ -186,23 +176,34 @@ function isPutAfter(put: Event | undefined, { back, ours }: { back: number; ours
   return (put?.at ?? 0) >= Math.max(back, last(ours)?.at ?? 0);
 }
 
-function judgeOthers(run: Run, { doc, put }: Beside, { path, back }: Others): string | null {
+function isLeftBeside(run: Run, beside: Beside, seen: Seen) {
+  const { doc, lies } = beside;
+
+  if (doc === null || !areContractsKept(run, beside, seen)) {
+    return false;
+  }
+
+  note(run, 'saved, what lay beside the returned sheet stays');
+  run.left = { there: lies ?? '', doc: flat(doc) };
+
+  return true;
+}
+
+function judgeOthers(run: Run, beside: Beside, seen: Seen): string | null {
+  const { put } = beside;
+  const { path, back } = seen;
   const ours = run.meddler.events.filter(
     (event) => event.who === 'window' && event.path === path && !event.hasFailed,
   );
   const wrote = lastWrite(ours);
 
-  if (isRacedPut(run, put, wrote) || isPutAfter(put, { back, ours })) {
+  const isUnseen = isRacedPut(run, put, wrote) || isPutAfter(put, { back, ours });
+
+  if (isUnseen || isLeftBeside(run, beside, seen)) {
     return null;
   }
 
-  if (!wasRefused(ours, { doc, wrote })) {
-    return 'saved, the contracts of the window are not beside X';
-  }
-
-  note(run, REFUSED);
-
-  return null;
+  return 'saved, the contracts of the window are not beside X';
 }
 
 /** The window wrote the file last, or X came back after all the other program did. */
@@ -220,7 +221,7 @@ function judgeOwnLast(run: Run, beside: Beside, { path, outside, back }: Seen): 
 
 function judgeContracts(run: Run, beside: Beside, seen: Seen): string | null {
   const { doc, put } = beside;
-  const { files, sheetFile, path, back } = seen;
+  const { files, sheetFile, path } = seen;
 
   if (isLeftAsIs(run, beside)) {
     return null;
@@ -246,7 +247,7 @@ function judgeContracts(run: Run, beside: Beside, seen: Seen): string | null {
   }
 
   if (flat(json(files.get(path))) !== flat(doc)) {
-    return judgeOthers(run, beside, { path, back });
+    return judgeOthers(run, beside, seen);
   }
 
   note(run, 'saved, the contracts lie beside X');
@@ -258,6 +259,12 @@ function judgeContracts(run: Run, beside: Beside, seen: Seen): string | null {
 export async function judgeSaved(run: Run, doc: ReturnType<typeof docOf>): Promise<string | null> {
   const outside = run.meddler.events.findLast((event) => event.who === 'outside')?.at ?? 0;
   const entry = (await run.room.entries()).find((listedEntry) => listedEntry.id === SCHEMA_X.id);
+  const refused = await judgeRefused(run, entry?.file ?? windowFile(run));
+  const unsaved = refused ?? judgeLag(run);
+
+  if (unsaved !== null) {
+    return unsaved;
+  }
 
   if (entry === undefined) {
     await rememberLeft(run, doc);

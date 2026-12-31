@@ -188,7 +188,12 @@ and before any call of the storage another program takes the entry of X out, era
 may fail. The rules are judged by the events and the disk alone. In part of the tests the user also acts in the middle of
 an action, and every run goes once more with contracts of an edge that no sheet has. One save may say "saved" over other
 contracts: that of an unedited X that is gone, when it finds the sheet of X on the disk. Each case that a rule lets
-through is counted by `note('let: …')`. A failure is cut down to the shortest run. `ACC_RUNS` and `ACC_SEED` ask for more
+through is counted by `note('let: …')`. The last part of the runs begins with `drawRefusal`: a sheet of another schema or
+a newer one, or such contracts, lie in the place of those of X when it is saved, and the edit is undone. In half of them
+the next save is refused for another reason (the disk fails, or the sheet is not of X either). "Saved" after
+such a refusal is a failure, and so is a save that writes over the sheet of X that came back while nothing is edited,
+and so is "saved" while the last write of a part has put on the disk an edit undone since;
+`move-random-chains.test.ts` keeps two such chains step by step. A failure is cut down to the shortest run. `ACC_RUNS` and `ACC_SEED` ask for more
 runs, `ACC_ONLY` for some runs by number, `ACC_COUNTS` prints the counters.
 
 ## tests/e2e/canvas: forced colors
