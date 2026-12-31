@@ -139,6 +139,37 @@ it('the contracts of the former diagram were refused: those of the new one go be
   ]);
 });
 
+function diskFails(): void {
+  throw new Error('disk');
+}
+
+describe('the former diagram was nowhere but in the window', () => {
+  it.each([
+    ['its sheet', { part: 'sheet', only: 'schema' }],
+    ['its contracts', { part: 'contracts', only: 'contracts' }],
+  ] as const)('%s: the lag of the new one is not named so', async (_, { part, only }) => {
+    const stand = open();
+    const edit = part === 'sheet' ? stand.name : stand.title;
+
+    stand.answers[part].push(refuse(part));
+    edit();
+    await stand.persistence.save();
+    stand.undo();
+    expect(stand.persistence.windowOnlyPart).toBe(only);
+    stand.replace();
+
+    stand.answers[part].push(stand.undo, diskFails);
+    edit();
+    await stand.persistence.save();
+
+    expect({
+      isUnsaved: stand.persistence.hasUnsavedChanges(),
+      status: stand.persistence.status,
+      windowOnlyPart: stand.persistence.windowOnlyPart,
+    }).toEqual({ isUnsaved: true, status: 'error', windowOnlyPart: null });
+  });
+});
+
 describe('the diagram is replaced while the write that will be refused runs', () => {
   it.each([
     ['the contracts, for their place', { part: 'contracts', at: 'contracts' }],
