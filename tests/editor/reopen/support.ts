@@ -24,7 +24,8 @@ export type Op =
   | 'list'
   | 'mkdir'
   | 'remove'
-  | 'removeEmptyDir';
+  | 'removeEmptyDir'
+  | 'fileMark';
 
 /** `call`: before anything is done; `temp`: a write whose temporary file lies on the disk and has not replaced yet. */
 type Stage = 'call' | 'temp';
@@ -57,6 +58,8 @@ export class TempDisk implements StorageAdapter {
   readonly events: string[] = [];
   /** Temporary files of running writes that somebody else deleted. */
   readonly stolen: string[] = [];
+  /** Only where the inner storage has one. */
+  fileMark?: (path: string) => Promise<string | null>;
   /** Asked before a call and before the replacement of a file; may wait or throw. */
   before: ((op: Op, path: string, stage: Stage) => Promise<void> | void) | null = null;
   private readonly live = new Set<string>();
@@ -76,7 +79,12 @@ export class TempDisk implements StorageAdapter {
       await inner.remove(temp);
       await inner.writeBytes(path, bytes);
     },
-  ) {}
+  ) {
+    if (inner.fileMark !== undefined) {
+      this.fileMark = (path) =>
+        this.go('fileMark', path, () => inner.fileMark?.(path) ?? Promise.resolve(null));
+    }
+  }
 
   /** The next call of `op` on the path waits at the stage. */
   hold(op: Op, match: Match | string, stage: Stage = 'call'): Held {

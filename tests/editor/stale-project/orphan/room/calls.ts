@@ -1,7 +1,7 @@
 // The storage of the window: every call is numbered and logged, may fail and may be preceded by an act.
 import type { StorageAdapter } from '@/common/types/storage/adapter';
 import { StorageError } from '@/storage/errors';
-import type { Op } from '@tests/storage/stale-project/support';
+import type { LoggedOp } from '@tests/storage/stale-project/support';
 
 /** The storage of the window: every call is numbered and logged, may fail and may be preceded by an act. */
 export class Calls {
@@ -13,11 +13,11 @@ export class Calls {
   private acts: { entry: string; act: () => unknown }[] = [];
 
   /** Once, right before the next such call. */
-  before(op: Op, file: string, act: () => unknown): void {
+  before(op: LoggedOp, file: string, act: () => unknown): void {
     this.acts.push({ entry: `${op} ${file}`, act });
   }
   /** The next such call fails, those after it do not. */
-  failNext(op: Op, file: string): void {
+  failNext(op: LoggedOp, file: string): void {
     this.before(op, file, () => {
       throw new StorageError('io', `broken ${op} ${file}`, { path: file });
     });

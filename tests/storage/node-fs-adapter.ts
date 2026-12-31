@@ -148,6 +148,20 @@ export class NodeFsAdapter implements StorageAdapter {
     }
   }
 
+  /**
+   * Modification time, size and `dev:ino`. The time is in nanoseconds: two writes in a row share a millisecond.
+   * A folder, no file or a failed stat is null and never throws.
+   */
+  async fileMark(path: string): Promise<string | null> {
+    try {
+      const info = await fs.stat(path, { bigint: true });
+
+      return info.isFile() ? `${info.mtimeNs}:${info.size}:${info.dev}:${info.ino}` : null;
+    } catch {
+      return null;
+    }
+  }
+
   async exists(path: string): Promise<boolean> {
     try {
       await fs.stat(path);

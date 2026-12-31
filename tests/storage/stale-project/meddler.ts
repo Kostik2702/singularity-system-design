@@ -2,12 +2,12 @@
 // clock, so a model judges by what was read and written; the code under test is not asked.
 import type { StorageAdapter, StorageEntry } from '@/common/types/storage/adapter';
 import { StorageError } from '@/storage/errors';
-import type { Op } from './support';
+import type { LoggedOp } from './support';
 
 export interface Event {
   at: number;
   who: 'window' | 'outside';
-  op: Op | 'touch';
+  op: LoggedOp | 'touch';
   path: string;
   hasFailed: boolean;
   /** The text before the call; null when there was no file. */
@@ -100,6 +100,7 @@ function judgedAt(
 
 export class Meddler implements StorageAdapter {
   events: Event[] = [];
+  fileMark?: (path: string) => Promise<string | null>;
   private clock = 0;
   private calls = 0;
   private acts = new Map<number, () => Promise<void>>();
@@ -109,7 +110,12 @@ export class Meddler implements StorageAdapter {
     readonly inner: StorageAdapter,
     /** The folder watched while another program acts. */
     readonly dir: string,
-  ) {}
+  ) {
+    if (inner.fileMark !== undefined) {
+      this.fileMark = (path) =>
+        this.go('fileMark', path, () => inner.fileMark?.(path) ?? Promise.resolve(null));
+    }
+  }
 
   /** For the next operation: what is done before its call number `n`, and which of its calls fail. */
   arm(acts: readonly [number, () => Promise<void>][], failures: readonly number[]): void {
@@ -165,7 +171,7 @@ export class Meddler implements StorageAdapter {
   private async text(path: string): Promise<string | null> {
     return this.inner.readText(path).catch(() => null);
   }
-  private async go<Value>(op: Op, path: string, call: () => Promise<Value>): Promise<Value> {
+  private async go<Value>(op: LoggedOp, path: string, call: () => Promise<Value>): Promise<Value> {
     this.calls += 1;
     const index = this.calls;
     const act = this.acts.get(index);

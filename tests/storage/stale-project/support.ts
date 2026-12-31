@@ -45,22 +45,32 @@ export type Op =
   | 'remove'
   | 'removeEmptyDir';
 
+/** `Op` is what every storage has; `fileMark` is optional, so a wrapped storage may never be asked it. */
+export type LoggedOp = Op | 'fileMark';
+
 interface ScriptedCall {
-  op: Op;
+  op: LoggedOp;
   ends: string;
   nth: number;
 }
 
 /** The storage of one window: every call is logged and may be preceded by a script (which may throw instead). */
 export class Tap implements StorageAdapter {
-  log: { op: Op; path: string }[] = [];
+  log: { op: LoggedOp; path: string }[] = [];
   fileId?: (path: string) => Promise<string | null>;
-  private scripts: { op: Op; ends: string; skip: number; run: () => Promise<void> | void }[] = [];
-  private broken: { op: Op; ends: string }[] = [];
+  fileMark?: (path: string) => Promise<string | null>;
+  private scripts: { op: LoggedOp; ends: string; skip: number; run: () => Promise<void> | void }[] =
+    [];
+  private broken: { op: LoggedOp; ends: string }[] = [];
 
   constructor(readonly inner: StorageAdapter) {
     if (inner.fileId !== undefined) {
       this.fileId = (path) => inner.fileId!(path);
+    }
+
+    if (inner.fileMark !== undefined) {
+      this.fileMark = (path) =>
+        this.go('fileMark', path, () => inner.fileMark?.(path) ?? Promise.resolve(null));
     }
   }
 
@@ -69,13 +79,13 @@ export class Tap implements StorageAdapter {
     this.scripts.push({ op, ends, skip: nth - 1, run });
   }
   /** Every call of `op` on the path rejects with `io` until `mend`. */
-  break(op: Op, ends: string): void {
+  break(op: LoggedOp, ends: string): void {
     this.broken.push({ op, ends });
   }
   mend(): void {
     this.broken = [];
   }
-  isBroken(op: Op, ends?: string): boolean {
+  isBroken(op: LoggedOp, ends?: string): boolean {
     return this.broken.some(
       (broken) => broken.op === op && (ends === undefined || broken.ends === ends),
     );
@@ -85,7 +95,7 @@ export class Tap implements StorageAdapter {
     this.scripts = [];
   }
 
-  private async go<Value>(op: Op, path: string, call: () => Promise<Value>): Promise<Value> {
+  private async go<Value>(op: LoggedOp, path: string, call: () => Promise<Value>): Promise<Value> {
     this.log.push({ op, path });
 
     for (const script of [...this.scripts]) {

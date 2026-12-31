@@ -109,7 +109,8 @@ type FakeWindow = Window & { __FAKE_TAURI__: FakeTauriHandle };
  */
 export async function fakeTauri(page: Page, options: FakeTauriOptions = {}): Promise<void> {
   await page.addInitScript((fakeOptions: FakeTauriOptions) => {
-    type Entry = { isDirectory: true } | { isDirectory: false; bytes: Uint8Array };
+    type Entry =
+      { isDirectory: true } | { isDirectory: false; bytes: Uint8Array; modified: number };
     type Args = Record<string, unknown>;
     const disk = new Map<string, Entry>([['/', { isDirectory: true }]]);
     const callbacks = new Map<number, (data: unknown) => void>();
@@ -117,6 +118,7 @@ export async function fakeTauri(page: Page, options: FakeTauriOptions = {}): Pro
     const heldWrites: (() => void)[] = [];
     let isHolding = false;
     let lastId = 0;
+    let lastModified = 0;
 
     const parentOf = (path: string) => path.slice(0, path.lastIndexOf('/')) || '/';
     const makeDir = (path: string): void => {
@@ -126,6 +128,12 @@ export async function fakeTauri(page: Page, options: FakeTauriOptions = {}): Pro
 
       makeDir(parentOf(path));
       disk.set(path, { isDirectory: true });
+    };
+
+    // Every write is later than the one before it, within one millisecond too
+    const writeFile = (path: string, bytes: Uint8Array): void => {
+      lastModified = Math.max(Date.now(), lastModified + 1);
+      disk.set(path, { isDirectory: false, bytes, modified: lastModified });
     };
 
     const need = (path: string): Entry => {
@@ -150,7 +158,7 @@ export async function fakeTauri(page: Page, options: FakeTauriOptions = {}): Pro
         ),
       put: (path, text) => {
         makeDir(parentOf(path));
-        disk.set(path, { isDirectory: false, bytes: new TextEncoder().encode(text) });
+        writeFile(path, new TextEncoder().encode(text));
       },
       holdWrites: () => {
         isHolding = true;
@@ -194,7 +202,7 @@ export async function fakeTauri(page: Page, options: FakeTauriOptions = {}): Pro
           isDirectory: entry.isDirectory,
           isSymlink: false,
           size: entry.isDirectory ? 0 : entry.bytes.length,
-          mtime: null,
+          mtime: entry.isDirectory ? null : entry.modified,
           atime: null,
           birthtime: null,
           readonly: false,
@@ -230,7 +238,7 @@ export async function fakeTauri(page: Page, options: FakeTauriOptions = {}): Pro
           throw new Error(`Not a directory: ${path}`);
         }
 
-        disk.set(path, { isDirectory: false, bytes: (bytes as unknown as Uint8Array).slice() });
+        writeFile(path, (bytes as unknown as Uint8Array).slice());
       },
       remove_entry: ({ path }) => {
         need(path as string);
