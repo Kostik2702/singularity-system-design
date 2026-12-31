@@ -7,7 +7,7 @@ import type {
 } from '@/common/types/editor/persistence-writer';
 import { SAVE_SIGN } from '@/common/constants/editor/save-sign';
 import { DOC_PART } from '@/common/constants/model/doc-part';
-import { markContractsUnsaved } from './write-contracts';
+import { markContractsUnsaved, oweSheet } from './write-contracts';
 import { asError, isUnedited, hasSign } from './writer-checks';
 
 /** The file is on disk, its record is not. */
@@ -41,7 +41,7 @@ function prepareSchemaWrite(context: WriterContext, options?: SchemaWriteOptions
   const mark = before.linkedMark?.();
 
   // Nothing is edited any more: what is owed only adds what the disk lacks, as after `demand`
-  if (context.isSheetOwed && hasNoEdits(before) && !isUnedited(context, before)) {
+  if (isAddOnlyDebt(context) && hasNoEdits(before) && !isUnedited(context, before)) {
     context.demanded = { schema: revision, contracts: before.contractsRevision };
   }
 
@@ -62,7 +62,12 @@ function isRepeatOfOwed(
   before: PersistableState,
   options?: SchemaWriteOptions,
 ): boolean {
-  return context.isSheetOwed && !options?.isLossFound && !before.hasUnsavedSchema;
+  return isAddOnlyDebt(context) && !options?.isLossFound && !before.hasUnsavedSchema;
+}
+
+// Adding only what is missing would leave on the disk what the window has moved from
+function isAddOnlyDebt(context: WriterContext): boolean {
+  return context.isSheetOwed && !context.hasLaggingSchema;
 }
 
 async function callSaveSchema(context: WriterContext, write: SchemaWrite): Promise<unknown> {
@@ -78,11 +83,24 @@ function noteSchemaFailure(context: WriterContext, error: unknown, write: Schema
 
   noteDemandAfterFailure(context, error, write.shouldWriteOnlyMissing);
 
-  if (hasSign(error, SAVE_SIGN.isSchemaWritten) && now.schemaEpoch === write.epoch) {
-    markSchemaAfterFailure(context, { error, state: now }, write.mark);
+  if (now.schemaEpoch === write.epoch) {
+    noteRefusedSheet(context, { error, state: now }, write.mark);
   }
 
   return asError(error);
+}
+
+// After a write of its own the file is no longer the foreign one the refusal may still speak of
+function noteRefusedSheet(
+  context: WriterContext,
+  refused: RefusedSchemaWrite,
+  mark: ReadonlySet<number> | undefined,
+): void {
+  if (hasSign(refused.error, SAVE_SIGN.isSchemaWritten)) {
+    markSchemaAfterFailure(context, refused, mark);
+  } else if (hasSign(refused.error, SAVE_SIGN.isForeignSheet)) {
+    oweSheet(context);
+  }
 }
 
 function noteDemandAfterFailure(
@@ -119,13 +137,17 @@ function markSchemaAfterFailure(
 }
 
 function noteSchemaSuccess(context: WriterContext, answer: unknown, write: SchemaWrite): void {
-  context.isSheetOwed = false;
   noteDemandAfterSuccess(context, answer, write.shouldWriteOnlyMissing);
 
   const after = context.store.getState();
   const isSameEpoch = after.schemaEpoch === write.epoch;
+  const isOutrun = isSameEpoch && after.schemaRevision !== write.revision;
+  const isSheetKept = hasSign(answer, SAVE_SIGN.isSheetKept);
 
-  context.hasStaleSchema = isSameEpoch && after.schemaRevision !== write.revision;
+  context.hasStaleSchema = isOutrun;
+  // A file left as it lay says nothing of what the window has moved to: the debt and the lag stay
+  context.isSheetOwed = context.isSheetOwed && isSheetKept && isOutrun;
+  context.hasLaggingSchema = isOutrun && (context.hasLaggingSchema || !isSheetKept);
 
   if (isSameEpoch) {
     markSchemaAfterSuccess(after, write);

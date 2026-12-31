@@ -23,7 +23,7 @@ import {
   contracts,
   paymentContracts,
   openOver,
-  refusalOf,
+  refusalOf as contractsNamedBy,
   saveUnedited,
   shop,
   whole,
@@ -31,6 +31,11 @@ import {
 import type { OpenShop } from './support';
 
 const MOVED = 'schemas/moved.json';
+
+/** The answer names the place too: what the window holds of the sheet is not on the disk. */
+function refusalOf(...named: Parameters<typeof contractsNamedBy>) {
+  return { ...contractsNamedBy(...named), foreignAt: 'schema' };
+}
 
 /** `[what lies there, { content, schemaId }]` */
 const CONTRACTS_FILES: [string, { content: string; schemaId: string }][] = [
@@ -214,7 +219,11 @@ describe('project.json cannot be read', () => {
 
       expect(answer).toMatchObject({
         ok: false,
-        error: { code: 'manifest_unreadable', path: world.path(MANIFEST) },
+        error: {
+          code: 'manifest_unreadable',
+          path: world.path(MANIFEST),
+          foreignAt: 'schema',
+        },
       });
       expect(answer).not.toHaveProperty('error.isSchemaWritten');
       expect(await world.snap()).toEqual(before);
@@ -252,7 +261,12 @@ describe('a file that is not told to be of contracts', () => {
 
     await expectUntouched(shopOver, () => one.save(SCHEMA_A.id, 'edit'), {
       ok: false,
-      error: { code: 'schema_mismatch', path: world.path(SHEET), schemaId: 'sch_z' },
+      error: {
+        code: 'schema_mismatch',
+        path: world.path(SHEET),
+        schemaId: 'sch_z',
+        foreignAt: 'schema',
+      },
     });
   });
 });
@@ -428,7 +442,12 @@ describe('several reasons at once', () => {
 
     await expectUntouched(shopOver, () => shopOver.one.save(SCHEMA_A.id, 'edit'), {
       ok: false,
-      error: { code: 'schema_mismatch', path: shopOver.world.path(SHEET), schemaId: 'sch_z' },
+      error: {
+        code: 'schema_mismatch',
+        path: shopOver.world.path(SHEET),
+        schemaId: 'sch_z',
+        foreignAt: 'schema',
+      },
     });
   });
 });

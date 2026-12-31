@@ -299,6 +299,7 @@ describe('setAsideContracts with a contracts file in place of the schema file', 
       path: `${SCHEMAS}/orders.json`,
       schemaId: schema.id,
       holds: { name: '', isListed: false },
+      foreignAt: 'schema',
     });
     expect(storage.log.filter((call) => call.op.startsWith('write'))).toEqual([]);
     expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);

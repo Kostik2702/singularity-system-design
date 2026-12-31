@@ -125,6 +125,7 @@ describe('the id inside the schema file, with the entry whole', () => {
         path: world.path,
         schemaId: owner,
         holds: { name: '', isListed: false },
+        foreignAt: 'schema',
       };
       const saveOnlyMissing = () =>
         saveSchema({ adapter: world.storage, project: world.project }, world.schema, {

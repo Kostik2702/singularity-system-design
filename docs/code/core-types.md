@@ -33,6 +33,7 @@ The writer takes the mark before a write and gives it back, for the schema as fo
 One cycle writes the schema when it is unsaved, then the contracts when they are. A failed part does not stop the other.
 
 - With `hasUnsavedLink` (a reversal that is not saved yet) the contracts go first, and the schema only after they were written.
+- Contracts refused for a foreign file that have no edits of their own do not hold the schema back, also beside a half of a reversal: the schema goes first.
 - The loss of the schema is the exception. Contracts refused for it go after the schema, once a cycle. A schema refused for it takes the contracts of the cycle with it. A schema whose record came back takes its contracts along.
 - `afterWrite` runs when the cycle has ended and its outcome is recorded, before the promise of `inFlight` resolves. It may start the next cycle.
 - With `isContractsOnly` the cycle is the contracts alone, to lie beside a schema whose record another action brought back. No schema is written.
@@ -41,7 +42,19 @@ One cycle writes the schema when it is unsaved, then the contracts when they are
 
 The revisions at the moment of `demand`. While both stand nothing is edited, whatever else holds a part unsaved, for example a refused record in `project.json`. It is dropped when an edit reaches the disk, or when a cycle passes with nothing left unsaved.
 
-`isSheetKept` is what the last write of the schema that said anything about its file said. The contracts stay only beside a file that was kept.
+`isSheetKept` is what the last write of the schema that said anything about its file said. The contracts stay only beside a file that was kept. Contracts refused for a foreign file, or lagging ones, are written whatever that file did.
+
+## `editor/persistence-writer.ts`: what a refused or outrun write leaves in `WriterContext`
+
+A refused write marks a part only for what it saw on disk (`isForeignSheet`, `hasForeignContracts`) or for a lost schema, whether or not the revision moved meanwhile, and not for a replaced schema or contracts that are not loaded. A refusal after a write of its own file (`isSchemaWritten` for the sheet, `hasWrittenContracts` for the contracts) does not mark that part: it goes the way of such a write.
+
+| Mark                                          | Set by                                                       | While it stands                                                                      | Dropped by                                                                                   |
+| --------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `isSheetOwed` with `hasStaleSchema`           | a lost schema, a foreign file in place of the sheet          | the sheet is unsaved; a repeat without edits of it only adds what the disk lacks     | a write that passes (not one that kept the file while the sheet moved on), a replaced schema |
+| `isContractsRefused` with `hasStaleContracts` | a foreign file in place of the contracts                     | they are unsaved; with no edits they go as unedited ones, stronger than `shouldKeep` | a write that passes, a replaced schema, a document that is not `ready`                       |
+| `hasLaggingSchema`, `hasLaggingContracts`     | a write that passed, put the file and was outrun by a change | repeats of that part are ordinary writes: not add-only, not unedited, not kept       | a write of that part with no change during it, a replaced schema                             |
+
+A lag says that the disk holds what the window has moved from, so adding only what is missing would leave an undone edit there under "saved". "Save schema" of a removed schema (`demand`) stays as it is, lag or not.
 
 ## `editor/persistence.ts`
 
@@ -52,6 +65,8 @@ Each writes one part. Neither is called concurrently with the other or with itse
 `shouldWriteOnlyMissing` (passed only when true): nothing is edited, so write only what of the schema the disk lacks. `isSheetKept: true` on the answer or on the error says that the schema file was left as it lay.
 
 Either call may reject with `isSchemaWritten: true` / `hasWrittenContracts: true` on the error: the file is on disk, only the stamp of `project.json` failed. With `isSchemaWritten` there may be `hasSchemaMoved: true`: `project.json` names another file for the schema than the one written.
+
+A refusal by something foreign or newer on disk is told as `isForeignSheet: true` (the place of the sheet; either call) or `hasForeignContracts: true` (the place of the contracts; `saveContracts`). Both come from `ProjectError.foreignAt`.
 
 A schema that is gone from the project, or one whose file is not there, is told as `isSchemaLost: true`, on the error of either call or on the value that `saveContracts` resolves with. A schema whose record the write brought back, or whose file it put where there was none, is told as `hasSchemaReturned: true` on the value of `saveSchema`: the contracts follow. `Writer.start` describes the order of a cycle after these signs.
 
@@ -163,6 +178,15 @@ The contracts functions (`src/storage/projects/contracts/contracts.ts`) add two 
 - `schema_mismatch`, with nothing written. Either `doc.schemaId` is not the schema that the call is for (`path` is the contracts file, `schemaId` the id in the document), or the schema file holds another schema (`path` is that file, `schemaId` the id there), or the contracts file that the write moved to is that of another schema (`path`, `schemaId` its owner).
 
 `saveSchema` and `renameSchema` give `schema_mismatch` too, for the schema file. `saveSchema`, the contracts writes and "Start over" give it also when a contracts file lies in place of the schema file: `path` is the schema file, `schemaId` that of the contracts file, and `holds` is `{ name: '', isListed: false }`, by which the text of the error tells it from another schema.
+
+### `ProjectError.foreignAt`
+
+The call saw, where the file of a part goes, something foreign or newer. It is set only where that was seen on disk or in the `project.json` read for the call.
+
+- `schema`: the sheet of another schema, a contracts file there, or a sheet of this schema in a newer format. Set by `saveSchema` and by the writes of the contracts, also when the error told is `manifest_unreadable` and names `project.json`.
+- `contracts`: contracts of another schema of the project, contracts of a newer format, or a path that `project.json` gives to another schema (`contracts_path_conflict`).
+
+Not set for `io`, `project_mismatch`, a `manifest_unreadable` that found nothing foreign, or a document of another schema given to `saveContracts`.
 
 ### `ProjectError.isSchemaLost`
 

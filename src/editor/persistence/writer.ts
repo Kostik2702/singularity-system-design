@@ -55,6 +55,9 @@ function createWriterContext({ store, saveSchema, saveContracts }: WriterOptions
     hasStaleContracts: false,
     demanded: null,
     isSheetOwed: false,
+    isContractsRefused: false,
+    hasLaggingSchema: false,
+    hasLaggingContracts: false,
     isWritingContracts: false,
     untouchedRevision: null,
     isHeld: false,
@@ -105,12 +108,15 @@ function forgetStale(context: WriterContext, part?: DocPart): void {
     context.hasStaleSchema = false;
     context.demanded = null;
     context.isSheetOwed = false;
+    context.hasLaggingSchema = false;
   }
 
   if (part !== DOC_PART.schema) {
     context.hasStaleContracts = false;
     context.untouchedRevision = null;
     context.isHeld = false;
+    context.isContractsRefused = false;
+    context.hasLaggingContracts = false;
   }
 }
 

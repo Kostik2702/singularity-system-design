@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A contracts file changed outside the app (git, sync, an edit by hand) while its diagram is open is no longer overwritten without a copy: the changed file is copied next to it before the save, and a yellow bar names the copy.
 - When the contracts file was meanwhile replaced by one from a newer version of the app or by that of another diagram of the project, the save no longer overwrites it: it fails and says why.
 - A contracts file that lies where the file of a diagram should be is no longer overwritten by the save of that diagram: the save fails and names the file, and the edit stays in the window.
+- After a save that failed because a foreign or newer file lies in place of the diagram or its contracts, Undo no longer shows “Saved”: the diagram or the contracts stay unsaved until they are on disk, and leaving or closing asks first.
 
 ## [0.1.1] - 2026-12-29
 

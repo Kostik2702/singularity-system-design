@@ -36,7 +36,7 @@ function runCycle(context: WriterContext, cycle: WriteCycle): Promise<boolean> {
     return runContractsAlone(context, cycle);
   }
 
-  if (isLinkedUnsaved(context) && isContractsUnsaved(context)) {
+  if (isLinkedUnsaved(context) && isContractsUnsaved(context) && !isOnlyRefusedContracts(context)) {
     return runLinked(context, cycle);
   }
 
@@ -163,6 +163,14 @@ function finishCycle(context: WriterContext, cycle: WriteCycle): boolean {
 
 function isLinkedUnsaved(context: WriterContext): boolean {
   return context.store.getState().hasUnsavedLink === true;
+}
+
+// Refused contracts with nothing of their own to write do not keep the sheet from the disk, also
+// beside a half of a reversal
+function isOnlyRefusedContracts(context: WriterContext): boolean {
+  const { hasUnsavedContracts } = context.store.getState();
+
+  return context.isContractsRefused && !context.hasLaggingContracts && !hasUnsavedContracts;
 }
 
 function canSchemaFollow(context: WriterContext, cycle: WriteCycle): boolean {

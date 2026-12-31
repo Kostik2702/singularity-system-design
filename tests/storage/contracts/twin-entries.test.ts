@@ -196,6 +196,7 @@ for (const [label, fileA, fileB, kinds] of PAIRS) {
             for (const result of await allOps(world, project, own.id)) {
               expect(error(result)).toEqual({
                 code: 'contracts_path_conflict',
+                foreignAt: 'contracts',
                 path: world.adapter.join(world.dir, ...contractsPathOf(own.file).split('/')),
                 ownerName: other.name,
                 ownerId: other.id,
@@ -347,6 +348,7 @@ for (const kind of ['memory', 'disk'] as const) {
 
       expect(failure).toEqual({
         code: 'contracts_path_conflict',
+        foreignAt: 'contracts',
         path: world.adapter.join(world.schemas, 'x.contracts.json'),
         ownerName: schemaZ!.name,
         ownerId: schemaZ!.id,

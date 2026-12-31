@@ -735,6 +735,7 @@ describe('saveContracts with a contracts file in place of the schema file', () =
       path: schemaPath,
       schemaId,
       holds: { name: '', isListed: false },
+      foreignAt: 'schema',
     });
     expect(storage.log.filter((call) => call.op.startsWith('write'))).toEqual([]);
   });

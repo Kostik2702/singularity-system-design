@@ -92,7 +92,11 @@ export type SaveSign =
   /** The folder holds another project: an error of either part. */
   | typeof SAVE_SIGN.isForeignProject
   /** The write of the schema brought its record back into `project.json`, or put its file where there was none. */
-  | typeof SAVE_SIGN.hasSchemaReturned;
+  | typeof SAVE_SIGN.hasSchemaReturned
+  /** Something foreign or newer lies where the sheet goes: an error of either part. */
+  | typeof SAVE_SIGN.isForeignSheet
+  /** The same of the place of the contracts: an error of theirs. */
+  | typeof SAVE_SIGN.hasForeignContracts;
 
 export interface DemandedSave {
   schema: number;
@@ -114,8 +118,22 @@ export interface WriterContext extends Readonly<WriterOptions> {
    * beside a kept one.
    */
   demanded: DemandedSave | null;
-  /** A write of the contracts found the schema gone: the sheet is owed until a write of it passes. */
+  /**
+   * A write found the schema gone or a foreign file in place of the sheet: the sheet is owed until a write of it
+   * passes, and a repeat without edits of it only adds what the disk lacks.
+   */
   isSheetOwed: boolean;
+  /**
+   * A write found a foreign or newer file in place of the contracts: they stay unsaved until a write of them passes,
+   * and go as unedited ones while they have no edits, also beside a kept schema file.
+   */
+  isContractsRefused: boolean;
+  /**
+   * The disk holds a write of this window whose part has changed since: repeats of the part are ordinary writes until
+   * one passes with no change during it.
+   */
+  hasLaggingSchema: boolean;
+  hasLaggingContracts: boolean;
   isWritingContracts: boolean;
   /** The revision of the contracts that had nothing unsaved when the record of the schema came back. */
   untouchedRevision: number | null;

@@ -1,6 +1,7 @@
 import type { SessionContext } from '@/common/types/features/editor/session/session-context';
 import type { SchemaOperationResult } from '@/common/types/features/editor/session/project-session';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { ProjectResult } from '@/common/types/storage/projects/project';
 import { NOTICE_KIND } from '@/common/constants/features/editor/notice-kind';
 import { createSchema } from '@/storage/projects';
 import { depart } from '@/features/editor/session/departure';
@@ -19,6 +20,8 @@ import {
   pointerReleased,
   hasPressedSince,
 } from '@/features/editor/session/pointer';
+import { SchemaWriteError } from '@/features/editor/session/schema-write-error';
+import { ContractsWriteError } from '@/features/editor/session-contracts/write-error';
 
 export async function create(
   context: SessionContext,
@@ -66,7 +69,7 @@ async function runCreation(
 
   // The one place that decides what is open after a creation, so where the kept palette types go.
   // With no new schema to open they are forgotten; an open one that stays takes them.
-  let isFree = await bringContracts(context, result);
+  let isFree = await bringContractsUnlessGivenUp(context, result, isDiscarding);
 
   if (isFree) {
     do {
@@ -88,6 +91,29 @@ async function runCreation(
   }
 
   return { ok: true };
+}
+
+// A sheet refused by a foreign file cannot be written anyway: after "Don't save" it holds nothing
+async function bringContractsUnlessGivenUp(
+  context: SessionContext,
+  result: ProjectResult<unknown>,
+  isDiscarding: boolean,
+): Promise<boolean> {
+  // Asked before too: a write of the contracts may replace the reason
+  const isForeignBefore = isSheetForeign(context);
+  const isBrought = await bringContracts(context, result);
+
+  const isRefused = isForeignBefore || isSheetForeign(context);
+
+  return isBrought || (isDiscarding && isRefused);
+}
+
+/** Whether the standing refusal of the open schema is that of a foreign file in place of its sheet. */
+function isSheetForeign(context: SessionContext): boolean {
+  const error = context.state.session?.persistence.failure?.error;
+  const isWriteError = error instanceof SchemaWriteError || error instanceof ContractsWriteError;
+
+  return isWriteError && error.isForeignSheet;
 }
 
 /** An open schema that stays needs no wait. */

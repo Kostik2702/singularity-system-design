@@ -50,6 +50,11 @@ export interface ProjectError {
    */
   isSchemaLost?: true;
   /**
+   * The call saw on disk, where the file of this part goes, something foreign or newer: what the caller holds of the
+   * part is not there. Each case: docs/code/core-types.md.
+   */
+  foreignAt?: typeof DOC_PART.schema | typeof DOC_PART.contracts;
+  /**
    * Schemas of the caller's copy that this call found lost: `project.json` reads without their entry and
    * their file is gone or another's. Absent when none was found, also when nothing was judged.
    */

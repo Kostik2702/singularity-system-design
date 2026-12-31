@@ -41,20 +41,37 @@ function prepareContractsWrite(context: WriterContext): ContractsWrite | null {
     return null;
   }
 
+  rememberUntouched(context, before);
+
   const doc = before.contracts.doc;
   const revision = before.contractsRevision;
   const epoch = before.schemaEpoch;
   const mark = before.linkedMark?.();
   const isUneditedSinceDemand = isUnedited(context, before);
-  const shouldKeep = isUneditedSinceDemand && context.demanded?.isSheetKept === true;
-
-  if (context.isHeld && !before.hasUnsavedContracts) {
-    context.untouchedRevision = revision;
-  }
-
-  const isUntouched = context.untouchedRevision === revision;
+  const shouldKeep = isUneditedSinceDemand && isLeftBesideSheet(context);
+  // What the disk has over the window is replaced by an ordinary write, also of an empty document
+  const isUntouched = !context.hasLaggingContracts && context.untouchedRevision === revision;
 
   return { doc, revision, epoch, mark, isUneditedSinceDemand, shouldKeep, isUntouched };
+}
+
+// Refused or lagging contracts are due themselves, whatever was done with the schema file
+function isLeftBesideSheet(context: WriterContext): boolean {
+  const isDue = context.isContractsRefused || context.hasLaggingContracts;
+
+  return !isDue && context.demanded?.isSheetKept === true;
+}
+
+// Held and refused contracts with no edits go as unedited ones
+function rememberUntouched(context: WriterContext, before: PersistableState): void {
+  if (isHeldBack(context) && !before.hasUnsavedContracts) {
+    context.untouchedRevision = before.contractsRevision;
+  }
+}
+
+// Unsaved until a write passes, whatever their edits say
+function isHeldBack(context: WriterContext): boolean {
+  return context.isHeld || context.isContractsRefused;
 }
 
 async function callSaveContracts(context: WriterContext, write: ContractsWrite): Promise<unknown> {
@@ -82,13 +99,41 @@ function noteContractsFailure(
     context.demanded = null;
   }
 
-  // The sheet is unsaved also when the edit that found the loss is undone
-  if (hasSign(error, SAVE_SIGN.isSchemaLost) && context.store.getState().schemaEpoch === epoch) {
-    context.isSheetOwed = true;
-    context.hasStaleSchema = true;
+  if (context.store.getState().schemaEpoch === epoch) {
+    noteUnsavedByRefusal(context, error);
   }
 
   return asError(error);
+}
+
+// The parts stay unsaved also when the edit that was refused is undone
+function noteUnsavedByRefusal(context: WriterContext, error: unknown): void {
+  if (hasSign(error, SAVE_SIGN.isSchemaLost) || hasSign(error, SAVE_SIGN.isForeignSheet)) {
+    oweSheet(context);
+  }
+
+  // After a write of their own the file is no longer the foreign one
+  if (
+    hasSign(error, SAVE_SIGN.hasForeignContracts) &&
+    !hasSign(error, SAVE_SIGN.hasWrittenContracts)
+  ) {
+    markContractsRefused(context);
+  }
+}
+
+function markContractsRefused(context: WriterContext): void {
+  if (context.store.getState().contracts.kind !== CONTRACTS_PHASE.ready) {
+    return;
+  }
+
+  context.isContractsRefused = true;
+  context.hasStaleContracts = true;
+}
+
+/** The sheet is unsaved until a write of it passes. */
+export function oweSheet(context: WriterContext): void {
+  context.isSheetOwed = true;
+  context.hasStaleSchema = true;
 }
 
 function markContractsAfterFailure(
@@ -122,6 +167,11 @@ function noteContractsSuccess(
   const isLoaded = after.contracts.kind === CONTRACTS_PHASE.ready;
 
   context.hasStaleContracts = isLoaded && after.contractsRevision !== write.revision;
+  context.isContractsRefused = false;
+  const isOutrun = context.hasStaleContracts && after.schemaEpoch === write.epoch;
+
+  // A file left as it lay beside a kept sheet is no write of this window
+  context.hasLaggingContracts = isOutrun && (context.hasLaggingContracts || !write.shouldKeep);
 
   if (isLoaded) {
     markContractsAfterSuccess(after, write);
@@ -163,8 +213,8 @@ export function markContractsUnsaved(
     context.untouchedRevision = state.contractsRevision;
   }
 
-  // Held ones are unsaved already, and `hasRecordFailed` would make them read as edited after an undo
+  // Held back ones are unsaved already, and `hasRecordFailed` would make them read as edited after an undo
   if (mark !== undefined) {
-    state.markLinkedWritten?.(DOC_PART.contracts, mark, !context.isHeld);
+    state.markLinkedWritten?.(DOC_PART.contracts, mark, !isHeldBack(context));
   }
 }

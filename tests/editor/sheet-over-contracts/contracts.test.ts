@@ -208,7 +208,7 @@ describe('"Start over"', () => {
       await room.open().contracts.startOver((error) => told.push(error));
 
       expect(room.phase()).toBe('blocked');
-      expect(told).toEqual([refusalOf(room, SCHEMA_X.id)]);
+      expect(told).toEqual([{ ...refusalOf(room, SCHEMA_X.id), foreignAt: 'schema' }]);
       expect(await room.world.snap()).toEqual(files);
     },
   );

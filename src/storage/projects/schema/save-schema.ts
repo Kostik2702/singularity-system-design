@@ -4,6 +4,7 @@ import type { MovedFileRefusal } from '@/common/types/storage/projects/manifest'
 import type {
   Project,
   ProjectError,
+  ProjectFailure,
   ProjectResult,
   ProjectSuccess,
   SaveSchemaOptions,
@@ -17,6 +18,7 @@ import type {
   SchemaSave,
 } from '@/common/types/storage/projects/schema/save-schema';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
+import { DOC_PART } from '@/common/constants/model/doc-part';
 import { SCHEMA_OWNER } from '@/common/constants/storage/schema-owner';
 import { ownerOfCandidate } from '@/storage/projects/contracts/sweep';
 import { readManifestOnDisk } from '@/storage/projects/manifest/manifest';
@@ -123,7 +125,7 @@ async function saveIntoFree(
   const free = await freeFileOf(save, disk, run.known);
 
   if (!free.ok) {
-    return free;
+    return markNewerSheet(free);
   }
 
   save.isLost = !free.value.isOwn;
@@ -150,14 +152,14 @@ async function saveIntoKnown(
   const owner = await ownerOfCandidate({ adapter, dir: project.dir }, known, schema.id);
 
   if (!owner.ok) {
-    return owner;
+    return markNewerSheet(owner);
   }
 
   const refusal = refusalOfSheetFile(owner.value, adapter.join(project.dir, known));
 
   // With `project.json` unreadable that is the error told, and nothing is written for it either
   if (refusal !== null) {
-    return before.ok ? fail(refusal) : before;
+    return before.ok ? fail(refusal) : fail({ ...before.error, foreignAt: DOC_PART.schema });
   }
 
   const isAbsent = owner.value.kind === SCHEMA_OWNER.absent;
@@ -186,8 +188,10 @@ async function saveIntoKnown(
  * contracts file, whoever its owner. `null`: nothing there is kept from a write.
  */
 export function refusalOfSheetFile(owner: SchemaOwner, path: string): ProjectError | null {
+  const found = { code: PROJECT_ERROR.schemaMismatch, path, foreignAt: DOC_PART.schema };
+
   if (owner.kind === SCHEMA_OWNER.foreign) {
-    return { code: PROJECT_ERROR.schemaMismatch, path, schemaId: owner.id };
+    return { ...found, schemaId: owner.id };
   }
 
   if (owner.kind !== SCHEMA_OWNER.unknown || owner.contractsOf === undefined) {
@@ -196,7 +200,18 @@ export function refusalOfSheetFile(owner: SchemaOwner, path: string): ProjectErr
 
   const holds = { name: '', isListed: false };
 
-  return { code: PROJECT_ERROR.schemaMismatch, path, schemaId: owner.contractsOf, holds };
+  return { ...found, schemaId: owner.contractsOf, holds };
+}
+
+/** A newer version of the schema found where its file goes is foreign to this window too. */
+export function markNewerSheet(failure: ProjectFailure): ProjectFailure {
+  const { error } = failure;
+
+  if (error.code !== PROJECT_ERROR.newerVersion) {
+    return failure;
+  }
+
+  return fail({ ...error, foreignAt: DOC_PART.schema });
 }
 
 // Not when a run of this save wrote the file that is left

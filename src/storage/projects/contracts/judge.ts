@@ -13,6 +13,7 @@ import type {
 } from '@/common/types/storage/projects/contracts/write';
 import { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-ownership';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
+import { DOC_PART } from '@/common/constants/model/doc-part';
 import { dropOrphans, hasOrphans } from '@/model';
 import { parseContractsFile, serializeContractsSliced } from '@/storage/serialization';
 import { otherFile } from './aside';
@@ -72,7 +73,7 @@ export function refusalOfLying(
   const newer = newerVersion(parsed, place.path);
 
   if (newer !== null) {
-    return notWritten(newer);
+    return notWritten({ ...newer, foreignAt: DOC_PART.contracts });
   }
 
   if (isInDoubt && parsed.ok && isOtherSchema(place, parsed.data.schemaId, schemaId)) {
@@ -80,6 +81,7 @@ export function refusalOfLying(
       code: PROJECT_ERROR.schemaMismatch,
       path: place.path,
       schemaId: parsed.data.schemaId,
+      foreignAt: DOC_PART.contracts,
     });
   }
 

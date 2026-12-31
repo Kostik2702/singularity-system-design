@@ -6,4 +6,6 @@ export const SAVE_SIGN = {
   isSchemaLost: 'isSchemaLost',
   isForeignProject: 'isForeignProject',
   hasSchemaReturned: 'hasSchemaReturned',
+  isForeignSheet: 'isForeignSheet',
+  hasForeignContracts: 'hasForeignContracts',
 } as const;

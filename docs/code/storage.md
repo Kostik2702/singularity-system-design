@@ -236,6 +236,8 @@ Writes the schema into its file, then sets `updatedAt` (of the project and of th
   `schemaId` that is a non-empty string without U+FFFD. The error has `schemaId` of that file and
   `holds: { name: '', isListed: false }`. A contracts file whose `schemaId` cannot be read is one that does not say
   whose it is. Looking for a free name does not refuse such a file: a taken name is only skipped.
+- A refusal by what lies on disk names the part it lies in place of (`ProjectError.foreignAt`), also behind
+  `manifest_unreadable`. The window keeps that part unsaved until a write of it passes, also after an undo.
 
 The write of the entry alone takes no `moved`: its repeat would remove the file of the first run, which this save did
 not write.

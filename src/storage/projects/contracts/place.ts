@@ -23,7 +23,7 @@ import { SCHEMA_OWNER } from '@/common/constants/storage/schema-owner';
 import { parseContractsFile } from '@/storage/serialization';
 import { lostSchemas, readManifestOnDisk, withLost } from '@/storage/projects/manifest/manifest';
 import { fail, ok } from '@/storage/projects/result';
-import { refusalOfSheetFile } from '@/storage/projects/schema/save-schema';
+import { markNewerSheet, refusalOfSheetFile } from '@/storage/projects/schema/save-schema';
 import { locate, requireEntry } from '@/storage/projects/schema/schema-path';
 import { newerVersion, readFileIfPresent } from './read';
 import { contractsFileOf, hasSchemaId, ownerOfCandidate, pathKey } from './sweep';
@@ -53,6 +53,7 @@ export function placeOf(
     return fail({
       code: PROJECT_ERROR.contractsPathConflict,
       path,
+      foreignAt: DOC_PART.contracts,
       ownerName: owner.name,
       ownerId: owner.id,
     });
@@ -65,6 +66,7 @@ export function placeOf(
     return fail({
       code: PROJECT_ERROR.contractsPathConflict,
       path,
+      foreignAt: DOC_PART.contracts,
       ownerName: twin.name,
       ownerId: twin.id,
       clash: DOC_PART.contracts,
@@ -203,7 +205,7 @@ async function checkSchemaFile(
   const owner = read ?? (await ownerOfCandidate({ adapter, dir: project.dir }, file, schemaId));
 
   if (!owner.ok) {
-    return owner;
+    return markNewerSheet(owner);
   }
 
   // Before the refusal by the file: the sheet of a schema that is gone goes under a free name
@@ -250,7 +252,11 @@ async function holdsOwnContracts(
 
   const newer = newerVersion(parsed, path);
 
-  return newer !== null && hasSchemaId(read.value.bytes, schemaId) ? fail(newer) : ok(false);
+  if (newer === null || !hasSchemaId(read.value.bytes, schemaId)) {
+    return ok(false);
+  }
+
+  return fail({ ...newer, foreignAt: DOC_PART.contracts });
 }
 
 function ownerOfPath(

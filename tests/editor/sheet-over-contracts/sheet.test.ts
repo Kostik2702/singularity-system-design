@@ -276,6 +276,7 @@ describe('project.json changes', () => {
       status: 'error',
       error: {
         ...refusalOf(room, SCHEMA_Z.id, MOVED),
+        foreignAt: 'schema',
         isSchemaWritten: true,
         hasSchemaMoved: true,
       },
