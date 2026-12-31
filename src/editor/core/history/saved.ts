@@ -42,6 +42,10 @@ export function isDirtyPart(state: HistoryState, part: DocPart): boolean {
   return state.current[part] !== state.saved[part] || state.unrecorded[part];
 }
 
+export function hasUnsavedEdit(state: HistoryState): boolean {
+  return PARTS.some((part) => state.current[part] !== state.saved[part]);
+}
+
 function hasPartPatches(entry: HistoryEntry, part: DocPart): boolean {
   return entry.patches[part] !== undefined;
 }

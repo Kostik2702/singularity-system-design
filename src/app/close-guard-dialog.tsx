@@ -9,12 +9,18 @@ import type {
 } from '@/common/types/app/close-guard';
 import { CLOSE_QUESTION } from '@/common/constants/app/close-question';
 import { CLOSE_ANSWER } from '@/common/constants/app/close-answer';
-import { errorReason } from '@/features/app-context';
+import { DOC_PART } from '@/common/constants/model/doc-part';
+import { errorReason, failedSaveText } from '@/features/app-context';
 import { useTranslation } from '@/i18n';
 import { Button } from '@/ui/components/button';
 import { Dialog } from '@/ui/components/dialog';
 
-function closingDescription(t: TFunction, kind: CloseQuestion | undefined): string {
+const WINDOW_ONLY_DESCRIPTIONS = {
+  [DOC_PART.schema]: 'closing.schemaOnlyDescription',
+  [DOC_PART.contracts]: 'closing.contractsOnlyDescription',
+} as const;
+
+function closingDescription(t: TFunction, { kind, windowOnlyPart }: CloseGuardState): string {
   if (kind === CLOSE_QUESTION.slow) {
     return t('closing.slowDescription');
   }
@@ -23,7 +29,7 @@ function closingDescription(t: TFunction, kind: CloseQuestion | undefined): stri
     return t('closing.operationDescription');
   }
 
-  return t('closing.description');
+  return t(windowOnlyPart ? WINDOW_ONLY_DESCRIPTIONS[windowOnlyPart] : 'closing.description');
 }
 
 function closingError(kind: CloseQuestion | undefined, failed: string, reason: string): string {
@@ -115,13 +121,9 @@ export function CloseGuardDialog({ guard }: CloseGuardDialogProps) {
   // Made at render time so a language switch applies; the technical `message` is never shown
   const reason = reasonOf(t, state.error);
   const kind = state.kind;
-  const description = closingDescription(t, kind);
+  const description = closingDescription(t, state);
   const hasHalfSaved = state.hasHalfSavedLink === true;
-  // With half of a reversal the next line speaks of the contracts file, so this one keeps the
-  // diagram
-  const failed = t(
-    state.hasRefusedContracts && !hasHalfSaved ? 'closing.failedContracts' : 'closing.failed',
-  );
+  const failed = failedSaveText(t, state);
 
   // Esc and a click outside never close the window: they answer "Cancel" or "Keep waiting"
   function handleOpenChange(isOpen: boolean) {

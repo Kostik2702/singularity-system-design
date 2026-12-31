@@ -3,6 +3,7 @@ import type { SchemaOperationResult } from '@/common/types/features/editor/sessi
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { ProjectResult } from '@/common/types/storage/projects/project';
 import { NOTICE_KIND } from '@/common/constants/features/editor/notice-kind';
+import { DOC_PART } from '@/common/constants/model/doc-part';
 import { createSchema } from '@/storage/projects';
 import { depart } from '@/features/editor/session/departure';
 import { hand } from '@/features/editor/session/later-nodes';
@@ -20,8 +21,7 @@ import {
   pointerReleased,
   hasPressedSince,
 } from '@/features/editor/session/pointer';
-import { SchemaWriteError } from '@/features/editor/session/schema-write-error';
-import { ContractsWriteError } from '@/features/editor/session-contracts/write-error';
+import { ProjectOpError } from '@/features/editor/screen/errors';
 
 export async function create(
   context: SessionContext,
@@ -111,9 +111,8 @@ async function bringContractsUnlessGivenUp(
 /** Whether the standing refusal of the open schema is that of a foreign file in place of its sheet. */
 function isSheetForeign(context: SessionContext): boolean {
   const error = context.state.session?.persistence.failure?.error;
-  const isWriteError = error instanceof SchemaWriteError || error instanceof ContractsWriteError;
 
-  return isWriteError && error.isForeignSheet;
+  return error instanceof ProjectOpError && error.projectError.foreignAt === DOC_PART.schema;
 }
 
 /** An open schema that stays needs no wait. */

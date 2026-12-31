@@ -4,6 +4,10 @@ export interface FailureMarks {
   isForeignProject?: boolean;
   isSchemaLost?: boolean;
   isSchemaWritten?: boolean;
+  isForeignSheet?: boolean;
+  hasForeignContracts?: boolean;
+  isSheetKept?: boolean;
+  hasSchemaMoved?: boolean;
 }
 
 export class WriteFailure extends Error {
@@ -11,6 +15,10 @@ export class WriteFailure extends Error {
   declare isForeignProject?: boolean;
   declare isSchemaLost?: boolean;
   declare isSchemaWritten?: boolean;
+  declare isForeignSheet?: boolean;
+  declare hasForeignContracts?: boolean;
+  declare isSheetKept?: boolean;
+  declare hasSchemaMoved?: boolean;
 
   constructor(message: string | undefined, marks: FailureMarks) {
     super(message);

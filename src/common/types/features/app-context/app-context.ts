@@ -1,3 +1,4 @@
+import type { DocPart } from '@/common/types/editor/doc-part';
 import type { SaveFailure } from '@/common/types/editor/persistence-writer';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
 import type { Settings, SettingsWarning } from '@/common/types/storage/settings';
@@ -37,6 +38,11 @@ export interface UnsavedWork {
    * an error. Optional: without it the question speaks of the schema and of `lastError`.
    */
   failure?(): SaveFailure | null;
+  /**
+   * The part that is nowhere but in this window, so that a question names it. Optional: without it the question speaks
+   * of the changes.
+   */
+  windowOnlyPart?(): DocPart | null;
   /**
    * True while the contracts file of a linked step is on disk and the schema file is not: the guard
    * then never offers "Don't save". It may be true for a moment during a save, so check an answer

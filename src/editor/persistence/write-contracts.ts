@@ -100,6 +100,11 @@ function noteContractsFailure(
   }
 
   if (context.store.getState().schemaEpoch === epoch) {
+    // Only the stamp failed: the file is on disk
+    if (hasSign(error, SAVE_SIGN.hasWrittenContracts)) {
+      context.isContractsOnlyHere = false;
+    }
+
     noteUnsavedByRefusal(context, error);
   }
 
@@ -128,12 +133,14 @@ function markContractsRefused(context: WriterContext): void {
 
   context.isContractsRefused = true;
   context.hasStaleContracts = true;
+  context.isContractsOnlyHere = true;
 }
 
 /** The sheet is unsaved until a write of it passes. */
 export function oweSheet(context: WriterContext): void {
   context.isSheetOwed = true;
   context.hasStaleSchema = true;
+  context.isSheetOnlyHere = true;
 }
 
 function markContractsAfterFailure(
@@ -161,6 +168,11 @@ function noteContractsSuccess(
   // saved in between.
   if (hasSign(answer, SAVE_SIGN.isSchemaLost) && after.schemaEpoch === write.epoch) {
     context.hasStaleSchema = true;
+
+    // With `shouldKeep` the sheet has just been found on disk, only its record is missing
+    if (!write.shouldKeep) {
+      context.isSheetOnlyHere = true;
+    }
   }
 
   // The document left `ready` during the write: nothing of it is unsaved any more
@@ -168,6 +180,7 @@ function noteContractsSuccess(
 
   context.hasStaleContracts = isLoaded && after.contractsRevision !== write.revision;
   context.isContractsRefused = false;
+  context.isContractsOnlyHere = false;
   const isOutrun = context.hasStaleContracts && after.schemaEpoch === write.epoch;
 
   // A file left as it lay beside a kept sheet is no write of this window
@@ -208,6 +221,7 @@ export function markContractsUnsaved(
   }
 
   context.hasBroughtContracts = true;
+  context.isContractsOnlyHere = true;
 
   if (!isContractsUnsaved(context)) {
     context.untouchedRevision = state.contractsRevision;

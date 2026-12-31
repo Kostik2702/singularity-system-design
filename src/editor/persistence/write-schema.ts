@@ -96,11 +96,20 @@ function noteRefusedSheet(
   refused: RefusedSchemaWrite,
   mark: ReadonlySet<number> | undefined,
 ): void {
+  if (isSheetOnDisk(refused.error)) {
+    context.isSheetOnlyHere = false;
+  }
+
   if (hasSign(refused.error, SAVE_SIGN.isSchemaWritten)) {
     markSchemaAfterFailure(context, refused, mark);
   } else if (hasSign(refused.error, SAVE_SIGN.isForeignSheet)) {
     oweSheet(context);
   }
+}
+
+// The refused write wrote the sheet, or found it where it lay
+function isSheetOnDisk(error: unknown): boolean {
+  return hasSign(error, SAVE_SIGN.isSchemaWritten) || hasSign(error, SAVE_SIGN.isSheetKept);
 }
 
 function noteDemandAfterFailure(
@@ -150,6 +159,7 @@ function noteSchemaSuccess(context: WriterContext, answer: unknown, write: Schem
   context.hasLaggingSchema = isOutrun && (context.hasLaggingSchema || !isSheetKept);
 
   if (isSameEpoch) {
+    context.isSheetOnlyHere = false;
     markSchemaAfterSuccess(after, write);
   }
 

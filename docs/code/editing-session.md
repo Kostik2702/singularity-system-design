@@ -73,6 +73,8 @@ old one stays open, without a question.
 
 ## Choosing another schema (`select`)
 
+The question about leaving and the one about closing name what is nowhere but in the window (`Persistence.windowOnlyPart`, SSD-1225; `docs/code/core-types.md`): the diagram or its contracts, with no words of unsaved changes. With an edit in the window they keep the words of the changes. The words follow a save that ran under the question; while the window of the close shows "Saving…", and after the question of a long write, they stay as they were answered.
+
 A chosen schema is awaited (`awaited`) until it opens, is deleted or is called off by a failure. A
 later choice replaces it.
 

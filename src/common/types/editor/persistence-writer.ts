@@ -73,6 +73,12 @@ export interface PartsWriter extends Writer {
    */
   readonly failure: SaveFailure | null;
   /**
+   * The part that is nowhere but in this window: unsaved with no edit of the window, and no write has said that its
+   * file lies on disk. The sheet outweighs the contracts. Null otherwise, and always with an edit of any part, with
+   * half of a reversal on disk or, for the contracts, with no contract in the document.
+   */
+  readonly windowOnlyPart: DocPart | null;
+  /**
    * Some part is unsaved: dirty in the store, or stale on disk. A contracts document that is not `ready` is not a part.
    */
   readonly hasUnsavedChanges: boolean;
@@ -134,6 +140,12 @@ export interface WriterContext extends Readonly<WriterOptions> {
    */
   hasLaggingSchema: boolean;
   hasLaggingContracts: boolean;
+  /**
+   * The part is owed, demanded, refused, held or brought back, and no write since has said that its file is on disk.
+   * Read by `windowOnlyPart` alone, no write depends on it.
+   */
+  isSheetOnlyHere: boolean;
+  isContractsOnlyHere: boolean;
   isWritingContracts: boolean;
   /** The revision of the contracts that had nothing unsaved when the record of the schema came back. */
   untouchedRevision: number | null;

@@ -85,6 +85,8 @@ export interface History {
   /** The current stamp of the part: unequal reads mean the part changed in between (an undo returns an older one). */
   revision(part: DocPart): number;
   isDirtyPart(part: DocPart): boolean;
+  /** A revision of some part differs from the saved one; the unrecorded mark of a part is not counted. */
+  hasUnsavedEdit(): boolean;
   /** Entries (undo + redo) that touch the part. */
   steps(part: DocPart): number;
   /**

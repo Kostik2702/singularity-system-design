@@ -38,7 +38,7 @@ export async function askAboutUnsaved(
   const answer = await question.answered;
 
   // Read after the wait: a write that ends while the question is open changes what is half saved.
-  const { unwatch, hasHalfSaved } = question;
+  const { unwatch, hasHalfSaved, windowOnlyPart } = question;
 
   unwatch?.();
 
@@ -48,7 +48,7 @@ export async function askAboutUnsaved(
     return;
   }
 
-  const busy = busyState(hasHalfSaved);
+  const busy = busyState(hasHalfSaved, windowOnlyPart);
 
   if (answer === CLOSE_ANSWER.discard) {
     return discardChanges(context, departure, busy);

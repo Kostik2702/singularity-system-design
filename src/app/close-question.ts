@@ -7,6 +7,7 @@ import type {
   UsualQuestion,
   PatientWait,
 } from '@/common/types/app/close-guard';
+import type { DocPart } from '@/common/types/editor/doc-part';
 import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
 import { CLOSE_QUESTION } from '@/common/constants/app/close-question';
 import { CLOSE_ANSWER } from '@/common/constants/app/close-answer';
@@ -30,7 +31,11 @@ export function setState(context: CloseGuardContext, next: CloseGuardState): voi
   }
 }
 
-export function usualState(failure: UnsavedFailure, hasHalfSaved: boolean): CloseGuardState {
+export function usualState(
+  failure: UnsavedFailure,
+  hasHalfSaved: boolean,
+  windowOnlyPart: DocPart | null,
+): CloseGuardState {
   const state: CloseGuardState = { open: true, isBusy: false, error: failure?.error ?? null };
 
   if (hasHalfSaved) {
@@ -41,11 +46,16 @@ export function usualState(failure: UnsavedFailure, hasHalfSaved: boolean): Clos
     state.hasRefusedContracts = true;
   }
 
+  if (windowOnlyPart !== null) {
+    state.windowOnlyPart = windowOnlyPart;
+  }
+
   return state;
 }
 
-export function busyState(hasHalfSaved: boolean): CloseGuardState {
-  return { ...usualState(null, hasHalfSaved), isBusy: true };
+/** The words stay those of the answered question until the write ends. */
+export function busyState(hasHalfSaved: boolean, windowOnlyPart: DocPart | null): CloseGuardState {
+  return { ...usualState(null, hasHalfSaved, windowOnlyPart), isBusy: true };
 }
 
 export function questionState(kind: CloseQuestion, error: Error | null): CloseGuardState {
@@ -63,6 +73,10 @@ export function isHalfSaved(work: UnsavedWork): boolean {
   return work.hasHalfSavedLink?.() === true;
 }
 
+export function windowOnlyPartOf(work: UnsavedWork): DocPart | null {
+  return work.windowOnlyPart?.() ?? null;
+}
+
 export function ask(context: CloseGuardContext, state: CloseGuardState): Promise<CloseAnswer> {
   setState(context, state);
 
@@ -78,8 +92,9 @@ export function openUsualQuestion(
 ): UsualQuestion {
   // Read at each question: a failed save may leave half of a linked step, or the retry may finish it
   const hasHalfSaved = isHalfSaved(work);
-  const answered = ask(context, usualState(failure, hasHalfSaved));
-  const question: UsualQuestion = { answered, unwatch: undefined, hasHalfSaved };
+  const windowOnlyPart = windowOnlyPartOf(work);
+  const answered = ask(context, usualState(failure, hasHalfSaved, windowOnlyPart));
+  const question: UsualQuestion = { answered, unwatch: undefined, hasHalfSaved, windowOnlyPart };
 
   // A save may run under the question (Ctrl+S, the timer): its end changes what the question says
   question.unwatch = work.onWritesEnd?.(() => {
@@ -88,7 +103,8 @@ export function openUsualQuestion(
     }
 
     question.hasHalfSaved = isHalfSaved(work);
-    setState(context, usualState(failureOf(work), question.hasHalfSaved));
+    question.windowOnlyPart = windowOnlyPartOf(work);
+    setState(context, usualState(failureOf(work), question.hasHalfSaved, question.windowOnlyPart));
   });
 
   return question;

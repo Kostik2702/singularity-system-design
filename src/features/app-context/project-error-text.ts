@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next';
+import type { FailedSave } from '@/common/types/features/app-context/failed-save';
 import type {
   ProjectCodeText,
   ProjectErrorPhase,
@@ -188,4 +189,17 @@ export function errorReason(t: TFunction, error: unknown): string {
   const phase = projectError.isReading ? PROJECT_ERROR_PHASE.read : PROJECT_ERROR_PHASE.write;
 
   return projectErrorText(t, projectError, phase);
+}
+
+/** The first sentence of the error line of a question: of the part whose write was refused. */
+export function failedSaveText(t: TFunction, save: FailedSave): string {
+  // A part that is only in the window is lost whole, so nothing is said of changes
+  if (save.windowOnlyPart) {
+    return t(save.hasRefusedContracts ? 'closing.notSavedContracts' : 'closing.notSavedSchema');
+  }
+
+  // With half of a reversal the contracts file is said to be written, so this one keeps the diagram
+  const isOfContracts = save.hasRefusedContracts && save.hasHalfSavedLink !== true;
+
+  return t(isOfContracts ? 'closing.failedContracts' : 'closing.failed');
 }

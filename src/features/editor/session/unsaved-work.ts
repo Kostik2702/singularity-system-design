@@ -18,6 +18,7 @@ export function createUnsavedWork(context: SessionContext): SessionUnsavedWork {
     hasUnsavedChanges: () => hasUnsavedChanges(context),
     lastError: () => context.state.session?.persistence.lastError ?? null,
     failure: () => context.state.session?.persistence.failure ?? null,
+    windowOnlyPart: () => context.state.session?.persistence.windowOnlyPart ?? null,
     hasHalfSavedLink: () => hasHalfSaved(context),
     holdWrites: () => holdWrites(context),
     onWritesEnd: (listener) => context.state.session?.persistence.onSaveEnd(listener) ?? (() => {}),

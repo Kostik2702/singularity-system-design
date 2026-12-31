@@ -10,6 +10,11 @@ export interface PersistableState {
   contracts: ReadyContractsPhase | UnwrittenContractsPhase;
   hasUnsavedSchema: boolean;
   hasUnsavedContracts: boolean;
+  /**
+   * A revision of a part differs from the saved one; a mark the writer puts is no edit. Absent: the store cannot
+   * tell, nothing counts as edited.
+   */
+  hasUnsavedEdit?: boolean;
   /** Grows only when the schema is replaced (loaded): unequal reads mean a replacement in between. */
   schemaEpoch: number;
   /**

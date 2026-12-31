@@ -38,6 +38,9 @@ export function createPersistence(options: PersistenceOptions): Persistence {
     get failure() {
       return context.writer.failure;
     },
+    get windowOnlyPart() {
+      return context.writer.windowOnlyPart;
+    },
     save: () => saveChanges(context),
     flush: () => flushSaving(context),
     underWay: () => findSaveUnderWay(context),

@@ -8,7 +8,7 @@ import type {
 import { SAVE_SIGN } from '@/common/constants/editor/save-sign';
 import { DOC_PART } from '@/common/constants/model/doc-part';
 import { startCycle } from './write-cycle';
-import { isAnyUnsaved, isContractsUnsaved, hasSign } from './writer-checks';
+import { findWindowOnlyPart, isAnyUnsaved, isContractsUnsaved, hasSign } from './writer-checks';
 
 export function createWriter(options: WriterOptions): PartsWriter {
   const context = createWriterContext(options);
@@ -25,6 +25,9 @@ export function createWriter(options: WriterOptions): PartsWriter {
     },
     get failure() {
       return tellFailure(context);
+    },
+    get windowOnlyPart() {
+      return findWindowOnlyPart(context);
     },
     get isDiskStale() {
       return context.hasStaleSchema || context.hasStaleContracts;
@@ -56,6 +59,8 @@ function createWriterContext({ store, saveSchema, saveContracts }: WriterOptions
     demanded: null,
     isSheetOwed: false,
     isContractsRefused: false,
+    isSheetOnlyHere: false,
+    isContractsOnlyHere: false,
     hasLaggingSchema: false,
     hasLaggingContracts: false,
     isWritingContracts: false,
@@ -96,11 +101,13 @@ function demandSave(context: WriterContext): void {
 
   context.demanded = { schema: schemaRevision, contracts: contractsRevision };
   context.hasStaleSchema = true;
+  context.isSheetOnlyHere = true;
 }
 
 function holdContracts(context: WriterContext): void {
   context.hasStaleContracts = true;
   context.isHeld = true;
+  context.isContractsOnlyHere = true;
 }
 
 function forgetStale(context: WriterContext, part?: DocPart): void {
@@ -109,6 +116,7 @@ function forgetStale(context: WriterContext, part?: DocPart): void {
     context.demanded = null;
     context.isSheetOwed = false;
     context.hasLaggingSchema = false;
+    context.isSheetOnlyHere = false;
   }
 
   if (part !== DOC_PART.schema) {
@@ -117,6 +125,7 @@ function forgetStale(context: WriterContext, part?: DocPart): void {
     context.isHeld = false;
     context.isContractsRefused = false;
     context.hasLaggingContracts = false;
+    context.isContractsOnlyHere = false;
   }
 }
 

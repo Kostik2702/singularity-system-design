@@ -131,7 +131,7 @@ test('autosave: the shortcut undoes, one more try is refused, the question gives
   await schemaItem(page, 'Zulu').click();
 
   await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(
-    `${TEXTS.en.asked} ${reason('en', place)}`,
+    `${TEXTS.en.barSheet} ${reason('en', place)}`,
   );
   await page.getByRole('dialog').getByRole('button', { name: "Don't save", exact: true }).click();
   await expect(byTestId(page, 'canvas-node').filter({ hasText: 'Zed' })).toBeVisible();
@@ -162,7 +162,7 @@ test('"Save" of the closing window is refused: asked again with the reason and "
   await requestClose(page);
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
 
-  await expect(dialog.getByRole('alert')).toHaveText(`${TEXTS.en.asked} ${reason('en', place)}`);
+  await expect(dialog.getByRole('alert')).toHaveText(`${TEXTS.en.barSheet} ${reason('en', place)}`);
   await expect(dialog.getByRole('button')).toHaveText(TEXTS.en.buttons);
   expect(await destroyed(page)).toBe(0);
 });

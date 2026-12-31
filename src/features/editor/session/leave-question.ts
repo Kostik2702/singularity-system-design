@@ -65,13 +65,19 @@ export function answerLeave(context: SessionContext, answer: LeaveAnswer): void 
   answered(answer);
 }
 
-function questionWith(context: SessionContext, failure: Persistence['failure']): LeaveQuestion {
+// The name of the list, else that of the document: the schema may be gone from the project
+function openSchemaName(context: SessionContext): string {
   const current = context.state.session;
   const entry = context.state.project.manifest.schemas.find(
     (schema) => schema.id === current?.schemaId,
   );
+
+  return entry?.name ?? current?.store.getState().schema.name ?? '';
+}
+
+function questionWith(context: SessionContext, failure: Persistence['failure']): LeaveQuestion {
   const question: LeaveQuestion = {
-    name: entry?.name ?? current?.store.getState().schema.name ?? '',
+    name: openSchemaName(context),
     error: failure?.error ?? null,
   };
 
@@ -81,6 +87,12 @@ function questionWith(context: SessionContext, failure: Persistence['failure']):
 
   if (failure?.isContractsOnly) {
     question.hasRefusedContracts = true;
+  }
+
+  const windowOnlyPart = context.state.session?.persistence.windowOnlyPart;
+
+  if (windowOnlyPart) {
+    question.windowOnlyPart = windowOnlyPart;
   }
 
   return question;

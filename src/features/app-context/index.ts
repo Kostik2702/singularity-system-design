@@ -19,6 +19,7 @@ export {
   ProjectOpError,
   errorReason,
   failedPathText,
+  failedSaveText,
   projectErrorText,
 } from './project-error-text';
 export { LazyWindow } from './lazy-window';

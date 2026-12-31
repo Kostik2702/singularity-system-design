@@ -287,6 +287,14 @@
     "leftDescription": "The last changes could not be saved when you left the editor.",
     "leaveTitle": "Save changes?",
     "leaveDescription": "Diagram “{{name}}” has unsaved changes.",
+    "leaveSchemaTitle": "Save the diagram?",
+    "leaveContractsTitle": "Save the contracts?",
+    "leaveSchemaDescription": "Diagram “{{name}}” exists only in this window: it has not been written to disk.",
+    "leaveContractsDescription": "The contracts of diagram “{{name}}” exist only in this window: they have not been written to disk.",
+    "schemaOnlyDescription": "The open diagram exists only in this window: it has not been written to disk.",
+    "contractsOnlyDescription": "The contracts of the open diagram exist only in this window: they have not been written to disk.",
+    "notSavedSchema": "Could not save the diagram.",
+    "notSavedContracts": "Could not save the diagram's contracts.",
     "linkedHalfSavedDescription": "The contracts file of the reversed edge is already written, but the diagram is not. You cannot leave without saving: the direction of the edge and of its contracts would no longer match. “Save” will retry writing the diagram."
   },
   "app": {
