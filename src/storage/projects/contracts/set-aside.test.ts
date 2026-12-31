@@ -14,6 +14,7 @@ import {
   put,
   names,
   withSchemas,
+  onDiskToo,
   errorOf,
 } from './testing/room';
 
@@ -272,5 +273,47 @@ describe('setAsideContracts', () => {
       isWritten: false,
       aside: `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`,
     });
+  });
+});
+
+describe('setAsideContracts with a contracts file in place of the schema file', () => {
+  async function setupOccupied() {
+    const fixture = await setup();
+
+    await put(fixture.storage, fixture.contractsPath, '{damaged');
+    await put(fixture.storage, `${SCHEMAS}/orders.json`, textOf(docOf(fixture.schema.id)));
+    fixture.storage.log.length = 0;
+
+    return fixture;
+  }
+
+  it('is refused before the copy and the write', async () => {
+    const { storage, project, schema } = await setupOccupied();
+
+    const error = errorOf(
+      await setAsideContracts({ adapter: storage, project }, schema.id, clockAt(LATER_DAY)),
+    );
+
+    expect(error).toEqual({
+      code: 'schema_mismatch',
+      path: `${SCHEMAS}/orders.json`,
+      schemaId: schema.id,
+      holds: { name: '', isListed: false },
+    });
+    expect(storage.log.filter((call) => call.op.startsWith('write'))).toEqual([]);
+    expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
+  });
+
+  it('a schema whose entry is gone is answered as lost, not as mismatched', async () => {
+    const { storage, project, schema } = await setupOccupied();
+
+    await onDiskToo(storage, withSchemas(project, []));
+
+    const error = errorOf(
+      await setAsideContracts({ adapter: storage, project }, schema.id, clockAt(LATER_DAY)),
+    );
+
+    expect(error).toMatchObject({ code: 'schema_not_found', isSchemaLost: true });
+    expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
   });
 });

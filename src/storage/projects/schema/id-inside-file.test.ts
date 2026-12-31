@@ -85,23 +85,169 @@ describe('the id inside the schema file, with the entry whole', () => {
     expect(await world.files()).toEqual(before);
   });
 
-  it.each(['not JSON', '{}', '{"id":""}', '{"id":1}', '{"id":"a\uFFFD"}', null])(
-    'a file that does not tell its owner (%s) is written',
-    async (content) => {
+  it.each([
+    'not JSON',
+    '{}',
+    '{"id":""}',
+    '{"id":1}',
+    '{"id":"a\uFFFD"}',
+    '{"schemaId":""}',
+    '{"schemaId":1}',
+    '{"schemaId":"a\uFFFD"}',
+    null,
+  ])('a file that does not tell its owner (%s) is written', async (content) => {
+    const world = await createWorld();
+
+    if (content === null) {
+      await world.storage.remove(world.path);
+    } else {
+      await world.storage.writeText(world.path, content);
+    }
+
+    unwrap(await world.save());
+    expect(unwrap(await loadSchema(world.storage, world.project, world.schema.id)).name).toBe(
+      'Edited',
+    );
+  });
+
+  describe('a contracts file lies in place of the schema file', () => {
+    async function createOccupied(schemaId: string | null, extra: object = {}) {
       const world = await createWorld();
+      const owner = schemaId ?? world.schema.id;
 
-      if (content === null) {
-        await world.storage.remove(world.path);
-      } else {
-        await world.storage.writeText(world.path, content);
-      }
-
-      unwrap(await world.save());
-      expect(unwrap(await loadSchema(world.storage, world.project, world.schema.id)).name).toBe(
-        'Edited',
+      await world.storage.writeText(
+        world.path,
+        JSON.stringify({ formatVersion: 1, schemaId: owner, edges: {}, ...extra }),
       );
-    },
-  );
+
+      const error = {
+        code: 'schema_mismatch',
+        path: world.path,
+        schemaId: owner,
+        holds: { name: '', isListed: false },
+      };
+      const saveOnlyMissing = () =>
+        saveSchema({ adapter: world.storage, project: world.project }, world.schema, {
+          shouldWriteOnlyMissing: true,
+        });
+
+      return { ...world, error, saveOnlyMissing };
+    }
+
+    it.each([
+      ['of a schema outside the project', { schemaId: 'sch_other', extra: {} }],
+      ['of the schema itself', { schemaId: null, extra: {} }],
+      ['of a newer format', { schemaId: 'sch_other', extra: { formatVersion: 99 } }],
+      ['with a damaged body', { schemaId: 'sch_other', extra: { edges: 5 } }],
+      ['with an empty id', { schemaId: 'sch_other', extra: { id: '' } }],
+      ['with a number for an id', { schemaId: 'sch_other', extra: { id: 7 } }],
+    ])('contracts %s: every save is refused, nothing is written', async (_, row) => {
+      for (const manifest of ['whole', 'absent']) {
+        const world = await createOccupied(row.schemaId, row.extra);
+
+        if (manifest === 'absent') {
+          await world.storage.remove(MANIFEST);
+        }
+
+        const before = await world.files();
+        const edited = await world.save();
+        const unedited = await world.saveOnlyMissing();
+
+        expect([edited, unedited], manifest).toEqual([
+          { ok: false, error: world.error },
+          { ok: false, error: world.error },
+        ]);
+        expect(await world.files(), manifest).toEqual(before);
+      }
+    });
+
+    it('the refused save makes two reads and no write', async () => {
+      const world = await createOccupied('sch_other');
+
+      world.storage.log.length = 0;
+      await world.save();
+
+      expect(world.storage.log).toEqual([
+        { op: 'readText', path: MANIFEST },
+        { op: 'readBytes', path: world.path },
+      ]);
+    });
+
+    it('an unreadable project.json is the error told, nothing is written', async () => {
+      const world = await createOccupied('sch_other');
+
+      await world.storage.writeText(MANIFEST, '{not json');
+      const before = await world.files();
+
+      const answer = await world.save();
+
+      expect(answer).toMatchObject({ ok: false, error: { code: 'manifest_unreadable' } });
+      expect(answer).not.toHaveProperty('error.isSchemaWritten');
+      expect(await world.files()).toEqual(before);
+    });
+
+    it('another project in the folder is told before the contracts', async () => {
+      const world = await createOccupied('sch_other');
+      const raw = JSON.parse(await world.storage.readText(MANIFEST)) as object;
+
+      await world.storage.writeText(MANIFEST, JSON.stringify({ ...raw, id: 'prj_other' }));
+
+      expect(await world.save()).toMatchObject({ ok: false, error: { code: 'project_mismatch' } });
+    });
+
+    it('a schema whose entry is gone goes under the next name, the contracts stay', async () => {
+      const world = await createOccupied('sch_other');
+      const raw = JSON.parse(await world.storage.readText(MANIFEST)) as object;
+      const contracts = await world.storage.readText(world.path);
+
+      await world.storage.writeText(MANIFEST, JSON.stringify({ ...raw, schemas: [] }));
+
+      const saved = unwrap(await world.save());
+
+      expect(saved.manifest.schemas.map((listed) => listed.file)).toEqual([
+        'schemas/orders-2.json',
+      ]);
+      expect(await world.storage.readText(world.path)).toBe(contracts);
+    });
+
+    it('the repeat into the file project.json moved to meets contracts: both flags', async () => {
+      const world = await createWorld();
+      const target = world.path.replace(/orders\.json$/, 'moved.json');
+      const contracts = JSON.stringify({ schemaId: 'sch_other', edges: {} });
+      const readText = world.storage.readText.bind(world.storage);
+      let manifestReads = 0;
+
+      await world.storage.writeText(target, contracts);
+
+      // `project.json` names the other file from the second read of the first run on
+      world.storage.readText = async (filePath) => {
+        manifestReads += filePath === MANIFEST ? 1 : 0;
+
+        if (filePath === MANIFEST && manifestReads === 2) {
+          const raw = await readText(MANIFEST);
+
+          await world.storage.writeText(MANIFEST, raw.replace('orders.json', 'moved.json'));
+        }
+
+        return readText(filePath);
+      };
+
+      const answer = await world.save();
+
+      expect(answer).toMatchObject({
+        ok: false,
+        error: {
+          code: 'schema_mismatch',
+          path: target,
+          schemaId: 'sch_other',
+          isSchemaWritten: true,
+          hasSchemaMoved: true,
+        },
+      });
+      expect(await readText(target)).toBe(contracts);
+      expect(await readText(world.path)).toContain('Edited');
+    });
+  });
 
   it('one read of the schema file and two of project.json', async () => {
     const world = await createWorld();

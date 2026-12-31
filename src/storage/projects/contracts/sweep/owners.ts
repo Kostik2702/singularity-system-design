@@ -60,23 +60,38 @@ export function otherFileIn(
   bytes: Uint8Array,
   schemaId: string,
 ): Pick<ProjectSchemaEntry, 'id' | 'name'> | null {
-  const { id, schemaId: contractsOf, name } = keysOf(bytes);
+  const keys = keysOf(bytes);
+  const { id, name } = keys;
 
   if (canNameOwner(id)) {
     return id === schemaId ? null : { id, name };
   }
 
-  return id === '' && canNameOwner(contractsOf) ? { id: '', name: '' } : null;
+  return contractsOwnerOf(keys) === null ? null : { id: '', name: '' };
+}
+
+/** The `schemaId` of a file that is of contracts and not of a schema (it has no `id`); `null`: no such file. */
+function contractsOwnerOf({ id, schemaId }: FileOwnerKeys): string | null {
+  return id === '' && canNameOwner(schemaId) ? schemaId : null;
 }
 
 export function schemaOwnerOf(bytes: Uint8Array, schemaId: string): SchemaOwner {
-  const { id, isNewer } = keysOf(bytes);
+  const keys = keysOf(bytes);
+  const { id, isNewer } = keys;
 
   if (id === schemaId) {
     return { kind: isNewer ? SCHEMA_OWNER.newer : SCHEMA_OWNER.own };
   }
 
-  return canNameOwner(id) ? { kind: SCHEMA_OWNER.foreign, id } : { kind: SCHEMA_OWNER.unknown };
+  if (canNameOwner(id)) {
+    return { kind: SCHEMA_OWNER.foreign, id };
+  }
+
+  const contractsOf = contractsOwnerOf(keys);
+
+  return contractsOf === null
+    ? { kind: SCHEMA_OWNER.unknown }
+    : { kind: SCHEMA_OWNER.unknown, contractsOf };
 }
 
 /** `SchemaOwner` of the file at `path`; any failure to read it, but for a file that is not there, is the error. */

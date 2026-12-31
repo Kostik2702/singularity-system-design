@@ -1,4 +1,5 @@
 import type { SchemaFile } from '@/common/types/model/schema/schema';
+import type { SchemaOwner } from '@/common/types/storage/projects/contracts/sweep';
 import type { MovedFileRefusal } from '@/common/types/storage/projects/manifest';
 import type {
   Project,
@@ -152,17 +153,11 @@ async function saveIntoKnown(
     return owner;
   }
 
-  // With `project.json` unreadable that is the error told, and nothing is written for it either
-  if (owner.value.kind === SCHEMA_OWNER.foreign) {
-    if (!before.ok) {
-      return before;
-    }
+  const refusal = refusalOfSheetFile(owner.value, adapter.join(project.dir, known));
 
-    return fail({
-      code: PROJECT_ERROR.schemaMismatch,
-      path: adapter.join(project.dir, known),
-      schemaId: owner.value.id,
-    });
+  // With `project.json` unreadable that is the error told, and nothing is written for it either
+  if (refusal !== null) {
+    return before.ok ? fail(refusal) : before;
   }
 
   const isAbsent = owner.value.kind === SCHEMA_OWNER.absent;
@@ -184,6 +179,24 @@ async function saveIntoKnown(
   }
 
   return writeTarget(save, { ...run, file: known, isAbsent, isRecordOnly, hasSeenEntry: hasEntry });
+}
+
+/**
+ * The refusal of a write by what lies at `path`, the place of the schema file: another schema or a
+ * contracts file, whoever its owner. `null`: nothing there is kept from a write.
+ */
+export function refusalOfSheetFile(owner: SchemaOwner, path: string): ProjectError | null {
+  if (owner.kind === SCHEMA_OWNER.foreign) {
+    return { code: PROJECT_ERROR.schemaMismatch, path, schemaId: owner.id };
+  }
+
+  if (owner.kind !== SCHEMA_OWNER.unknown || owner.contractsOf === undefined) {
+    return null;
+  }
+
+  const holds = { name: '', isListed: false };
+
+  return { code: PROJECT_ERROR.schemaMismatch, path, schemaId: owner.contractsOf, holds };
 }
 
 // Not when a run of this save wrote the file that is left

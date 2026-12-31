@@ -184,6 +184,8 @@ Changes the name in the schema file and in `project.json`; the file name stays. 
   file is read once more, after the lost schemas were read, and judged by that read alone.
 - A file that holds another schema is not written (`schema_mismatch`), after the errors of the file itself and of
   `project.json`.
+- A contracts file in place of the schema file is not written either: it is an error of the file itself, `corrupt` with
+  `holds`, or `newer_version` for contracts of a newer format.
 - A `project.json` that cannot be read is refused before the first write (`manifest_unreadable`). A missing one is not
   refused: the write brings it back.
 - When the `project.json` write fails (the file may also break after that check), the schema file is put back to the
@@ -230,6 +232,10 @@ Writes the schema into its file, then sets `updatedAt` (of the project and of th
   holds another schema is refused (`schema_mismatch`; `manifest_unreadable` without `isSchemaWritten` when
   `project.json` cannot be read), one of this schema in a newer format is `newer_version`, a read failure is `io`. None
   of these writes anything. A file that is not there or does not say whose it is gets written.
+- A contracts file lying there is refused the same way, whoever its owner is, this schema included: no `id`, and a
+  `schemaId` that is a non-empty string without U+FFFD. The error has `schemaId` of that file and
+  `holds: { name: '', isListed: false }`. A contracts file whose `schemaId` cannot be read is one that does not say
+  whose it is. Looking for a free name does not refuse such a file: a taken name is only skipped.
 
 The write of the entry alone takes no `moved`: its repeat would remove the file of the first run, which this save did
 not write.
@@ -432,9 +438,11 @@ its file before its path, so that a refused path can say the loss too.
 
 `checkSchemaFile` decides by one read of the schema file whether contracts of the schema may be written, as a save of
 the schema would be accepted, so that no half of a linked step lands on disk. Refusals: `io` (not read),
-`schema_mismatch` (the file holds another schema, `schemaId`), `newer_version`, and `schema_not_found` when there is no
-file, or when the entry is gone from `project.json` (`isGone`) and the file does not say whose it is.
-`schema_not_found`, and with `isGone` `schema_mismatch` too, carry `isSchemaLost`: the schema is to be saved first.
+`schema_mismatch` (the file holds another schema, `schemaId`, or is a contracts file, `schemaId` and `holds`, as in
+`saveSchema`), `newer_version`, and `schema_not_found` when there is no file, or when the entry is gone from
+`project.json` (`isGone`) and the file does not say whose it is or is a contracts file.
+`schema_not_found`, and with `isGone` `schema_mismatch` of another schema too, carry `isSchemaLost`: the schema is to
+be saved first.
 `read` is what the file said, when it was asked already, so that it is read once.
 
 ### `saveContracts`

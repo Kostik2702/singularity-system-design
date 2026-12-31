@@ -532,3 +532,37 @@ describe('a schema removed outside this window', () => {
     expect(projectErrorText(t, error, 'write')).toBe(`errors.writeFailed|${PATH}`);
   });
 });
+
+describe('schema_mismatch of a file that holds something else', () => {
+  const error = {
+    code: 'schema_mismatch',
+    path: PATH2,
+    schemaId: 'x',
+    holds: { name: '', isListed: false },
+  } as const;
+
+  beforeAll(async () => {
+    await initI18n('en');
+  });
+
+  afterAll(() => setLanguage('ru'));
+
+  it.each([
+    [
+      'ru',
+      `В файле ${PATH2} лежит не эта схема. Похоже, файлы проекта переставили вне приложения. Не удаляйте этот файл: верните файлы на свои места, например из git, и попробуйте ещё раз.`,
+    ],
+    [
+      'en',
+      `The file ${PATH2} does not hold this diagram. The project files seem to have been moved outside the app. Do not delete this file: put the files back in place, for example from git, and try again.`,
+    ],
+    [
+      'uk',
+      `У файлі ${PATH2} лежить не ця схема. Схоже, файли проєкту переставили поза застосунком. Не видаляйте цей файл: поверніть файли на свої місця, наприклад із git, і спробуйте ще раз.`,
+    ],
+  ] as const)('says the file does not hold this schema, in %s', (language, text) => {
+    setLanguage(language);
+
+    expect(projectErrorText(i18n.t as TFunction, error, 'write')).toBe(text);
+  });
+});

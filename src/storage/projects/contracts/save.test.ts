@@ -702,3 +702,40 @@ describe('saveContracts', () => {
     expect(saved.aside).toBe(`${SCHEMAS}/sub/orders.contracts.${STAMP}.bak.json`);
   });
 });
+
+describe('saveContracts with a contracts file in place of the schema file', () => {
+  it.each([
+    ['of another schema, the entry whole', { owner: 'sch_other', manifest: 'whole' }],
+    ['of the schema itself, the entry whole', { owner: null, manifest: 'whole' }],
+    ['of another schema, no project.json', { owner: 'sch_other', manifest: 'absent' }],
+  ])('%s: refused, nothing is written', async (_, { owner, manifest }) => {
+    const { storage, project, schema, contractsPath } = await setup();
+    const schemaPath = `${SCHEMAS}/orders.json`;
+    const schemaId = owner ?? schema.id;
+
+    // The two files of the pair swapped their names
+    await put(storage, contractsPath, await storage.readText(schemaPath));
+    await put(storage, schemaPath, textOf(docOf(schemaId)));
+
+    if (manifest === 'absent') {
+      await storage.remove(`${DIR}/project.json`);
+    }
+
+    storage.log.length = 0;
+    const error = errorOf(
+      await saveContracts(
+        { adapter: storage, project },
+        { schemaId: schema.id, doc: docOf(schema.id), base: { kind: 'absent' } },
+        clockAt(LATER_DAY),
+      ),
+    );
+
+    expect(error).toEqual({
+      code: 'schema_mismatch',
+      path: schemaPath,
+      schemaId,
+      holds: { name: '', isListed: false },
+    });
+    expect(storage.log.filter((call) => call.op.startsWith('write'))).toEqual([]);
+  });
+});

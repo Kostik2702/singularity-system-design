@@ -60,8 +60,8 @@ export interface ProjectError {
    */
   isRemoved?: true;
   /**
-   * For `corrupt` of a schema file that holds something else than this schema. `name`: the schema it is,
-   * empty when there is none to name; `isListed`: the project has that schema.
+   * For `corrupt` of a schema file that holds something else than this schema, and `schema_mismatch` of a write over a
+   * contracts file there. `name`: the schema it is, empty when none is to name; `isListed`: the project has it.
    */
   holds?: MisplacedSchema;
   /** For `io`: the code of the underlying `StorageError`. */

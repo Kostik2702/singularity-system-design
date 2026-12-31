@@ -162,7 +162,7 @@ The contracts functions (`src/storage/projects/contracts/contracts.ts`) add two 
 - `contracts_path_conflict`: the path of the contracts file of the schema is the file of a schema of `project.json` (`path`, `ownerName`; `ownerFile` too for a shared contracts file). No file of the schema is left changed. "Start over" gives this code without `ownerName` when the file it was told about is another one by now.
 - `schema_mismatch`, with nothing written. Either `doc.schemaId` is not the schema that the call is for (`path` is the contracts file, `schemaId` the id in the document), or the schema file holds another schema (`path` is that file, `schemaId` the id there), or the contracts file that the write moved to is that of another schema (`path`, `schemaId` its owner).
 
-`saveSchema` and `renameSchema` give `schema_mismatch` too, for the schema file.
+`saveSchema` and `renameSchema` give `schema_mismatch` too, for the schema file. `saveSchema`, the contracts writes and "Start over" give it also when a contracts file lies in place of the schema file: `path` is the schema file, `schemaId` that of the contracts file, and `holds` is `{ name: '', isListed: false }`, by which the text of the error tells it from another schema.
 
 ### `ProjectError.isSchemaLost`
 

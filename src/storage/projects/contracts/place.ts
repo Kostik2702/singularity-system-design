@@ -23,6 +23,7 @@ import { SCHEMA_OWNER } from '@/common/constants/storage/schema-owner';
 import { parseContractsFile } from '@/storage/serialization';
 import { lostSchemas, readManifestOnDisk, withLost } from '@/storage/projects/manifest/manifest';
 import { fail, ok } from '@/storage/projects/result';
+import { refusalOfSheetFile } from '@/storage/projects/schema/save-schema';
 import { locate, requireEntry } from '@/storage/projects/schema/schema-path';
 import { newerVersion, readFileIfPresent } from './read';
 import { contractsFileOf, hasSchemaId, ownerOfCandidate, pathKey } from './sweep';
@@ -205,21 +206,18 @@ async function checkSchemaFile(
     return owner;
   }
 
-  if (owner.value.kind === SCHEMA_OWNER.foreign) {
-    const refusal: ProjectError = {
-      code: PROJECT_ERROR.schemaMismatch,
-      path: adapter.join(project.dir, file),
-      schemaId: owner.value.id,
-    };
-
-    return fail(isGone ? lostBy(refusal) : refusal);
-  }
-
+  // Before the refusal by the file: the sheet of a schema that is gone goes under a free name
   if (
     owner.value.kind === SCHEMA_OWNER.absent ||
     (isGone && owner.value.kind === SCHEMA_OWNER.unknown)
   ) {
     return fail(lostBy({ code: PROJECT_ERROR.schemaNotFound, path: project.dir, schemaId }));
+  }
+
+  const refusal = refusalOfSheetFile(owner.value, adapter.join(project.dir, file));
+
+  if (refusal !== null) {
+    return fail(isGone ? lostBy(refusal) : refusal);
   }
 
   return ok(undefined);

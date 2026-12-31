@@ -18,14 +18,16 @@ export interface FileOwnerKeys {
  * none (`absent`), the id inside is this one (`own`, or `newer` when the file is of a newer format), it is that of
  * another schema (`foreign`, whether the project knows it or not), or the file does not say (`unknown`).
  */
-export type SchemaOwner = PlainSchemaOwner | ForeignSchemaOwner;
+export type SchemaOwner = PlainSchemaOwner | UnknownSchemaOwner | ForeignSchemaOwner;
 
 export interface PlainSchemaOwner {
-  kind:
-    | typeof SCHEMA_OWNER.absent
-    | typeof SCHEMA_OWNER.own
-    | typeof SCHEMA_OWNER.newer
-    | typeof SCHEMA_OWNER.unknown;
+  kind: typeof SCHEMA_OWNER.absent | typeof SCHEMA_OWNER.own | typeof SCHEMA_OWNER.newer;
+}
+
+export interface UnknownSchemaOwner {
+  kind: typeof SCHEMA_OWNER.unknown;
+  /** The file is one of contracts: its `schemaId`. A write over it in place of the schema file is refused. */
+  contractsOf?: string;
 }
 
 export interface ForeignSchemaOwner {

@@ -74,7 +74,7 @@ const CODE_TEXT: Record<ProjectError['code'], ProjectCodeText | null> = {
   [PROJECT_ERROR.newerVersion]: (t, { path }) => t('errors.fileTooNew', { path }),
   [PROJECT_ERROR.manifestUnreadable]: manifestText,
   [PROJECT_ERROR.contractsPathConflict]: contractsConflictText,
-  [PROJECT_ERROR.schemaMismatch]: (t, { path }) => t('errors.contractsSchemaMismatch', { path }),
+  [PROJECT_ERROR.schemaMismatch]: mismatchText,
   [PROJECT_ERROR.projectMismatch]: (t, { path }) => t('errors.projectMismatch', { path }),
   [PROJECT_ERROR.io]: null,
   [PROJECT_ERROR.notFound]: null,
@@ -132,6 +132,13 @@ function corruptText(t: TFunction, error: ProjectError): string {
   const key = holds.isListed ? 'errors.schemaFileForeign' : 'errors.schemaFileOutsider';
 
   return t(key, { path, owner: holds.name });
+}
+
+// With `holds` it is the file of the schema that holds something else, told by the words of `corrupt`
+function mismatchText(t: TFunction, error: ProjectError): string {
+  return error.holds === undefined
+    ? t('errors.contractsSchemaMismatch', { path: error.path })
+    : corruptText(t, error);
 }
 
 function manifestText(t: TFunction, { isSchemaWritten, reason, path }: ProjectError): string {
