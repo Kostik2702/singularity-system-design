@@ -16,6 +16,7 @@ import type { FileTexts } from '@/storage/testing/file-texts';
 import { FIRST_DAY, clockAt } from '@/storage/testing/clock';
 import { unwrap } from '@/storage/testing/results';
 import { utf8Bytes } from '@/storage/testing/bytes';
+import { readBase } from '@/storage/testing/contracts-base';
 import type { ManifestPair } from './support';
 
 // The fake plugin puts the Tauri commands on window, which the node environment does not have
@@ -627,8 +628,10 @@ describe('no more calls to the disk than promised', () => {
     expect(world.count('writeBytes')).toBe(copy);
     // The file of the schema is read once
     expect(world.count('readBytes', world.path('b.json'))).toBe(1);
+    // Asked before the read, before the write and after it
+    expect(world.count('fileMark', world.path(CONTRACTS_PATH))).toBe(3);
     // And nothing beside them: the contracts and the stamp
-    expect(world.storage.log).toHaveLength(2 + 1 + file + folder + copy + 2);
+    expect(world.storage.log).toHaveLength(2 + 1 + file + folder + copy + 3 + 2);
   });
 
   it('the own file of B: its contracts are not read again', async () => {
@@ -636,15 +639,13 @@ describe('no more calls to the disk than promised', () => {
 
     await bringBack(world);
     await world.put(CONTRACTS_PATH, contractsText('sch_b'));
-    const base = unwrap(
-      await loadContracts({ adapter: world.storage, project: world.project }, 'sch_b'),
-    );
+    const base = await readBase(world.storage, world.project, 'sch_b');
 
     expect(base.kind).toBe('ours');
     world.storage.log.length = 0;
     const saved = await saveContracts(
       { adapter: world.storage, project: world.project },
-      { schemaId: 'sch_b', doc: OURS as ContractsFile, base: { kind: 'ours' } },
+      { schemaId: 'sch_b', doc: OURS as ContractsFile, base },
       saveClock,
     );
 
@@ -654,6 +655,8 @@ describe('no more calls to the disk than promised', () => {
     expect(world.count('readBytes', world.path('b.json'))).toBe(1);
     expect(world.count('readBytes') + world.count('list') + world.count('writeBytes')).toBe(1);
     expect(world.count('readText', world.path(CONTRACTS_PATH))).toBe(0);
+    // Right before the write and right after it: the same mark, so nothing is read
+    expect(world.count('fileMark', world.path(CONTRACTS_PATH))).toBe(2);
     await world.expectOurs();
   });
 });

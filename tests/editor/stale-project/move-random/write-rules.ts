@@ -2,11 +2,11 @@
 import { SCHEMA_X, SCHEMA_Z } from '@tests/storage/stale-project/support';
 import type { Event } from '@tests/storage/stale-project/meddler';
 import { OF_SCHEMA_Z } from '@tests/editor/stale-project/move';
-import { UNSEEN, note } from './counts';
-import { json, flat, hasLying, entriesIn, sheetOf } from './documents';
+import { CHANGED_COPIED, TAKEN_FOR_OWN, UNSEEN, UNSEEN_CONTRACTS, note } from './counts';
+import { last, json, flat, hasLying, entriesIn, sheetOf } from './documents';
 import type { Kind } from './draw';
 import type { Sheet, Doc, Change, Judging, Judged, Echo, Run, Turn } from './shapes';
-import { bringsBack, isLookBetween, returns } from './watch';
+import { bringsBack, isLook, isLookBetween, returns } from './watch';
 
 /** The write takes an edge the sheet lacks out of a contracts file of X. */
 function dropsLying(event: Event) {
@@ -21,6 +21,55 @@ function dropsLying(event: Event) {
   return isDropped && json<Doc>(event.before)?.schemaId === SCHEMA_X.id;
 }
 
+/** A copy of what the write goes over was made before it. */
+function isCopiedBefore({ meddler }: Run, event: Event) {
+  return meddler.events.some((other) => {
+    const isCopy = other.op === 'writeBytes' && other.path.endsWith('.bak.json');
+
+    return isCopy && other.after === event.before && isLookBetween(other, -Infinity, event.at);
+  });
+}
+
+/** The write at `later` repeats the one at `earlier` in the same call: nothing else was written and nothing failed. */
+function isRepeatOf({ meddler }: Run, earlier: Event, later: Event) {
+  const between = meddler.events.filter(
+    (other) => other.who === 'window' && other.at > earlier.at && other.at < later.at,
+  );
+
+  return !between.some((other) => other.hasFailed || ['writeText', 'remove'].includes(other.op));
+}
+
+/** After the write and before any mark in project.json the window found something else at its path: not confirmed. */
+function isFoundReplaced({ manifest, meddler }: Run, write: Event) {
+  const next = meddler.events.find((other) => {
+    const isStamp = other.path === manifest && other.op === 'writeText';
+    const isRead = other.path === write.path && other.op === 'readBytes';
+
+    return other.at > write.at && (isStamp || isRead);
+  });
+
+  return next?.op === 'readBytes' && !next.hasFailed && next.after !== write.after;
+}
+
+/**
+ * What the window last read into the view or wrote may be written over with no copy. While a write is not
+ * confirmed, what was known before it still is.
+ */
+function isKnownTo(run: Run, event: Event) {
+  const confirmed = run.meddler.events.filter(
+    (other) =>
+      ['readText', 'writeText'].includes(other.op) &&
+      json<Doc>(other.after)?.schemaId === SCHEMA_X.id &&
+      isLookBetween(other, -Infinity, event.at),
+  );
+  const prior = last(confirmed);
+  const isUnconfirmed =
+    prior?.op === 'writeText' && (isRepeatOf(run, prior, event) || isFoundReplaced(run, prior));
+  const known = confirmed.slice(isUnconfirmed ? -2 : -1);
+
+  return known.some((other) => flat(json(other.after)) === flat(json(event.before)));
+}
+
 function isCopied(files: Iterable<[string, string]>, content: string | null) {
   return [...files].some(([path, text]) => path.endsWith('.bak.json') && text === content);
 }
@@ -28,10 +77,39 @@ function isCopied(files: Iterable<[string, string]>, content: string | null) {
 function lookBefore({ meddler }: Run, event: Event) {
   return meddler.events.findLast(
     (other) =>
-      other.path === event.path &&
-      other.op.startsWith('read') &&
-      isLookBetween(other, -Infinity, event.at),
+      other.path === event.path && isLook(other) && isLookBetween(other, -Infinity, event.at),
   );
+}
+
+/** The read of a write or of the view: the mark of the file is asked right before it. */
+function isJudgingRead({ meddler }: Run, read: Event) {
+  const prior = meddler.events.findLast((other) => other.who === 'window' && other.at < read.at);
+  const isMarked = prior?.op === 'fileMark' && prior.path === read.path;
+
+  return isMarked && read.op.startsWith('read');
+}
+
+/**
+ * What the write goes over came between the write before it and the ask for the mark that follows: that mark is taken
+ * for the one of the own file. Once a write of the contracts has read the file, right after a mark, it is not let
+ * through; the write of the sheet reads it too, but only for the schema it is of.
+ */
+function isTakenForOwn(run: Run, event: Event) {
+  const { meddler } = run;
+  const isBefore = (other: Event) => other.path === event.path && other.at < event.at;
+  const put = meddler.events.findLast((other) => other.who === 'outside' && isBefore(other));
+
+  if (put === undefined) {
+    return false;
+  }
+
+  const own = meddler.events.filter((other) => other.who === 'window' && isBefore(other));
+  const prior = own.findLast((other) => other.at < put.at);
+  const later = own.filter((other) => other.at > put.at);
+  const isRightAfterWrite = prior?.op === 'writeText' && !prior.hasFailed;
+  const isMarked = later[0]?.op === 'fileMark' && !later[0].hasFailed;
+
+  return isRightAfterWrite && isMarked && !later.some((other) => isJudgingRead(run, other));
 }
 
 function lostLying(run: Run, event: Event, beside: Map<string, string>): string | null {
@@ -41,6 +119,12 @@ function lostLying(run: Run, event: Event, beside: Map<string, string>): string 
 
   if (isCopied(beside, event.before)) {
     note(run, 'a lying edge, copied');
+
+    return null;
+  }
+
+  if (isTakenForOwn(run, event)) {
+    note(run, TAKEN_FOR_OWN);
 
     return null;
   }
@@ -137,45 +221,64 @@ function sightsBefore({ manifest, meddler }: Run, event: Event) {
       (other) => other.path === manifest && other.op === 'readText' && other.at < event.at,
     )?.at ?? 0;
   const looks = meddler.events.filter(
-    (other) =>
-      other.path === event.path &&
-      other.op.startsWith('read') &&
-      isLookBetween(other, pass, event.at),
+    (other) => other.path === event.path && isLook(other) && isLookBetween(other, pass, event.at),
   );
 
   return { put, looks };
 }
 
-function judgeChange(
+/** Why the contracts may be written over with no copy of them; null: they may not. */
+function reasonToSpare(run: Run, event: Event): string | null {
+  const after = json<object>(event.after);
+
+  // The same document in other bytes: nothing of it is lost
+  if (after !== null && flat(after) === flat(json(event.before))) {
+    return 'let: the same contracts in other bytes';
+  }
+
+  return isKnownTo(run, event)
+    ? 'let: the contracts were read or written by the window itself'
+    : null;
+}
+
+function judgeCopy(
   run: Run,
   event: Event,
-  { owner, isNewer, isContractsPath, isSettled, files }: Change,
-) {
+  { owner, isContractsPath, isSettled, files }: Change,
+): string | null {
+  const hasCopy = isContractsPath ? isCopiedBefore(run, event) : isCopied(files, event.before);
+
+  if (!hasCopy) {
+    return `${event.path} of ${owner} is lost`;
+  }
+
+  note(run, owner === SCHEMA_X.id && !isSettled ? CHANGED_COPIED : 'copied');
+
+  return null;
+}
+
+function judgeChange(run: Run, event: Event, change: Change): string | null {
+  const { owner, isNewer, isContractsPath } = change;
+
+  if (isContractsPath && isTakenForOwn(run, event)) {
+    note(run, TAKEN_FOR_OWN);
+
+    return null;
+  }
+
   if (owner === SCHEMA_Z.id || isNewer) {
     return `${isNewer ? 'a newer file' : 'the file of Z'} was changed`;
   }
 
-  if (owner === SCHEMA_X.id && !isSettled) {
-    // The edited contracts of X replace the ones of X
-    return null;
-  }
+  const spared = isContractsPath ? reasonToSpare(run, event) : null;
 
-  // The same document in other bytes: nothing of it is lost
-  const after = json<object>(event.after);
-
-  if (isContractsPath && after !== null && flat(after) === flat(json(event.before))) {
-    note(run, 'let: the same contracts in other bytes');
+  if (spared !== null) {
+    note(run, spared);
 
     return null;
   }
 
-  if (!isCopied(files, event.before)) {
-    return `${event.path} of ${owner} is lost`;
-  }
-
-  note(run, 'copied');
-
-  return null;
+  return judgeCopy(run, event, change);
 }
 
 function ownerOf(content: string | null, isContractsPath: boolean) {
@@ -199,16 +302,14 @@ function judgeForeign(run: Run, event: Event, { kind, isSettled, files }: Judgin
   const { put, looks } = sightsBefore(run, event);
   const isLooked = looks.some((other) => other.at > put.at);
 
-  // Nobody edited the contracts here, so the file is read before it is written
   if (!isLooked) {
-    const isUnseen = isContractsPath && looks.length === 0;
-
-    if (isSettled && isUnseen) {
-      return 'contracts nobody changed were written unseen';
+    // Edited or not, the contracts ask for the mark or read the file in the very pass that writes them
+    if (isContractsPath && looks.length === 0) {
+      return 'contracts were written unseen';
     }
 
-    // Put there after the look, or edited contracts over a file that came before the first save: neither can be seen
-    note(run, 'limit: not seen');
+    // Put there after the last look: it cannot be seen
+    note(run, isContractsPath ? UNSEEN_CONTRACTS : 'limit: not seen');
 
     return null;
   }
@@ -216,8 +317,29 @@ function judgeForeign(run: Run, event: Event, { kind, isSettled, files }: Judgin
   return judgeChange(run, event, { owner, isNewer, isContractsPath, isSettled, files });
 }
 
+/** Another program laid the contracts that the write goes over; they may be old ones of this very window. */
+function isPutOverContracts({ meddler }: Run, event: Event) {
+  const isWrite = event.op === 'writeText' && event.path.endsWith('.contracts.json');
+  const change = meddler.events.findLast((other) => {
+    const isChange = ['touch', 'writeText', 'remove'].includes(other.op) && !other.hasFailed;
+
+    return other.path === event.path && isChange && other.at < event.at;
+  });
+
+  return isWrite && change?.who === 'outside';
+}
+
+/** The write goes over what this window did not lay there. */
+function isOverForeign(run: Run, event: Event) {
+  if (event.before === null || event.before === event.after) {
+    return false;
+  }
+
+  return run.foreign.has(event.before) || isPutOverContracts(run, event);
+}
+
 function judgeEvent(run: Run, event: Event, judging: Judged): string | null {
-  const { foreign, manifest, room } = run;
+  const { manifest, room } = run;
   const isDone = event.who === 'window' && !event.hasFailed && /^(write|remove)/.test(event.op);
 
   if (!isDone) {
@@ -238,10 +360,7 @@ function judgeEvent(run: Run, event: Event, judging: Judged): string | null {
     return 'the contracts of Z were written';
   }
 
-  const isForeignLost =
-    event.before !== null && event.before !== event.after && foreign.has(event.before);
-
-  return isForeignLost ? judgeForeign(run, event, judging) : null;
+  return isOverForeign(run, event) ? judgeForeign(run, event, judging) : null;
 }
 
 function judgeTwin(run: Run, made: Event[], { event, i }: Echo): string | null {

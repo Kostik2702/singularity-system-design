@@ -3,12 +3,12 @@ import type { ContractsBase } from '@/common/types/storage/projects/contracts/co
 import { serializeContracts } from '@/storage/serialization';
 import { unwrap } from '@/storage/testing/results';
 import { saveContracts, setAsideContracts } from '@/storage/projects/contracts/contracts';
+import { unmarkedBase } from '@/storage/testing/contracts-base';
 import {
   MANIFEST,
   SCHEMAS,
   X_FILE,
   CONTRACTS_PATH,
-  OURS,
   docOf,
   type World,
   createWorld,
@@ -74,7 +74,7 @@ describe('an entry comes back only with its contracts in place', () => {
     expect(await save(world)).toMatchObject({ ok: true, restored: [world.schemaX.id] });
     expect(
       world.storage.log.filter((call) => call.path === CONTRACTS_PATH).map((call) => call.op),
-    ).toEqual(['writeText', 'readBytes']);
+    ).toEqual(['fileMark', 'writeText', 'fileMark', 'readBytes']);
   });
 
   it('the entry is there: no read of the contracts', async () => {
@@ -84,7 +84,7 @@ describe('an entry comes back only with its contracts in place', () => {
 
     expect(
       world.storage.log.filter((call) => call.path === CONTRACTS_PATH).map((call) => call.op),
-    ).toEqual(['writeText']);
+    ).toEqual(['fileMark', 'writeText', 'fileMark']);
   });
 
   it('the read of the check fails: taken as in place, no repeat', async () => {
@@ -132,7 +132,7 @@ describe('an entry comes back only with its contracts in place', () => {
 });
 
 describe('what lies at the contracts path on the repeat is read first', () => {
-  const placed = async (text: (world: World) => string, base: ContractsBase = OURS) => {
+  const placed = async (text: (world: World) => string, base?: ContractsBase) => {
     const world = await createWorld();
 
     afterContracts(world, async () => {
@@ -270,17 +270,18 @@ describe('"Start over" under the same interference', () => {
   });
 });
 
-describe('base `unsure`', () => {
-  const UNSURE: ContractsBase = { kind: 'unsure' };
+describe('a window that could not ask the mark of the file', () => {
+  const unmarked = (world: World) =>
+    unmarkedBase(docOf(world.schemaX.id), 'schemas/x.contracts.json');
 
   it('its own file is read and written over, without a copy', async () => {
     const world = await createWorld();
 
-    unwrap(await save(world, UNSURE));
+    unwrap(await save(world, unmarked(world)));
 
     expect(
       world.storage.log.filter((call) => call.path === CONTRACTS_PATH).map((call) => call.op),
-    ).toEqual(['readBytes', 'writeText']);
+    ).toEqual(['fileMark', 'readBytes', 'fileMark', 'writeText', 'fileMark']);
     expect(await copies(world)).toEqual([]);
   });
 
@@ -290,7 +291,7 @@ describe('base `unsure`', () => {
 
     await world.storage.inner.writeText(CONTRACTS_PATH, theirs);
 
-    expect(await save(world, UNSURE)).toMatchObject({
+    expect(await save(world, unmarked(world))).toMatchObject({
       ok: false,
       isWritten: false,
       error: { code: 'schema_mismatch' },
@@ -303,14 +304,13 @@ describe('base `unsure`', () => {
 
     await world.storage.inner.writeText(CONTRACTS_PATH, '{}');
 
-    unwrap(await save(world, UNSURE));
+    unwrap(await save(world, unmarked(world)));
 
     expect(await copies(world)).toHaveLength(1);
   });
 });
 
 describe('the contracts of a schema that comes back', () => {
-  const UNTOUCHED: ContractsBase = { kind: 'unsure', isUntouched: true };
   const newer = (schemaId: string) => JSON.stringify({ ...docOf(schemaId), formatVersion: 99 });
   const bytes = async ({ storage }: World) => storage.inner.readText(CONTRACTS_PATH);
   const backups = async ({ storage }: World) =>
@@ -320,6 +320,17 @@ describe('the contracts of a schema that comes back', () => {
       { adapter: world.storage, project: world.project },
       { schemaId: world.schemaX.id, doc, base },
     );
+  /** A window that brings the schema back with no edits of its own and has read no file of it. */
+  const saveUntouched = (world: World) =>
+    saveContracts(
+      { adapter: world.storage, project: world.project },
+      {
+        schemaId: world.schemaX.id,
+        doc: docOf(world.schemaX.id),
+        base: { kind: 'absent' },
+        isUntouched: true,
+      },
+    );
 
   it('untouched: an equal file is not written, and project.json neither', async () => {
     const world = await createWorld();
@@ -327,7 +338,7 @@ describe('the contracts of a schema that comes back', () => {
 
     await world.storage.inner.writeText(CONTRACTS_PATH, loose);
     world.storage.log.length = 0;
-    expect(await save(world, UNTOUCHED)).toMatchObject({ ok: true, value: { aside: null } });
+    expect(await saveUntouched(world)).toMatchObject({ ok: true, value: { aside: null } });
     expect(world.storage.log.filter((call) => call.op.startsWith('write'))).toEqual([]);
     expect(await bytes(world)).toBe(loose);
   });
@@ -337,7 +348,7 @@ describe('the contracts of a schema that comes back', () => {
     const theirs = serializeContracts(docOf(world.schemaX.id, '/theirs'));
 
     await world.storage.inner.writeText(CONTRACTS_PATH, theirs);
-    const result = await save(world, UNTOUCHED);
+    const result = await saveUntouched(world);
 
     expect(result.ok && result.value.aside).not.toBeNull();
     expect(await world.storage.inner.readText((result.ok && result.value.aside) as string)).toBe(
@@ -350,7 +361,7 @@ describe('the contracts of a schema that comes back', () => {
     const world = await createWorld();
 
     await world.storage.inner.writeText(CONTRACTS_PATH, newer(world.schemaX.id));
-    expect(await save(world, UNTOUCHED)).toMatchObject({ error: { code: 'newer_version' } });
+    expect(await saveUntouched(world)).toMatchObject({ error: { code: 'newer_version' } });
     expect(await bytes(world)).toBe(newer(world.schemaX.id));
     expect(await backups(world)).toEqual([]);
   });
@@ -361,7 +372,7 @@ describe('the contracts of a schema that comes back', () => {
     await dropEntry(world);
     await world.storage.inner.remove(X_FILE);
     await world.storage.inner.writeText(CONTRACTS_PATH, newer(world.schemaX.id));
-    const result = await save(world, OURS);
+    const result = await save(world, world.base);
 
     expect(result).toMatchObject({ ok: false, error: { code: 'newer_version' }, isWritten: false });
     expect(!result.ok && result.error.isSchemaLost).toBeUndefined();
@@ -372,7 +383,7 @@ describe('the contracts of a schema that comes back', () => {
 
     await dropEntry(world);
     await world.storage.inner.writeText(X_FILE, '<<<<<<< HEAD');
-    expect(await save(world, OURS)).toMatchObject({
+    expect(await save(world, world.base)).toMatchObject({
       ok: false,
       error: { code: 'schema_not_found', isSchemaLost: true },
     });
@@ -388,7 +399,7 @@ describe('the contracts of a schema that comes back', () => {
     afterContracts(world, () => world.storage.inner.writeText(CONTRACTS_PATH, earlier));
     const doc = docOf(world.schemaX.id, '/new');
 
-    expect(await save(world, OURS, doc)).toMatchObject({ ok: true });
+    expect(await save(world, world.base, doc)).toMatchObject({ ok: true });
     expect(await bytes(world)).toBe(serializeContracts(doc));
   });
 

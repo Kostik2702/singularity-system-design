@@ -3,10 +3,14 @@ import { isContractsPath } from '@/storage/testing/paths';
 import type { Event } from '@tests/storage/stale-project/meddler';
 import { SCHEMA_D, SCHEMA_X, SCHEMA_Z } from '@tests/storage/stale-project/support';
 import {
+  NOT_READ,
+  READ_BEFORE,
+  READ_FOR_OWNER,
   keysIn,
   entriesIn,
   isBackup,
   last,
+  contentOf,
   type View,
   note,
   reads,
@@ -67,27 +71,87 @@ function wrongOverwrite(view: View, event: Event, owner: string | undefined): st
   return null;
 }
 
-/** The look a write of contracts gave the file first, and what is wrong when it had to and did not. */
-function lookBefore(view: View, event: Event): { hasLooked: boolean; wrong: string | null } {
-  const { tries, isDoubted } = view;
-  const nth = tries.findIndex((attempt) => attempt.at === event.at);
-  const isLookDue = nth > 0 || isDoubted;
-  const hasLooked = isLooked(view, event.path, spanOfTry(view, nth, event.at));
-  const wrong =
-    isLookDue && !hasLooked ? `write ${nth + 1} of ${event.path} without a look at it` : null;
+/** The last call of the window that told it what lies at the path, before the write. */
+function lastLook({ mine }: View, { path, at }: Event): Event | undefined {
+  const isLook = (event: Event) =>
+    !event.hasFailed && (event.op === 'fileMark' || event.op === 'readBytes');
 
-  return { hasLooked, wrong };
+  return last(mine.filter((event) => event.path === path && event.at < at && isLook(event)));
 }
 
 /** It was put there after the last look: nothing sees it. */
 function isRaced(view: View, event: Event): boolean {
-  const { start, theirs } = view;
-  const before = reads(view, event.path, { from: start - 1, to: event.at });
-  const seen = last(before.filter((read) => !read.hasFailed));
+  const seen = lastLook(view, event);
   const changed =
-    last(theirs.filter((read) => read.path === event.path && read.at < event.at))?.at ?? 0;
+    last(view.theirs.filter((read) => read.path === event.path && read.at < event.at))?.at ?? 0;
 
   return seen !== undefined && changed > seen.at;
+}
+
+/** The ask for the mark after a write that took the file put between the two for the written one. */
+function ownMarkOver({ history }: View, { path, at, before }: Event): Event | undefined {
+  const calls = history.filter((event) => event.path === path && event.at < at);
+
+  return calls.findLast((mark, position) => {
+    const wrote = calls.slice(0, position).findLast((event) => event.who === 'window');
+    const isAfterWrite =
+      mark.op === 'fileMark' && wrote?.op === 'writeText' && mark.before !== wrote.after;
+    const isUntouchedSince = !calls.slice(position).some((event) => event.who === 'outside');
+
+    return isAfterWrite && mark.before === before && isUntouchedSince;
+  });
+}
+
+/** A read of the file at the path that did not fail, after the ask for the mark and before the write. */
+function readsUnder({ history }: View, mark: Event, event: Event): Event[] {
+  const between = history.filter((call) => call.at > mark.at && call.at < event.at);
+
+  return between.filter(
+    (call) => call.op === 'readBytes' && call.path === event.path && !call.hasFailed,
+  );
+}
+
+/** The write itself looks at the content right after it asked for the mark; other reads only ask whose the file is. */
+function isOfContent({ history }: View, read: Event): boolean {
+  const prior = history.findLast((call) => call.who === 'window' && call.at < read.at);
+
+  return prior?.op === 'fileMark' && prior.path === read.path;
+}
+
+/**
+ * The named limit of that mark: it holds until a write reads the content. From then on the window has seen what lies
+ * there, and a mark that is the same is no excuse, in this operation or in a later one.
+ */
+function isUnderOwnMark(view: View, event: Event): boolean {
+  const mark = ownMarkOver(view, event);
+
+  if (mark === undefined) {
+    return false;
+  }
+
+  const under = readsUnder(view, mark, event);
+  const read = under.find((call) => isOfContent(view, call));
+
+  if (read === undefined) {
+    note(view, under.length === 0 ? NOT_READ : READ_FOR_OWNER);
+
+    return true;
+  }
+
+  note(view, read.at < view.start ? READ_BEFORE : 'read under the own mark now');
+
+  return false;
+}
+
+/** A write of contracts over another content: the window knows it, could not see it, or has copied it. */
+function wrongContractsChange(view: View, event: Event, owner: string | undefined): string | null {
+  const isKnown = view.known.has(contentOf(event.before ?? ''));
+
+  if (isKnown || isRaced(view, event) || isUnderOwnMark(view, event)) {
+    return null;
+  }
+
+  return wrongOverwrite(view, event, owner);
 }
 
 function wrongChange(view: View, event: Event): string | null {
@@ -99,12 +163,7 @@ function wrongChange(view: View, event: Event): string | null {
   const owner = isContractsPath(event.path) ? schemaId : id;
 
   if (isContractsPath(event.path) && event.op === 'writeText') {
-    const { hasLooked, wrong } = lookBefore(view, event);
-
-    // The first write of a window that knows its file does not look: a named limit
-    if (wrong !== null || !hasLooked) {
-      return wrong;
-    }
+    return wrongContractsChange(view, event, owner);
   }
 
   if (isRaced(view, event) || owner === SCHEMA_X.id || view.own.has(event.before!)) {
@@ -136,22 +195,31 @@ export function wrongChanges(view: View): string | null {
   return null;
 }
 
+// Right before a write the window asks the mark or reads; a repeat reads again
 export function blindWrite(view: View): string | null {
-  const { tries, isDoubted } = view;
+  const { tries, mine } = view;
 
-  for (const event of tries) {
-    const nth = tries.indexOf(event);
+  for (const [nth, event] of tries.entries()) {
+    const before = last(mine.filter((call) => call.path === event.path && call.at < event.at));
 
-    if (nth === 0 && !isDoubted) {
-      continue;
+    if (before?.op !== 'fileMark' && before?.op !== 'readBytes') {
+      return `write ${nth + 1} of ${event.path} without the mark right before it`;
     }
 
-    if (!isLooked(view, event.path, spanOfTry(view, nth, event.at))) {
+    if (nth > 0 && !isLooked(view, event.path, spanOfTry(view, nth, event.at))) {
       return `write ${nth + 1} of ${event.path} without a look at it`;
     }
   }
 
   return null;
+}
+
+/** "Start over" copies what lies there; a save of the window never copies what it knows. */
+export function wrongCopy({ kind, wrote, known }: View): string | null {
+  const copies = wrote.filter((event) => isBackup(event.path));
+  const isOwn = copies.some((event) => known.has(contentOf(event.after ?? '')));
+
+  return kind === 'contracts' && isOwn ? 'a copy of what the window knows' : null;
 }
 
 // The save put x.json where its own last look found nothing, or listed nothing: the contracts follow

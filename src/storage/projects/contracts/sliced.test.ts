@@ -3,6 +3,7 @@ import type { ContractsFile } from '@/common/types/model/contracts/contracts-fil
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { serializeContracts } from '@/storage/serialization';
 import { unwrap } from '@/storage/testing/results';
+import { readBase } from '@/storage/testing/contracts-base';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { FIRST_DAY, clockAt, mockSlowClock } from '@/storage/testing/clock';
 import { createProject, createSchema } from '@/storage/projects/projects';
@@ -27,9 +28,12 @@ async function setup() {
     await createSchema({ adapter: storage, project: created }, 'Orders', clockAt(FIRST_DAY)),
   );
 
+  const base = await readBase(storage, project, schema.id);
+
   storage.log.length = 0;
 
   return {
+    base,
     storage,
     project,
     schema,
@@ -53,7 +57,7 @@ function docOf(schemaId: string, edgeCount: number): ContractsFile {
 describe('saveContracts in slices', () => {
   it('gives the thread back between the entries of edges before the file is written', async () => {
     mockSlowClock();
-    const { storage, project, schema, contractsPath } = await setup();
+    const { base, storage, project, schema, contractsPath } = await setup();
     const yielded = vi.fn(() => Promise.resolve());
 
     (globalThis as { scheduler?: unknown }).scheduler = { yield: yielded };
@@ -62,7 +66,7 @@ describe('saveContracts in slices', () => {
     unwrap(
       await saveContracts(
         { adapter: storage, project },
-        { schemaId: schema.id, doc, base: { kind: 'ours' } },
+        { schemaId: schema.id, doc, base },
         clockAt(FIRST_DAY),
       ),
     );
@@ -73,7 +77,7 @@ describe('saveContracts in slices', () => {
 
   it('a task of the page runs before the write: the write waits for the slices, not the other way round', async () => {
     mockSlowClock();
-    const { storage, project, schema, contractsPath } = await setup();
+    const { base, storage, project, schema, contractsPath } = await setup();
     const order: string[] = [];
     const write = storage.writeText.bind(storage);
 
@@ -90,9 +94,7 @@ describe('saveContracts in slices', () => {
       {
         schemaId: schema.id,
         doc: docOf(schema.id, 3),
-        base: {
-          kind: 'ours',
-        },
+        base,
       },
     );
 
@@ -104,19 +106,13 @@ describe('saveContracts in slices', () => {
 
   it('writes are still one after the other under the queue of the project', async () => {
     mockSlowClock();
-    const { storage, project, schema, contractsPath } = await setup();
+    const { base, storage, project, schema, contractsPath } = await setup();
     const first = docOf(schema.id, 6);
     const second = docOf(schema.id, 2);
 
     const saves = [
-      saveContracts(
-        { adapter: storage, project },
-        { schemaId: schema.id, doc: first, base: { kind: 'ours' } },
-      ),
-      saveContracts(
-        { adapter: storage, project },
-        { schemaId: schema.id, doc: second, base: { kind: 'ours' } },
-      ),
+      saveContracts({ adapter: storage, project }, { schemaId: schema.id, doc: first, base }),
+      saveContracts({ adapter: storage, project }, { schemaId: schema.id, doc: second, base }),
     ];
 
     for (const result of await Promise.all(saves)) {
@@ -133,7 +129,7 @@ describe('saveContracts in slices', () => {
 
   it('a document that cannot be serialized is an io error and nothing is written', async () => {
     mockSlowClock();
-    const { storage, project, schema, contractsPath } = await setup();
+    const { base, storage, project, schema, contractsPath } = await setup();
     const doc = docOf(schema.id, 3);
 
     Object.defineProperty(doc.edges['e_2']![0], 'path', {
@@ -145,7 +141,7 @@ describe('saveContracts in slices', () => {
 
     const result = await saveContracts(
       { adapter: storage, project },
-      { schemaId: schema.id, doc, base: { kind: 'ours' } },
+      { schemaId: schema.id, doc, base },
     );
 
     expect(result).toMatchObject({ ok: false, error: { code: 'io', path: contractsPath } });

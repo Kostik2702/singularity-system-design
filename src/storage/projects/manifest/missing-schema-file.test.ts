@@ -160,7 +160,13 @@ describe('a schema whose file is not there', () => {
     const read = ['readText /project.json', 'readBytes /schemas/x.json'];
 
     unwrap(await save(world));
-    expect(calls()).toEqual([...read, 'writeText /schemas/x.contracts.json', ...stamped]);
+    expect(calls()).toEqual([
+      ...read,
+      'fileMark /schemas/x.contracts.json',
+      'writeText /schemas/x.contracts.json',
+      'fileMark /schemas/x.contracts.json',
+      ...stamped,
+    ]);
     unwrap(await saveSchema({ adapter: world.storage, project: world.project }, world.schemaX));
     expect(calls()).toEqual([...read, 'writeText /schemas/x.json', ...stamped]);
   });

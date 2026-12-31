@@ -1,13 +1,12 @@
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
-import type {
-  ContractsBase,
-  ContractsSeen,
-  ContractsWriteOptions,
-} from '@/common/types/storage/projects/contracts/contracts';
+import type { ContractsBase } from '@/common/types/storage/projects/contracts/contracts';
 import type { AsideCopy, MadeCopy, SessionContractsOptions } from './session-contracts';
 
 export interface SessionContractsContext extends Readonly<SessionContractsOptions> {
-  /** What lay on disk when the document was loaded; `ours` after a write of it. */
+  /**
+   * What the window knows of the file: set by a load that entered the view and by each write,
+   * `absent` once the document is released.
+   */
   base: ContractsBase;
   /**
    * The contracts file the last load read, so the one a block speaks of: "Start over" is about it.
@@ -35,19 +34,10 @@ export interface SessionContractsContext extends Readonly<SessionContractsOption
    * another, and the message waits for the write that passes.
    */
   pendingAside: AsideCopy | null;
-  /**
-   * Null until the file is seen to hold contracts of an edge the session lacks; then the last text
-   * read or written. The base stays `unsure`, so every write looks at the file first.
-   */
-  watched: ContractsSeen | null;
 }
-
-export type ContractsWriteWatch = Pick<ContractsWriteOptions, 'known' | 'onFile'>;
 
 /** What "Start over" left on disk: the copy its call made and the document there now. */
 export interface LandedStartOver {
   made: MadeCopy;
   doc: ContractsFile;
-  /** The call was run once more: the file is read before the next write. */
-  isRepeated: boolean;
 }

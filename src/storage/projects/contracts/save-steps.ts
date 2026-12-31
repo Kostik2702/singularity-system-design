@@ -1,253 +1,195 @@
-import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
-import type {
-  ContractsBase,
-  ContractsSaveResult,
-  DiskFile,
-  UnrecordedWritePlace,
-  UnsureContractsBase,
-} from '@/common/types/storage/projects/contracts/contracts';
+import type { ContractsSaveResult } from '@/common/types/storage/projects/contracts/contracts';
 import type {
   ContractsSaveRun,
   ContractsSaving,
-  CopyBeforeWrite,
-  LyingComparison,
-  LyingVerdict,
+  MadeContractsCopy,
+  ReadRound,
 } from '@/common/types/storage/projects/contracts/write';
-import type { Project } from '@/common/types/storage/projects/project';
 import { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-ownership';
-import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
-import { hasOrphans } from '@/model';
-import { parseContractsFile, serializeContractsSliced } from '@/storage/serialization';
+import { parseContractsFile } from '@/storage/serialization';
 import { attempt } from '@/storage/projects/result';
-import { otherFile, writeAside } from './aside';
-import { newerVersion, readFileIfPresent } from './read';
-import { isOtherSchema, notWritten, stampSchema } from './write';
+import { isSameBytes, writeAside } from './aside';
+import { judgeLying, refusalOfLying } from './judge';
+import { askMark, readFileIfPresent, unread } from './read';
+import { notWritten, stampSchema } from './write';
 
-/** The size of one step of `sameText`, in UTF-16 units. */
-const COMPARED_AT_ONCE_UNITS = 1_048_576;
-
-/** What lies at the path is read first: none or a file of this schema is written over, else refused or copied. */
-export async function writeOverLying(
+/** What lies at the path is read and judged: written over, after a copy when the window does not know it. */
+export async function readThenWrite(
   saving: ContractsSaving,
   run: ContractsSaveRun,
+  round: ReadRound,
 ): Promise<ContractsSaveResult> {
-  const { adapter, base } = saving;
-  const current = await readFileIfPresent(adapter, run.place.path);
+  const current = await readFileIfPresent(saving.adapter, run.place.path);
 
   if (!current.ok) {
-    return notWritten(current.error);
+    return notWritten(unread(current.error));
   }
 
   const onDisk = current.value;
 
   if (onDisk === null) {
-    return writeDoc(saving, run, { aside: null });
+    return confirmThenWrite(saving, run, round);
   }
 
-  const seen =
-    base.kind === CONTRACTS_OWNERSHIP.unsure && !specialBase(base) ? base.seen : undefined;
+  const { isKnown, end, copyWhy, found } = await judgeLying(saving, run, onDisk);
 
-  if (seen) {
-    const isSeenText = await sameText(seen.text, onDisk.text);
+  // Before the copy: when the copy fails, the next write has to read too
+  if (!isKnown) {
+    forgetMark(saving);
+  }
 
-    if (isSeenText) {
-      // The very text the window judged before, a file of this schema: not parsed again
-      return copyThenWrite(saving, run, { onDisk, isReplaced: true, hasDropped: seen.hasDropped });
+  if (end) {
+    return end;
+  }
+
+  if (copyWhy) {
+    const failure = await copyOnce(saving, run, { bytes: onDisk.bytes, why: copyWhy });
+
+    if (failure) {
+      return failure;
     }
   }
 
-  return judgeLying(saving, run, onDisk);
+  if (found) {
+    const { file } = run.place;
+
+    saving.recognized = { kind: CONTRACTS_OWNERSHIP.ours, file, mark: round.mark, doc: found };
+  }
+
+  return confirmThenWrite(saving, run, round);
 }
 
-/** Writes the document, then `updatedAt` in `project.json`; `copy` is told with the answer. */
-export async function writeDoc(
+/**
+ * The window saw contracts of other edges in this very file: it is copied without being parsed.
+ * Only a mark that is gone by the second ask has it parsed, for what is never replaced.
+ */
+export async function copyDroppedThenWrite(
   saving: ContractsSaving,
   run: ContractsSaveRun,
-  { aside, why }: CopyBeforeWrite,
+  round: ReadRound,
 ): Promise<ContractsSaveResult> {
-  const { adapter, project, doc, options } = saving;
-  const { path, isUnrecorded } = run.place;
-  // In slices: a large file is not one task of the page
-  let text = '';
-  const written = await attempt(path, async () => {
-    text = await serializeContractsSliced(doc);
-    await adapter.writeText(path, text);
-  });
+  const current = await readFileIfPresent(saving.adapter, run.place.path);
 
-  if (!written.ok) {
-    return notWritten(written.error, aside, why);
+  if (!current.ok) {
+    return notWritten(unread(current.error));
   }
 
-  // The text just written holds no contracts of edges the session never had
-  const hasDroppedEdges = false;
+  const onDisk = current.value;
 
-  options?.onFile?.(text, hasDroppedEdges);
-
-  if (isUnrecorded) {
-    return { ok: true, value: { project, aside, ...why }, isLost: true };
+  if (onDisk === null) {
+    return confirmThenWrite(saving, run, round);
   }
 
-  const stamp = await stampSchema(saving, run, text);
+  const why = { hasDropped: true as const };
+  const failure = await copyOnce(saving, run, { bytes: onDisk.bytes, why });
 
-  return stamp.stamped.ok
-    ? { ...stamp.stamped, value: { project: stamp.stamped.value, aside, ...why } }
-    : { ok: false, error: stamp.stamped.error, isWritten: stamp.isWritten, aside, ...why };
+  if (failure) {
+    return failure;
+  }
+
+  const now = await askMark(saving.adapter, run.place.path);
+
+  if (now === round.mark) {
+    return writeDoc(saving, run);
+  }
+
+  if (now !== null) {
+    return readThenWrite(saving, run, { mark: now, isLast: true });
+  }
+
+  const refusal = refusalOfLying(saving, run, parseContractsFile(onDisk.text));
+
+  if (refusal) {
+    forgetMark(saving);
+
+    return refusal;
+  }
+
+  return writeDoc(saving, run);
 }
 
-async function judgeLying(
+// A mark is kept only with a content the window knows: without it the next write reads the file
+function forgetMark(saving: ContractsSaving): void {
+  const known = saving.recognized ?? saving.base;
+
+  if (known.kind === CONTRACTS_OWNERSHIP.ours) {
+    saving.recognized = { ...known, mark: null };
+  }
+}
+
+// Asked again right before the write: a file changed while it was read is looked at once more
+async function confirmThenWrite(
   saving: ContractsSaving,
   run: ContractsSaveRun,
-  onDisk: DiskFile,
+  { mark, isLast }: ReadRound,
 ): Promise<ContractsSaveResult> {
-  const { schemaId, base } = saving;
-  const parsed = parseContractsFile(onDisk.text);
-  const refused = refusalOfLying(saving, run, parsed);
-
-  if (refused !== null) {
-    return refused;
+  if (isLast || mark === null) {
+    return writeDoc(saving, run);
   }
 
-  const own = parsed.ok && parsed.data.schemaId === schemaId ? parsed.data : null;
-  const isReplaced =
-    own !== null &&
-    (base.kind === CONTRACTS_OWNERSHIP.ours || base.kind === CONTRACTS_OWNERSHIP.unsure);
-  const hasDropped = own !== null && tellOwnFile(saving, onDisk.text, own);
-  const special = specialBase(base);
+  const now = await askMark(saving.adapter, run.place.path);
 
-  if (isReplaced && special) {
-    return compareLying(saving, run, {
-      onDisk,
-      found: own,
-      shouldKeep: special.shouldKeep,
-      hasDropped,
-    });
+  if (now === null || now === mark) {
+    return writeDoc(saving, run);
   }
 
-  return copyThenWrite(saving, run, { onDisk, isReplaced, hasDropped });
+  return readThenWrite(saving, run, { mark: now, isLast: true });
 }
 
-/** A file of a newer version, and in doubt one of another schema of the project, is neither written nor copied. */
-function refusalOfLying(
-  { schemaId }: ContractsSaving,
-  { place, isInDoubt }: ContractsSaveRun,
-  parsed: ReturnType<typeof parseContractsFile>,
-): ContractsSaveResult | null {
-  const newer = newerVersion(parsed, place.path);
-
-  if (newer !== null) {
-    return notWritten(newer);
-  }
-
-  if (isInDoubt && parsed.ok && isOtherSchema(place, parsed.data.schemaId, schemaId)) {
-    return notWritten({
-      code: PROJECT_ERROR.schemaMismatch,
-      path: place.path,
-      schemaId: parsed.data.schemaId,
-    });
-  }
-
-  return null;
-}
-
-// The window is told of the file, and whether it holds contracts of edges the session never had
-function tellOwnFile({ options }: ContractsSaving, text: string, own: ContractsFile): boolean {
-  if (!options?.known) {
-    return false;
-  }
-
-  const hasDropped = hasOrphans(own, options.known);
-
-  options.onFile?.(text, hasDropped);
-
-  return hasDropped;
-}
-
-// The base of a window with no edits of its own
-function specialBase(base: ContractsBase): UnsureContractsBase | undefined {
-  return base.kind === CONTRACTS_OWNERSHIP.unsure && (base.isUntouched || base.shouldKeep)
-    ? base
-    : undefined;
-}
-
-/** A file that says the same as the document, or any own file with `shouldKeep`, is not written again. */
-async function compareLying(
+// One copy of the same bytes per call; a copy of an earlier failed call is tried for the first only
+async function copyOnce(
   saving: ContractsSaving,
   run: ContractsSaveRun,
-  { onDisk, found, shouldKeep, hasDropped }: LyingComparison,
-): Promise<ContractsSaveResult> {
-  let isReplaced = shouldKeep === true;
+  { bytes, why }: Pick<MadeContractsCopy, 'bytes' | 'why'>,
+): Promise<ContractsSaveResult | null> {
+  const { copies, options } = saving;
 
-  if (!isReplaced) {
-    const lying = await serializeContractsSliced(found);
-    const wanted = await serializeContractsSliced(saving.doc);
-
-    isReplaced = lying === wanted;
+  if (copies.some((copy) => isSameBytes(copy.bytes, bytes))) {
+    return null;
   }
 
-  // Nothing is written when the entry is there, or when making it is not this write's business
-  const shouldStay = shouldKeep || run.place.hasSeenEntry || run.place.isUnrecorded;
-
-  if (isReplaced && shouldStay) {
-    return leftAsItIs(saving.project, run.place);
-  }
-
-  return copyThenWrite(saving, run, { onDisk, isReplaced, hasDropped });
-}
-
-function leftAsItIs(project: Project, place: UnrecordedWritePlace): ContractsSaveResult {
-  const value = { project, aside: null };
-
-  return place.isUnrecorded || !place.hasSeenEntry
-    ? { ok: true, value, isLost: true }
-    : { ok: true, value };
-}
-
-async function copyThenWrite(
-  saving: ContractsSaving,
-  run: ContractsSaveRun,
-  { onDisk, isReplaced, hasDropped }: LyingVerdict,
-): Promise<ContractsSaveResult> {
-  if (isReplaced && !hasDropped) {
-    return writeDoc(saving, run, { aside: null });
-  }
-
-  const { schemaId, options } = saving;
+  const reuseAside = copies.length === 0 ? options?.reuseAside : null;
   const copied = await writeAside(
     saving,
-    { file: run.place.file, bytes: onDisk.bytes },
-    { ...options, reuseAside: saving.reuseAside },
+    { file: run.place.file, bytes },
+    { ...options, reuseAside: reuseAside ?? null },
   );
 
   if (!copied.ok) {
     return notWritten(copied.error);
   }
 
-  saving.reuseAside = copied.value;
-  const why = hasDropped
-    ? { hasDropped: true as const }
-    : otherFile(run.place, schemaId, onDisk.bytes);
+  copies.push({ path: copied.value, bytes, why });
 
-  return writeDoc(saving, run, { aside: copied.value, why });
+  return null;
 }
 
-/** `left === right`, a task per step: comparing two texts of a large file at once is a long task. */
-async function sameText(left: string | undefined, right: string): Promise<boolean> {
-  if (left?.length !== right.length) {
-    return false;
+/** Writes the document, asks the mark of the file, then `updatedAt` in `project.json`. */
+export async function writeDoc(
+  saving: ContractsSaving,
+  run: ContractsSaveRun,
+): Promise<ContractsSaveResult> {
+  const { adapter, project, doc } = saving;
+  const { path, file, isUnrecorded } = run.place;
+
+  saving.hasCalledWrite = true;
+  const written = await attempt(path, () => adapter.writeText(path, run.text));
+
+  if (!written.ok) {
+    return notWritten(written.error);
   }
 
-  for (let at = 0; at < right.length; at += COMPARED_AT_ONCE_UNITS) {
-    // A text of one step is compared at once: nothing of its write changes, its timers included
-    if (right.length > COMPARED_AT_ONCE_UNITS) {
-      await new Promise<void>((resolve) => setTimeout(resolve));
-    }
+  const mark = await askMark(adapter, path);
 
-    if (
-      left.slice(at, at + COMPARED_AT_ONCE_UNITS) !== right.slice(at, at + COMPARED_AT_ONCE_UNITS)
-    ) {
-      return false;
-    }
+  saving.written = { kind: CONTRACTS_OWNERSHIP.ours, file, mark, doc };
+
+  if (isUnrecorded) {
+    return { ok: true, value: { project, aside: null }, isLost: true };
   }
 
-  return true;
+  const stamp = await stampSchema(saving, run, run.text);
+
+  return stamp.stamped.ok
+    ? { ...stamp.stamped, value: { project: stamp.stamped.value, aside: null } }
+    : { ok: false, error: stamp.stamped.error, isWritten: stamp.isWritten, aside: null };
 }

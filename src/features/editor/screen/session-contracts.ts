@@ -22,7 +22,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
     hasSettledContracts,
     isCurrent,
     onAside,
-    base: { kind: CONTRACTS_OWNERSHIP.ours },
+    base: { kind: CONTRACTS_OWNERSHIP.absent },
     told: undefined,
     active: null,
     loading: null,
@@ -32,7 +32,6 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
     shouldReleaseWhenSettled: false,
     unwatch: null,
     pendingAside: null,
-    watched: null,
   };
   const enter = () => enterView(context);
 

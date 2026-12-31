@@ -3651,7 +3651,7 @@
   },
   "tests/storage/stale-project/random/window-steps.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 12
+      "count": 11
     }
   },
   "tests/storage/stale-project/refused-repeat.test.ts": {
@@ -3671,7 +3671,7 @@
   },
   "tests/storage/stale-project/support.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "tests/storage/stale-project/table.test.ts": {

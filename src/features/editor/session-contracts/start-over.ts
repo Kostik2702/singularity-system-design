@@ -15,7 +15,6 @@ import type {
 import type { ProjectError, ProjectResult } from '@/common/types/storage/projects/project';
 import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
-import { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-ownership';
 import { CONTRACTS_LOAD_RESULT } from '@/common/constants/editor/contracts-load-result';
 import { CONTRACTS_READ_FAILURE } from '@/common/constants/editor/contracts-read-failure';
 import { CONTRACTS_ASIDE_CAUSE } from '@/common/constants/features/editor/contracts-aside-cause';
@@ -23,7 +22,7 @@ import { emptyContractsFile } from '@/model/contracts/light';
 import { setAsideContracts } from '@/storage/projects';
 import { ProjectOpError } from '@/features/editor/screen/errors';
 import { keepForLater, takeCopy } from './aside';
-import { oursAt, queueContractsWrite, watchOptionsOf } from './on-disk';
+import { queueContractsWrite } from './on-disk';
 
 /** See `SessionContracts.startOver` in docs/code/contracts-state.md. */
 export async function startContractsOver(
@@ -50,7 +49,6 @@ export async function startContractsOver(
       setAsideContracts({ adapter: storage, project: current }, schemaId, {
         reuseAside: context.pendingAside?.path,
         file: context.told,
-        ...watchOptionsOf(context),
       }),
     );
     const landed = landedOf(context, result, seen.failure);
@@ -73,15 +71,13 @@ function landedOf(
   result: ProjectResult<SetAsideValue>,
   failure: ContractsWriteFailure | undefined,
 ): LandedStartOver | null {
-  const isRepeated = failure?.isRepeated === true;
-
   if (result.ok) {
-    return { made: result.value, doc: result.value.doc, isRepeated };
+    return { made: result.value, doc: result.value.doc };
   }
 
   // Only the stamp failed: the disk holds the empty file and the copy, the phase follows the disk
   if (failure?.isWritten) {
-    return { made: failure, doc: emptyContractsFile(context.schemaId), isRepeated };
+    return { made: failure, doc: emptyContractsFile(context.schemaId) };
   }
 
   return null;
@@ -119,12 +115,7 @@ function finishStartOver(
   block: ContractsBlock,
   landed: LandedStartOver,
 ): ContractsStartOverResult {
-  const { queue, store, isCurrent } = context;
-
-  // After a repeat the file is read before the next write
-  context.base = landed.isRepeated
-    ? { kind: CONTRACTS_OWNERSHIP.unsure }
-    : oursAt(context, queue.project());
+  const { store, isCurrent } = context;
   // The copy of a call that did not land is named now
   const copy = takeCopy(context, landed.made);
 
@@ -155,14 +146,16 @@ function tellStartedOver(
   copy: AsideCopy,
 ): void {
   const { onAside } = context;
-  // A known owner is named whatever the panel was; `hasDropped` is the reason of an earlier write's
-  // copy
+  const { path, hasDropped, isChanged, other } = copy;
+  // A known owner is named whatever the panel was; `hasDropped` and `isChanged` are the reasons of an
+  // earlier write's copy
+  const isOfEarlierWrite = hasDropped || isChanged;
   const hasAppeared =
-    copy.hasDropped ||
-    (block.code === CONTRACTS_READ_FAILURE.missing && typeof copy.other !== 'object');
+    isOfEarlierWrite ||
+    (block.code === CONTRACTS_READ_FAILURE.missing && typeof other !== 'object');
 
   if (hasAppeared) {
-    onAside({ path: copy.path, hasDropped: copy.hasDropped }, CONTRACTS_ASIDE_CAUSE.appeared);
+    onAside({ path, hasDropped, isChanged }, CONTRACTS_ASIDE_CAUSE.appeared);
   } else {
     onAside(copy, CONTRACTS_ASIDE_CAUSE.startedOver);
   }

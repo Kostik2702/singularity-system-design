@@ -1,19 +1,21 @@
 // One window over one project: its operations with the other program around them, and the cut of a failing run.
-import type { ContractsBase } from '@/common/types/storage/projects/contracts/contracts';
+import { isContractsPath } from '@/storage/testing/paths';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
-import { Meddler } from '@tests/storage/stale-project/meddler';
+import { Meddler, type Event } from '@tests/storage/stale-project/meddler';
 import {
   SCHEMA_D,
   Tap,
   Window,
   SCHEMA_X,
   SCHEMA_Z,
+  contractsOf,
   makeWorld,
+  toJsonText,
 } from '@tests/storage/stale-project/support';
 import type { World } from '@tests/storage/stale-project/support';
 import { type Kind, type Step, outside } from './acts';
 import { judge } from './answer-checks';
-import type { Said, Counts } from './view';
+import { type Said, type Counts, contentOf, isBackup, last } from './view';
 
 /** One window over one project, with what the session of the window remembers. */
 interface Session {
@@ -21,8 +23,9 @@ interface Session {
   meddler: Meddler;
   one: Window;
   own: Set<string>;
-  base: ContractsBase;
-  isDoubted: boolean;
+  /** The two contents a window knows: the last confirmed and the last one that got no answer. */
+  confirmed: string;
+  attempted: string | undefined;
   counts: Counts;
 }
 
@@ -34,17 +37,27 @@ async function startSession(counts: Counts): Promise<Session> {
   const { project } = await world.open();
   const meddler = new Meddler(inner, world.dir);
   const one = new Window(new Tap(meddler), project);
-  const base = one.ours(SCHEMA_X.id);
 
-  return { world, meddler, one, own: new Set(), base, isDoubted: false, counts };
+  await one.enter(inner);
+
+  const confirmed = documentOf('');
+
+  return { world, meddler, one, own: new Set(), confirmed, attempted: undefined, counts };
+}
+
+/** What the contracts file of X holds after the window wrote the path `/m<i>`; '': as it was made. */
+function documentOf(path: string): string {
+  return contentOf(toJsonText(contractsOf(SCHEMA_X.id, path || undefined)));
 }
 
 /** The other program before the operation and, armed, inside it. */
 async function meddle({ world, meddler, one }: Session, step: Step): Promise<number> {
   meddler.arm([], []);
 
-  if (step.between !== undefined) {
-    await outside(world, step.between, one);
+  const { between } = step;
+
+  if (between !== undefined) {
+    await meddler.outside(() => outside(world, between, one));
   }
 
   const from = meddler.events.length;
@@ -71,10 +84,10 @@ async function create({ one }: Session, i: number): Promise<Answer> {
   return { otherSaid: made as never, created };
 }
 
-async function write({ one, base }: Session, kind: Kind, i: number): Promise<unknown> {
+async function write({ one }: Session, kind: Kind, i: number): Promise<unknown> {
   switch (kind) {
     case 'contracts':
-      return one.contracts(SCHEMA_X.id, `/m${i}`, base);
+      return one.contracts(SCHEMA_X.id, `/m${i}`);
     case 'start over':
       return one.startOver(SCHEMA_X.id);
     case 'save':
@@ -96,24 +109,78 @@ async function operate(session: Session, kind: Kind, i: number): Promise<Answer>
   return { otherSaid: (await write(session, kind, i)) as Said };
 }
 
-// `ours` after a write, `unsure` after a mismatch, a path given away or a refused repeat, even one that says "written"
-function followContracts(session: Session, otherSaid: Said): void {
-  const { one, counts } = session;
+function isOfContractsFile({ who, path }: Event): boolean {
+  return who === 'window' && isContractsPath(path) && !isBackup(path);
+}
 
+/** A refusal that leaves the file of the window in doubt: the runs have to meet it often. */
+function isDoubtful(otherSaid: Said): boolean {
   if (otherSaid.ok || (otherSaid.isWritten && !otherSaid.isRepeated)) {
-    session.base = one.ours(SCHEMA_X.id);
-    session.isDoubted = false;
-
-    return;
+    return false;
   }
 
   const isMismatch = ['schema_mismatch', 'contracts_path_conflict'].includes(otherSaid.error!.code);
 
-  if (isMismatch || otherSaid.isRepeated) {
-    session.base = { kind: 'unsure' };
-    session.isDoubted = true;
-    counts['in doubt'] = (counts['in doubt'] ?? 0) + 1;
+  return isMismatch || otherSaid.isRepeated === true;
+}
+
+// A refused repeat confirms nothing: the file may have moved, and either content lie there.
+// "Start over" is left out: its answer makes the empty file the base even then
+function isConfirming({ kind }: Step, otherSaid: Said): boolean {
+  if (otherSaid.ok) {
+    return true;
   }
+
+  const isUnconfirmed = kind === 'contracts' && otherSaid.isRepeated === true;
+
+  return !isUnconfirmed && otherSaid.isWritten === true;
+}
+
+/** What the window knows after a write of its contracts, by the events and the answer alone. */
+function follow(session: Session, step: Step, { otherSaid, events, sent }: Done): void {
+  const calls = events.filter(isOfContractsFile);
+  const writes = calls.filter((event) => event.op === 'writeText');
+  const landed = last(writes.filter((event) => !event.hasFailed));
+  const isAnswered = isConfirming(step, otherSaid);
+
+  if (landed !== undefined && isAnswered) {
+    session.confirmed = contentOf(landed.after ?? '');
+    session.attempted = undefined;
+
+    return;
+  }
+
+  if (step.kind !== 'contracts') {
+    return;
+  }
+
+  if (writes.length > 0) {
+    session.attempted = sent;
+
+    return;
+  }
+
+  // The last attempt, found on the disk, has landed
+  const { attempted } = session;
+  const isFound = calls.some(
+    (event) => event.op === 'readBytes' && contentOf(event.before ?? '') === attempted,
+  );
+
+  if (attempted !== undefined && isFound) {
+    session.confirmed = attempted;
+    session.attempted = undefined;
+  }
+}
+
+function knownIn({ confirmed, attempted }: Session, sent: string | undefined): Set<string> {
+  return new Set([confirmed, attempted, sent].filter((content) => content !== undefined));
+}
+
+interface Done {
+  otherSaid: Said;
+  events: readonly Event[];
+  /** The document a write of contracts sends. */
+  sent: string | undefined;
 }
 
 /** One operation of the run; what is wrong with it, or null. */
@@ -122,6 +189,7 @@ async function take(session: Session, step: Step, i: number): Promise<string | n
   const from = await meddle(session, step);
   const { otherSaid, created } = await operate(session, step.kind, i);
   const events = meddler.events.slice(from);
+  const sent = step.kind === 'contracts' ? documentOf(`/m${i}`) : undefined;
 
   for (const event of events) {
     if (event.who === 'window' && event.op === 'writeText') {
@@ -129,7 +197,6 @@ async function take(session: Session, step: Step, i: number): Promise<string | n
     }
   }
 
-  // "Start over" is not told what the window knows; its own first pass always reads
   const wrong = judge({
     world,
     kind: step.kind,
@@ -137,7 +204,8 @@ async function take(session: Session, step: Step, i: number): Promise<string | n
     events,
     own,
     files: await meddler.files(),
-    isDoubted: step.kind === 'contracts' && session.isDoubted,
+    known: knownIn(session, sent),
+    history: meddler.events,
     created,
     counts,
   });
@@ -146,13 +214,24 @@ async function take(session: Session, step: Step, i: number): Promise<string | n
     return `step ${i} (${step.kind}, ${JSON.stringify(otherSaid)}): ${wrong}`;
   }
 
-  counts[step.kind] = (counts[step.kind] ?? 0) + 1;
-
-  if (step.kind === 'contracts') {
-    followContracts(session, otherSaid);
-  }
+  tally(session, step, { otherSaid, events, sent });
 
   return null;
+}
+
+/** Counts the step that kept the rules, and takes into the session what its writes made known. */
+function tally(session: Session, step: Step, done: Done): void {
+  const { counts } = session;
+
+  counts[step.kind] = (counts[step.kind] ?? 0) + 1;
+
+  if (step.kind === 'contracts' || step.kind === 'start over') {
+    follow(session, step, done);
+  }
+
+  if (step.kind === 'contracts' && isDoubtful(done.otherSaid)) {
+    counts['in doubt'] = (counts['in doubt'] ?? 0) + 1;
+  }
 }
 
 export async function run(steps: readonly Step[], counts: Counts): Promise<string | null> {

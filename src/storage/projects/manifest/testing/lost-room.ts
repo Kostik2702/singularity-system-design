@@ -8,6 +8,7 @@ import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { saveContracts } from '@/storage/projects/contracts/contracts';
 import { createProject, createSchema } from '@/storage/projects/projects';
+import { readBase } from '@/storage/testing/contracts-base';
 
 export const DIR = '/projects/chat-app';
 export const MANIFEST = `${DIR}/project.json`;
@@ -15,8 +16,6 @@ export const SCHEMAS = `${DIR}/schemas`;
 export const X_FILE = `${SCHEMAS}/x.json`;
 export const CONTRACTS_PATH = `${SCHEMAS}/x.contracts.json`;
 const CONTRACTS_PATH_Z = `${SCHEMAS}/z.contracts.json`;
-
-export const OURS: ContractsBase = { kind: 'ours', file: 'schemas/x.contracts.json' };
 
 type Storage = ScriptedStorage<MemoryStorage>;
 type Entry = Project['manifest']['schemas'][number];
@@ -34,6 +33,8 @@ export interface World {
   project: Project;
   schemaX: SchemaFile;
   schemaZ: SchemaFile;
+  /** What a window that read the contracts of X knows of their file. */
+  base: ContractsBase;
 }
 
 export async function createWorld(): Promise<World> {
@@ -44,9 +45,11 @@ export async function createWorld(): Promise<World> {
 
   await storage.writeText(CONTRACTS_PATH, serializeContracts(docOf(first.schema.id)));
   await storage.writeText(CONTRACTS_PATH_Z, serializeContracts(docOf(second.schema.id, '/z')));
+  const base = await readBase(storage, second.project, first.schema.id);
+
   storage.log.length = 0;
 
-  return { storage, project: second.project, schemaX: first.schema, schemaZ: second.schema };
+  return { storage, project: second.project, schemaX: first.schema, schemaZ: second.schema, base };
 }
 
 export async function entries({ storage }: World): Promise<Entry[]> {
@@ -99,7 +102,7 @@ export async function copies(world: World): Promise<string[]> {
     .filter((name) => name.endsWith('.bak.json'));
 }
 
-export function save(world: World, base: ContractsBase = OURS, path = '/new') {
+export function save(world: World, base: ContractsBase = world.base, path = '/new') {
   return saveContracts(
     { adapter: world.storage, project: world.project },
     { schemaId: world.schemaX.id, doc: docOf(world.schemaX.id, path), base },

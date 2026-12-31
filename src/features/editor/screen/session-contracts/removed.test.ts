@@ -321,8 +321,8 @@ describe('the contracts of an edge that is not in the schema', () => {
     await save('two');
     expect(await copies()).toHaveLength(1);
     expect(world.session.getSnapshot().notice).toBeNull();
-    // The load, and one read before each of the two writes
-    expect(reads(world)).toBe(3);
+    // The load, and one read before the first write
+    expect(reads(world)).toBe(2);
   });
 
   it('the copy put back over the file is copied again before the next write', async () => {
@@ -369,20 +369,28 @@ describe('the contracts of an edge that is not in the schema', () => {
     expect(reads(world)).toBe(1);
   });
 
-  it('an edge removed in this session is not one to copy, though the file is read', async () => {
+  it('an edge removed in this session is not one of other edges: a changed file is said changed', async () => {
     const { world, copies, save } = await entered({
       e1: [createHttpEntry('c1')],
       e2: [createHttpEntry('c2')],
-      gone: [createHttpEntry('g')],
     });
+    const theirs = JSON.stringify(
+      docOf(world.alphaId, { e1: [createHttpEntry('c1')], e2: [createHttpEntry('other')] }),
+    );
 
-    await save('one');
-    world.session.report(null);
     world
       .open()
       .store.getState()
       .dispatch({ type: 'removeEdges', ids: ['e2'] });
+    await world.storage.inner.writeText(world.contractsPath, theirs);
     await save('two');
-    expect(await copies()).toHaveLength(1);
+    const [copy = ''] = await copies();
+
+    expect(await world.storage.readText(getSchemaPath(world, copy))).toBe(theirs);
+    expect(world.session.getSnapshot().notice).toEqual({
+      kind: 'contractsAside',
+      path: getSchemaPath(world, copy),
+      isChanged: true,
+    });
   });
 });

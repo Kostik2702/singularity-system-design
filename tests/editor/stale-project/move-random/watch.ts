@@ -130,6 +130,11 @@ export function isLookBetween(other: Event, after: number, before: number) {
   return other.who === 'window' && !other.hasFailed && isBetween;
 }
 
+/** The window learnt what lies there: it read the file, or asked its mark, which tells a changed one from its own. */
+export function isLook({ op, path }: Event) {
+  return op.startsWith('read') || (op === 'fileMark' && path.endsWith('.contracts.json'));
+}
+
 function showsLoss({ manifest }: Run, other: Event, path: string) {
   const isListWithout = other.path === manifest && other.op === 'readText' && !hasX(other.after);
   const isNoFile = other.path === path && other.op.startsWith('read') && other.after === null;

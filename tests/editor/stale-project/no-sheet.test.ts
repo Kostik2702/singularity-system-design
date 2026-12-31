@@ -68,41 +68,57 @@ describe('the sheet is in its place: the price and the refusal', () => {
     },
   );
 
-  it.each<[string, number, (stage: Stage) => Promise<unknown>]>([
+  // `marks`: a write of the contracts asks before it and after it, a look that leaves the file as it is asks once
+  it.each<[string, { most: number; marks: number; act: (stage: Stage) => Promise<unknown> }]>([
     [
       'a field',
-      5,
-      (stage) => {
-        stage.retitle('f');
+      {
+        most: 7,
+        marks: 2,
+        act: (stage) => {
+          stage.retitle('f');
 
-        return stage.save();
+          return stage.save();
+        },
       },
     ],
     [
       'a reversal',
-      10,
-      (stage) => {
-        stage.reverse();
+      {
+        most: 12,
+        marks: 2,
+        act: (stage) => {
+          stage.reverse();
 
-        return stage.save();
+          return stage.save();
+        },
       },
     ],
     [
       'the sheet',
-      8,
-      (stage) => {
-        stage.move(40);
+      {
+        most: 9,
+        marks: 1,
+        act: (stage) => {
+          stage.move(40);
 
-        return stage.save();
+          return stage.save();
+        },
       },
     ],
-    ['a rename of Z', 8, (stage) => stage.session.rename(SCHEMA_Z.id, 'New')],
-  ])('project.json alone is erased, %s: at most %i calls', async (label, most, act) => {
+    [
+      'a rename of Z',
+      { most: 9, marks: 1, act: (stage) => stage.session.rename(SCHEMA_Z.id, 'New') },
+    ],
+  ])('project.json alone is erased, %s: no more calls than it needs', async (label, row) => {
     const stage = await edited();
 
     await stage.world.remove(MANIFEST);
-    await act(stage);
-    expect(stage.calls().length).toBeLessThanOrEqual(most);
+    await row.act(stage);
+    const calls = stage.calls();
+
+    expect(calls.length).toBeLessThanOrEqual(row.most);
+    expect(calls.filter((call) => call === `fileMark ${CONTRACTS_PATH_X}`)).toHaveLength(row.marks);
     const own = allWrites(stage).filter((write) => write.endsWith(CONTRACTS_PATH_X));
 
     expect(own).toHaveLength(['a field', 'a reversal'].includes(label) ? 1 : 0);

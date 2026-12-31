@@ -7,6 +7,7 @@ import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { saveContracts } from '@/storage/projects/contracts/contracts';
 import { createProject, createSchema } from '@/storage/projects/projects';
 import { FIRST_DAY, clockAt, mockSlowClock } from '@/storage/testing/clock';
+import { readBase } from '@/storage/testing/contracts-base';
 
 // A failed yield of the sliced serializer is a failed write, never a partial file.
 
@@ -57,6 +58,7 @@ describe('saveContracts in slices', () => {
       ),
     );
     const before = await storage.readText(contractsPath);
+    const base = await readBase(storage, saved.project, schema.id);
 
     expect(before).toBe(serializeContracts(first));
     const writesBefore = storage.log.filter((call) => call.op === 'writeText').length;
@@ -69,13 +71,7 @@ describe('saveContracts in slices', () => {
     };
     const result = await saveContracts(
       { adapter: storage, project: saved.project },
-      {
-        schemaId: schema.id,
-        doc: docOf(schema.id, 'v1', 6),
-        base: {
-          kind: 'ours',
-        },
-      },
+      { schemaId: schema.id, doc: docOf(schema.id, 'v1', 6), base },
     );
 
     expect(count).toBe(3);
@@ -94,6 +90,7 @@ describe('saveContracts in slices', () => {
         clockAt(FIRST_DAY),
       ),
     );
+    const base = await readBase(storage, saved.project, schema.id);
 
     mockSlowClock();
     let count = 0;
@@ -111,7 +108,7 @@ describe('saveContracts in slices', () => {
     unwrap(
       await saveContracts(
         { adapter: storage, project: saved.project },
-        { schemaId: schema.id, doc: next, base: { kind: 'ours' } },
+        { schemaId: schema.id, doc: next, base },
       ),
     );
     expect(count).toBe(6);

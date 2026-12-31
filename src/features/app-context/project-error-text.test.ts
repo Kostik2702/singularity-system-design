@@ -264,6 +264,12 @@ describe('failedPathText', () => {
 });
 
 describe('errorReason', () => {
+  it('says of a file that could not be read that it was reading, not writing', () => {
+    const error = new ProjectOpError({ code: 'io', path: PATH, isReading: true });
+
+    expect(errorReason(t, error)).toBe(`errors.readFailed|${PATH}`);
+  });
+
   it('a ProjectOpError gives the text of its failure as a write', () => {
     expect(errorReason(t, new ProjectOpError({ code: 'corrupt', path: PATH }))).toBe(
       `errors.fileCorrupted|${PATH}`,

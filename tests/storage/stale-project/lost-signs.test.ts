@@ -308,7 +308,6 @@ describe('the same answer without the sign when X is not lost', () => {
     const one = await world.open();
 
     ok(await one.drop(SCHEMA_X.id));
-    one.ours = () => ({ kind: 'ours', file: CONTRACTS_PATH_X });
     const result = await act(one);
 
     expect(result).toMatchObject({ ok: false, error: { code: 'schema_not_found' } });
@@ -392,6 +391,17 @@ describe('`restored`: every operation that writes project.json names the entries
   ];
   const idsOf = async (world: World) => (await world.places()).map(([id]) => id);
 
+  /** A write of the contracts also answers with what the window knows from now on. */
+  function answerKeys(label: string, keys: string[]): string[] {
+    const isOfContracts = label.includes('contracts') || label.startsWith('starts');
+
+    if (isOfContracts) {
+      return ['base', ...keys];
+    }
+
+    return keys;
+  }
+
   it.each(OPS)('%s, X and D are gone from project.json only', async (label, act) => {
     const world = await memoryWorld([SCHEMA_X, SCHEMA_Z, SCHEMA_D]);
     const one = await world.open();
@@ -430,11 +440,11 @@ describe('`restored`: every operation that writes project.json names the entries
     expect(await idsOf(world)).not.toContain(SCHEMA_X.id);
   });
 
-  it.each(OPS)('%s, nothing is gone: neither key is there', async (_label, act) => {
+  it.each(OPS)('%s, nothing is gone: neither key is there', async (label, act) => {
     const world = await memoryWorld([SCHEMA_X, SCHEMA_Z, SCHEMA_D]);
     const result = await act(await world.open());
 
-    expect(Object.keys(result).sort()).toEqual(['ok', 'value']);
+    expect(Object.keys(result).sort()).toEqual(answerKeys(label, ['ok', 'value']));
   });
 
   // The write that creates the file brings back every entry it holds
@@ -454,7 +464,7 @@ describe('`restored`: every operation that writes project.json names the entries
     }
 
     expect(result.ok, JSON.stringify(result)).toBe(true);
-    expect(Object.keys(result).sort()).toEqual(['ok', 'restored', 'value']);
+    expect(Object.keys(result).sort()).toEqual(answerKeys(label, ['ok', 'restored', 'value']));
     const left =
       label === 'deletes Z' ? [SCHEMA_X.id, SCHEMA_D.id] : [SCHEMA_X.id, SCHEMA_Z.id, SCHEMA_D.id];
     const now = (await idsOf(world)).filter((id) =>

@@ -172,7 +172,13 @@ export function failedPathText(
 
 /** Why the operation failed, in words; empty when the error carries no project failure. */
 export function errorReason(t: TFunction, error: unknown): string {
-  return error instanceof ProjectOpError
-    ? projectErrorText(t, error.projectError, PROJECT_ERROR_PHASE.write)
-    : '';
+  if (!(error instanceof ProjectOpError)) {
+    return '';
+  }
+
+  const { projectError } = error;
+  // A write that only read by then says so: "check the folder is writable" is not said of it
+  const phase = projectError.isReading ? PROJECT_ERROR_PHASE.read : PROJECT_ERROR_PHASE.write;
+
+  return projectErrorText(t, projectError, phase);
 }

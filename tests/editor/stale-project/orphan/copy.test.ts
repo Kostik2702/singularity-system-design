@@ -35,6 +35,13 @@ async function editedRoom(options: Parameters<typeof createRoom>[0] = {}): Promi
 
 const OLD = latin(fileOf(BOTH));
 
+/** The bar about the only copy: the file was changed outside, and no contracts of other edges are named. */
+async function changedBar(room: Room) {
+  const [name] = await room.copyNames();
+
+  return { kind: 'contractsAside', path: room.world.path(name ?? ''), isChanged: true };
+}
+
 /** Z is renamed in the window, so the window looks at project.json and learns that X is gone. */
 async function looksRound(room: Room) {
   expect(await room.session.rename(SCHEMA_Z.id, 'Z two')).toEqual({ ok: true });
@@ -145,7 +152,10 @@ describe('the first write lays a copy and shows the bar, the second does neither
         const first = room.enter();
 
         await waitUntil(() =>
-          expect(room.onContractsPath()).toEqual([`readText ${CONTRACTS_PATH_X}`]),
+          expect(room.onContractsPath()).toEqual([
+            `fileMark ${CONTRACTS_PATH_X}`,
+            `readText ${CONTRACTS_PATH_X}`,
+          ]),
         );
         room.leave();
         go();
@@ -202,10 +212,22 @@ describe('what lies on the disk at the moment of the write is copied', () => {
     await expectKeptOnce(room, { was: latin(theirs), titles: { e1: ['mine'] } });
   });
 
-  it('the file was replaced, e2 is not in it any more: no copy, no bar', async () => {
+  it('the file was replaced, e2 is not in it any more: the bar says it was changed, not that e2 is lost', async () => {
+    const room = await editedRoom();
+    const theirs = fileOf({ e1: [createCall('c1', 'theirs')] });
+
+    await room.world.put(CONTRACTS_PATH_X, theirs);
+    await room.save();
+    expect(room.status()).toBe('saved');
+    expect(await room.copies()).toEqual([latin(theirs)]);
+    expect(room.shown).toEqual([await changedBar(room)]);
+    expect(await room.titles()).toEqual({ e1: ['mine'] });
+  });
+
+  it('the file was replaced, only e2 is gone from it: nothing is lost, no copy, no bar', async () => {
     const room = await editedRoom();
 
-    await room.world.put(CONTRACTS_PATH_X, fileOf({ e1: [createCall('c1', 'theirs')] }));
+    await room.world.put(CONTRACTS_PATH_X, fileOf({ e1: [createCall('c1')] }));
     await room.save();
     expect(room.status()).toBe('saved');
     expect(await room.copies()).toEqual([]);
@@ -443,7 +465,7 @@ describe('the copy was put back in its place while the window was open', () => {
   });
 });
 
-describe('an edge deleted in this session is not a lying one, though the file is read before the write', () => {
+describe('an edge deleted in this session is not a lying one', () => {
   const OWN: Edges = { e1: [createCall('c1')], e3: [createCall('c3')] };
   const expectQuietSave = async (room: Room, relativePath = CONTRACTS_PATH_X) => {
     expect(room.status()).toBe('saved');
@@ -452,7 +474,8 @@ describe('an edge deleted in this session is not a lying one, though the file is
     expect((await room.titles(relativePath)).e1).toEqual(['mine']);
   };
 
-  it('the write before was refused, another schema lay in the place of the sheet', async () => {
+  /** `e3` is deleted, the write was refused for another schema in the place of the sheet, the sheet is back. */
+  const refusedRoom = async () => {
     const room = await createRoom({ sheet: ['e1', 'e3'], file: OWN });
 
     await room.enter();
@@ -465,11 +488,50 @@ describe('an edge deleted in this session is not a lying one, though the file is
     expect(room.error()).toBe('schema_mismatch');
     await room.world.put(SCHEMA_X.file, sheet);
     room.title('mine');
+
+    return room;
+  };
+
+  it('the write before was refused, the file is what it was: written with no look at it', async () => {
+    const room = await refusedRoom();
     const from = room.calls.log.length;
 
     await room.save();
-    expect(room.onContractsPath(from)).toContain(`readBytes ${CONTRACTS_PATH_X}`);
+    expect(room.onContractsPath(from)).toEqual([
+      `fileMark ${CONTRACTS_PATH_X}`,
+      `writeText ${CONTRACTS_PATH_X}`,
+      `fileMark ${CONTRACTS_PATH_X}`,
+    ]);
     await expectQuietSave(room);
+  });
+
+  it('the write before was refused, the same file was put anew: it is read, nothing is copied', async () => {
+    const room = await refusedRoom();
+
+    await room.world.put(CONTRACTS_PATH_X, fileOf(OWN));
+    const from = room.calls.log.length;
+
+    await room.save();
+    expect(room.onContractsPath(from)).toEqual([
+      `fileMark ${CONTRACTS_PATH_X}`,
+      `readBytes ${CONTRACTS_PATH_X}`,
+      `fileMark ${CONTRACTS_PATH_X}`,
+      `writeText ${CONTRACTS_PATH_X}`,
+      `fileMark ${CONTRACTS_PATH_X}`,
+    ]);
+    await expectQuietSave(room);
+  });
+
+  it('the write before was refused, the file with it was changed: the copy is of a changed file', async () => {
+    const room = await refusedRoom();
+    const theirs = fileOf({ ...OWN, e1: [createCall('c1', 'theirs')] });
+
+    await room.world.put(CONTRACTS_PATH_X, theirs);
+    await room.save();
+    expect(room.status()).toBe('saved');
+    expect(await room.copies()).toEqual([latin(theirs)]);
+    expect(room.shown).toEqual([await changedBar(room)]);
+    expect((await room.titles()).e1).toEqual(['mine']);
   });
 
   it('the schema got another file name together with its contracts', async () => {
@@ -498,8 +560,12 @@ interface Journalled {
 }
 
 describe('nothing to erase: no copy, no bar, no read more', () => {
+  const MARK = `fileMark ${CONTRACTS_PATH_X}`;
   const READ = `readText ${CONTRACTS_PATH_X}`;
   const WRITE = `writeText ${CONTRACTS_PATH_X}`;
+  const ENTER = [MARK, READ];
+  /** The mark is asked right before the write and right after it. */
+  const SAVE = [MARK, WRITE, MARK];
   const edit = async (room: Room, title: string) => {
     room.title(title);
     await room.save();
@@ -517,7 +583,7 @@ describe('nothing to erase: no copy, no bar, no read more', () => {
           await edit(room, 'mine');
           await edit(room, 'again');
         },
-        journal: [READ, WRITE, WRITE],
+        journal: [...ENTER, ...SAVE, ...SAVE],
       },
     ],
     [
@@ -528,7 +594,7 @@ describe('nothing to erase: no copy, no bar, no read more', () => {
           await room.enter();
           await edit(room, 'mine');
         },
-        journal: [READ, WRITE],
+        journal: [...ENTER, ...SAVE],
       },
     ],
     [
@@ -540,7 +606,7 @@ describe('nothing to erase: no copy, no bar, no read more', () => {
           await room.enter();
           await edit(room, 'mine');
         },
-        journal: [READ, WRITE],
+        journal: [...ENTER, ...SAVE],
       },
     ],
     [
@@ -552,7 +618,7 @@ describe('nothing to erase: no copy, no bar, no read more', () => {
           room.remove('e2');
           await edit(room, 'mine');
         },
-        journal: [READ, WRITE],
+        journal: [...ENTER, ...SAVE],
       },
     ],
     [
@@ -566,7 +632,7 @@ describe('nothing to erase: no copy, no bar, no read more', () => {
           await room.save();
           expect(await room.disk()).toBe(OLD);
         },
-        journal: [READ, READ],
+        journal: [...ENTER, READ],
       },
     ],
   ])('%s', async (_what, { options, act, journal }) => {
@@ -578,7 +644,7 @@ describe('nothing to erase: no copy, no bar, no read more', () => {
     expect(room.shown).toEqual([]);
   });
 
-  it('a lying edge: the first write adds a read, a list and a copy, every one after it a read', async () => {
+  it('a lying edge: the first write adds a read, a list and a copy, those after it add nothing', async () => {
     const room = await createRoom();
 
     await room.enter();
@@ -588,10 +654,10 @@ describe('nothing to erase: no copy, no bar, no read more', () => {
     const LOOK = `readBytes ${CONTRACTS_PATH_X}`;
 
     expect(room.onContractsPath()).toEqual([
-      READ,
-      ...[LOOK, 'list schemas', `writeBytes ${BACKUP}`, WRITE],
-      ...[LOOK, WRITE],
-      ...[LOOK, WRITE],
+      ...ENTER,
+      ...[MARK, LOOK, 'list schemas', `writeBytes ${BACKUP}`, ...SAVE],
+      ...SAVE,
+      ...SAVE,
     ]);
   });
 });

@@ -5,6 +5,7 @@ import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { LATER_DAY, clockAt } from '@/storage/testing/clock';
 import { loadSchema, openProject, saveSchema } from '@/storage/projects/projects';
+import { learnedBase, readBase, unmarkedBase } from '@/storage/testing/contracts-base';
 import { isReservedContractsName, saveContracts } from './contracts';
 import {
   DIR,
@@ -34,10 +35,15 @@ describe('saveContracts', () => {
     const { storage, project, schema, contractsPath } = await setup();
     const schemaBefore = await storage.readText(`${SCHEMAS}/orders.json`);
     const doc = docOf(schema.id);
+
+    await put(storage, contractsPath, textOf(docOf(schema.id, { e_2: [] })));
+    const base = await readBase(storage, project, schema.id);
+
+    storage.log.length = 0;
     const saved = unwrap(
       await saveContracts(
         { adapter: storage, project },
-        { schemaId: schema.id, doc, base: { kind: 'ours' } },
+        { schemaId: schema.id, doc, base },
         clockAt(LATER_DAY),
       ),
     );
@@ -63,20 +69,19 @@ describe('saveContracts', () => {
 
   it('a second save with the base ours that the caller keeps never copies', async () => {
     const { storage, project, schema, contractsPath } = await setup();
-    const first = unwrap(
-      await saveContracts(
-        { adapter: storage, project },
-        { schemaId: schema.id, doc: docOf(schema.id), base: { kind: 'absent' } },
-        clockAt(LATER_DAY),
-      ),
+    const answer = await saveContracts(
+      { adapter: storage, project },
+      { schemaId: schema.id, doc: docOf(schema.id), base: { kind: 'absent' } },
+      clockAt(LATER_DAY),
     );
+    const first = unwrap(answer);
 
     expect(first.aside).toBeNull();
     const next = docOf(schema.id, { e_2: [{ id: 'c_2', form: 'generic', operation: 'op' }] });
     const second = unwrap(
       await saveContracts(
         { adapter: storage, project: first.project },
-        { schemaId: schema.id, doc: next, base: { kind: 'ours' } },
+        { schemaId: schema.id, doc: next, base: learnedBase(answer) },
         clockAt(LATER_DAY),
       ),
     );
@@ -174,7 +179,7 @@ describe('saveContracts', () => {
 
   it.each([
     ['another remnant', textOf(docOf('sch_other_gone'))],
-    ['a file of our own schema', textOf(docOf('SELF'))],
+    ['a file of our own schema', textOf(docOf('SELF', { e_2: [] }))],
     ['damaged text', '{не json'],
   ])('base leftover, the owner changed to %s: copied first', async (_, text) => {
     const { storage, project, schema, contractsPath } = await setup();
@@ -195,6 +200,25 @@ describe('saveContracts', () => {
 
     expect(saved.aside).toBe(`${SCHEMAS}/orders.contracts.${STAMP}.bak.json`);
     expect(await storage.readText(saved.aside!)).toBe(now);
+  });
+
+  it('base leftover, the file there is the very document to write: nothing to copy', async () => {
+    const { storage, project, schema, contractsPath } = await setup();
+
+    await put(storage, contractsPath, textOf(docOf(schema.id)));
+    const saved = unwrap(
+      await saveContracts(
+        { adapter: storage, project },
+        {
+          schemaId: schema.id,
+          doc: docOf(schema.id),
+          base: { kind: 'leftover', ownerId: 'sch_gone' },
+        },
+        clockAt(LATER_DAY),
+      ),
+    );
+
+    expect(saved.aside).toBeNull();
   });
 
   it('base leftover and the file is gone by now: nothing to keep, written without a copy', async () => {
@@ -236,32 +260,38 @@ describe('saveContracts', () => {
       );
 
       expect(error).toMatchObject({ code: 'newer_version', path: contractsPath });
-      expect(withoutManifestRead(storage).filter((call) => call.op !== 'readBytes')).toEqual([]);
+      expect(withoutManifestRead(storage).filter((call) => call.op !== 'readBytes')).toEqual([
+        { op: 'fileMark', path: contractsPath },
+      ]);
       expect(await storage.readText(contractsPath)).toBe(newer);
       expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
       expect(await storage.readText(`${DIR}/project.json`)).toBe(manifest);
     },
   );
 
-  it('base ours: a file of a newer version is not looked at, the write goes through (no read)', async () => {
+  it('base ours: a file of a newer version that replaced the read one is refused, no copy', async () => {
     const { storage, project, schema, contractsPath } = await setup();
+    const newer = '{"formatVersion":2,"schemaId":"x","edges":{}}';
 
-    await put(storage, contractsPath, '{"formatVersion":2,"schemaId":"x","edges":{}}');
-    storage.log.length = 0;
-    unwrap(
+    await put(storage, contractsPath, textOf(docOf(schema.id)));
+    const base = await readBase(storage, project, schema.id);
+
+    await put(storage, contractsPath, newer);
+    const error = errorOf(
       await saveContracts(
         { adapter: storage, project },
-        { schemaId: schema.id, doc: docOf(schema.id), base: { kind: 'ours' } },
+        { schemaId: schema.id, doc: docOf(schema.id, { e_2: [] }), base },
         clockAt(LATER_DAY),
       ),
     );
-    expect(
-      storage.log.filter((call) => call.op === 'readText' && call.path === contractsPath),
-    ).toEqual([]);
+
+    expect(error).toMatchObject({ code: 'newer_version', path: contractsPath });
+    expect(await storage.readText(contractsPath)).toBe(newer);
+    expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
   });
 
   it.each([
-    ['ours', { kind: 'ours' }],
+    ['ours', unmarkedBase(docOf('sch_any'))],
     ['absent', { kind: 'absent' }],
     ['leftover', { kind: 'leftover', ownerId: 'sch_gone' }],
   ] as const)(
@@ -321,12 +351,13 @@ describe('saveContracts', () => {
 
     await put(storage, contractsPath, old);
     const manifest = await storage.readText(`${DIR}/project.json`);
+    const base = await readBase(storage, project, schema.id);
 
     storage.failOn('writeText', { match: contractsPath });
     const error = errorOf(
       await saveContracts(
         { adapter: storage, project },
-        { schemaId: schema.id, doc: docOf(schema.id, { e_2: [] }), base: { kind: 'ours' } },
+        { schemaId: schema.id, doc: docOf(schema.id, { e_2: [] }), base },
         clockAt(LATER_DAY),
       ),
     );
@@ -361,7 +392,7 @@ describe('saveContracts', () => {
     const error = errorOf(
       await saveContracts(
         { adapter: storage, project },
-        { schemaId: schema.id, doc, base: { kind: 'ours' } },
+        { schemaId: schema.id, doc, base: unmarkedBase(doc) },
         clockAt(LATER_DAY),
       ),
     );
@@ -399,7 +430,7 @@ describe('saveContracts', () => {
     storage.failOn('writeText', { match: `${DIR}/project.json` });
     const failure = await saveContracts(
       { adapter: storage, project },
-      { schemaId: schema.id, doc: docOf(schema.id), base: { kind: 'ours' } },
+      { schemaId: schema.id, doc: docOf(schema.id), base: unmarkedBase(docOf(schema.id)) },
       clockAt(LATER_DAY),
     );
 
@@ -415,7 +446,7 @@ describe('saveContracts', () => {
     expect(
       await saveContracts(
         { adapter: storage, project },
-        { schemaId: schema.id, doc, base: { kind: 'ours' } },
+        { schemaId: schema.id, doc, base: unmarkedBase(doc) },
         clockAt(LATER_DAY),
       ),
     ).toMatchObject({ ok: false, isWritten: false, aside: null });
@@ -540,13 +571,14 @@ describe('saveContracts', () => {
     it('a reuseAside without a copy to make (base ours) changes nothing', async () => {
       const { storage, project, schema, contractsPath } = await setup();
 
-      await put(storage, contractsPath, 'old');
+      await put(storage, contractsPath, textOf(docOf(schema.id, { e_2: [] })));
+      const base = await readBase(storage, project, schema.id);
       const kept = `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`;
 
       await storage.writeBytes(kept, new TextEncoder().encode('old'));
       const saved = await saveContracts(
         { adapter: storage, project },
-        { schemaId: schema.id, doc: docOf(schema.id), base: { kind: 'ours' } },
+        { schemaId: schema.id, doc: docOf(schema.id), base },
         { ...clockAt(LATER_DAY), reuseAside: kept },
       );
 
@@ -578,7 +610,7 @@ describe('saveContracts', () => {
     const saved = unwrap(
       await saveContracts(
         { adapter: storage, project },
-        { schemaId: schema.id, doc, base: { kind: 'ours' } },
+        { schemaId: schema.id, doc, base: unmarkedBase(doc) },
         clockAt(LATER_DAY),
       ),
     );
@@ -602,7 +634,7 @@ describe('saveContracts', () => {
     unwrap(
       await saveContracts(
         { adapter: storage, project: saved.project },
-        { schemaId: schema.id, doc, base: { kind: 'ours' } },
+        { schemaId: schema.id, doc, base: unmarkedBase(doc) },
         clockAt(LATER_DAY),
       ),
     );

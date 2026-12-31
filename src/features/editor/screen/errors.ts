@@ -72,7 +72,7 @@ function rejectedText(t: TFunction, notice: RejectedEditNotice): string {
 }
 
 function contractsAsideText(t: TFunction, notice: ContractsAsideNotice): string {
-  const { path, hasDropped, other } = notice;
+  const { path, other } = notice;
 
   if (other === SCHEMA_OWNER.unknown) {
     return t('editor.screen.alerts.contractsAsideOther', { path });
@@ -82,9 +82,16 @@ function contractsAsideText(t: TFunction, notice: ContractsAsideNotice): string 
     return t('editor.screen.alerts.contractsAsideOwner', { path, ...other });
   }
 
-  return t(`editor.screen.alerts.${hasDropped ? 'contractsAsideDropped' : 'contractsAside'}`, {
-    path,
-  });
+  return t(`editor.screen.alerts.${asideReasonKey(notice)}`, { path });
+}
+
+// The loss of the contracts of other edges is named first: it is the more exact of the two
+function asideReasonKey({ hasDropped, isChanged }: ContractsAsideNotice) {
+  if (hasDropped) {
+    return 'contractsAsideDropped';
+  }
+
+  return isChanged ? 'contractsAsideChanged' : 'contractsAside';
 }
 
 function startedOverText(t: TFunction, notice: ContractsStartedOverNotice): string {

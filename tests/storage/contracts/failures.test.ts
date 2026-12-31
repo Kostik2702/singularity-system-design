@@ -24,6 +24,7 @@ import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createBackend, type Backend } from '@tests/storage/support';
 import { FIRST_DAY, LATER_DAY, clockAt } from '@/storage/testing/clock';
 import { unwrap } from '@/storage/testing/results';
+import { learnedBase, readBase, unmarkedBase } from '@/storage/testing/contracts-base';
 import { expectNameKeepsAtOpen } from './held-by-name';
 
 // Hand-computed from the time of the test clock: <YYYYMMDDTHHmmssZ>, UTC, no colons
@@ -214,13 +215,14 @@ for (const kind of ['memory', 'disk'] as const) {
     it('contracts written once; the next write fails and leaves ".a.contracts.json.<nonce>.tmp"; open removes it, the contracts are the old ones', async () => {
       const world = await createWorld(kind);
 
-      unwrap(
-        await saveContracts(
-          { adapter: world.storage, project: world.project },
-          { schemaId: world.idA, doc: doc(world.idA, '/v1'), base: { kind: 'absent' } },
-          clockAt(FIRST_DAY),
-        ),
+      const first = await saveContracts(
+        { adapter: world.storage, project: world.project },
+        { schemaId: world.idA, doc: doc(world.idA, '/v1'), base: { kind: 'absent' } },
+        clockAt(FIRST_DAY),
       );
+
+      unwrap(first);
+      const base = learnedBase(first);
       const before = await readRaw(world, world.contractsPathA);
 
       world.storage.failOn('writeText', { match: world.contractsPathA });
@@ -228,7 +230,7 @@ for (const kind of ['memory', 'disk'] as const) {
         error(
           await saveContracts(
             { adapter: world.storage, project: world.project },
-            { schemaId: world.idA, doc: doc(world.idA, '/v2'), base: { kind: 'ours' } },
+            { schemaId: world.idA, doc: doc(world.idA, '/v2'), base },
             clockAt(LATER_DAY),
           ),
         ).code,
@@ -258,6 +260,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const seeded = await saveFirstCycle(world);
       let { project } = seeded;
       const readGoodContracts = seeded.contracts;
+      const base = await readBase(world.storage, project, world.idA);
 
       // The cycle: the schema with two contracts on e_1, then the contracts file with two
       project = unwrap(
@@ -275,7 +278,7 @@ for (const kind of ['memory', 'disk'] as const) {
         error(
           await saveContracts(
             { adapter: world.storage, project },
-            { schemaId: world.idA, doc: two as unknown as ContractsFile, base: { kind: 'ours' } },
+            { schemaId: world.idA, doc: two as unknown as ContractsFile, base },
             clockAt(LATER_DAY),
           ),
         ).code,
@@ -421,6 +424,7 @@ for (const kind of ['memory', 'disk'] as const) {
       ).toBe('newer_version');
 
       for (const base of [
+        unmarkedBase(doc(world.idA), 'schemas/a.contracts.json'),
         { kind: 'absent' },
         { kind: 'leftover', ownerId: 'sch_gone' },
       ] as ContractsBase[]) {
@@ -444,9 +448,12 @@ for (const kind of ['memory', 'disk'] as const) {
           ),
         ).code,
       ).toBe('newer_version');
-      expect(
-        callsOn(world, world.contractsPathA, mark).filter((call) => !/^read/.test(call.op)),
-      ).toEqual([]);
+      // The load, three saves that ask the mark and read, "Start over" that reads: nothing else
+      const asked = ['fileMark', 'readBytes'];
+
+      expect(callsOn(world, world.contractsPathA, mark).map((call) => call.op)).toEqual(
+        ['readText', asked, asked, asked, 'readBytes'].flat(),
+      );
       expect(await readRaw(world, world.contractsPathA)).toBe(newer);
       expect(await namesIn(world)).toEqual(['a.contracts.json', 'a.json']);
     });
@@ -477,10 +484,12 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(Object.keys(load.doc.edges).sort()).toEqual(['e_1', 'e_gone']);
       const kept = dropOrphans(load.doc, new Set(['e_1']));
 
+      const base = await readBase(world.storage, project, world.idA);
+
       unwrap(
         await saveContracts(
           { adapter: world.storage, project },
-          { schemaId: world.idA, doc: kept, base: { kind: 'ours' } },
+          { schemaId: world.idA, doc: kept, base },
           clockAt(LATER_DAY),
         ),
       );

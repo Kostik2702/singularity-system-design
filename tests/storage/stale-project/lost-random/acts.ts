@@ -88,6 +88,22 @@ export function draw(random: () => number): Step {
   };
 }
 
+/**
+ * The way to a file read under the mark of the own one, too long for chance: a file comes right before the ask for the
+ * mark that follows a write; the next write cannot ask, reads it and leaves it; then one more write.
+ */
+export function drawScene(random: () => number): Step[] {
+  const laid = ['C of Z', 'C without schemaId', 'C as it was'] as const;
+  const act = laid[Math.floor(random() * laid.length)] ?? 'C as it was';
+
+  return [
+    { kind: 'contracts', mid: [{ callNumber: 5, act }], failures: [] },
+    // The ask for the mark, then the copy
+    { kind: 'contracts', mid: [], failures: [3, 6] },
+    { kind: 'contracts', mid: [], failures: [] },
+  ];
+}
+
 const GONE = toJsonText(contractsOf('sch_gone', '/gone'));
 const NEWER = toJsonText({ ...contractsOf('sch_gone'), formatVersion: 99 });
 

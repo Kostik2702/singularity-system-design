@@ -127,7 +127,7 @@ describe('on a real disk', () => {
     });
     expect(await fs.readFile(at('project.json'), 'utf8')).not.toContain(SCHEMA_X.id);
     expect(await listed(at('schemas'))).toEqual(['x.json', 'z.contracts.json', 'z.json']);
-    ok(await one.contracts(SCHEMA_X.id, '/edit', { kind: 'unsure' }));
+    ok(await one.contracts(SCHEMA_X.id, '/edit'));
     expect(await fs.readFile(at(CONTRACTS_PATH_X), 'utf8')).toContain('/edit');
   });
 });

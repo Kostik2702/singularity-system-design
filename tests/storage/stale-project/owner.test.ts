@@ -217,20 +217,25 @@ describe.each(KINDS)('[%s]', (kind) => {
   interface OrdinaryCallCase {
     reads: number;
     writes: number;
+    /** Asks of the mark of the contracts file: one right before the write and one right after it. */
+    marks: number;
     act: (one: Window) => Promise<{ ok: boolean }>;
   }
 
   it.each<[string, OrdinaryCallCase]>([
-    ['a save of the schema', { reads: 1, writes: 1, act: (one) => one.save(SCHEMA_X.id, 'edit') }],
+    [
+      'a save of the schema',
+      { reads: 1, writes: 1, marks: 0, act: (one) => one.save(SCHEMA_X.id, 'edit') },
+    ],
     [
       'a rename of the schema',
-      { reads: 1, writes: 1, act: (one) => one.rename(SCHEMA_X.id, 'New') },
+      { reads: 1, writes: 1, marks: 0, act: (one) => one.rename(SCHEMA_X.id, 'New') },
     ],
     [
       'a write of the own contracts',
-      { reads: 1, writes: 0, act: (one) => one.contracts(SCHEMA_X.id, '/edit') },
+      { reads: 1, writes: 0, marks: 2, act: (one) => one.contracts(SCHEMA_X.id, '/edit') },
     ],
-  ])('the calls of ordinary work: %s', async (_, { reads, writes, act }) => {
+  ])('the calls of ordinary work: %s', async (_, { reads, writes, marks, act }) => {
     const world = await createWorld(kind);
     const one = await world.open();
 
@@ -245,8 +250,9 @@ describe.each(KINDS)('[%s]', (kind) => {
     expect(count(read, SCHEMA_X.file)).toBe(reads);
     expect(count(write, SCHEMA_X.file)).toBe(writes);
     expect(count(['list'], '')).toBe(0);
+    expect(count(['fileMark'], '')).toBe(marks);
     // And nothing else but the contracts themselves
-    expect(one.storage.log).toHaveLength(3 + reads + Math.max(writes, 1));
+    expect(one.storage.log).toHaveLength(3 + reads + Math.max(writes, 1) + marks);
   });
 
   const CONTRACTS = [

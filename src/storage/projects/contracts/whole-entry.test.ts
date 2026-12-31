@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { unmarkedBase } from '@/storage/testing/contracts-base';
 import { saveContracts, setAsideContracts } from './contracts';
 import { DIR, SCHEMAS, setup, docOf, textOf, put, withSchemas, onDiskToo } from './testing/room';
 
@@ -46,7 +47,7 @@ describe('the schema file under an entry that is whole', () => {
       for (const result of [
         await saveContracts(
           { adapter: storage, project },
-          { schemaId: schema.id, doc: docOf(schema.id), base: { kind: 'ours' } },
+          { schemaId: schema.id, doc: docOf(schema.id), base: unmarkedBase(docOf(schema.id)) },
         ),
         await setAsideContracts({ adapter: storage, project }, schema.id),
       ]) {
@@ -70,7 +71,7 @@ describe('the schema file under an entry that is whole', () => {
     expect(
       await saveContracts(
         { adapter: storage, project },
-        { schemaId: schema.id, doc: docOf(schema.id), base: { kind: 'ours' } },
+        { schemaId: schema.id, doc: docOf(schema.id), base: unmarkedBase(docOf(schema.id)) },
       ),
     ).toMatchObject({
       ok: false,

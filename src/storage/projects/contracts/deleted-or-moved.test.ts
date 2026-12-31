@@ -4,6 +4,7 @@ import { serializeSchema } from '@/storage/serialization';
 import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { LATER_DAY, clockAt } from '@/storage/testing/clock';
+import { readBase, unmarkedBase } from '@/storage/testing/contracts-base';
 import { saveContracts, setAsideContracts } from './contracts';
 import {
   DIR,
@@ -72,7 +73,7 @@ describe('the contracts of a schema that another writer deleted or moved', () =>
     for (const result of [
       await saveContracts(
         { adapter: storage, project },
-        { schemaId: schema.id, doc: docOf(schema.id), base: { kind: 'ours' } },
+        { schemaId: schema.id, doc: docOf(schema.id), base: unmarkedBase(docOf(schema.id)) },
       ),
       await setAsideContracts({ adapter: storage, project }, schema.id),
     ]) {
@@ -94,9 +95,7 @@ describe('the contracts of a schema that another writer deleted or moved', () =>
       {
         schemaId: schema.id,
         doc: docOf(schema.id),
-        base: {
-          kind: 'ours',
-        },
+        base: unmarkedBase(docOf(schema.id)),
       },
     );
 
@@ -118,7 +117,7 @@ describe('the contracts of a schema that another writer deleted or moved', () =>
     unwrap(
       await saveContracts(
         { adapter: storage, project },
-        { schemaId: schema.id, doc, base: { kind: 'ours' } },
+        { schemaId: schema.id, doc, base: unmarkedBase(doc) },
         clockAt(LATER_DAY),
       ),
     );
@@ -144,7 +143,7 @@ describe('the contracts of a schema that another writer deleted or moved', () =>
       await put(storage, target, there);
     }
 
-    const base = { kind: 'ours', file: 'schemas/orders.contracts.json' } as const;
+    const base = await readBase(storage, project, schema.id);
 
     return { ...made, target, base };
   };
@@ -205,21 +204,30 @@ describe('the contracts of a schema that another writer deleted or moved', () =>
     expect(writes(storage)).toEqual([]);
   });
 
-  it('ours without a file reads nothing at the path the disk names', async () => {
-    const { storage, project, schema, target } = await moved(textOf(docOf('sch_other')));
+  it('the mark of the file read at the old path is not taken for the one at the new path', async () => {
+    const { storage, project, schema, target, base } = await moved(null);
+    const mark = base.kind === 'ours' ? base.mark : null;
 
+    await put(storage, target, textOf(docOf(schema.id, { e_2: [] })));
+    storage.setFileMark(target, mark);
     storage.log.length = 0;
 
-    unwrap(
+    const saved = unwrap(
       await saveContracts(
         { adapter: storage, project },
-        { schemaId: schema.id, doc: docOf(schema.id), base: { kind: 'ours' } },
+        { schemaId: schema.id, doc: docOf(schema.id), base },
+        clockAt(LATER_DAY),
       ),
     );
 
     expect(storage.log.filter((call) => call.path === target).map((call) => call.op)).toEqual([
+      'fileMark',
+      'readBytes',
+      'fileMark',
       'writeText',
+      'fileMark',
     ]);
+    expect(saved.aside).not.toBeNull();
   });
 
   it.each(['write', 'start over'])(
@@ -251,7 +259,7 @@ describe('the contracts of a schema that another writer deleted or moved', () =>
       const written = {
         schemaId: schema.id,
         doc: docOf(schema.id),
-        base: { kind: 'ours' },
+        base: unmarkedBase(docOf(schema.id)),
       } as const;
       const result =
         operation === 'write'

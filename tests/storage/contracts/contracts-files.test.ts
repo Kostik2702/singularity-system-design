@@ -16,6 +16,7 @@ import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createBackend, type Backend } from '@tests/storage/support';
 import { FIRST_DAY, LATER_DAY, clockAt } from '@/storage/testing/clock';
 import { unwrap } from '@/storage/testing/results';
+import { readBase } from '@/storage/testing/contracts-base';
 import { expectNameKeepsAtDelete, expectNameKeepsAtOpen } from './held-by-name';
 import { writeSchemaFile } from './folder-world';
 import { createProjectWithFiles } from './support';
@@ -638,11 +639,12 @@ describe('saveContracts base and copy', () => {
   it('contracts write fails -> error, project.json unchanged', async () => {
     const { inner, storage, project, idA } = await one();
     const projectJson = await inner.readText('/w/p/project.json');
+    const base = await readBase(inner, project, idA);
 
     storage.failOn('writeText', { match: (target: string) => target.endsWith('a.contracts.json') });
     const result = await saveContracts(
       { adapter: storage, project },
-      { schemaId: idA, doc: doc(idA), base: { kind: 'ours' } },
+      { schemaId: idA, doc: doc(idA), base },
       clockAt(LATER_DAY),
     );
 

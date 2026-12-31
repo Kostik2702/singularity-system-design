@@ -22,6 +22,22 @@ export async function readFileIfPresent(
   return ok({ bytes: read.value, text: new TextDecoder().decode(read.value) });
 }
 
+/** `fileMark` of the storage; null, "unknown", also when it has no such method or the call fails. */
+export async function askMark(adapter: StorageAdapter, path: string): Promise<string | null> {
+  try {
+    const mark = await adapter.fileMark?.(path);
+
+    return mark ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** An `io` of a step that only reads is marked so: "check the folder is writable" is not said of it. */
+export function unread(error: ProjectError): ProjectError {
+  return error.code === PROJECT_ERROR.io ? { ...error, isReading: true } : error;
+}
+
 /**
  * `newer_version` when the text is a file of a newer format: it is never replaced or copied over.
  */

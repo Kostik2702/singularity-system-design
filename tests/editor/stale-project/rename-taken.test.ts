@@ -194,16 +194,17 @@ interface UndoneWrite {
   next: string[];
 }
 
-/** The lists were recorded by this very file, before saves learned to find a moved schema. */
+/** The lists were recorded by this very file, before saves learned to find a moved schema or asked for marks. */
 describe('X is in its place: the calls are what they were, with "Undo" in the middle too', () => {
   const [look, put] = ['readText project.json', 'writeText project.json'];
-  const [seen, sheet, contracts] = [
+  const [seen, sheet, contracts, mark] = [
     'readBytes schemas/x.json',
     'writeText schemas/x.json',
     'writeText schemas/x.contracts.json',
+    'fileMark schemas/x.contracts.json',
   ];
   const sheetSteps = [look, seen, sheet, look, put];
-  const contractsSteps = [look, seen, contracts, look, put];
+  const contractsSteps = [look, seen, mark, contracts, mark, look, put];
 
   it.each<[string, UndoneWrite]>([
     // "Undo" leaves the disk behind the window, so the same save writes the part once more

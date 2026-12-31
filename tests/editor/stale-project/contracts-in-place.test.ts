@@ -465,7 +465,9 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
       expect(stage.calls(from)).toEqual([
         'readText project.json',
         `readBytes ${SCHEMA_X.file}`,
+        `fileMark ${CONTRACTS_PATH_X}`,
         `writeText ${CONTRACTS_PATH_X}`,
+        `fileMark ${CONTRACTS_PATH_X}`,
         'readText project.json',
         'writeText project.json',
       ]);

@@ -1,6 +1,7 @@
 // @vitest-environment node
 // Nothing is changed from outside: every action makes the calls of the storage it made before saves learned to find a
-// moved schema. The lists were recorded by this file then.
+// moved schema. The lists were recorded by this file then; the asks for the mark of the contracts file came later: one
+// before the file is read, one right before it is written and one right after.
 import { describe, expect, it } from 'vitest';
 import { SCHEMA_X, SCHEMA_Z } from '@tests/storage/stale-project/support';
 import { edited, waitUntil } from './stage';
@@ -54,7 +55,9 @@ const REFERENCE: Record<string, string[]> = {
   'edits a field of a contract': [
     'readText project.json',
     'readBytes schemas/x.json',
+    'fileMark schemas/x.contracts.json',
     'writeText schemas/x.contracts.json',
+    'fileMark schemas/x.contracts.json',
     'readText project.json',
     'writeText project.json',
   ],
@@ -66,14 +69,18 @@ const REFERENCE: Record<string, string[]> = {
     'writeText project.json',
     'readText project.json',
     'readBytes schemas/x.json',
+    'fileMark schemas/x.contracts.json',
     'writeText schemas/x.contracts.json',
+    'fileMark schemas/x.contracts.json',
     'readText project.json',
     'writeText project.json',
   ],
   'reverses the edge': [
     'readText project.json',
     'readBytes schemas/x.json',
+    'fileMark schemas/x.contracts.json',
     'writeText schemas/x.contracts.json',
+    'fileMark schemas/x.contracts.json',
     'readText project.json',
     'writeText project.json',
     'readText project.json',
@@ -85,7 +92,9 @@ const REFERENCE: Record<string, string[]> = {
   'undoes a saved reversal': [
     'readText project.json',
     'readBytes schemas/x.json',
+    'fileMark schemas/x.contracts.json',
     'writeText schemas/x.contracts.json',
+    'fileMark schemas/x.contracts.json',
     'readText project.json',
     'writeText project.json',
     'readText project.json',
@@ -118,7 +127,11 @@ const REFERENCE: Record<string, string[]> = {
     'remove schemas/z.json',
     'remove schemas/z.contracts.json',
   ],
-  'opens Z and its contracts': ['readText schemas/z.json', 'readText schemas/z.contracts.json'],
+  'opens Z and its contracts': [
+    'readText schemas/z.json',
+    'fileMark schemas/z.contracts.json',
+    'readText schemas/z.contracts.json',
+  ],
 };
 
 async function run(name: string): Promise<string[]> {

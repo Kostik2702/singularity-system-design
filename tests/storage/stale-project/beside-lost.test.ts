@@ -2,7 +2,6 @@
 // What a write of the contracts does in the storage when the schema is gone from the project: with no edits of the
 // window's own and with the former bytes put back in the middle of it. Files are read past the application.
 import { describe, expect, it } from 'vitest';
-import type { ContractsBase } from '@/common/types/storage/projects/contracts/contracts';
 import { saveContracts } from '@/storage/projects';
 import {
   SCHEMA_X,
@@ -19,7 +18,6 @@ import { dropSchemaXEntry } from './edits';
 
 const CONTRACTS_PATH_X = 'schemas/x.contracts.json';
 const NEWER = toJsonText({ ...contractsOf(SCHEMA_X.id), formatVersion: 99 });
-const UNTOUCHED: ContractsBase = { kind: 'unsure', isUntouched: true };
 
 async function setup() {
   const world = await memoryWorld();
@@ -171,7 +169,7 @@ describe('the window has no edits of the contracts (`untouched`)', () => {
     const before = await world.snap();
     const result = await saveContracts(
       { adapter: one.storage, project: one.project },
-      { schemaId: SCHEMA_X.id, doc: same, base: UNTOUCHED },
+      { schemaId: SCHEMA_X.id, doc: same, base: one.ours(SCHEMA_X.id), isUntouched: true },
       at,
     );
 
@@ -188,7 +186,7 @@ describe('the window has no edits of the contracts (`untouched`)', () => {
     await world.remove(SCHEMA_X.file);
     const result = await saveContracts(
       { adapter: one.storage, project: one.project },
-      { schemaId: SCHEMA_X.id, doc: same, base: UNTOUCHED },
+      { schemaId: SCHEMA_X.id, doc: same, base: one.ours(SCHEMA_X.id), isUntouched: true },
       at,
     );
 
@@ -202,7 +200,7 @@ describe('the window has no edits of the contracts (`untouched`)', () => {
     await dropSchemaXEntry(world);
     const result = await saveContracts(
       { adapter: one.storage, project: one.project },
-      { schemaId: SCHEMA_X.id, doc: same, base: UNTOUCHED },
+      { schemaId: SCHEMA_X.id, doc: same, base: one.ours(SCHEMA_X.id), isUntouched: true },
       at,
     );
 
@@ -211,25 +209,23 @@ describe('the window has no edits of the contracts (`untouched`)', () => {
     expect(await copies(world)).toEqual([]);
   });
 
-  it.each<[string, ContractsBase, string[]]>([
-    ['untouched', UNTOUCHED, ['/theirs']],
-    ['edited here', { kind: 'unsure' }, []],
-  ])('a file of X that says otherwise, %s: %j', async (_, base, kept) => {
+  it.each<[string, true | undefined]>([
+    ['untouched', true],
+    ['edited here', undefined],
+  ])('a file of X that says otherwise is copied, %s', async (_, isUntouched) => {
     const { world, one } = await setup();
     const theirs = toJsonText(contractsOf(SCHEMA_X.id, '/theirs'));
 
     await world.put(CONTRACTS_PATH_X, theirs);
     const result = await saveContracts(
       { adapter: one.storage, project: one.project },
-      { schemaId: SCHEMA_X.id, doc: same, base },
+      { schemaId: SCHEMA_X.id, doc: same, base: one.ours(SCHEMA_X.id), isUntouched },
       at,
     );
 
     expect(result.ok).toBe(true);
     expect(JSON.parse(await world.get(CONTRACTS_PATH_X))).toEqual(same);
-    expect(await copies(world)).toEqual(
-      kept.map((path) => toJsonText(contractsOf(SCHEMA_X.id, path))),
-    );
+    expect(await copies(world)).toEqual([theirs]);
   });
 
   it.each<[string, string, string]>([
@@ -242,7 +238,7 @@ describe('the window has no edits of the contracts (`untouched`)', () => {
     const before = await world.snap();
     const result = await saveContracts(
       { adapter: one.storage, project: one.project },
-      { schemaId: SCHEMA_X.id, doc: same, base: UNTOUCHED },
+      { schemaId: SCHEMA_X.id, doc: same, base: one.ours(SCHEMA_X.id), isUntouched: true },
       at,
     );
 
@@ -314,6 +310,7 @@ it.each<[string, string]>([
   expect(result).toMatchObject({ ok: true });
   const { aside } = (result as { value: { aside: string } }).value;
 
-  expect(await world.inner.readText(aside)).toBe('{oops');
+  // The copy made last is the one named
+  expect(await world.inner.readText(aside)).toBe(back);
   expect(await pathIn(world)).toBe('/edit');
 });

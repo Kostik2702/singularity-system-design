@@ -145,10 +145,20 @@ const UNDER_WAY: Record<string, Record<string, string[]>> = {
     'remove schemas/z.contracts.json': ['ok', 'schemas/z.contracts.json'],
   },
   'writes the contracts of X': {
+    'fileMark schemas/x.contracts.json': [
+      'project_mismatch',
+      'schemas/x.contracts.20261225T100000Z.bak.json',
+      'schemas/x.contracts.json',
+    ],
     'writeText schemas/x.contracts.json': ['project_mismatch', 'schemas/x.contracts.json'],
     'writeText project.json': ['ok', 'project.json'],
   },
   'writes the contracts of Z': {
+    'fileMark schemas/z.contracts.json': [
+      'project_mismatch',
+      'schemas/z.contracts.20261225T100000Z.bak.json',
+      'schemas/z.contracts.json',
+    ],
     'writeText schemas/z.contracts.json': ['project_mismatch', 'schemas/z.contracts.json'],
     'writeText project.json': ['ok', 'project.json'],
   },
@@ -172,18 +182,27 @@ const UNDER_WAY: Record<string, Record<string, string[]>> = {
     'writeText project.json': ['ok', 'project.json'],
   },
   'writes the contracts of X, copying what lies there': {
+    'fileMark schemas/x.contracts.json': [
+      'project_mismatch',
+      'schemas/x.contracts.20261225T100000Z.bak.json',
+      'schemas/x.contracts.json',
+    ],
     'readBytes schemas/x.contracts.json': [
       'project_mismatch',
       'schemas/x.contracts.20261225T100000Z.bak.json',
       'schemas/x.contracts.json',
     ],
+    // Their file differs from the one copied: the second ask of the mark sends for it again
     'list schemas': [
       'project_mismatch',
+      'schemas/x.contracts.20261225T100000Z-2.bak.json',
       'schemas/x.contracts.20261225T100000Z.bak.json',
       'schemas/x.contracts.json',
     ],
+    // Their file differs from the one copied: the second ask of the mark sends for it again
     'writeBytes schemas/x.contracts.20261225T100000Z.bak.json': [
       'project_mismatch',
+      'schemas/x.contracts.20261225T100000Z-2.bak.json',
       'schemas/x.contracts.20261225T100000Z.bak.json',
       'schemas/x.contracts.json',
     ],
@@ -202,6 +221,12 @@ const UNDER_WAY: Record<string, Record<string, string[]>> = {
     'writeText project.json': ['ok', 'project.json'],
   },
   'writes the contracts of X, whose files move meanwhile': {
+    'fileMark schemas/x.contracts.json': [
+      'project_mismatch',
+      'schemas/x.contracts.20261225T100000Z.bak.json',
+      'schemas/x.contracts.json',
+    ],
+    'fileMark schemas/moved.contracts.json': ['project_mismatch', 'schemas/moved.contracts.json'],
     'writeText schemas/x.contracts.json': ['project_mismatch', 'schemas/x.contracts.json'],
     'readBytes schemas/moved.contracts.json': ['project_mismatch', 'schemas/moved.contracts.json'],
     'writeText schemas/moved.contracts.json': ['project_mismatch', 'schemas/moved.contracts.json'],
@@ -282,6 +307,19 @@ async function expectTrulyWritten(
   expect(isThere || isOfSchemaZ, where).toBe(true);
 }
 
+/**
+ * The mark is asked last: only a swap right before the write is not seen. Contracts of theirs replaced after any
+ * earlier one lie whole in a copy.
+ */
+function expectKept(where: string, theirs: FileTexts, now: FileTexts) {
+  const isSeen = where.startsWith('writes') && !/@ \d+ writeText/.test(where);
+  const replaced = changed(theirs, now).filter((name) => name.endsWith('.contracts.json'));
+
+  for (const file of replaced.filter((name) => isSeen && theirs[name] !== undefined)) {
+    expect(Object.values(now), `${where}: ${file}`).toContain(theirs[file]);
+  }
+}
+
 describe.each(KINDS)('%s: the folder is swapped before every call', (kind) => {
   it.each(Object.keys(CASES))('%s', async (label) => {
     const total = (await pass(kind, CASES[label]!, 0)).calls.length;
@@ -293,7 +331,10 @@ describe.each(KINDS)('%s: the folder is swapped before every call', (kind) => {
       const { scene, calls, answer } = await pass(kind, CASES[label]!, index);
       const where = `${label} @ ${index} ${calls[index - 1]}`;
       const seen = calls.findIndex((call, i) => i >= index - 1 && call === `readText ${MANIFEST}`);
-      const differs = changed(scene.theirs, await scene.now());
+      const now = await scene.now();
+      const differs = changed(scene.theirs, now);
+
+      expectKept(where, scene.theirs, now);
 
       if (seen >= 0) {
         expectRefused({ label, where, answer, differs, later: calls.slice(seen + 1) });

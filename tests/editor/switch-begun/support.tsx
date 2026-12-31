@@ -40,6 +40,7 @@ const LATE = new Set([
   'writeText',
   'writeBytes',
   'exists',
+  'fileMark',
   'list',
   'mkdir',
 ]);

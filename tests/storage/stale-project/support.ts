@@ -4,7 +4,10 @@ import { expect } from 'vitest';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { StorageAdapter, StorageEntry } from '@/common/types/storage/adapter';
-import type { ContractsBase } from '@/common/types/storage/projects/contracts/contracts';
+import type {
+  ContractsBase,
+  ContractsLoad,
+} from '@/common/types/storage/projects/contracts/contracts';
 import type { Project } from '@/common/types/storage/projects/project';
 import { StorageError } from '@/storage/errors';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
@@ -338,8 +341,25 @@ export class Folder {
   }
 }
 
+function baseOf(read: ContractsLoad, schemaFile: string): ContractsBase | undefined {
+  if (read.kind === 'foreign') {
+    return undefined;
+  }
+
+  if (read.kind !== 'ours') {
+    return read;
+  }
+
+  const { doc, mark = null } = read;
+
+  return { kind: 'ours', file: contractsFileOf(schemaFile), mark, doc };
+}
+
 /** One window: the project as it was read when the window opened it, and what its operations gave back since. */
 export class Window {
+  /** What the window knows of the contracts files: read when it entered, then what each write answered. */
+  private readonly bases = new Map<string, ContractsBase>();
+
   constructor(
     readonly storage: Tap,
     public project: Project,
@@ -349,6 +369,26 @@ export class Window {
   }
   fileOf(id: string): string | undefined {
     return this.project.manifest.schemas.find((entry) => entry.id === id)?.file;
+  }
+  /**
+   * The window reads the contracts of every schema of its project once, past its own log. A file it cannot
+   * show as its own leaves no base: a session would not write it.
+   */
+  async enter(past: StorageAdapter): Promise<void> {
+    for (const { id, file } of this.project.manifest.schemas) {
+      const read = await loadContracts({ adapter: past, project: this.project }, id, {
+        shouldAskMark: true,
+      });
+
+      if (read.ok) {
+        this.learn(id, baseOf(read.value, file));
+      }
+    }
+  }
+  private learn(id: string, base: ContractsBase | undefined): void {
+    if (base !== undefined) {
+      this.bases.set(id, base);
+    }
   }
   private keep<Result extends { ok: boolean }>(
     result: Result,
@@ -386,14 +426,24 @@ export class Window {
   async create(name: string) {
     const result = await createSchema({ adapter: this.storage, project: this.project }, name, at);
 
+    if (result.ok) {
+      this.learn(result.value.schema.id, { kind: 'absent' });
+    }
+
     return this.keep(
       result,
       (done) => (done as unknown as { value: { project: Project } }).value.project,
     );
   }
-  /** The base a session has after it read the contracts of the schema: `ours` with the file they came from. */
+  /** The base the window holds: of its entry, or of its last write that learnt something. */
   ours(id: string): ContractsBase {
-    return { kind: 'ours', file: contractsFileOf(this.fileOf(id)!) };
+    const base = this.bases.get(id);
+
+    if (base === undefined) {
+      throw new Error(`the window never read the contracts of ${id}`);
+    }
+
+    return base;
   }
   async contracts(id: string, path: string, base = this.ours(id)) {
     const result = await saveContracts(
@@ -401,6 +451,8 @@ export class Window {
       { schemaId: id, doc: contractsOf(id, path), base },
       at,
     );
+
+    this.learn(id, result.base);
 
     return this.keep(
       result,
@@ -420,6 +472,8 @@ export class Window {
       id,
       options,
     );
+
+    this.learn(id, result.base);
 
     return this.keep(
       result,
@@ -455,9 +509,12 @@ export class World extends Folder {
     const tap = new Tap(this.inner);
     const project = ok(await openProject(tap, this.dir));
 
+    const window = new Window(tap, project);
+
+    await window.enter(this.inner);
     tap.log = [];
 
-    return new Window(tap, project);
+    return window;
   }
 }
 

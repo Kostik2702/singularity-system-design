@@ -711,6 +711,7 @@ describe('contracts nobody changed here, and their file beside the record that c
       expect(notice).toEqual({
         kind: 'contractsAside',
         path: stage.world.path(`schemas/${copies[0]}`),
+        isChanged: true,
       });
     } else {
       expect(notice).toBeNull();

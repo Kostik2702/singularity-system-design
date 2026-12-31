@@ -1,9 +1,9 @@
 import type {
-  ContractsBase,
   ContractsSaveResult,
   ContractsToSave,
   ContractsWriteOptions,
   MoveTrail,
+  OwnContractsBase,
   UnrecordedWritePlace,
 } from '@/common/types/storage/projects/contracts/contracts';
 import type {
@@ -14,19 +14,23 @@ import type { MovedFileRefusal } from '@/common/types/storage/projects/manifest'
 import type { ProjectInStorage } from '@/common/types/storage/projects/project-place';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
 import { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-ownership';
+import { attempt } from '@/storage/projects/result';
+import { answerOf } from './answer';
+import { textOf } from './judge';
 import { placeOf, placeWithDiskEntries } from './place';
-import { writeDoc, writeOverLying } from './save-steps';
+import { askMark } from './read';
+import { copyDroppedThenWrite, readThenWrite, writeDoc } from './save-steps';
 import { stillHolds } from './sweep';
 import { notWritten, writeContracts } from './write';
 
 /**
  * Writes the contracts file, then stamps `project.json`, in the project's write queue. A newer
- * version is never replaced, and only a file of this schema the window worked with goes without a
- * copy. See docs/code/storage.md
+ * version is never replaced, and a content the window does not know is copied first.
+ * See docs/code/storage.md
  */
-export function saveContracts(
+export async function saveContracts(
   { adapter, project }: ProjectInStorage,
-  { schemaId, doc, base }: ContractsToSave,
+  { schemaId, doc, base, isUntouched, shouldKeep }: ContractsToSave,
   options?: ContractsWriteOptions,
 ): Promise<ContractsSaveResult> {
   const saving: ContractsSaving = {
@@ -35,15 +39,23 @@ export function saveContracts(
     schemaId,
     doc,
     base,
+    isUntouched,
+    shouldKeep,
     options,
     hasRun: false,
-    reuseAside: options?.reuseAside,
+    texts: new Map(),
+    copies: [],
+    hasCalledWrite: false,
+    recognized: undefined,
+    written: undefined,
   };
 
   // A file that cannot be read counts as written here (a mark too many costs one write), not by "Start over"
-  return writeContracts(saving, stillHolds, (onMoved, trail) =>
+  const result = await writeContracts(saving, stillHolds, (onMoved, trail) =>
     runContractsSave(saving, onMoved, trail),
   );
+
+  return answerOf(saving, result);
 }
 
 async function runContractsSave(
@@ -51,10 +63,11 @@ async function runContractsSave(
   onMoved: MovedFileRefusal,
   trail: MoveTrail,
 ): Promise<ContractsSaveResult> {
-  const { adapter, project, schemaId, doc, base } = saving;
+  const { adapter, project, schemaId, doc } = saving;
   const isRepeatRun = saving.hasRun;
 
   saving.hasRun = true;
+  saving.written = undefined;
   const inMemory = placeOf(adapter, project, schemaId);
 
   if (!inMemory.ok) {
@@ -77,28 +90,57 @@ async function runContractsSave(
     return notWritten(place.error);
   }
 
-  const isInDoubt = isDoubted(base, place.value, isRepeatRun);
-  const run: ContractsSaveRun = { place: place.value, onMoved, trail, isInDoubt };
+  // Before the mark is asked: nothing of a large file is left to make between the answer and the write
+  const text = await attempt(place.value.path, () => textOf(saving, doc));
 
-  return base.kind !== CONTRACTS_OWNERSHIP.ours || isInDoubt
-    ? writeOverLying(saving, run)
-    : writeDoc(saving, run, { aside: null });
+  if (!text.ok) {
+    return notWritten(text.error);
+  }
+
+  const mark = await askMark(adapter, place.value.path);
+  const isInDoubt = isDoubted(saving, place.value, isRepeatRun);
+  const run: ContractsSaveRun = {
+    place: place.value,
+    onMoved,
+    trail,
+    isInDoubt,
+    text: text.value,
+  };
+  const unchanged = unchangedBase(saving, place.value, mark);
+
+  if (unchanged === null) {
+    return readThenWrite(saving, run, { mark, isLast: false });
+  }
+
+  return unchanged.hasDropped
+    ? copyDroppedThenWrite(saving, run, { mark, isLast: false })
+    : writeDoc(saving, run);
 }
 
-// What lies there is not taken for what this window knows: moved, refused before, a repeat, or a
-// schema whose file is gone
+// What the window knows of this very file when the disk says it is untouched since; null: read first
+function unchangedBase(
+  { base, isUntouched, shouldKeep }: ContractsSaving,
+  place: UnrecordedWritePlace,
+  mark: string | null,
+): OwnContractsBase | null {
+  if (base.kind !== CONTRACTS_OWNERSHIP.ours || isUntouched || shouldKeep) {
+    return null;
+  }
+
+  const isSameFile = mark !== null && base.mark === mark && base.file === place.file;
+
+  return isSameFile ? base : null;
+}
+
+// Another schema's file at the path is refused: this one's was there, or may have been
 function isDoubted(
-  base: ContractsBase,
+  { base, isUntouched, shouldKeep }: ContractsSaving,
   place: UnrecordedWritePlace,
   isRepeatRun: boolean,
 ): boolean {
-  // The contracts were read from, or written to, another file than the one this write goes to
-  const isMoved =
-    base.kind === CONTRACTS_OWNERSHIP.ours && base.file !== undefined && base.file !== place.file;
-
-  if (isMoved || isRepeatRun) {
+  if (isUntouched || shouldKeep) {
     return true;
   }
 
-  return place.isUnrecorded === true || base.kind === CONTRACTS_OWNERSHIP.unsure;
+  return base.kind === CONTRACTS_OWNERSHIP.ours || isRepeatRun || place.isUnrecorded === true;
 }

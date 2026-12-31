@@ -86,7 +86,7 @@ export function makeSession(
 }
 
 function asideNotice(
-  { path, hasDropped, other }: AsideCopy,
+  { path, hasDropped, other, isChanged }: AsideCopy,
   cause: ValueOf<typeof CONTRACTS_ASIDE_CAUSE>,
 ): EditorNotice {
   if (cause === CONTRACTS_ASIDE_CAUSE.startedOver) {
@@ -110,6 +110,10 @@ function asideNotice(
 
   if (other) {
     aside.other = other;
+  }
+
+  if (isChanged) {
+    aside.isChanged = isChanged;
   }
 
   return aside;

@@ -13,15 +13,15 @@ import type {
   StartOverRun,
 } from '@/common/types/storage/projects/contracts/write';
 import type { MovedFileRefusal } from '@/common/types/storage/projects/manifest';
-import type { ProjectError } from '@/common/types/storage/projects/project';
 import type { ProjectInStorage } from '@/common/types/storage/projects/project-place';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
-import { emptyContractsFile, hasOrphans } from '@/model';
+import { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-ownership';
+import { emptyContractsFile } from '@/model';
 import { parseContractsFile, serializeContracts } from '@/storage/serialization';
 import { attempt } from '@/storage/projects/result';
 import { holdsBytes, otherFile, writeAside } from './aside';
 import { placeOf, placeWithDiskEntries } from './place';
-import { newerVersion, readFileIfPresent } from './read';
+import { askMark, newerVersion, readFileIfPresent, unread } from './read';
 import { isOtherSchema, notWritten, stampSchema, writeContracts } from './write';
 
 /**
@@ -29,7 +29,7 @@ import { isOtherSchema, notWritten, stampSchema, writeContracts } from './write'
  * failed copy changes nothing; a file of a newer version is never replaced, not even after a copy.
  * See docs/code/storage.md
  */
-export function setAsideContracts(
+export async function setAsideContracts(
   { adapter, project }: ProjectInStorage,
   schemaId: string,
   options?: SetAsideOptions,
@@ -44,9 +44,14 @@ export function setAsideContracts(
     told: options?.file,
     hasRun: false,
     reuseAside: options?.reuseAside,
+    written: undefined,
   };
+  const result = await writeContracts(start, holdsText, (onMoved, trail) =>
+    runStartOver(start, onMoved, trail),
+  );
+  const isLanded = result.ok || result.isWritten;
 
-  return writeContracts(start, holdsText, (onMoved, trail) => runStartOver(start, onMoved, trail));
+  return isLanded && start.written ? { ...result, base: start.written } : result;
 }
 
 async function runStartOver(
@@ -107,7 +112,7 @@ async function startOverAt(start: ContractsStartOver, run: StartOverRun): Promis
 }
 
 function refusalOfStartOver(
-  { schemaId, options }: ContractsStartOver,
+  { schemaId }: ContractsStartOver,
   { place, isInDoubt }: StartOverRun,
   onDisk: DiskFile,
 ): ContractsWriteFailure | null {
@@ -122,11 +127,6 @@ function refusalOfStartOver(
   // The path of the disk is not the one the user sees as this schema's: another's contracts stay
   if (isInDoubt && parsed.ok && isOtherSchema(place, parsed.data.schemaId, schemaId)) {
     return notWritten({ code: PROJECT_ERROR.schemaMismatch, path, schemaId: parsed.data.schemaId });
-  }
-
-  // Remembered for the writes that follow; this start says nothing of it, it erases every contract
-  if (parsed.ok && parsed.data.schemaId === schemaId && options?.known) {
-    options.onFile?.(onDisk.text, hasOrphans(parsed.data, options.known));
   }
 
   return null;
@@ -170,18 +170,14 @@ async function writeEmpty(
     return notWritten(written.error, aside, why);
   }
 
+  const mark = await askMark(adapter, path);
+
+  start.written = { kind: CONTRACTS_OWNERSHIP.ours, file: run.place.file, mark, doc };
   const stamp = await stampSchema(start, run, text);
 
   return stamp.stamped.ok
     ? { ...stamp.stamped, value: { project: stamp.stamped.value, aside, doc, ...why } }
     : { ok: false, error: stamp.stamped.error, isWritten: stamp.isWritten, aside, ...why };
-}
-
-/**
- * An `io` of a step that only reads is marked so: "check the folder is writable" is not said of it.
- */
-function unread(error: ProjectError): ProjectError {
-  return error.code === PROJECT_ERROR.io ? { ...error, isReading: true } : error;
 }
 
 function holdsText(adapter: StorageAdapter, path: string, text: string): Promise<boolean> {

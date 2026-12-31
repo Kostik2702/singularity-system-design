@@ -298,9 +298,10 @@ describe('an edge of this session beside the lying one', () => {
 
       expect(room.status()).toBe('saved');
       await expectKeptOnce(room, { was: WAS, titles: { e1: ['c1'], e3: ['c3'] } });
-      // Deleted once more, a refusal, the repeat: e3 is of this session, no copy is made for it
+      // Deleted once more, the same file put anew and not read, the repeat: e3 is of this session, no copy is made
       room.remove('e3');
       room.title('late');
+      await room.world.put(CONTRACTS_PATH_X, await room.world.get(CONTRACTS_PATH_X));
       room.calls.failNext('readBytes', CONTRACTS_PATH_X);
       await room.save();
       expect(room.status()).toBe('error');

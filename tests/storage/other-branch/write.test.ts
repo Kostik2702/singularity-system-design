@@ -46,7 +46,7 @@ async function createStage(kind: Kind, there: string | Uint8Array | null = FILE_
 
   const one = await world.open();
 
-  return { world, one, base: (await read(one, SCHEMA_M.id)) as ContractsBase };
+  return { world, one, base: one.ours(SCHEMA_M.id) };
 }
 
 describe.each(KINDS)('%s', (kind) => {
@@ -249,14 +249,23 @@ describe.each(KINDS)('%s', (kind) => {
 
 describe('the calls of one write', () => {
   const CHECKS = ['readText project.json', `readBytes ${SHEET}`];
-  const WRITES = [`writeText ${PLACE}`, 'readText project.json', 'writeText project.json'];
+  const ASK = `fileMark ${PLACE}`;
+  // The mark is asked right before the write and right after it
+  const WRITES = [
+    ASK,
+    `writeText ${PLACE}`,
+    ASK,
+    'readText project.json',
+    'writeText project.json',
+  ];
 
-  it('over the file of F: eight', async () => {
+  it('over the file of F: eleven', async () => {
     const { world, one, base } = await createStage('memory');
 
     ok(await one.contracts(SCHEMA_M.id, '/m', base));
     expect(callsOf(world, one)).toEqual([
       ...CHECKS,
+      ASK,
       `readBytes ${PLACE}`,
       'list schemas',
       `writeBytes ${COPY}`,
@@ -264,7 +273,7 @@ describe('the calls of one write', () => {
     ]);
   });
 
-  it('over the own contracts, the first write and the next one: five', async () => {
+  it('over the own contracts, the first write and the next one: seven', async () => {
     const { world, one, base } = await createStage('memory', theirs(SCHEMA_M.id));
 
     expect(base.kind).toBe('ours');

@@ -275,11 +275,11 @@ it.each<[string, (world: World) => Promise<void>]>([
 
 describe('the contracts of another schema at the corrected path are not replaced', () => {
   it.each<[string, (one: Window) => Promise<unknown>, (one: Window) => Promise<unknown>]>([
-    ['A is written', async () => {}, (one) => one.contracts(SCHEMA_A.id, '/edit', AT_PATH_A)],
+    ['A is written', async () => {}, (one) => one.contracts(SCHEMA_A.id, '/edit')],
     [
       'the third schema was renamed, A is written',
       async (one) => ok(await one.rename(SCHEMA_D.id, 'New')),
-      (one) => one.contracts(SCHEMA_A.id, '/edit', AT_PATH_A),
+      (one) => one.contracts(SCHEMA_A.id, '/edit'),
     ],
     ['A is started over', async () => {}, (one) => one.startOver(SCHEMA_A.id)],
   ])('%s', async (_label, earlier, act) => {
@@ -290,8 +290,6 @@ describe('the contracts of another schema at the corrected path are not replaced
     await earlier(one);
     await untouched(world, 'schema_mismatch', () => act(one));
   });
-
-  const AT_PATH_A = { kind: 'ours', file: 'schemas/a.contracts.json' } as const;
 });
 
 it.each<[string, string]>([
@@ -326,7 +324,7 @@ it.each<[string, string]>([
   expect(await copies(world)).toEqual(backups);
   expect(
     one.storage.log.filter((call) => call.path.endsWith(target)).map((call) => call.op),
-  ).toEqual(['writeText']);
+  ).toEqual(['fileMark', 'writeText', 'fileMark']);
 });
 
 it('after the refusal a plain save of X lets the contracts through, under the new name too', async () => {

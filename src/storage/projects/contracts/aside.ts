@@ -117,11 +117,11 @@ export async function holdsBytes(
 ): Promise<boolean> {
   const read = await attempt(path, () => adapter.readBytes(path));
 
-  return (
-    read.ok &&
-    read.value.length === bytes.length &&
-    read.value.every((byte, i) => byte === bytes[i])
-  );
+  return read.ok && isSameBytes(read.value, bytes);
+}
+
+export function isSameBytes(left: Uint8Array, right: Uint8Array): boolean {
+  return left.length === right.length && left.every((byte, i) => byte === right[i]);
 }
 
 /** `ForeignFileOwner` of the bytes copied from `place`; nothing for a file of this schema, readable or not. */

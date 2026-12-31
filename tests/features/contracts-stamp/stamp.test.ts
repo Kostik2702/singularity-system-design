@@ -21,6 +21,7 @@ import {
 } from '@/storage/projects';
 import { serializeContracts } from '@/storage/serialization';
 import { unwrap } from '@/storage/testing/results';
+import { learnedBase, readBase } from '@/storage/testing/contracts-base';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { ProjectOpError } from '@/features/editor/screen/errors';
@@ -200,16 +201,12 @@ for (const kind of ['memory', 'disk'] as const) {
       const world = await createWorld(kind, null);
 
       await world.storage.writeText(world.contractsPath, serializeContracts(docOf(world.alphaId)));
+      const base = await readBase(world.storage, world.project, world.alphaId);
+
       world.failStamp();
       const result = await saveContracts(
         { adapter: world.storage, project: world.project },
-        {
-          schemaId: world.alphaId,
-          doc: docOf(world.alphaId, {}),
-          base: {
-            kind: 'ours',
-          },
-        },
+        { schemaId: world.alphaId, doc: docOf(world.alphaId, {}), base },
       );
 
       expect(result).toMatchObject({ ok: false, isWritten: true, aside: null });
@@ -286,7 +283,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await world.raw(world.contractsPath)).toBe('not json');
     });
 
-    it('without a failure the result has only ok and value (the success form unchanged), and project.json is stamped', async () => {
+    it('without a failure the result has only ok and value with what the window knows now, and project.json is stamped', async () => {
       const world = await createWorld(kind, 'not json');
       const before = await world.raw(world.manifest);
       const started = await setAsideContracts(
@@ -297,20 +294,14 @@ for (const kind of ['memory', 'disk'] as const) {
         },
       );
 
-      expect(Object.keys(started).sort()).toEqual(['ok', 'value']);
+      expect(Object.keys(started).sort()).toEqual(['base', 'ok', 'value']);
       expect(await world.raw(world.manifest)).not.toBe(before);
       const saved = await saveContracts(
         { adapter: world.storage, project: world.project },
-        {
-          schemaId: world.alphaId,
-          doc: docOf(world.alphaId, {}),
-          base: {
-            kind: 'ours',
-          },
-        },
+        { schemaId: world.alphaId, doc: docOf(world.alphaId, {}), base: learnedBase(started) },
       );
 
-      expect(Object.keys(saved).sort()).toEqual(['ok', 'value']);
+      expect(Object.keys(saved).sort()).toEqual(['base', 'ok', 'value']);
     });
   });
 

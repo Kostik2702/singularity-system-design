@@ -18,6 +18,7 @@ import {
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
 import { FIRST_DAY, clockAt } from '@/storage/testing/clock';
 import { unwrap } from '@/storage/testing/results';
+import { unmarkedBase } from '@/storage/testing/contracts-base';
 
 /** Node adapter that can run a hook after a write of a given path (an outside writer stepping in). */
 class Hooked extends NodeFsAdapter {
@@ -124,9 +125,11 @@ async function listing(world: World) {
 }
 
 function writeOurs(world: World, project = world.project) {
+  const doc = emptyContractsFile(world.schemaId);
+
   return saveContracts(
     { adapter: world.adapter, project },
-    { schemaId: world.schemaId, doc: emptyContractsFile(world.schemaId), base: { kind: 'ours' } },
+    { schemaId: world.schemaId, doc, base: unmarkedBase(doc) },
     clockAt(FIRST_DAY),
   );
 }

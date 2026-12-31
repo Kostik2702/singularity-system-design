@@ -11,52 +11,55 @@ import type {
 } from '@/common/types/storage/projects/project';
 
 /**
- * What lay on disk when the contracts were loaded or started over; decides whether the first write
- * needs a copy. The kinds and their flags: docs/code/core-types.md.
+ * What the window knows of the contracts file: decides whether a write reads it first and copies it.
+ * See docs/code/core-types.md.
  */
-export type ContractsBase =
-  OwnContractsBase | AbsentContracts | LeftoverContracts | UnsureContractsBase;
+export type ContractsBase = OwnContractsBase | AbsentContractsBase | LeftoverContractsBase;
 
-export interface OwnContractsBase {
+export interface AttemptedWrite {
+  /** The document of the last write that got no confirmation: the file may hold it. */
+  attempted?: ContractsFile;
+}
+
+export interface OwnContractsBase extends AttemptedWrite {
   kind: typeof CONTRACTS_OWNERSHIP.ours;
-  file?: string;
+  /** Relative to the project folder. */
+  file: string;
+  /** `fileMark` of the file when it was last read or written; null: unknown. */
+  mark: string | null;
+  /** The last confirmed content, as the store holds it. */
+  doc: ContractsFile;
+  /** The file held contracts of edges the session never had when the window last read it. */
+  hasDropped?: true;
 }
 
-export interface UnsureContractsBase {
-  kind: typeof CONTRACTS_OWNERSHIP.unsure;
-  isUntouched?: true;
-  shouldKeep?: true;
-  seen?: ContractsSeen;
-}
+export interface AbsentContractsBase extends AbsentContracts, AttemptedWrite {}
 
-/**
- * A text of this schema's file that the window read or wrote, and whether it holds contracts of edges
- * the session never had. The same text on disk is not parsed again.
- */
-export interface ContractsSeen {
-  text?: string;
-  hasDropped: boolean;
-}
+export interface LeftoverContractsBase extends LeftoverContracts, AttemptedWrite {}
 
 /** What `saveContracts` writes: the document of the schema, over what `base` says lay there. */
 export interface ContractsToSave {
   schemaId: string;
   doc: ContractsFile;
   base: ContractsBase;
+  /** Of this call only: the user made no edit of `doc`. */
+  isUntouched?: true | undefined;
+  /** Of this call only: a file of this schema at the path stays. */
+  shouldKeep?: true | undefined;
 }
 
 export interface ContractsLoadOptions {
-  shouldIncludeText?: true;
+  shouldAskMark?: true;
 }
 
 export type ContractsLoad =
   OwnContractsLoad | AbsentContracts | LeftoverContracts | ForeignContractsLoad;
 
-/** `text`: that of the file, given only with `shouldIncludeText`. */
+/** `mark`: that of the file before it was read, given only with `shouldAskMark`. */
 export interface OwnContractsLoad {
   kind: typeof CONTRACTS_OWNERSHIP.ours;
   doc: ContractsFile;
-  text?: string;
+  mark?: string | null;
 }
 
 export interface AbsentContracts {
@@ -90,13 +93,20 @@ export type NamedFileOwner = Pick<KeptFile, 'owner' | 'file'>;
 export interface AsideMarks {
   hasDropped?: true;
   other?: ForeignFileOwner;
+  /** This schema's file, changed outside the app since the window read or wrote it. */
+  isChanged?: true;
 }
 
-export type ContractsWriteResult<Value> = ProjectSuccess<Value> | ContractsWriteFailure;
+export type ContractsWriteResult<Value> = ContractsWriteSuccess<Value> | ContractsWriteFailure;
+
+/** `base`: what the window knows from now on; absent: it learnt nothing. */
+export interface ContractsWriteSuccess<Value> extends ProjectSuccess<Value> {
+  base?: ContractsBase;
+}
 
 /**
- * A write of the contracts that did not finish. `isWritten`: the file is on disk, so the base of the
- * caller is `ours` and it is not copied again. The other fields: docs/code/core-types.md.
+ * A write of the contracts that did not finish. `isWritten`: the file is on disk. `base` and the other
+ * fields: docs/code/core-types.md.
  */
 export interface ContractsWriteFailure extends AsideMarks {
   ok: false;
@@ -104,6 +114,7 @@ export interface ContractsWriteFailure extends AsideMarks {
   isWritten: boolean;
   aside: string | null;
   isRepeated?: true;
+  base?: ContractsBase;
 }
 
 /**
@@ -114,7 +125,6 @@ export interface ContractsWriteFailure extends AsideMarks {
 export interface ContractsWriteOptions extends ClockOptions {
   reuseAside?: string | null;
   known?: ReadonlySet<string>;
-  onFile?: (text: string, hasDropped: boolean) => void;
 }
 
 /**

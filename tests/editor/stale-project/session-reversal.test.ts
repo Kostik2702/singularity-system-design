@@ -272,7 +272,7 @@ it.each<[string, string]>([
       screen.storage.log
         .filter((call) => call.path === screen.world.path(MOVED))
         .map((call) => call.op),
-    ).toEqual(['writeText']);
+    ).toEqual(['fileMark', 'writeText', 'fileMark']);
     expect(JSON.stringify(JSON.parse(await screen.world.get(MOVED)))).toContain('second');
   },
 );

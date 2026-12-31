@@ -102,7 +102,7 @@ describe('through the session: the path of X is corrected in the middle of an op
         screen.storage.log
           .filter((call) => call.path === screen.world.path(MXC))
           .map((call) => call.op),
-      ).toEqual(['writeText']);
+      ).toEqual(['fileMark', 'writeText', 'fileMark']);
       expect(await screen.world.get(MXC)).toContain('second');
       expect(await backupCopies(screen.world)).toEqual([]);
     },

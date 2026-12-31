@@ -266,7 +266,9 @@ describe('a reversal and the folder of another project', () => {
     ).toEqual([
       'readText project.json',
       'readBytes schemas/x.json',
+      `fileMark ${CONTRACTS_PATH_X}`,
       `writeText ${CONTRACTS_PATH_X}`,
+      `fileMark ${CONTRACTS_PATH_X}`,
       'readText project.json',
       'writeText project.json',
       'readText project.json',

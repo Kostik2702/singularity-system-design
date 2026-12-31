@@ -2,7 +2,14 @@
 // See docs/code/testing.md, "tests/editor/stale-project: random runs with an acting program".
 import { afterEach, expect, it, vi } from 'vitest';
 import { seededRandom } from '@/model/fixtures-random';
-import { type Counts, REFUSED, UNSEEN } from './move-random/counts';
+import {
+  CHANGED_COPIED,
+  type Counts,
+  REFUSED,
+  TAKEN_FOR_OWN,
+  UNSEEN,
+  UNSEEN_CONTRACTS,
+} from './move-random/counts';
 import { draw, drawHands, drawScene } from './move-random/draw';
 import { run } from './move-random/run';
 import { shorten } from './move-random/shorten';
@@ -27,13 +34,18 @@ const REACHED: readonly (readonly [string, number, 'rare'?])[] = [
   ['saved, what lay there stays', 5],
   ['saved, the contracts lie beside X', 200],
   ['unedited contracts wait', 1, 'rare'],
+  [CHANGED_COPIED, 30],
 ];
 /** With contracts of an edge that no sheet has, on top of those above. */
 const REACHED_LYING: typeof REACHED = [['a lying edge, copied', 400]];
 
-const REFUSED_AT_MOST = 2;
-
-const UNSEEN_AT_MOST = 16;
+/** What the rules let through, and how often in 400 runs at the most. */
+const LET_AT_MOST: readonly (readonly [string, number])[] = [
+  [REFUSED, 2],
+  [UNSEEN, 4],
+  [UNSEEN_CONTRACTS, 10],
+  [TAKEN_FOR_OWN, 2],
+];
 
 /** Every run of the seed, in the order of the generators; the failed ones, shortened. */
 async function playAll({ isMeanwhile, isLying }: Plan, counts: Counts) {
@@ -100,10 +112,7 @@ it.each([
       return;
     }
 
-    for (const [key, most] of [
-      [REFUSED, REFUSED_AT_MOST],
-      [UNSEEN, UNSEEN_AT_MOST],
-    ] as const) {
+    for (const [key, most] of LET_AT_MOST) {
       expect(counts[key] ?? 0, key).toBeLessThanOrEqual(Math.ceil((most * RUNS) / 400));
     }
 

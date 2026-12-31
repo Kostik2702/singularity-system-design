@@ -234,6 +234,7 @@ describe('what the person did not change does not keep X, and the calls are what
       ...LISTED,
     ],
     'the contracts of X are read meanwhile, the count of the edge is set by them': [
+      'fileMark schemas/x.contracts.json',
       'readText schemas/x.contracts.json',
       ...CREATE,
       ...LISTED,
@@ -245,8 +246,10 @@ describe('what the person did not change does not keep X, and the calls are what
       'writeText project.json',
       'readText project.json',
       'readBytes schemas/x.json',
+      'fileMark schemas/x.contracts.json',
       'readBytes schemas/x.contracts.json',
       'writeText schemas/x.contracts.json',
+      'fileMark schemas/x.contracts.json',
       ...LISTED,
     ],
     'no autosave, X is written': [...CREATE, ...LISTED],

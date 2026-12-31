@@ -1,4 +1,4 @@
-// Two writes of the contracts asked for in one tick: what the second takes at the call, and what only in its turn.
+// Two writes of the contracts asked for in one tick: the second starts from what the first left.
 import { describe, expect, it, vi } from 'vitest';
 import { createEditorStore } from '@/editor/core/store';
 import { createProjectWriteQueue } from '@/features/editor/screen/project-write-queue';
@@ -42,18 +42,48 @@ async function copyPaths(alpha: World) {
 }
 
 describe('a write asked for before the previous one ended', () => {
-  it('is based on what was known at its call: an untouched document keeps a copy of the earlier write', async () => {
-    const { alpha, part } = await enterPart({});
+  it('knows what the earlier one left: an untouched document makes no copy of the own file', async () => {
+    const { alpha, part, onAside } = await enterPart({});
     const first = oneContract(alpha, 'first');
     const second = oneContract(alpha, 'second');
     const isUntouched = true;
+    const from = alpha.storage.log.length;
 
     await Promise.all([part.write(first), part.write(second, isUntouched)]);
+
+    const onContracts = alpha.storage.log
+      .slice(from)
+      .filter((call) => call.path === alpha.contractsPath)
+      .map((call) => call.op);
+
+    // With no edit of its own the second looks at the file whatever the mark says, and finds the text of the first
+    expect(onContracts).toEqual([
+      ...['fileMark', 'writeText', 'fileMark'],
+      ...['fileMark', 'readBytes', 'fileMark', 'writeText', 'fileMark'],
+    ]);
+    expect(await copyPaths(alpha)).toEqual([]);
+    expect(onAside).not.toHaveBeenCalled();
+    expect(await alpha.onDisk()).toBe(serializeContracts(second));
+  });
+
+  it('copies what another program put between the two, though the earlier one has just written', async () => {
+    const { alpha, part, onAside } = await enterPart({});
+    const outside = serializeContracts(oneContract(alpha, 'outside'));
+    const second = oneContract(alpha, 'second');
+
+    const passed = part.write(oneContract(alpha, 'first')).then(() => alpha.putOutside(outside));
+    const last = part.write(second);
+
+    await passed;
+    await last;
 
     const copies = await copyPaths(alpha);
     const texts = await Promise.all(copies.map((path) => alpha.onDisk(path)));
 
-    expect(texts).toEqual([serializeContracts(first)]);
+    expect(texts).toEqual([outside]);
+    expect(onAside.mock.calls.map(([copy]) => copy)).toMatchObject([
+      { path: copies[0], isChanged: true },
+    ]);
     expect(await alpha.onDisk()).toBe(serializeContracts(second));
   });
 

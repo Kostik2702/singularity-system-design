@@ -77,21 +77,21 @@ export function draw(random: () => number): Step {
   const count = countOf();
 
   for (let i = 0; i < count; i += 1) {
-    mid.push({ callNumber: 1 + Math.floor(random() * 16), act: pick(OUTSIDE) });
+    mid.push({ callNumber: 1 + Math.floor(random() * 20), act: pick(OUTSIDE) });
   }
 
   return {
     kind,
     between: random() < 0.35 ? pick(OUTSIDE) : undefined,
     mid,
-    failures: random() < 0.25 ? [1 + Math.floor(random() * 16)] : [],
+    failures: random() < 0.25 ? [1 + Math.floor(random() * 20)] : [],
     answer: pick(['save', 'discard'] as const),
   };
 }
 
 export function drawHands(random: () => number): NonNullable<Step['hands']> {
   return Array.from({ length: Math.floor(random() * 3) }, () => ({
-    callNumber: 1 + Math.floor(random() * 16),
+    callNumber: 1 + Math.floor(random() * 20),
     act: HANDS[Math.floor(random() * HANDS.length)]!,
   }));
 }

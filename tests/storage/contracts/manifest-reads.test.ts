@@ -6,6 +6,7 @@ import path from 'node:path';
 import { expect, it } from 'vitest';
 import { emptyContractsFile } from '@/model';
 import { createProject, createSchema, openProject, saveContracts } from '@/storage/projects';
+import { unmarkedBase } from '@/storage/testing/contracts-base';
 import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
 
 class Counting extends NodeFsAdapter {
@@ -42,19 +43,17 @@ it('reads of project.json per write of the contracts', async () => {
 
     const out: Record<string, number> = {};
 
-    for (const kind of ['absent', 'ours'] as const) {
+    const doc = emptyContractsFile(result.value.schema.id);
+
+    for (const base of [{ kind: 'absent' }, unmarkedBase(doc)] as const) {
       adapter.reads = [];
       const outcome = await saveContracts(
         { adapter, project: project.value },
-        {
-          schemaId: result.value.schema.id,
-          doc: emptyContractsFile(result.value.schema.id),
-          base: { kind },
-        },
+        { schemaId: result.value.schema.id, doc, base },
       );
 
       expect(outcome.ok).toBe(true);
-      out[kind] = adapter.reads.filter(
+      out[base.kind] = adapter.reads.filter(
         (filePath) => path.basename(filePath) === 'project.json',
       ).length;
     }

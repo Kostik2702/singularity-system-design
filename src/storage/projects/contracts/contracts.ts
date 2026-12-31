@@ -12,6 +12,7 @@ import { parseContractsFile } from '@/storage/serialization';
 import { attempt, fail, fromFormat, ok } from '@/storage/projects/result';
 import { writesInProgress } from '@/storage/projects/write-queue';
 import { placeOf } from './place';
+import { askMark } from './read';
 import { contractsFileOf, isReservedContractsName } from './sweep';
 
 // The naming of the file lives in `./sweep` (first load); this module comes with the first entry into the
@@ -38,6 +39,13 @@ export async function loadContracts(
   }
 
   await pending;
+  let mark: string | null | undefined;
+
+  // Before the read: a file changed between the two is read once more, not lost
+  if (options?.shouldAskMark) {
+    mark = await askMark(adapter, place.value.path);
+  }
+
   const text = await readIfPresent(adapter, place.value.path);
 
   if (!text.ok) {
@@ -59,8 +67,8 @@ export async function loadContracts(
   if (doc.schemaId === schemaId) {
     const ours: OwnContractsLoad = { kind: CONTRACTS_OWNERSHIP.ours, doc };
 
-    if (options?.shouldIncludeText) {
-      ours.text = text.value;
+    if (mark !== undefined) {
+      ours.mark = mark;
     }
 
     return ok(ours);

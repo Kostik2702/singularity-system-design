@@ -27,12 +27,40 @@ export interface Said {
 
 export type Counts = Record<string, number>;
 
+/** The file was put between a write and its ask for the mark, and written over: nothing has read it since. */
+export const NOT_READ = 'limit: put under the own mark, not read';
+
+/** The same, read since, but only to learn whose it is: the sheet beside it was gone. */
+export const READ_FOR_OWNER = 'limit: put under the own mark, read for its owner';
+
+/** The same, and an operation before had read its content: it goes to a copy. */
+export const READ_BEFORE = 'read under the own mark before';
+
 export function isBackup(path: string) {
   return path.endsWith('.bak.json');
 }
 
 export function last<Item>(all: readonly Item[]): Item | undefined {
   return all[all.length - 1];
+}
+
+/** Contracts as a value: the order of keys and the spaces are no difference; another text stays as it is. */
+export function contentOf(text: string): string {
+  try {
+    return JSON.stringify(JSON.parse(text), (_, value: unknown) => sortKeys(value));
+  } catch {
+    return text;
+  }
+}
+
+function sortKeys(value: unknown): unknown {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return value;
+  }
+
+  return Object.fromEntries(
+    Object.entries(value).sort(([left], [right]) => left.localeCompare(right)),
+  );
 }
 
 export interface Judged {
@@ -42,8 +70,10 @@ export interface Judged {
   events: readonly Event[];
   own: ReadonlySet<string>;
   files: ReadonlyMap<string, string>;
-  /** A refusal before this operation left the base in doubt. */
-  isDoubted: boolean;
+  /** The contents the window knows in this operation: confirmed, attempted, and what it sends. */
+  known: ReadonlySet<string>;
+  /** The events of the whole run, this operation included. */
+  history: readonly Event[];
   created: string | undefined;
   counts: Counts;
 }

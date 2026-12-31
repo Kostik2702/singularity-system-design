@@ -5,6 +5,7 @@ import { serializeSchema } from '@/storage/serialization';
 import { unwrap } from '@/storage/testing/results';
 import { LATER_DAY, clockAt } from '@/storage/testing/clock';
 import { WHEN, type When } from '@/storage/testing/write-moments';
+import { readBase } from '@/storage/testing/contracts-base';
 import { saveContracts, setAsideContracts } from './contracts';
 import {
   ROOT,
@@ -34,7 +35,6 @@ describe('the contracts and a project.json that changes by the second read', () 
   const MANIFEST = `${DIR}/project.json`;
   const MOVED = 'schemas/moved.json';
   const MOVED_CONTRACTS_PATH = `${SCHEMAS}/moved.contracts.json`;
-  const ours = { kind: 'ours', file: 'schemas/orders.contracts.json' } as const;
 
   /** A project with contracts of its schema; `edit` is what a write of this window brings. */
   async function prepare() {
@@ -43,10 +43,12 @@ describe('the contracts and a project.json that changes by the second read', () 
     const previous = textOf(docOf(schema.id));
 
     await put(storage, contractsPath, previous);
+    const base = await readBase(storage, fixture.project, schema.id);
+
     storage.log.length = 0;
     const edit = docOf(schema.id, { e_2: [] });
 
-    return { ...fixture, previous, edit };
+    return { ...fixture, previous, edit, base };
   }
 
   type Made = Awaited<ReturnType<typeof prepare>>;
@@ -55,8 +57,8 @@ describe('the contracts and a project.json that changes by the second read', () 
     return { adapter: storage, project };
   }
 
-  function editOf({ schema, edit }: Made) {
-    return { schemaId: schema.id, doc: edit, base: ours };
+  function editOf({ schema, edit, base }: Made) {
+    return { schemaId: schema.id, doc: edit, base };
   }
 
   const entriesOf = async ({ storage }: Made): Promise<Project['manifest']['schemas']> =>
@@ -589,7 +591,9 @@ describe('the contracts and a project.json that changes by the second read', () 
     const plain = (prepared: Made) => [
       manifestRead,
       { op: 'readBytes', path: `${SCHEMAS}/orders.json` },
+      { op: 'fileMark', path: prepared.contractsPath },
       { op: 'writeText', path: prepared.contractsPath },
+      { op: 'fileMark', path: prepared.contractsPath },
       manifestRead,
       { op: 'writeText', path: MANIFEST },
     ];

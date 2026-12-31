@@ -4,6 +4,7 @@ import { serializeSchema } from '@/storage/serialization';
 import { unwrap } from '@/storage/testing/results';
 import { FIRST_DAY, clockAt } from '@/storage/testing/clock';
 import { createSchema } from '@/storage/projects/projects';
+import { readBase, unmarkedBase } from '@/storage/testing/contracts-base';
 import { pathKey } from './sweep';
 import { contractsFileOf, loadContracts, saveContracts, setAsideContracts } from './contracts';
 import {
@@ -18,6 +19,11 @@ import {
   onDiskToo,
   errorOf,
 } from './testing/room';
+
+/** A write of a window that had read its own file. */
+function overOwn(schemaId: string) {
+  return { schemaId, doc: docOf(schemaId), base: unmarkedBase(docOf(schemaId)) };
+}
 
 describe('loadContracts', () => {
   it('ours: the file of the schema with its own id', async () => {
@@ -264,7 +270,7 @@ describe('loadContracts', () => {
         ),
         await saveContracts(
           { adapter: storage, project: crowded },
-          { schemaId: schema.id, doc: docOf(schema.id), base: { kind: 'ours' } },
+          { schemaId: schema.id, doc: docOf(schema.id), base: unmarkedBase(docOf(schema.id)) },
         ),
         await setAsideContracts({ adapter: storage, project: crowded }, schema.id),
       ]) {
@@ -308,7 +314,7 @@ describe('loadContracts', () => {
         const place = { adapter: storage, project: crowded };
         const refused = [
           await loadContracts(place, own),
-          await saveContracts(place, { schemaId: own, doc: docOf(own), base: { kind: 'ours' } }),
+          await saveContracts(place, overOwn(own)),
           await saveContracts(place, { schemaId: own, doc: docOf(own), base: { kind: 'absent' } }),
           await setAsideContracts(place, own),
         ];
@@ -390,7 +396,7 @@ describe('loadContracts', () => {
       unwrap(
         await saveContracts(
           { adapter: storage, project: crowded },
-          { schemaId: 'sch_a', doc, base: { kind: 'ours' } },
+          { schemaId: 'sch_a', doc, base: await readBase(storage, crowded, 'sch_a') },
         ),
       );
       expect(await storage.readText(path)).toBe(textOf(doc));
@@ -401,11 +407,12 @@ describe('loadContracts', () => {
     const { storage, project, schema, contractsPath } = await setup();
 
     await put(storage, contractsPath, textOf(docOf(schema.id)));
+    const base = await readBase(storage, project, schema.id);
     const held = storage.hold('writeText', contractsPath);
     const next = docOf(schema.id, { e_2: [{ id: 'c_2', form: 'generic', operation: 'op' }] });
     const saving = saveContracts(
       { adapter: storage, project },
-      { schemaId: schema.id, doc: next, base: { kind: 'ours' } },
+      { schemaId: schema.id, doc: next, base },
     );
 
     await held.reached;

@@ -110,10 +110,13 @@ describe('the first write over a remnant asks again whose it is', () => {
     expect(storage.log).toEqual([
       { op: 'readText', path: MANIFEST },
       { op: 'readBytes', path: `${SCHEMAS}/orders.json` },
+      { op: 'fileMark', path: contractsPath },
       { op: 'readBytes', path: contractsPath },
       { op: 'list', path: SCHEMAS },
       { op: 'writeBytes', path: COPY },
+      { op: 'fileMark', path: contractsPath },
       { op: 'writeText', path: contractsPath },
+      { op: 'fileMark', path: contractsPath },
       { op: 'readText', path: MANIFEST },
       { op: 'writeText', path: MANIFEST },
     ]);

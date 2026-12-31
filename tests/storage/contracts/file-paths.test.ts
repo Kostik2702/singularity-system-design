@@ -18,6 +18,7 @@ import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createBackend, type Backend } from '@tests/storage/support';
 import { FIRST_DAY, LATER_DAY, clockAt } from '@/storage/testing/clock';
 import { unwrap } from '@/storage/testing/results';
+import { unmarkedBase } from '@/storage/testing/contracts-base';
 import { foldsNames, mustFold } from './fs-folds';
 import { expectNameKeepsAtDelete, expectNameKeepsAtOpen } from './held-by-name';
 import { createHttpDoc } from './support';
@@ -514,7 +515,7 @@ for (const kind of ['memory', 'disk'] as const) {
 
 describe('saveContracts schema_mismatch', () => {
   for (const base of [
-    { kind: 'ours' },
+    unmarkedBase(createHttpDoc('sch_a')),
     { kind: 'absent' },
     { kind: 'leftover', ownerId: 'sch_gone' },
   ] as const) {
@@ -553,7 +554,7 @@ describe('saveContracts schema_mismatch', () => {
     unwrap(
       await saveContracts(
         { adapter: world.adapter, project },
-        { schemaId, doc: createHttpDoc(schemaId), base: { kind: 'ours' } },
+        { schemaId, doc: createHttpDoc(schemaId), base: unmarkedBase(createHttpDoc(schemaId)) },
         clockAt(LATER_DAY),
       ),
     );

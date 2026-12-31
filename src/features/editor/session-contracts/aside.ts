@@ -5,21 +5,23 @@ import type {
 import type { SessionContractsContext } from '@/common/types/features/editor/session-contracts/session-contracts-context';
 import { CONTRACTS_ASIDE_CAUSE } from '@/common/constants/features/editor/contracts-aside-cause';
 
+// The reason is kept with its copy
+function copyAt(path: string, { hasDropped, other, isChanged }: MadeCopy): AsideCopy {
+  return { path, hasDropped, other, isChanged };
+}
+
 /**
  * The copy of a call that failed before the contracts were written waits for the call that passes.
  */
 export function keepForLater(context: SessionContractsContext, made: MadeCopy | undefined): void {
   if (made?.aside) {
-    context.pendingAside = { path: made.aside, hasDropped: made.hasDropped, other: made.other };
+    context.pendingAside = copyAt(made.aside, made);
   }
 }
 
 /** The copy this call made, else the one no call has named yet. */
 export function takeCopy(context: SessionContractsContext, made: MadeCopy): AsideCopy | null {
-  const copy =
-    made.aside === null
-      ? context.pendingAside
-      : { path: made.aside, hasDropped: made.hasDropped, other: made.other };
+  const copy = made.aside === null ? context.pendingAside : copyAt(made.aside, made);
 
   context.pendingAside = null;
 

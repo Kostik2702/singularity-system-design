@@ -6,10 +6,11 @@ import type { SchemaInStorage } from '@/common/types/storage/projects/project-pl
 import type {
   AsideMarks,
   ContractsBase,
+  ContractsSaveResult,
   ContractsWriteOptions,
   ContractsWritePlace,
-  DiskFile,
   MoveTrail,
+  OwnContractsBase,
   SetAsideOptions,
   UnrecordedWritePlace,
 } from './contracts';
@@ -25,10 +26,25 @@ export interface ContractsSaving {
   readonly schemaId: string;
   readonly doc: ContractsFile;
   readonly base: ContractsBase;
+  readonly isUntouched: true | undefined;
+  readonly shouldKeep: true | undefined;
   readonly options: ContractsWriteOptions | undefined;
   hasRun: boolean;
-  /** The copy the repeat takes: the one of the first run, else the one of an earlier call. */
-  reuseAside: string | null | undefined;
+  /** Texts of documents, made in slices and once a call. */
+  readonly texts: Map<ContractsFile, string>;
+  /** The copies this call made, in the order made. */
+  readonly copies: MadeContractsCopy[];
+  hasCalledWrite: boolean;
+  /** What this call's reading changed of the base: a known document found, or the mark lost. */
+  recognized: OwnContractsBase | undefined;
+  /** What the last run wrote. */
+  written: OwnContractsBase | undefined;
+}
+
+export interface MadeContractsCopy {
+  path: string;
+  bytes: Uint8Array;
+  why: AsideMarks;
 }
 
 /** What one call of `setAsideContracts` holds, through its repeat. */
@@ -42,6 +58,8 @@ export interface ContractsStartOver {
   hasRun: boolean;
   /** The copy the repeat takes: the one of the first run, else the one of an earlier call. */
   reuseAside: string | null | undefined;
+  /** What was written last. */
+  written: OwnContractsBase | undefined;
 }
 
 export interface ContractsRun {
@@ -52,8 +70,10 @@ export interface ContractsRun {
 
 export interface ContractsSaveRun extends ContractsRun {
   place: UnrecordedWritePlace;
-  /** What lies at the path is not taken for what this window knows. */
+  /** Contracts of another schema of the project at the path are refused, not copied. */
   isInDoubt: boolean;
+  /** The text of the document to write. */
+  text: string;
 }
 
 export interface StartOverRun extends ContractsRun {
@@ -70,18 +90,27 @@ export interface CopyBeforeWrite {
   why?: AsideMarks;
 }
 
-/** What is to become of the file that lies at the path: written over, and copied first unless `isReplaced`. */
-export interface LyingVerdict {
-  onDisk: DiskFile;
-  isReplaced: boolean;
-  /** It holds contracts of edges the session never had: copied first all the same. */
-  hasDropped: boolean;
+/** `mark`: what the disk said of the file right before it is read. */
+export interface ReadRound {
+  mark: string | null;
+  /** The file changed under the first reading: what follows is written without asking again. */
+  isLast: boolean;
 }
 
-/** The own file of a window without edits, to be compared with the document. */
-export interface LyingComparison {
-  onDisk: DiskFile;
-  found: ContractsFile;
-  shouldKeep: true | undefined;
-  hasDropped: boolean;
+/** A text equal to the one to write (`isWanted`), or to that of `found`, a document the window knows. */
+export interface KnownText {
+  isWanted: boolean;
+  found?: ContractsFile;
+}
+
+/** What is to become of the file that lies at the path. */
+export interface LyingVerdict {
+  /** What lies there is a content the window knows, or the one it is writing. */
+  isKnown?: true;
+  /** The answer that ends the run: nothing is copied or written. */
+  end?: ContractsSaveResult;
+  /** A copy is made first, and this is said of it. */
+  copyWhy?: AsideMarks;
+  /** A document the window knows lies there. */
+  found?: ContractsFile;
 }

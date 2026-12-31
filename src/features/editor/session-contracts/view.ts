@@ -1,6 +1,7 @@
 import type { ContractsPhase } from '@/common/types/editor/store';
 import type { SessionContractsContext } from '@/common/types/features/editor/session-contracts/session-contracts-context';
 import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
+import { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-ownership';
 import { joinOrBeginLoad } from './load';
 
 export function enterView(context: SessionContractsContext): Promise<void> {
@@ -93,10 +94,10 @@ function isDocumentUnused(context: SessionContractsContext): boolean {
 }
 
 function releaseOrArm(context: SessionContractsContext): void {
-  const { store, hasSettledContracts } = context;
+  const { hasSettledContracts } = context;
 
   if (hasSettledContracts()) {
-    store.getState().releaseContracts();
+    releaseDocument(context);
   } else {
     armRelease(context);
   }
@@ -140,6 +141,15 @@ function releaseIfSettled(context: SessionContractsContext): void {
 
   // Refused when a step of the contracts is left: held until the next `leave`, as at an ordinary
   // one
-  store.getState().releaseContracts();
+  releaseDocument(context);
   disarmRelease(context);
+}
+
+// No reference to the released document stays: the next write reads the file
+function releaseDocument(context: SessionContractsContext): void {
+  const isReleased = context.store.getState().releaseContracts();
+
+  if (isReleased) {
+    context.base = { kind: CONTRACTS_OWNERSHIP.absent };
+  }
 }

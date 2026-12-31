@@ -3,6 +3,7 @@ import type { ContractsFile } from '@/common/types/model/contracts/contracts-fil
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { unwrap } from '@/storage/testing/results';
 import { createProject, createSchema } from '@/storage/projects/projects';
+import { unmarkedBase } from '@/storage/testing/contracts-base';
 import { saveContracts } from './contracts';
 
 const DIR = '/p/chat';
@@ -113,7 +114,7 @@ async function savedIntoSwappedFolder() {
     storage,
     result: await saveContracts(
       { adapter: storage, project: first.project },
-      { schemaId: id, doc, base: { kind: 'ours' } },
+      { schemaId: id, doc, base: unmarkedBase(doc) },
     ),
   };
 }

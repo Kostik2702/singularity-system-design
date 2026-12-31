@@ -89,14 +89,16 @@ export interface ViewFailedNotice {
 }
 
 /**
- * The contracts file appeared after it was read, or held contracts of edges not in the schema
- * (`hasDropped`), or was not a file of this schema (`other`): its copy is at `path`. Shown once.
+ * The contracts file appeared after it was read, was changed outside the app (`isChanged`), held
+ * contracts of edges not in the schema (`hasDropped`), or was not a file of this schema (`other`):
+ * its copy is at `path`. Shown once.
  */
 export interface ContractsAsideNotice {
   kind: typeof NOTICE_KIND.contractsAside;
   path: string;
   hasDropped?: true;
   other?: ForeignFileOwner;
+  isChanged?: true;
 }
 
 /** "Start over" of a corrupt or foreign file made its copy at `path`. Shown once. */

@@ -110,6 +110,11 @@ function judgeBegunOver(
   return 'go on';
 }
 
+/** A refused ask for the mark hides nothing: the file is read all the same. */
+function isBlinding({ hasFailed, op }: Event) {
+  return hasFailed && op !== 'fileMark';
+}
+
 /** `go on`: nothing is decided by what lies there. */
 function judgeLaid(run: Run, { doc, lies, put }: Beside, sheetFile: string): string | null {
   const isOfX = json<Doc>(lies)?.schemaId === SCHEMA_X.id;
@@ -140,7 +145,7 @@ function judgeWritten(
   { path, outside, isCameBack }: Written,
 ): string | null {
   const isBlind = run.meddler.events.some(
-    (event) => event.hasFailed && event.path === path && event.at > outside,
+    (event) => isBlinding(event) && event.path === path && event.at > outside,
   );
 
   if (flat(json(lies)) !== flat(doc) && !isBlind) {
@@ -265,9 +270,11 @@ export async function judgeSaved(run: Run, doc: ReturnType<typeof docOf>): Promi
 
 /** Put there between the last look at the file and the write of project.json, or that look failed: unseen. */
 function isUnseenAt({ meddler }: Run, path: string, back: number) {
-  const look = meddler.events.findLast(
-    (event) => event.path === path && event.op !== 'exists' && event.at < back,
-  );
+  const look = meddler.events.findLast((event) => {
+    const isTelling = event.op === 'fileMark' ? !event.hasFailed : event.op !== 'exists';
+
+    return event.path === path && isTelling && event.at < back;
+  });
 
   return look !== undefined && (look.who === 'outside' || look.hasFailed);
 }

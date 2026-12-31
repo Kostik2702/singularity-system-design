@@ -8,6 +8,7 @@ import {
   wrongCount,
   wrongChanges,
   blindWrite,
+  wrongCopy,
   type Looks,
   looksOf,
   wrongLostWrite,
@@ -273,7 +274,7 @@ function wrongAnswer(view: View, looks: Looks): string | null {
 /** What is wrong with one operation, or null. */
 export function judge(judged: Judged): string | null {
   const view = viewOf(judged);
-  const early = wrongCount(view) ?? wrongChanges(view) ?? blindWrite(view);
+  const early = wrongCount(view) ?? wrongChanges(view) ?? blindWrite(view) ?? wrongCopy(view);
 
   if (early !== null) {
     return early;

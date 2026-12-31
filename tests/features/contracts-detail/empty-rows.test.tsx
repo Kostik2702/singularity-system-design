@@ -695,12 +695,13 @@ it('viewing writes nothing, the list row stays as it was', async () => {
   expect(saveState()).toBe('saved');
   save();
   await waitFor(() => expect(saveState()).toBe('saved'));
-  const log = storage.takeLog();
+  const onContracts = storage.takeLog().filter((entry) => entry.path.includes('.contracts.'));
 
-  expect(log.length, 'control: the journal is on, the contract read is in it').toBeGreaterThan(0);
-  expect(
-    JSON.stringify(log.filter((entry) => !/^(read|exists|list)/.test(entry.op))),
-  ).not.toContain('.contracts.json');
+  // The entry into the contracts and nothing after it: no write, no copy, no second look
+  expect(onContracts).toEqual([
+    { op: 'fileMark', path: file },
+    { op: 'readText', path: file },
+  ]);
   expect(await storage.readText(file)).toBe(before);
 });
 

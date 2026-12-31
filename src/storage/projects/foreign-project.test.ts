@@ -6,6 +6,7 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createStoredDoc } from '@/storage/testing/contracts-docs';
+import { unmarkedBase } from '@/storage/testing/contracts-base';
 import { loadSchema, createProject, createSchema, deleteSchema } from './projects';
 import { renameSchema, saveSchema } from './projects';
 import { saveContracts, setAsideContracts } from './contracts/contracts';
@@ -142,7 +143,11 @@ const writers: Record<string, (context: Context) => Promise<{ ok: boolean }>> = 
   'write contracts of X': (context) =>
     saveContracts(
       { adapter: context.storage, project: context.project },
-      { schemaId: context.x, doc: createStoredDoc(context.x), base: { kind: 'ours' } },
+      {
+        schemaId: context.x,
+        doc: createStoredDoc(context.x),
+        base: unmarkedBase(createStoredDoc(context.x), 'schemas/x.contracts.json'),
+      },
     ),
   'start over X': (context) =>
     setAsideContracts({ adapter: context.storage, project: context.project }, context.x),

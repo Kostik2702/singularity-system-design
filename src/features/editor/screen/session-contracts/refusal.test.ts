@@ -292,9 +292,16 @@ describe('after a refusal the file is read before every write until one passes',
     await persistence.save();
 
     expect(persistence.lastError).toBeNull();
-    expect(
-      world.storage.log.slice(mark).find((call) => call.path === world.contractsPath)?.op,
-    ).toBe('readBytes');
+    const after = world.storage.log.slice(mark).filter((call) => call.path === world.contractsPath);
+
+    // The last read is that of the check that the entry comes back with its contracts in place
+    expect(after.map((call) => call.op)).toEqual([
+      'fileMark',
+      'readBytes',
+      'writeText',
+      'fileMark',
+      'readBytes',
+    ]);
   });
 
   it.each([

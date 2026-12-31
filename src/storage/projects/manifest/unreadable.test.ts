@@ -17,6 +17,7 @@ import {
   renameSchema,
   saveSchema,
 } from '@/storage/projects/projects';
+import { unmarkedBase } from '@/storage/testing/contracts-base';
 
 // A write never replaces a `project.json` that cannot be read. saveSchema still writes its schema file when the
 // manifest is corrupt or unreadable; every other operation writes nothing.
@@ -217,7 +218,7 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
   });
 
   it.each([
-    ['ours', { kind: 'ours' }],
+    ['ours', unmarkedBase(createStoredDoc('sch_any'))],
     ['absent', { kind: 'absent' }],
   ] as const)('saveContracts (base %s): nothing written, no copy', async (_, base) => {
     const { storage, project, schema, good } = await setup();
@@ -390,6 +391,12 @@ describe('the stamp after the contracts file (the manifest breaks between the ch
       error: { code: 'manifest_unreadable', reason: 'corrupt', path: MANIFEST },
       isWritten: true,
       aside: null,
+      base: {
+        kind: 'ours',
+        file: 'schemas/orders.contracts.json',
+        mark: await inner.fileMark(CONTRACTS_PATH),
+        doc,
+      },
     });
     expect(await storage.readText(CONTRACTS_PATH)).toBe(serializeContracts(doc));
     expect(await storage.readText(MANIFEST)).toBe('{bad');

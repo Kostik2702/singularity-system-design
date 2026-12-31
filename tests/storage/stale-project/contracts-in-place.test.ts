@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ContractsBase } from '@/common/types/storage/projects/contracts/contracts';
 import { loadContracts, openProject } from '@/storage/projects';
+import { unmarkedBase } from '@/storage/testing/contracts-base';
 import { FIRST_DAY } from '@/storage/testing/clock';
 import {
   Tap,
@@ -319,7 +320,9 @@ describe('the check costs one read, and only when the entry comes back', () => {
   const CONTRACTS = [
     'readText project.json',
     'readBytes schemas/x.json',
+    'fileMark schemas/x.contracts.json',
     'writeText schemas/x.contracts.json',
+    'fileMark schemas/x.contracts.json',
     'readText project.json',
     'writeText project.json',
   ];
@@ -330,6 +333,7 @@ describe('the check costs one read, and only when the entry comes back', () => {
     'list schemas',
     'writeBytes schemas/x.contracts.20261225T100000Z.bak.json',
     'writeText schemas/x.contracts.json',
+    'fileMark schemas/x.contracts.json',
     'readText project.json',
     'writeText project.json',
   ];
@@ -505,7 +509,7 @@ describe('the answer of a repeat says what lies on the disk (`written`)', () => 
         return;
       }
 
-      const next = await one.contracts(SCHEMA_X.id, '/later', { kind: 'unsure' });
+      const next = await one.contracts(SCHEMA_X.id, '/later');
 
       expect(next).toMatchObject({ ok: true });
       expect(await readAnew(world)).toBe('/later');
@@ -514,15 +518,15 @@ describe('the answer of a repeat says what lies on the disk (`written`)', () => 
   );
 });
 
-describe('base `unsure` reads the place before the write', () => {
-  const UNSURE: ContractsBase = { kind: 'unsure' };
+describe('a base with an unknown mark reads the place before the write', () => {
+  const UNMARKED = unmarkedBase(contractsOf(SCHEMA_X.id), CONTRACTS_PATH_X);
 
   it.each(OUTCOMES)('%s', async (_label, there, code) => {
     const { world, one } = await start();
 
     await world.put(CONTRACTS_PATH_X, there);
     const before = await world.snap();
-    const result = await one.contracts(SCHEMA_X.id, '/edit', UNSURE);
+    const result = await one.contracts(SCHEMA_X.id, '/edit', UNMARKED);
 
     if (code === 'copied') {
       expect(result).toMatchObject({ ok: true });
@@ -540,7 +544,7 @@ describe('base `unsure` reads the place before the write', () => {
     const { world, one } = await start();
 
     await world.remove(CONTRACTS_PATH_X);
-    expect(await one.contracts(SCHEMA_X.id, '/edit', UNSURE)).toMatchObject({ ok: true });
+    expect(await one.contracts(SCHEMA_X.id, '/edit', UNMARKED)).toMatchObject({ ok: true });
     expect(await backupCopies(world)).toEqual([]);
   });
 
@@ -550,7 +554,7 @@ describe('base `unsure` reads the place before the write', () => {
     one.storage.break('readBytes', CONTRACTS_PATH_X);
     const before = await world.snap();
 
-    expect(await one.contracts(SCHEMA_X.id, '/edit', UNSURE)).toMatchObject({
+    expect(await one.contracts(SCHEMA_X.id, '/edit', UNMARKED)).toMatchObject({
       ok: false,
       isWritten: false,
       error: { code: 'io', path: world.path(CONTRACTS_PATH_X) },
@@ -561,10 +565,11 @@ describe('base `unsure` reads the place before the write', () => {
   it('project.json names another file by then: that one is read by the same rules', async () => {
     const MOVED_CONTRACTS = 'schemas/moved.contracts.json';
 
-    for (const [there, code] of [
-      [toJsonText(contractsOf(SCHEMA_Z.id, '/put there')), 'schema_mismatch'],
-      [GONE, 'copied'],
-      [toJsonText(contractsOf(SCHEMA_X.id, '/older')), 'own'],
+    for (const [there, code, copies] of [
+      [toJsonText(contractsOf(SCHEMA_Z.id, '/put there')), 'schema_mismatch', 0],
+      [GONE, 'copied', 1],
+      [toJsonText(contractsOf(SCHEMA_X.id, '/older')), 'own, unknown to the window', 1],
+      [toJsonText(contractsOf(SCHEMA_X.id)), 'own, the one the window knows', 0],
     ] as const) {
       const { world, one } = await start();
 
@@ -577,7 +582,7 @@ describe('base `unsure` reads the place before the write', () => {
             : listedEntry,
         ),
       );
-      const result = await one.contracts(SCHEMA_X.id, '/edit', UNSURE);
+      const result = await one.contracts(SCHEMA_X.id, '/edit', UNMARKED);
 
       expect(result.ok, code).toBe(code !== 'schema_mismatch');
 
@@ -587,7 +592,7 @@ describe('base `unsure` reads the place before the write', () => {
         expect(await world.get(MOVED_CONTRACTS)).toBe(there);
       }
 
-      expect(await backupCopies(world)).toHaveLength(code === 'copied' ? 1 : 0);
+      expect(await backupCopies(world), code).toHaveLength(copies);
     }
   });
 });

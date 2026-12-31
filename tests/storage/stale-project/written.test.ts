@@ -297,15 +297,20 @@ describe('the calls, in their order', () => {
   const PLAIN = [
     `readText ${MANIFEST}`,
     `readBytes ${SCHEMA_X.file}`,
+    `fileMark ${CONTRACTS_PATH_X}`,
     `writeText ${CONTRACTS_PATH_X}`,
+    `fileMark ${CONTRACTS_PATH_X}`,
     `readText ${MANIFEST}`,
     `writeText ${MANIFEST}`,
   ];
+  // The repeat writes to another path: the mark is not the one known, the file is read and asked about again
   const TO_REPEAT = [
-    ...PLAIN.slice(0, 4),
+    ...PLAIN.slice(0, 6),
     `readText ${MANIFEST}`,
     `readBytes ${MOVED}`,
+    `fileMark ${MOVED_CONTRACTS}`,
     `readBytes ${MOVED_CONTRACTS}`,
+    `fileMark ${MOVED_CONTRACTS}`,
   ];
   const move = (world: World, one: Window) =>
     during(one, STAMP, () => movePair(world, SCHEMA_X.file, MOVED));
@@ -333,6 +338,7 @@ describe('the calls, in their order', () => {
         journal: [
           ...TO_REPEAT,
           `writeText ${MOVED_CONTRACTS}`,
+          `fileMark ${MOVED_CONTRACTS}`,
           `readText ${MANIFEST}`,
           `writeText ${MANIFEST}`,
           // The file left behind is looked for (`removeIfOwnedBy`)
@@ -351,6 +357,7 @@ describe('the calls, in their order', () => {
         journal: [
           ...TO_REPEAT,
           `writeText ${MOVED_CONTRACTS}`,
+          `fileMark ${MOVED_CONTRACTS}`,
           `readText ${MANIFEST}`,
           `writeText ${MANIFEST}`,
         ],
@@ -378,6 +385,7 @@ describe('the calls, in their order', () => {
         journal: [
           ...TO_REPEAT,
           `writeText ${MOVED_CONTRACTS}`,
+          `fileMark ${MOVED_CONTRACTS}`,
           `readText ${MANIFEST}`,
           `readBytes ${CONTRACTS_PATH_A}`,
         ],
@@ -539,6 +547,8 @@ describe('every place of a change and every failure: the answer is what the disk
     const { project } = await world.open();
     const meddler = new Meddler(inner, world.dir);
     const one = new Window(new Tap(meddler), project);
+
+    await one.enter(inner);
 
     meddler.arm(
       acts.map(

@@ -18,6 +18,7 @@ import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createBackend, type Backend } from '@tests/storage/support';
 import { FIRST_DAY, LATER_DAY, clockAt } from '@/storage/testing/clock';
 import { unwrap } from '@/storage/testing/results';
+import { readBase, unmarkedBase } from '@/storage/testing/contracts-base';
 import { mustFold } from './fs-folds';
 import { expectNameKeepsAtDelete, expectNameKeepsAtOpen } from './held-by-name';
 import { createHttpDoc } from './support';
@@ -136,7 +137,7 @@ async function allOps(world: World, project: Project, id: string) {
     await loadContracts({ adapter: world.adapter, project }, id),
     await saveContracts(
       { adapter: world.adapter, project },
-      { schemaId: id, doc: createHttpDoc(id), base: { kind: 'ours' } },
+      { schemaId: id, doc: createHttpDoc(id), base: unmarkedBase(createHttpDoc(id)) },
       clockAt(LATER_DAY),
     ),
     await saveContracts(
@@ -234,10 +235,11 @@ for (const [label, fileA, fileB, kinds] of PAIRS) {
           const read = unwrap(await loadContracts({ adapter, project: after }, live.id));
 
           expect(read.kind).toBe('ours');
+          const base = await readBase(adapter, after, live.id);
           const saved = unwrap(
             await saveContracts(
               { adapter, project: after },
-              { schemaId: live.id, doc: createHttpDoc(live.id, 'new'), base: { kind: 'ours' } },
+              { schemaId: live.id, doc: createHttpDoc(live.id, 'new'), base },
               clockAt(LATER_DAY),
             ),
           );

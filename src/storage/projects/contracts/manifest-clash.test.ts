@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
 import type { ProjectResult } from '@/common/types/storage/projects/project';
 import { unwrap } from '@/storage/testing/results';
+import { unmarkedBase } from '@/storage/testing/contracts-base';
 import { saveContracts, setAsideContracts } from './contracts';
 import {
   DIR,
@@ -54,9 +55,7 @@ describe('a write of the contracts counts the entries another writer added to pr
         {
           schemaId: fixture.schema.id,
           doc: docOf(fixture.schema.id, { e_2: [] }),
-          base: {
-            kind: 'ours',
-          },
+          base: unmarkedBase(docOf(fixture.schema.id)),
         },
       ),
     'saveContracts, base absent': (fixture: Fixture) =>

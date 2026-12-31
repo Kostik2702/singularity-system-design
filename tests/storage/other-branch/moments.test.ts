@@ -1,11 +1,11 @@
 // @vitest-environment node
 // Another program puts the contracts of F at the place right before every single call an operation makes: those
 // bytes end up at the place or in a copy. The moments where they are lost are typed by hand, and no other may appear:
-// the operation has read the place already, or does not read it at all.
+// the operation has asked about the place for the last time, or does not ask at all.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ContractsBase } from '@/common/types/storage/projects/contracts/contracts';
 import { contractsOf, ok, schemaOf, toJsonText } from '@tests/storage/stale-project/support';
-import type { Op, Window, World } from '@tests/storage/stale-project/support';
+import type { LoggedOp, Window, World } from '@tests/storage/stale-project/support';
 import {
   SCHEMA_F,
   FILE_F,
@@ -44,19 +44,23 @@ function write(one: Window, base: ContractsBase) {
 
 const NEXT = 'schemas/billing-2.contracts.json';
 const CASES: Record<string, Case> = {
-  'a write, F lay there': { there: FILE_F, act: write, lost: COPYING },
+  'a write, F lay there': { there: FILE_F, act: write, lost: [`writeText ${PLACE}`] },
   'a write, nothing lay there': { there: null, act: write, lost: [`writeText ${PLACE}`] },
-  'a write, the third schema lay there': { there: theirs('sch_t'), act: write, lost: COPYING },
-  'a write after a refusal (base unsure)': {
+  'a write, the third schema lay there': {
+    there: theirs('sch_t'),
+    act: write,
+    lost: [`writeText ${PLACE}`],
+  },
+  'a write over the own contracts, the mark of the base is unknown': {
     there: theirs(SCHEMA_M.id),
-    act: (one) => write(one, { kind: 'unsure' } as ContractsBase),
+    act: (one, base) => write(one, { ...base, mark: null } as ContractsBase),
     lost: [`writeText ${PLACE}`],
   },
   'a write over the own contracts': {
     there: theirs(SCHEMA_M.id),
-    act: (one) => write(one, one.ours(SCHEMA_M.id)),
-    // The place is not read
-    lost: ['readText project.json', `readBytes ${SHEET}`, `writeText ${PLACE}`],
+    act: write,
+    // The place is not read, its mark is asked right before the write
+    lost: [`writeText ${PLACE}`],
   },
   'start over': { there: FILE_F, act: (one) => one.startOver(SCHEMA_M.id), lost: COPYING },
   'a deletion, its contracts lay there': {
@@ -77,12 +81,13 @@ async function pass(kind: (typeof KINDS)[number], one: Case, count: number) {
   }
 
   const window = await world.open();
-  const base = (await read(window, SCHEMA_M.id)) as ContractsBase;
+  const base = window.ours(SCHEMA_M.id);
 
   await one.prepare?.(world, window);
   window.storage.log = [];
   const calls: string[] = [];
-  const ops: Op[] = [
+  const ops: LoggedOp[] = [
+    'fileMark',
     'readText',
     'readBytes',
     'writeText',
@@ -93,7 +98,8 @@ async function pass(kind: (typeof KINDS)[number], one: Case, count: number) {
   ];
 
   for (const op of ops) {
-    const own = window.storage[op].bind(window.storage) as (...args: unknown[]) => Promise<unknown>;
+    const method = window.storage[op] as (...args: unknown[]) => Promise<unknown>;
+    const own = method.bind(window.storage) as typeof method;
 
     (window.storage as unknown as Record<string, unknown>)[op] = async (...args: unknown[]) => {
       calls.push(`${op} ${String(args[0]).slice(world.dir.length + 1)}`);
@@ -151,7 +157,7 @@ it('the schema moves to another name: the contracts of another branch there go t
     all.map((entry) => (entry.id === SCHEMA_F.id ? { ...entry, id: SCHEMA_M.id } : entry)),
   );
   ok(await one.save(SCHEMA_F.id, 'edit'));
-  const base = { kind: 'ours', file: PLACE } as ContractsBase;
+  const base = one.ours(SCHEMA_F.id);
   const saved = await one.contracts(SCHEMA_F.id, '/moved', base);
   const snap = await world.snap();
 

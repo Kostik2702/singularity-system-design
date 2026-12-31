@@ -17,6 +17,7 @@ import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createBackend, type Backend } from '@tests/storage/support';
 import { FIRST_DAY, LATER_DAY, clockAt } from '@/storage/testing/clock';
 import { unwrap } from '@/storage/testing/results';
+import { readBase, unmarkedBase } from '@/storage/testing/contracts-base';
 import { foldsNames, mustFold } from './fs-folds';
 import { expectNameKeepsAtDelete, expectNameKeepsAtOpen } from './held-by-name';
 import { writeSchemaFile } from './folder-world';
@@ -311,7 +312,7 @@ async function scripted() {
 }
 
 describe('saveContracts refuses a document of another schema', () => {
-  for (const base of [{ kind: 'ours' }, { kind: 'absent' }] as const) {
+  for (const base of [unmarkedBase(docOf('sch_a')), { kind: 'absent' }] as const) {
     it(`base ${base.kind}: schema_mismatch, no read, no write, bytes the same`, async () => {
       const {
         inner,
@@ -344,11 +345,12 @@ describe('saveContracts refuses a document of another schema', () => {
 
   it('control: matching ids write', async () => {
     const { inner, storage, project, a: firstId, contractsPathA } = await scripted();
+    const base = await readBase(inner, project, firstId);
 
     unwrap(
       await saveContracts(
         { adapter: storage, project },
-        { schemaId: firstId, doc: docOf(firstId), base: { kind: 'ours' } },
+        { schemaId: firstId, doc: docOf(firstId), base },
         clockAt(LATER_DAY),
       ),
     );

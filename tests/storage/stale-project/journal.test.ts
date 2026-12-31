@@ -1,6 +1,6 @@
 // @vitest-environment node
-// The storage calls of ordinary work: nothing is added where nobody interferes, but one read of the schema file. See
-// docs/code/testing.md, "tests/storage/stale-project".
+// The storage calls of ordinary work: where nobody interferes, one read of the schema file, and for the contracts the
+// asks of the mark. See docs/code/testing.md, "tests/storage/stale-project".
 import { expect, it } from 'vitest';
 import { SCHEMA_A, SCHEMA_B, SCHEMA_X, SCHEMA_Z, memoryWorld, ok } from './support';
 import type { Window } from './support';
@@ -48,7 +48,9 @@ const ORDINARY: [string, (one: Window) => Promise<{ ok: boolean }>, string[]][] 
     [
       'readText project.json',
       'readBytes schemas/a.json',
+      'fileMark schemas/a.contracts.json',
       'writeText schemas/a.contracts.json',
+      'fileMark schemas/a.contracts.json',
       'readText project.json',
       'writeText project.json',
     ],
@@ -59,10 +61,13 @@ const ORDINARY: [string, (one: Window) => Promise<{ ok: boolean }>, string[]][] 
     [
       'readText project.json',
       'readBytes schemas/a.json',
+      'fileMark schemas/a.contracts.json',
       'readBytes schemas/a.contracts.json',
       'list schemas',
       'writeBytes schemas/a.contracts.20261225T100000Z.bak.json',
+      'fileMark schemas/a.contracts.json',
       'writeText schemas/a.contracts.json',
+      'fileMark schemas/a.contracts.json',
       'readText project.json',
       'writeText project.json',
     ],
@@ -77,6 +82,7 @@ const ORDINARY: [string, (one: Window) => Promise<{ ok: boolean }>, string[]][] 
       'list schemas',
       'writeBytes schemas/a.contracts.20261225T100000Z.bak.json',
       'writeText schemas/a.contracts.json',
+      'fileMark schemas/a.contracts.json',
       'readText project.json',
       'writeText project.json',
     ],

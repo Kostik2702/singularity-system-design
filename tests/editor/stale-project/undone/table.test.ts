@@ -1,6 +1,6 @@
 // @vitest-environment node
-// What lies at the path of the contracts, what became of the edit, the autosave and how X came back. Contracts without
-// edits look at the file before they write; edited ones are written with no copy.
+// What lies at the path of the contracts, what became of the edit, the autosave and how X came back. Edited or not, the
+// contracts do not go over a file the window does not know before a copy of it lies beside.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isLostBarShown } from '@/features/editor/screen/project-session';
 import { contractsFileOf } from '@/storage/projects';
@@ -42,9 +42,25 @@ const rows = LOSSES.flatMap((loss) =>
   ),
 );
 
+/** The edit stands when the person saves. */
+function isEdited(edit: Row['edit']) {
+  return edit === 'kept' || edit === 'undone and redone';
+}
+
 /** The title the contracts of X have after the edits of the row. */
 function titleAfter(edit: Row['edit']) {
-  return edit === 'kept' || edit === 'undone and redone' ? 't1' : 'loaded';
+  return isEdited(edit) ? 't1' : 'loaded';
+}
+
+/** What the bar that stands now gives for the reason of the copy; null: it gives none, or there is no bar. */
+function reasonShown(stage: Stage) {
+  const { notice } = stage.session.getSnapshot();
+
+  if (notice?.kind !== 'contractsAside') {
+    return null;
+  }
+
+  return notice.isChanged ? 'changed' : (notice.other ?? null);
 }
 
 /** The edit, the rename that brings the record back, and what the person does with the edit after it. */
@@ -115,6 +131,7 @@ async function resultOf(stage: Stage, { before, content, notices, from }: Saved)
     status: stage.status(),
     error: stage.error()?.code ?? null,
     notices: notices.map((notice) => notice.replace(/^(contractsAside) .*\.bak\.json$/, '$1')),
+    reason: reasonShown(stage),
     writes: stage.calls(from).filter((call) => call === `writeText ${own}`).length,
   };
 }
@@ -173,13 +190,23 @@ function savedPlain({ lie }: Row, title: string) {
     status: 'saved',
     error: null as string | null,
     notices: [] as string[],
+    reason: null as string | null,
     writes: 1,
   };
 }
 
-/** Contracts that were not edited look at the file first. */
-function dueUntouched(row: Row, title: string) {
-  const { lie, loss } = row;
+/** What the bar says of the copy: this schema's file was changed outside, or a file that is nobody's lay there. */
+function reasonOf(lie: string) {
+  return OF_X.includes(lie) ? 'changed' : 'unknown';
+}
+
+/**
+ * The window had read and written its own file here, and what lies there now is not that file: a loss is copied first,
+ * the file of a live schema and a newer one are refused and stay. Edited contracts are written over the same bytes;
+ * the ones nobody edited are left alone once project.json has the record.
+ */
+function dueOver(row: Row, title: string) {
+  const { lie, edit, loss } = row;
   const plain = savedPlain(row, title);
   const isNewer = lie === 'a newer version';
 
@@ -187,14 +214,14 @@ function dueUntouched(row: Row, title: string) {
     return plain;
   }
 
-  // With no record in project.json the write of the contracts is what brings it back, the same bytes too
   if (lie === 'the same') {
-    return { ...plain, writes: loss === 'twice' ? 1 : 0 };
+    return { ...plain, writes: isEdited(edit) || loss === 'twice' ? 1 : 0 };
   }
 
   if (lie === 'contracts of Z' || isNewer) {
     return {
       ...plain,
+      // The write of the contracts alone was to bring the record back
       file: loss === 'twice' ? null : SCHEMA_X.file,
       disk: isNewer ? 'theirs' : null,
       lies: true,
@@ -204,35 +231,29 @@ function dueUntouched(row: Row, title: string) {
     };
   }
 
-  return { ...plain, copies: ['what lay there'], notices: ['contractsAside'] };
+  return {
+    ...plain,
+    copies: ['what lay there'],
+    notices: ['contractsAside'],
+    reason: reasonOf(lie),
+  };
 }
 
 /** Where a file of another schema lies and X has no sheet, X gets a new name. */
 function due(row: Row, title: string) {
   const { lie, edit, loss } = row;
-  const plain = savedPlain(row, title);
-  const isEdited = edit === 'kept' || edit === 'undone and redone';
+  const over = dueOver(row, title);
 
-  if (loss === 'twice, no sheet') {
-    if (!OF_X.includes(lie)) {
-      return { ...plain, file: 'schemas/x-2.json', lies: true };
-    }
-
-    // The edited contracts go first, are refused, and the sheet after them is not reached
-    if (lie === 'a newer version' && isEdited) {
-      return {
-        ...plain,
-        file: null,
-        disk: 'theirs',
-        lies: true,
-        status: 'error',
-        error: 'newer_version',
-        writes: 0,
-      };
-    }
+  if (loss !== 'twice, no sheet') {
+    return over;
   }
 
-  return isEdited ? plain : dueUntouched(row, title);
+  if (!OF_X.includes(lie)) {
+    return { ...savedPlain(row, title), file: 'schemas/x-2.json', lies: true };
+  }
+
+  // The edited contracts go first, are refused, and the sheet after them is not reached
+  return lie === 'a newer version' && isEdited(edit) ? { ...over, file: null } : over;
 }
 
 describe.each(LOSSES)('X is lost %s', (loss) => {

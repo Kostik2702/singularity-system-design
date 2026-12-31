@@ -1,6 +1,6 @@
 // One action of a window in a random run, with what another program does in its middle.
 import type { ContractsBase } from '@/common/types/storage/projects/contracts/contracts';
-import { openProject } from '@/storage/projects';
+import { contractsFileOf, loadContracts, openProject } from '@/storage/projects';
 import type { FileTexts } from '@/storage/testing/file-texts';
 import { FIRST_DAY, HOLIDAY } from '@/storage/testing/clock';
 import { ok } from '@tests/storage/stale-project/support';
@@ -119,26 +119,36 @@ async function baseFor({ action, one, known, id }: Call): Promise<ContractsBase 
     return kept;
   }
 
-  const loaded = await one.loadContracts(id!);
+  const loaded = await enterAgain(one, id!);
+
+  if (loaded === undefined) {
+    return undefined;
+  }
+
+  known.set(id!, loaded);
+
+  return loaded;
+}
+
+/** The window enters the view anew: what it reads now is what it knows of the file. */
+async function enterAgain(one: Window, id: string): Promise<ContractsBase | undefined> {
+  const loaded = await loadContracts({ adapter: one.storage, project: one.project }, id, {
+    shouldAskMark: true,
+  });
 
   if (!loaded.ok || loaded.value.kind === 'foreign') {
     return undefined;
   }
 
   const { value } = loaded;
-  let base: ContractsBase;
 
-  if (value.kind === 'ours') {
-    base = one.ours(id!);
-  } else if (value.kind === 'absent') {
-    base = { kind: 'absent' };
-  } else {
-    base = { kind: 'leftover', ownerId: value.ownerId };
+  if (value.kind !== 'ours') {
+    return value;
   }
 
-  known.set(id!, base);
+  const file = contractsFileOf(one.fileOf(id)!);
 
-  return base;
+  return { kind: 'ours', file, mark: value.mark ?? null, doc: value.doc };
 }
 
 async function writeContracts(call: Call): Promise<Done | undefined> {
@@ -154,8 +164,9 @@ async function writeContracts(call: Call): Promise<Done | undefined> {
       ? await one.contracts(id!, `/${mark}`, base)
       : await one.startOver(id!);
 
-  if (result.ok) {
-    known.set(id!, one.ours(id!));
+  // As a session: what the answer says it learnt is kept, after a refusal too
+  if (result.base !== undefined) {
+    known.set(id!, result.base);
   }
 
   return { target: id, result };
