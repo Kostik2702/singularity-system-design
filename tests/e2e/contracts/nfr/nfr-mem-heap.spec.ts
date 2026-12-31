@@ -202,7 +202,7 @@ async function textAfterView(opened: Opened): Promise<{ difference: number; cont
     (entry) => entry.path === opened.placed.contractsPath,
   );
 
-  expect(ops.map((entry) => entry.op)).toEqual(['readText']);
+  expect(ops.map((entry) => entry.op)).toEqual(['fileMark', 'readText']);
 
   await opened.page.evaluate((size) => {
     (window as unknown as { __ctl: string }).__ctl = new TextDecoder().decode(
@@ -484,11 +484,11 @@ const PAGES = 3;
 const WARM_READS = 3;
 const READS = 2;
 
+const POLL_TIMEOUT = 5000;
+
 async function cancelledRead(opened: Opened): Promise<number> {
   await takeLog(opened.page);
   await opened.page.evaluate((ms) => window.__SSD_TEST__!.setDelay(ms), READ_DELAY);
-  const clicked = Date.now();
-
   await byTestId(opened.page, 'contracts-entry').click();
   await expect(byTestId(opened.page, 'contracts-placeholder')).toBeVisible();
   let reads = 0;
@@ -504,9 +504,12 @@ async function cancelledRead(opened: Opened): Promise<number> {
 
         return reads;
       },
-      { message: 'reading of the contracts has started' },
+      // The mark of the file is asked before the read and takes as long
+      { message: 'reading of the contracts has started', timeout: READ_DELAY + POLL_TIMEOUT },
     )
     .toBe(1);
+
+  const started = Date.now();
 
   // The page timer with the same delay starts after the read timer, so the read is over when it fires
   const readEnded = opened.page.evaluate(
@@ -515,7 +518,7 @@ async function cancelledRead(opened: Opened): Promise<number> {
   );
 
   await backToFullSheet(opened.page);
-  expect(Date.now() - clicked, 'return to the schema before the read ends, ms').toBeLessThan(
+  expect(Date.now() - started, 'return to the schema before the read ends, ms').toBeLessThan(
     READ_DELAY,
   );
   await readEnded;

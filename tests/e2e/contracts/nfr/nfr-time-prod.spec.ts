@@ -130,11 +130,29 @@ function emptyRuns(name: string, stretch: number): Runs & { name: string } {
   return { name, longest: [], busy: [], wall: [], stretch };
 }
 
-/** The calls before the write itself: the first write of a session keeps a copy, the second makes none. */
-function callsBeforeWrite(name: string): string[][] {
-  const backup = name.replace(/json$/, '<time>.bak.json');
+/** Every call about the contracts of a write: what is asked and read before it, the write, the mark after it. */
+function journalOf(name: string, { isRead, isCopied }: { isRead: boolean; isCopied: boolean }) {
+  const mark = `fileMark ${name}`;
+  const before = [mark];
 
-  return [[`readBytes ${name}`, 'list schemas', `writeBytes ${backup}`], [`readBytes ${name}`]];
+  if (isRead) {
+    before.push(`readBytes ${name}`);
+  }
+
+  if (isCopied) {
+    before.push('list schemas', `writeBytes ${name.replace(/json$/, '<time>.bak.json')}`);
+  }
+
+  // What was read is confirmed by the mark once more
+  if (isRead) {
+    before.push(mark);
+  }
+
+  return [...before, `writeText ${name}`, mark];
+}
+
+function contractsCallsOf(log: string[]): string[] {
+  return log.filter((call) => /contracts|^list /.test(call));
 }
 
 /** The contracts file plus the contracts of an edge that the diagram lacks. */
@@ -146,15 +164,20 @@ function withLyingEdge(contracts: string): string {
   return `${JSON.stringify(doc, null, 2)}\n`;
 }
 
+/** Past the application, its delay and its log. */
+async function putFile(page: Page, path: string, text: string): Promise<void> {
+  await page.evaluate(([place, body]) => window.__SSD_TEST__!.putFile(place!, body!), [
+    path,
+    text,
+  ] as const);
+}
+
 /** A new session of the schema over the file `text`, its first contract open for editing. */
 async function startSession(
   page: Page,
   { contractsPath, text }: { contractsPath: string; text: string },
 ): Promise<void> {
-  await page.evaluate(([path, body]) => window.__SSD_TEST__!.putFile(path!, body!), [
-    contractsPath,
-    text,
-  ] as const);
+  await putFile(page, contractsPath, text);
   await byTestId(page, 'btn-back').click();
   await byTestId(page, 'project-row').filter({ hasText: 'Big' }).click();
   await expect(byTestId(page, 'title-block')).toBeVisible();
@@ -192,7 +215,10 @@ test('EDGE200 writes one and two with contracts of an edge not in the schema (pr
   const { stretch } = await calibrateClean(page, cdp, { label: 'SSD-893' });
   const series = ['first', 'second'].map((order) => emptyRuns(order, stretch));
   const name = placed.contractsPath.split('/').pop()!;
-  const added = callsBeforeWrite(name);
+  // The first write of a session keeps a copy, the second knows the file by its mark
+  const journals = [true, false].map((isFirst) =>
+    journalOf(name, { isRead: isFirst, isCopied: isFirst }),
+  );
 
   for (let index = 0; index < WARMUP + RUNS_IN_SERIES; index++) {
     await startSession(page, { contractsPath: placed.contractsPath, text });
@@ -203,10 +229,7 @@ test('EDGE200 writes one and two with contracts of an edge not in the schema (pr
         text: `SSD-893 run ${index} ${seriesIndex}`,
       });
 
-      expect(log.filter((call) => /contracts|^list /.test(call))).toEqual([
-        ...added[seriesIndex]!,
-        `writeText ${name}`,
-      ]);
+      expect(contractsCallsOf(log)).toEqual(journals[seriesIndex]);
 
       if (index >= WARMUP) {
         keepSample(out, sample);
@@ -225,6 +248,104 @@ test('EDGE200 writes one and two with contracts of an edge not in the schema (pr
       .toBeLessThanOrEqual(LIMIT.busy * stretch);
   }
 });
+
+/** What another program lays in the place of the file between two writes; `own` is what the window wrote last. */
+interface Outside {
+  id: string;
+  title: string;
+  /** Null: nobody writes. */
+  lay: ((own: string) => string) | null;
+  isCopied: boolean;
+  hasOrphan?: boolean;
+  limit?: { longest: number; busy?: number };
+}
+
+const OUTSIDE: Outside[] = [
+  {
+    id: 'orphan',
+    title:
+      'nobody else wrote, the file had contracts of an edge the diagram lacks: second and later writes',
+    lay: null,
+    isCopied: false,
+    hasOrphan: true,
+    limit: LIMIT,
+  },
+  {
+    id: 'mark',
+    title: 'another mark of the same bytes',
+    lay: (own) => own,
+    isCopied: false,
+    limit: { longest: LIMIT.longest },
+  },
+  {
+    id: 'spaces',
+    title: 'other spaces, numbers without a threshold',
+    lay: (own) => JSON.stringify(JSON.parse(own)),
+    isCopied: false,
+  },
+  {
+    id: 'changed',
+    title: 'a change of another program, numbers without a threshold',
+    lay: (own) => own.replace('NFR-973', 'theirs'),
+    isCopied: true,
+  },
+];
+
+/** The field "Behavior" is stored as the description. */
+function withBehavior(contracts: string, behavior: string): string {
+  const doc = JSON.parse(contracts) as { edges: Record<string, { description?: string }[]> };
+  const [first] = doc.edges.e_000 ?? [];
+
+  if (first === undefined) {
+    throw new Error('e_000 has no contracts');
+  }
+
+  first.description = behavior;
+
+  return `${JSON.stringify(doc, null, 2)}\n`;
+}
+
+for (const { id, title, lay, isCopied, hasOrphan, limit } of OUTSIDE) {
+  test(`a contract edit on PERF500-C (prod), ${title}`, async ({ page }) => {
+    const { pair, contractsPath } = await putPair(page, 'PERF500-C');
+    const contracts = pair.contracts ?? '';
+    const text = hasOrphan ? withLyingEdge(contracts) : contracts;
+    const cdp = await openCdp(page);
+    const { stretch } = await calibrateClean(page, cdp, { label: 'SSD-973' });
+    const out = emptyRuns(id, stretch);
+    const name = contractsPath.split('/').pop() ?? '';
+    const journal = journalOf(name, { isRead: lay !== null, isCopied });
+
+    await startSession(page, { contractsPath, text });
+    await measureWrite(page, { cdp, text: 'NFR-973 before' });
+    let own = withBehavior(contracts, 'NFR-973 before');
+
+    for (let index = 0; index < WARMUP + RUNS_IN_SERIES; index++) {
+      if (lay !== null) {
+        await putFile(page, contractsPath, lay(own));
+      }
+
+      const { sample, log } = await measureWrite(page, { cdp, text: `NFR-973 ${id} ${index}` });
+
+      own = withBehavior(contracts, `NFR-973 ${id} ${index}`);
+      expect(contractsCallsOf(log)).toEqual(journal);
+
+      if (index >= WARMUP) {
+        keepSample(out, sample);
+      }
+    }
+
+    printSummary(`PERF500-C ${id}`, out);
+    expect(out.longest).toHaveLength(RUNS_IN_SERIES);
+
+    if (limit !== undefined) {
+      expect.soft(p95(out.longest), 'p95, ms').toBeLessThanOrEqual(limit.longest * stretch);
+      expect
+        .soft(median(out.busy), 'busy, median, ms')
+        .toBeLessThanOrEqual((limit.busy ?? Infinity) * stretch);
+    }
+  });
+}
 
 test('HEAVY1 measurement (500 contracts on one edge, prod): numbers without a threshold, only the contracts file is written', async ({
   page,

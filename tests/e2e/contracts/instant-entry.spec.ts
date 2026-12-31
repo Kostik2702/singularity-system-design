@@ -396,23 +396,28 @@ test('the edit is undone, the write still in progress: nothing is read, the view
   await toSheet(page);
   await takeLog(page);
   await getEntry(page).click();
-  const writes: string[] = [];
+  const calls: string[] = [];
 
+  // Every call of the storage takes a second and a half, and the write is the fourth of them
   await expect
-    .poll(async () => {
-      for (const entry of await takeLog(page)) {
-        if (entry.path.startsWith(contractsPath)) {
-          writes.push(entry.op);
+    .poll(
+      async () => {
+        for (const entry of await takeLog(page)) {
+          if (entry.path === contractsPath) {
+            calls.push(entry.op);
+          }
         }
-      }
 
-      return writes.some((op) => op.startsWith('write'));
-    })
-    .toBe(true);
+        return calls;
+      },
+      { timeout: 20_000 },
+    )
+    .toEqual(['fileMark', 'writeText', 'fileMark']);
 
   await saved(page);
   await page.evaluate(() => window.__SSD_TEST__!.setDelay(0));
-  expect(writes.filter((op) => op === 'readText')).toEqual([]);
+  expect(calls).toEqual(['fileMark', 'writeText', 'fileMark']);
+  expect(await reads(page, contractsPath)).toBe(0);
   await expect(rows(page)).toHaveCount(2);
   await expect(row(page, 'c2')).toContainText('/me');
   await expect(byTestId(page, 'contracts-placeholder')).toHaveCount(0);

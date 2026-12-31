@@ -348,11 +348,12 @@ test('a node becomes a note: confirmation, one undo brings back the edge and 2 c
   await expect(rows(page)).toHaveCount(2);
   await saved(page);
   // Neither removing links by a type change nor the undo rewrites the contracts file (storage log since the step began)
-  const writes = (await page.evaluate(() => window.__SSD_TEST__!.takeLog())).filter(
-    (entry) => entry.path === contractsPath && !/read|exists|stat|list/i.test(entry.op),
-  );
+  const calls = (await page.evaluate(() => window.__SSD_TEST__!.takeLog()))
+    .filter((entry) => entry.path === contractsPath)
+    .map((entry) => entry.op);
 
-  expect(writes).toEqual([]);
+  // The entry asks the mark and reads the file, nothing else touches it
+  expect(calls).toEqual(['fileMark', 'readText']);
   await expect(rows(page)).toHaveCount(2);
 });
 
