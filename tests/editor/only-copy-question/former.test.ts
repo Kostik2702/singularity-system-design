@@ -1,5 +1,6 @@
 // @vitest-environment node
-// With an edit left, or with a file of the part known to be on disk, both questions speak of the changes as before.
+// While the window does not know that a part is missing, or knows that its file is on disk, both questions speak of the
+// changes as before; so they do over half of a reversal and when the document holds no contract to lose.
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   CONTRACTS_PATH_X,
@@ -44,6 +45,53 @@ async function editedOnly() {
   const room = await enterRoom();
 
   editPart(room, 'sheet');
+
+  return room;
+}
+
+/** The sheet is not its own on disk any more, and the window has not written since. */
+async function foreignNotMet() {
+  const room = await editedOnly();
+
+  await lay(room, { [SHEET]: OTHER_SHEET });
+
+  return room;
+}
+
+async function takenOutNotSaved() {
+  const room = await enterRoom();
+
+  await loseKnown(room, [SHEET, CONTRACTS_PATH_X]);
+  editPart(room, 'sheet');
+
+  return room;
+}
+
+async function editWrittenWithoutStamp() {
+  const room = await enterRoom();
+
+  failWrite(room, MANIFEST);
+  await editAndSave(room, 'sheet');
+
+  return room;
+}
+
+/** The foreign file is gone, the part is saved and edited once more. */
+async function mendedThenEdited(part: EditedPart) {
+  const room = part === 'sheet' ? await refuseSheet() : await refuseContracts();
+
+  await lay(room, { [PLACES[part]]: null });
+  await room.save();
+  expect(room.status()).toBe('saved');
+  editPart(room, part, 'again');
+
+  return room;
+}
+
+async function thenEditSheet(make: MakeRoom) {
+  const room = await make();
+
+  editPart(room, 'sheet', 'again');
 
   return room;
 }
@@ -142,6 +190,13 @@ const KNOWN_ON_DISK: [string, MakeRoom][] = [
   ['both files of a lost diagram are found, its record is refused', bothFoundWithoutRecord],
   ['project.json names another file, the disk refuses it', () => movedByManifest(null)],
   ['project.json names another file, a foreign one lies there', () => movedByManifest(OTHER_SHEET)],
+  ['an edit, the sheet was replaced and nothing was written since', foreignNotMet],
+  ['an edit, the diagram was taken out and no save was tried', takenOutNotSaved],
+  ['the sheet is written without its stamp, the edit stays', editWrittenWithoutStamp],
+  ['the sheet is ahead, then an edit', () => thenEditSheet(() => lagThenBroken('sheet'))],
+  ['only the record is gone, then an edit', () => thenEditSheet(lostRecord)],
+  ['the sheet is mended and saved, then an edit', () => mendedThenEdited('sheet')],
+  ['the contracts are mended and saved, then an edit', () => mendedThenEdited('contracts')],
 ];
 
 describe('an ordinary edit, or a file known to be on disk', () => {
@@ -152,39 +207,11 @@ describe('an ordinary edit, or a file known to be on disk', () => {
   });
 });
 
-interface LeftEdit {
-  missing: MakeRoom;
-  edit: EditedPart;
-  /** The disk takes this edit, so it is not saved here. */
-  isWritable?: boolean;
-}
-
-const EDITS: [string, LeftEdit][] = [
-  ['no sheet, an edit of the sheet', { missing: refuseSheet, edit: 'sheet' }],
-  ['no sheet, an edit of the contracts', { missing: refuseSheet, edit: 'contracts' }],
-  ['no contracts, an edit of them', { missing: refuseContracts, edit: 'contracts' }],
-  [
-    'no contracts, an edit of the sheet',
-    { missing: refuseContracts, edit: 'sheet', isWritable: true },
-  ],
-];
-
-describe('an edit is left while a part is not on disk', () => {
-  it.each(EDITS)('%s', async (_, { missing, edit, isWritable }) => {
-    const room = await missing();
-
-    editPart(room, edit, 'left');
-
-    if (!isWritable) {
-      await room.save();
-    }
-
-    expect(await askBoth(room)).toEqual(bothName('changes'));
-  });
-});
-
 describe('half of a reversal is on disk', () => {
-  it('the reversal is not undone', async () => {
+  it.each([
+    ['the reversal is not undone', { hasMore: false }],
+    ['the reversal is not undone, a node is renamed after it', { hasMore: true }],
+  ])('%s', async (_, { hasMore }) => {
     const room = await enterRoom();
 
     room.calls.before('writeText', CONTRACTS_PATH_X, () =>
@@ -193,6 +220,10 @@ describe('half of a reversal is on disk', () => {
 
     await reverse(room);
     await room.save();
+
+    if (hasMore) {
+      editPart(room, 'sheet');
+    }
 
     expect(await askBoth(room)).toEqual(BOTH_NAME_HALF);
   });
@@ -216,6 +247,23 @@ describe('half of a reversal is on disk', () => {
 });
 
 describe('no contract is in the window', () => {
+  it.each([
+    ['the last one is removed', { hasSheetEdit: false }],
+    ['the last one is removed, a node is renamed', { hasSheetEdit: true }],
+  ])('%s', async (_, { hasSheetEdit }) => {
+    const room = await refuseContracts();
+
+    expect(shownTitles(room)).toHaveLength(1);
+    room.dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'c1' });
+
+    if (hasSheetEdit) {
+      editPart(room, 'sheet');
+    }
+
+    expect(shownTitles(room)).toEqual([]);
+    expect(await askBoth(room)).toEqual(bothName('changes'));
+  });
+
   it('the first contract is refused and undone', async () => {
     const room = await enterRoom({ file: null });
 

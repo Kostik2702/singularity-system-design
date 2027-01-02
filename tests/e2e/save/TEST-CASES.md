@@ -364,3 +364,14 @@
 | SSD968-S5 | панель чужого файла с названием и без, без id                                                                                 | foreign-file-panel.test.tsx; foreign-file-words.spec.ts                                            | компонент, e2e |
 | SSD968-S6 | «путь занят» в трёх видах на ru, en, uk; диск не изменён                                                                      | foreign-file-words.spec.ts                                                                         | e2e            |
 | SSD968-S7 | фраза о невосстановленных контрактах                                                                                          | tests/editor/stale-project/apart/*.test.tsx; tests/e2e/save/saved-apart/                           | компонент, e2e |
+
+## SSD-1233: вопрос называет схему или контракты, которых нет на диске, и при неотменённой правке
+
+Источник: таблицы 1 и 2 и сценарии S-1…S-10 тикета SSD-1233. Слова без правок проверены в SSD-1225, там же стенд (`named.test.ts`, `words.spec.ts`, `saving.spec.ts`).
+
+| Сценарий                                            | Где                                                                                                               | Уровень           |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------- |
+| S-2, S-3, S-8                                       | `tests/editor/only-copy-question/edited.test.ts` (без правок: `named.test.ts`)                                    | сессия            |
+| S-6, S-7                                            | `tests/editor/only-copy-question/former.test.ts`                                                                  | сессия            |
+| S-1, S-4, S-5, S-9, S-10                            | `tests/e2e/save/only-copy-question/edited.spec.ts`; S-1 в двух темах ещё в `sheet-over-contracts/refused.spec.ts` | e2e               |
+| смена языка, имена, «Вернуть», новая и вторая схема | `words.test.tsx`, `beyond.test.ts`                                                                                | компонент, сессия |

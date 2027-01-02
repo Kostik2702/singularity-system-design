@@ -29,7 +29,6 @@ export const TEXTS = {
   ru: {
     barSheet: 'Не удалось сохранить схему.',
     barContracts: 'Не удалось сохранить контракты схемы.',
-    asked: 'Не удалось сохранить схему. Правки остались несохранёнными.',
     status: 'Ошибка сохранения',
     buttons: ['Отмена', 'Не сохранять', 'Сохранить'],
     edit: 'Изменить',
@@ -38,7 +37,6 @@ export const TEXTS = {
   en: {
     barSheet: 'Could not save the diagram.',
     barContracts: "Could not save the diagram's contracts.",
-    asked: 'Could not save the diagram. The changes are still unsaved.',
     status: 'Save failed',
     buttons: ['Cancel', "Don't save", 'Save'],
     edit: 'Edit',
@@ -47,7 +45,6 @@ export const TEXTS = {
   uk: {
     barSheet: 'Не вдалося зберегти схему.',
     barContracts: 'Не вдалося зберегти контракти схеми.',
-    asked: 'Не вдалося зберегти схему. Зміни залишилися незбереженими.',
     status: 'Помилка збереження',
     buttons: ['Скасувати', 'Не зберігати', 'Зберегти'],
     edit: 'Змінити',

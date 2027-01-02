@@ -70,7 +70,7 @@ for (const language of LANGUAGES) {
       ] as const) {
         await leave();
         await expect(dialog.getByRole('alert')).toHaveText(
-          `${words.asked} ${reason(language, place)}`,
+          `${words.barSheet} ${reason(language, place)}`,
         );
         await expect(dialog.getByRole('button')).toHaveText(words.buttons);
         await shoot(page, `${kind}-${name}`);

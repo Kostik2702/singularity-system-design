@@ -19,10 +19,10 @@ import {
   LANGUAGES,
   WAYS,
   WORDS,
-  boxOf,
+  expectAllSeen,
   expectWords,
-  focusedId,
   go,
+  looksOf,
   refuseContracts,
   refuseSheet,
   shoot,
@@ -113,28 +113,7 @@ for (const language of LANGUAGES) {
 
       await expect(alert).toHaveText(`${words.failed.schema} ${reason(language, place)}`);
       await expectWords(dialog, words[way].schema);
-      const box = await boxOf(dialog);
-      const text = dialog.getByText(words[way].schema.text, { exact: true });
-      const buttons = await dialog.getByRole('button').all();
-
-      expect(buttons).toHaveLength(3);
-
-      for (const part of [dialog.getByRole('heading'), text, alert, ...buttons]) {
-        await expect(part).toBeInViewport({ ratio: 1 });
-        const at = await boxOf(part);
-
-        expect(at.x).toBeGreaterThanOrEqual(box.x);
-        expect(at.x + at.width).toBeLessThanOrEqual(box.x + box.width);
-        expect(at.y + at.height).toBeLessThanOrEqual(box.y + box.height);
-      }
-
-      for (const button of buttons) {
-        await button.click({ trial: true });
-      }
-
-      expect(
-        await alert.evaluate((element) => element.scrollWidth - element.clientWidth),
-      ).toBeLessThanOrEqual(0);
+      await expectAllSeen(dialog, words[way].schema.text);
       await shoot(page, `longest-${way}-${language}`);
     });
   }
@@ -146,20 +125,9 @@ for (const way of WAYS) {
   }) => {
     const place = await start(page, { language: 'en', autosave: false });
 
-    async function lookAt() {
-      const dialog = page.getByRole('dialog');
-
-      return {
-        focus: await focusedId(page),
-        ids: await dialog
-          .locator('[data-testid]')
-          .evaluateAll((all) => all.map((element) => element.getAttribute('data-testid'))),
-      };
-    }
-
     await nudge(page);
     await expectWords(await go(page, way), WORDS.en[way].changes);
-    const usual = await lookAt();
+    const usual = await looksOf(page);
 
     await page.keyboard.press('Escape');
     await byTestId(page, 'btn-undo').locator('visible=true').click();
@@ -168,7 +136,7 @@ for (const way of WAYS) {
     const at = await billingX(page);
 
     await expectWords(await go(page, way), WORDS.en[way].schema);
-    expect(await lookAt()).toEqual(usual);
+    expect(await looksOf(page)).toEqual(usual);
     expect(usual.focus).not.toBeNull();
     await page.keyboard.press('Escape');
 
@@ -195,12 +163,12 @@ for (const way of WAYS) {
     await expectWords(dialog, WORDS.en[way].schema);
     expect(await billingX(page)).toBe(at);
 
-    // The control: with no question the same keys bring the edit back, and the words follow
+    // The control: with no question the same keys bring the edit back; the diagram is still named
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await page.keyboard.press('ControlOrMeta+Shift+z');
     await expect.poll(() => billingX(page)).not.toBe(at);
-    await expectWords(await go(page, way), WORDS.en[way].changes);
+    await expectWords(await go(page, way), WORDS.en[way].schema);
   });
 
   test(`the user ${way}: Ctrl+S under the question, the sheet is mended, then the contracts`, async ({

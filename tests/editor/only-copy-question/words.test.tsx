@@ -15,7 +15,7 @@ import {
   waitUntil,
 } from '@tests/editor/undo-after-refusal/support';
 import { say } from '@tests/storage/foreign-file/texts';
-import { askToClose, goAway } from './support';
+import { askToClose, goAway, refuseContractsEditSheet } from './support';
 
 beforeEach(() => initI18n('ru'));
 
@@ -58,6 +58,15 @@ describe('the name of the diagram in the words', () => {
     expect(shown()).toEqual({
       title: 'Сохранить контракты?',
       text: `Контракты схемы «${name}» есть только в этом окне: на диск они не записаны.`,
+      error: null,
+    });
+
+    cleanup();
+    draw({ name, error: null, windowOnlyPart: 'contracts_with_sheet_edit' });
+
+    expect(shown()).toEqual({
+      title: 'Сохранить изменения?',
+      text: `В схеме «${name}» есть несохранённые правки. Контракты схемы «${name}» есть только в этом окне: на диск они не записаны.`,
       error: null,
     });
   });
@@ -120,5 +129,52 @@ it('the language changes under the open question about closing', async () => {
       text: 'The open diagram exists only in this window: it has not been written to disk.',
       error: `Could not save the diagram. ${say('schemaFileNotThis', 'en', { path })}`,
     },
+  });
+});
+
+describe('the language changes under the question of the changes and the contracts', () => {
+  it('leaving', async () => {
+    const room = await refuseContractsEditSheet();
+
+    await goAway(room);
+    draw(question(room));
+    const before = shown();
+
+    await act(() => setLanguage('uk'));
+
+    expect({ before, after: shown() }).toEqual({
+      before: {
+        title: 'Сохранить изменения?',
+        text: 'В схеме «x» есть несохранённые правки. Контракты схемы «x» есть только в этом окне: на диск они не записаны.',
+        error: null,
+      },
+      after: {
+        title: 'Зберегти зміни?',
+        text: 'У схемі «x» є незбережені зміни. Контракти схеми «x» є лише в цьому вікні: на диск їх не записано.',
+        error: null,
+      },
+    });
+  });
+
+  it('closing', async () => {
+    const closing = await askToClose(await refuseContractsEditSheet());
+
+    render(<CloseGuardDialog guard={closing.guard} />);
+    const before = shownOnClose();
+
+    await act(() => setLanguage('en'));
+
+    expect({ before, after: shownOnClose() }).toEqual({
+      before: {
+        title: 'Закрыть окно?',
+        text: 'В открытой схеме есть несохранённые правки. Контракты открытой схемы есть только в этом окне: на диск они не записаны.',
+        error: null,
+      },
+      after: {
+        title: 'Close the window?',
+        text: 'You have unsaved changes in the open diagram. The contracts of the open diagram exist only in this window: they have not been written to disk.',
+        error: null,
+      },
+    });
   });
 });

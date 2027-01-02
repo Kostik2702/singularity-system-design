@@ -143,6 +143,13 @@ export const WORDS: Record<Language, LanguageWords> = {
   },
 };
 
+/** The words of the changes, then those of the contracts: both are lost without a save. */
+export function wordsOfBoth(language: Language, way: Way): QuestionWords {
+  const { changes, contracts } = WORDS[language][way];
+
+  return { title: changes.title, text: `${changes.text} ${contracts.text}` };
+}
+
 export async function undo(page: Page): Promise<void> {
   await page.locator('[data-testid=btn-undo]:visible').click();
 }
@@ -200,7 +207,7 @@ export async function expectWords(dialog: Locator, { title, text }: QuestionWord
 }
 
 /** Where the element is drawn; one that is not drawn is an error. */
-export async function boxOf(element: Locator) {
+async function boxOf(element: Locator) {
   const box = await element.boundingBox();
 
   if (box === null) {
@@ -210,8 +217,74 @@ export async function boxOf(element: Locator) {
   return box;
 }
 
-export function focusedId(page: Page): Promise<string | null> {
+function focusedId(page: Page): Promise<string | null> {
   return page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? null);
+}
+
+/** What has the focus in the open question, and its marks in their order. */
+export async function looksOf(page: Page) {
+  return {
+    focus: await focusedId(page),
+    ids: await page
+      .getByRole('dialog')
+      .locator('[data-testid]')
+      .evaluateAll((all) => all.map((element) => element.getAttribute('data-testid'))),
+  };
+}
+
+async function expectInside(part: Locator, dialog: Locator): Promise<void> {
+  await expect(part).toBeInViewport({ ratio: 1 });
+  const box = await boxOf(dialog);
+  const at = await boxOf(part);
+
+  expect(at.x).toBeGreaterThanOrEqual(box.x);
+  expect(at.x + at.width).toBeLessThanOrEqual(box.x + box.width);
+  expect(at.y + at.height).toBeLessThanOrEqual(box.y + box.height);
+}
+
+/** The title, the text, the error and the three buttons are drawn whole, and the buttons can be pressed. */
+export async function expectAllSeen(dialog: Locator, text: string): Promise<void> {
+  const alert = dialog.getByRole('alert');
+  const said = dialog.getByText(text, { exact: true });
+  const buttons = await dialog.getByRole('button').all();
+
+  expect(buttons).toHaveLength(3);
+
+  for (const part of [dialog.getByRole('heading'), said, alert, ...buttons]) {
+    await expectInside(part, dialog);
+  }
+
+  for (const button of buttons) {
+    await button.click({ trial: true });
+  }
+
+  expect(
+    await alert.evaluate((element) => element.scrollWidth - element.clientWidth),
+  ).toBeLessThanOrEqual(0);
+}
+
+type RefusingWindow = Window & {
+  __TAURI_INTERNALS__: {
+    invoke(command: string, args?: unknown, init?: unknown): Promise<unknown>;
+  };
+};
+
+/** From now on the disk does not let this file be written. */
+export async function refuseWrites(page: Page, file: string): Promise<void> {
+  await page.evaluate((refused) => {
+    const internals = (window as unknown as RefusingWindow).__TAURI_INTERNALS__;
+    const { invoke } = internals;
+
+    internals.invoke = (command, args, init) => {
+      const path = (init as { headers?: Record<string, string> } | undefined)?.headers?.path ?? '';
+
+      if (command === 'write_file_atomic' && decodeURIComponent(path) === refused) {
+        return Promise.reject(new Error('Permission denied (os error 13)'));
+      }
+
+      return invoke(command, args, init);
+    };
+  }, file);
 }
 
 type HeldWindow = Window & {

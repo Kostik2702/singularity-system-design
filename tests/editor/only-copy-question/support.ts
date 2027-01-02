@@ -20,7 +20,7 @@ import {
 } from '@tests/editor/undo-after-refusal/support';
 import type { EditedPart, Room } from '@tests/editor/undo-after-refusal/support';
 
-export type Named = 'schema' | 'contracts' | 'changes';
+export type Named = 'schema' | 'contracts' | 'contracts_with_sheet_edit' | 'changes';
 export type MakeRoom = () => Promise<Room>;
 
 export const BOTH_FOREIGN = { [SHEET]: OTHER_SHEET, [CONTRACTS_PATH_X]: OTHER_CONTRACTS };
@@ -154,6 +154,15 @@ export async function saveLostRefused(room: Room): Promise<void> {
   room.session.saveLost();
   await room.settled();
   await waitUntil(() => expect(room.status()).toBe('error'));
+}
+
+/** The contracts are refused by somebody else's in their place, and the sheet has an edit that is not saved. */
+export async function refuseContractsEditSheet(): Promise<Room> {
+  const room = await refuseContracts();
+
+  editPart(room, 'sheet', 'left');
+
+  return room;
 }
 
 /** A foreign file is refused, then taken away: the part is written, its stamp is refused by the disk. */
