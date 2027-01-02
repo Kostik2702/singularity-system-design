@@ -43,8 +43,20 @@ export const LAG_UNRECORDED = 'let: the write of an undone edit was not recorded
 /** A refused sheet cannot be written, so "Don't save" lets X go with its record back and its contracts as they lie */
 export const GIVEN_UP = 'let: "Don’t save" over a refused sheet, X is closed as it lies';
 
-/** An edit goes over a returned sheet of another version, with no copy of it */
-export const EDITED_OVER = 'limit: an edit over a returned sheet of another version';
+/** An edit goes over a returned sheet of another version; that it was copied is asked by `copy-rules.ts` */
+export const EDITED_OVER = 'let: an edit over a returned sheet of another version';
+
+/** The sheet written over was unknown to the window and lies in a copy */
+export const SHEET_COPIED = 'an unknown sheet, copied and written over';
+
+/** The sheet written over was the own one or the same in other bytes */
+export const KNOWN_NOT_COPIED = 'a known sheet, written over with no copy';
+
+/** A write of the sheet landed and answered with an error, then its edit was undone: the disk keeps it */
+export const LANDED_UNDONE = 'limit: an undone edit landed with an error';
+
+/** Put there after the last look before the write: nobody could copy it */
+export const UNSEEN_SHEET = 'limit: a sheet, not seen';
 
 export function note({ counts }: Run, key: string) {
   counts[key] = (counts[key] ?? 0) + 1;

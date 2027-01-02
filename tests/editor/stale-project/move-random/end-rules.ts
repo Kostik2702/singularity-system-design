@@ -4,7 +4,7 @@ import { SCHEMA_X } from '@tests/storage/stale-project/support';
 import type { RawEntry } from '@tests/storage/stale-project/support';
 import type { Event } from '@tests/storage/stale-project/meddler';
 import { docOf } from '@tests/editor/stale-project/move';
-import { note } from './counts';
+import { LANDED_UNDONE, note } from './counts';
 import { last, json, flat, sheetOf } from './documents';
 import type { Sheet, Doc, Beside, Written, Seen, Begun, Run } from './shapes';
 import {
@@ -290,6 +290,19 @@ function isOwnSheet(run: Run, sheetFile: string) {
   return !run.isSheetTheirs && changes(run, sheetFile)?.who === 'window';
 }
 
+/** The window was told that the write failed, and the edit was undone since: that alone is let. */
+function judgeOtherSheet(run: Run, sheetFile: string): string | null {
+  const write = changes(run, sheetFile);
+
+  if (write !== undefined && run.landings.events.has(write)) {
+    note(run, LANDED_UNDONE);
+
+    return null;
+  }
+
+  return 'saved, the sheet on the disk is another';
+}
+
 async function judgeEntry(
   run: Run,
   doc: ReturnType<typeof docOf>,
@@ -309,7 +322,7 @@ async function judgeEntry(
   }
 
   if (isOwnSheet(run, sheetFile) && isOtherSheet(run, sheet)) {
-    return 'saved, the sheet on the disk is another';
+    return judgeOtherSheet(run, sheetFile);
   }
 
   const lies = files.get(windowContractsPath);

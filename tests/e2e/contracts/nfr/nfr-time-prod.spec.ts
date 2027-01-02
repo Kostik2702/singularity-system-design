@@ -371,6 +371,78 @@ for (const { id, title, lay, isCopied, told, hasOrphan, limit } of OUTSIDE) {
   });
 }
 
+/** What another program lays in the place of the sheet between two writes of the window. */
+const OUTSIDE_SHEET: { title: string; lay: ((own: string) => string) | null; isCopied: boolean }[] =
+  [
+    { title: 'nobody else wrote', lay: null, isCopied: false },
+    {
+      title: 'the same sheet in other spaces',
+      lay: (own) => JSON.stringify(JSON.parse(own)),
+      isCopied: false,
+    },
+    {
+      title: 'a change of another program',
+      lay: (own) => own.replace('NFR-sheet', 'theirs'),
+      isCopied: true,
+    },
+  ];
+
+/** What the window has just written: the diagram has the name of its record, and the node n_000 this one. */
+function withFirstName(schema: string, name: string): string {
+  const doc = JSON.parse(schema) as { name: string; nodes: { id: string; name: string }[] };
+  const first = doc.nodes.find(({ id }) => id === 'n_000');
+
+  if (first === undefined) {
+    throw new Error('no n_000 in the sheet');
+  }
+
+  first.name = name;
+  doc.name = 'Diagram 1';
+
+  return `${JSON.stringify(doc, null, 2)}\n`;
+}
+
+for (const { title, lay, isCopied } of OUTSIDE_SHEET) {
+  test(`an edit of the sheet PERF500 (prod), ${title}: numbers without a threshold`, async ({
+    page,
+  }) => {
+    const { pair, schemaPath } = await putPair(page, 'PERF500');
+    const cdp = await openCdp(page);
+    const { stretch } = await calibrateClean(page, cdp, { label: 'NFR-sheet' });
+    const out = emptyRuns(title, stretch);
+
+    await saved(page);
+    await page.locator('[data-testid=canvas-node][data-node-id="n_000"]').dispatchEvent('click');
+
+    for (let index = 0; index < WARMUP + RUNS_IN_SERIES; index++) {
+      if (lay !== null && index > 0) {
+        await putFile(page, schemaPath, lay(withFirstName(pair.schema, `NFR-sheet ${index - 1}`)));
+      }
+
+      await takeLog(page);
+      await byTestId(page, 'inspector-name').fill(`NFR-sheet ${index}`);
+      await expect(saveStatus(page)).toHaveAttribute('data-state', 'dirty');
+      const sample = await measure(page, cdp, () => saved(page));
+      const log = await takeLog(page);
+      const copies = log.filter(
+        ({ op, path }) => op === 'writeBytes' && path.endsWith('.bak.json'),
+      );
+
+      expect(log.filter(({ op, path }) => op === 'writeText' && path === schemaPath)).toHaveLength(
+        1,
+      );
+      expect(copies).toHaveLength(isCopied && index > 0 ? 1 : 0);
+
+      if (index >= WARMUP) {
+        keepSample(out, sample);
+      }
+    }
+
+    printSummary(`PERF500 sheet, ${title}`, out);
+    expect(out.longest).toHaveLength(RUNS_IN_SERIES);
+  });
+}
+
 test('HEAVY1 measurement (500 contracts on one edge, prod): numbers without a threshold, only the contracts file is written', async ({
   page,
 }) => {

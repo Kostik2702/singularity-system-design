@@ -7,6 +7,10 @@ function withoutFailures(best: Step[], { step, i }: Cut): Step[][] {
   return step.failures.length ? [best.with(i, { ...step, failures: [] })] : [];
 }
 
+function withoutLanding(best: Step[], { step, i }: Cut): Step[][] {
+  return step.landing ? [best.with(i, { ...step, landing: undefined })] : [];
+}
+
 function withoutBetween(best: Step[], { step, i }: Cut): Step[][] {
   return step.between ? [best.with(i, { ...step, between: undefined })] : [];
 }
@@ -30,6 +34,7 @@ export async function shorten(steps: Step[], autosave: boolean, isLying: boolean
         }),
       ),
       ...withoutFailures(best, { step, i }),
+      ...withoutLanding(best, { step, i }),
       ...withoutBetween(best, { step, i }),
     ]);
 

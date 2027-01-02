@@ -100,6 +100,52 @@ async function returnOtherSheet(run: Run, { sheetFile }: Scene) {
   return run.room.put(sheetFile, toJsonText(sheet));
 }
 
+/** The sheet of X as another program writes it: a node moved and added, a field of its own. */
+async function putForeignSheet(run: Run, { sheetFile }: Scene) {
+  note(run, 'S is foreign');
+  const sheet = JSON.parse(run.first.schemaText) as Sheet & { nodes: object[] };
+
+  sheet.layout.nodes.n_1.x = 5000 + run.outsideCount;
+  sheet.nodes.push({ id: `n_f${run.outsideCount}`, type: 'cache', name: 'theirs' });
+
+  return run.room.put(sheetFile, toJsonText({ ...sheet, 'x-team': run.outsideCount }));
+}
+
+async function putGitMarks(run: Run, { sheetFile }: Scene) {
+  note(run, 'S has marks of git');
+
+  return run.room.put(
+    sheetFile,
+    `<<<<<<< HEAD\n{}\n=======\n${run.outsideCount}\n>>>>>>> theirs\n`,
+  );
+}
+
+/** What lies there, or the first sheet, written by another program with no change of its own. */
+async function rewrite({ room, first }: Run, sheetFile: string, change: (sheet: Sheet) => string) {
+  const isThere = await room.has(sheetFile);
+  const lying = json<Sheet>(isThere ? await room.get(sheetFile) : first.schemaText);
+
+  if (lying?.id === SCHEMA_X.id) {
+    await room.put(sheetFile, change(lying));
+  }
+}
+
+async function putOtherIndents(run: Run, { sheetFile }: Scene) {
+  note(run, 'S in other indents');
+
+  return rewrite(run, sheetFile, (sheet) =>
+    JSON.stringify(sheet, null, run.outsideCount % 2 ? 0 : 7),
+  );
+}
+
+async function putOtherName(run: Run, { sheetFile }: Scene) {
+  note(run, 'S has another name');
+
+  return rewrite(run, sheetFile, (sheet) =>
+    toJsonText({ ...sheet, name: `of the disk ${run.outsideCount}` }),
+  );
+}
+
 function putContracts(content: (count: number) => string) {
   return (run: Run, scene: Scene) => put(run, scene.windowContractsPath, content(run.outsideCount));
 }
@@ -144,6 +190,10 @@ const OUTSIDE_ACTIONS: Record<Outside, (run: Run, scene: Scene) => Promise<unkno
   'S is of another schema': putOtherSheet,
   'S is newer': putNewerSheet,
   'S returns changed': returnOtherSheet,
+  'S is foreign': putForeignSheet,
+  'S has marks of git': putGitMarks,
+  'S in other indents': putOtherIndents,
+  'S has another name': putOtherName,
 };
 
 export async function act(run: Run, what: Outside): Promise<void> {

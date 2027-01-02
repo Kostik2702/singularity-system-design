@@ -193,6 +193,10 @@ a newer one, or such contracts, lie in the place of those of X when it is saved,
 the next save is refused for another reason (the disk fails, or the sheet is not of X either). "Saved" after
 such a refusal is a failure, and so is a save that writes over the sheet of X that came back while nothing is edited,
 and so is "saved" while the last write of a part has put on the disk an edit undone since;
+the last 15 % of the runs begin with `drawForeign`: edits over a sheet of another program, with a call refused before it
+lands or answered with an error after it. `copy-rules.ts` keeps its own account of what the window has read and written:
+a sheet out of that account is copied byte for byte before it is written over, one in it never is, and the bar names a
+copy that lies there.
 `move-random-chains.test.ts` keeps two such chains step by step. A failure is cut down to the shortest run. `ACC_RUNS` and `ACC_SEED` ask for more
 runs, `ACC_ONLY` for some runs by number, `ACC_COUNTS` prints the counters.
 
@@ -329,3 +333,10 @@ each check of the page has a control that the area itself does scroll, or it wou
 after autosave, and whether undo is available from the button of the top bar and its hint (docs/contracts/ux.md 5).
 After undoing the removal of a link or a node, the schema file and the contracts file are byte-equal to the state before
 the removal, once saved. Export is held by `export-*.spec.ts`, compatibility by `compat-*.spec.ts`.
+
+## tests/editor/sheet-copy and tests/e2e/save/sheet-copy: the sheet changed by another program
+
+The session runs over a real folder (`orphan/room`), and another program writes the sheet of the open diagram at a named
+call of the window. The oracle is the folder, the words typed from the accepted picture and the list of every bar shown.
+`released.test.ts` watches what the session gives to the storage and gets back by `WeakRef`, after a forced collection. In
+the browser the built application has a fake Tauri; its disk drops a BOM, so the byte check with one is in the session.

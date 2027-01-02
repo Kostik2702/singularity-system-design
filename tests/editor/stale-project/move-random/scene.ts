@@ -8,10 +8,14 @@ import { OF_SCHEMA_Z } from '@tests/editor/stale-project/move';
 import { json, mark, sheetOf, withLying } from './documents';
 import type { Sheet, Run, RunInput, FirstTexts } from './shapes';
 import { sheetInWindow } from './watch';
+import { nothingKnown } from './copy-rules';
+import { withLandings } from './landing';
+import type { Landings } from './landing';
 
 /** The window over the disk, with the other program inside every operation of it. */
 async function openWindow({ autosave, isLying }: RunInput) {
   let meddler: Meddler | undefined;
+  const landings: Landings = { next: null, writes: [], events: new Set() };
   const stage = await edited({
     autosave,
     seeds: [SCHEMA_X, SCHEMA_Z, SCHEMA_D],
@@ -22,7 +26,7 @@ async function openWindow({ autosave, isLying }: RunInput) {
           .then((contracts) => world.put(CONTRACTS_PATH_X, withLying(contracts, 'load')));
       }
 
-      meddler = new Meddler(tap, world.dir);
+      meddler = new Meddler(withLandings(tap, landings), world.dir);
 
       return meddler;
     },
@@ -32,7 +36,7 @@ async function openWindow({ autosave, isLying }: RunInput) {
     throw new Error('the stage was made without its storage wrapped');
   }
 
-  return { stage, meddler };
+  return { stage, meddler, landings };
 }
 
 async function firstTexts(input: RunInput, room: World): Promise<FirstTexts> {
@@ -46,7 +50,7 @@ export async function createScene(input: RunInput): Promise<Run> {
   const { autosave, counts, isLying } = input;
 
   vi.useFakeTimers();
-  const { stage, meddler } = await openWindow(input);
+  const { stage, meddler, landings } = await openWindow(input);
   const { world: room } = stage;
   const manifest = room.path('project.json');
   const ofSchemaZ = await room.get(OF_SCHEMA_Z[1]);
@@ -80,6 +84,8 @@ export async function createScene(input: RunInput): Promise<Run> {
     isLacking: false,
     judgedEvents: 0,
     isHalfLoaded: false,
+    landings,
+    sheetKnowledge: nothingKnown(),
   };
 
   run.asked.add(sheetInWindow(run)).add(sheetOf(json<Sheet>(first.schemaText)!));

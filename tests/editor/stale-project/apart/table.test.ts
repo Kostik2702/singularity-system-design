@@ -1,6 +1,7 @@
 // @vitest-environment node
 // X was taken out with nothing edited, and another program lays any mixture at its place before the save is asked.
-// If the sheet of X lies there it stays to the byte; else X is written and foreign contracts beside it are copied.
+// If the sheet of X lies there it stays to the byte; else X is written, and what it is written over is copied: foreign
+// contracts, and a sheet that does not tell whose it is.
 import { describe, expect, it } from 'vitest';
 import { isLostBarShown } from '@/features/editor/screen/project-session';
 import { contractsFileOf, loadContracts, loadSchema } from '@/storage/projects';
@@ -13,6 +14,7 @@ import {
 } from '@tests/storage/stale-project/support';
 import { CONTRACTS_PATH_X, createStage } from '@tests/editor/stale-project/stage';
 import type { Stage } from '@tests/editor/stale-project/stage';
+import { isContractsCopy, isSheetCopy } from '@tests/editor/stale-project/sheet-copies';
 
 const SHEETS = ['no sheet', 'the same sheet', 'another sheet', 'a damaged sheet'] as const;
 const CONTRACTS = [
@@ -300,7 +302,7 @@ function placeOf({ stage, row, before, after }: Pressed) {
   const isAlien = parsedContracts(before[CONTRACTS_PATH_X]) !== SCHEMA_X.id;
   const file = fileOfSave(row, { isLying, isForeignThere: isHeld && isAlien });
   const beside = contractsFileOf(file);
-  const copies = Object.keys(after).filter((name) => name.endsWith('.bak.json'));
+  const copies = Object.keys(after).filter((name) => isContractsCopy(name));
   const isThere = before[beside] !== undefined;
   const { notice } = stage.session.getSnapshot();
   const isNewer = row.contracts === 'contracts of a newer version';
@@ -401,6 +403,26 @@ function wrongBeside(disk: Disk, { file, isWriteBarred }: Beside): string[] {
     const what = 'the contracts beside the damaged file';
 
     wrong.push(...changes(disk, { name: CONTRACTS_PATH_X, what }));
+  }
+
+  return wrong;
+}
+
+/** The sheet of X written over the damaged one: that one lies in the only copy, and its bar is there. */
+function wrongSheetCopy({ stage, row, after }: Pressed, file: string): string[] {
+  const copies = Object.keys(after).filter((name) => isSheetCopy(name));
+  const { sheetAside } = stage.session.getSnapshot();
+  const path = sheetAside?.path ?? null;
+  const isOver = row.sheet === 'a damaged sheet' && file === SCHEMA_X.file;
+  const wanted = isOver ? [DAMAGED] : [];
+  const wrong: string[] = [];
+
+  if (JSON.stringify(copies.map((name) => after[name])) !== JSON.stringify(wanted)) {
+    wrong.push(`${copies.length} copies of the sheet`);
+  }
+
+  if (path !== (isOver ? stage.world.path(copies[0] ?? 'no copy') : null)) {
+    wrong.push(`the bar of the sheet says ${path}`);
   }
 
   return wrong;
@@ -562,7 +584,8 @@ async function play(row: Row): Promise<string[]> {
   const place = placeOf(pressed);
   const judged = judge(pressed, place);
   const wrongWindow = wrongOfWindow(pressed, place, judged.isRefusal);
-  const wrong = [...wrongRun, ...judged.wrong, ...wrongWindow];
+  const wrongCopy = wrongSheetCopy(pressed, place.file);
+  const wrong = [...wrongRun, ...judged.wrong, ...wrongWindow, ...wrongCopy];
 
   // The error stands, and neither the sheet nor the entry is what was refused before: the next save goes on from there
   if (judged.isRefusal && row.refused === 'the contracts') {

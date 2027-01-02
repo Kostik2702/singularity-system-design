@@ -2,6 +2,7 @@
 import { SCHEMA_X, SCHEMA_Z } from '@tests/storage/stale-project/support';
 import type { Event } from '@tests/storage/stale-project/meddler';
 import { OF_SCHEMA_Z } from '@tests/editor/stale-project/move';
+import { isContractsCopy, isSheetCopy } from '@tests/editor/stale-project/sheet-copies';
 import { CHANGED_COPIED, TAKEN_FOR_OWN, UNSEEN, UNSEEN_CONTRACTS, note } from './counts';
 import { last, json, flat, hasLying, entriesIn, sheetOf } from './documents';
 import type { Kind } from './draw';
@@ -25,7 +26,7 @@ function dropsLying(event: Event) {
 /** A copy of what the write goes over was made before it. */
 function isCopiedBefore({ meddler }: Run, event: Event) {
   return meddler.events.some((other) => {
-    const isCopy = other.op === 'writeBytes' && other.path.endsWith('.bak.json');
+    const isCopy = other.op === 'writeBytes' && isContractsCopy(other.path);
 
     return isCopy && other.after === event.before && isLookBetween(other, -Infinity, event.at);
   });
@@ -71,8 +72,12 @@ function isKnownTo(run: Run, event: Event) {
   return known.some((other) => flat(json(other.after)) === flat(json(event.before)));
 }
 
-function isCopied(files: Iterable<[string, string]>, content: string | null) {
-  return [...files].some(([path, text]) => path.endsWith('.bak.json') && text === content);
+function isCopied(
+  files: Iterable<[string, string]>,
+  content: string | null,
+  isCopy: (path: string) => boolean,
+) {
+  return [...files].some(([path, text]) => isCopy(path) && text === content);
 }
 
 function lookBefore({ meddler }: Run, event: Event) {
@@ -118,7 +123,7 @@ function lostLying(run: Run, event: Event, beside: Map<string, string>): string 
     return null;
   }
 
-  if (isCopied(beside, event.before)) {
+  if (isCopied(beside, event.before, isContractsCopy)) {
     note(run, 'a lying edge, copied');
 
     return null;
@@ -247,7 +252,9 @@ function judgeCopy(
   event: Event,
   { owner, isContractsPath, isSettled, files }: Change,
 ): string | null {
-  const hasCopy = isContractsPath ? isCopiedBefore(run, event) : isCopied(files, event.before);
+  const hasCopy = isContractsPath
+    ? isCopiedBefore(run, event)
+    : isCopied(files, event.before, isSheetCopy);
 
   if (!hasCopy) {
     return `${event.path} of ${owner} is lost`;
@@ -393,9 +400,7 @@ function judgeTwin(run: Run, made: Event[], { event, i }: Echo): string | null {
 
 function judgeCopies(run: Run, files: Map<string, string>): string | null {
   const { foreign, meddler } = run;
-  const copies = [...files]
-    .filter(([file]) => file.endsWith('.bak.json'))
-    .map(([, content]) => content);
+  const copies = [...files].filter(([file]) => isContractsCopy(file)).map(([, content]) => content);
   const theirs = copies.filter((content) => foreign.has(content));
 
   if (new Set(theirs).size === theirs.length) {
@@ -406,7 +411,7 @@ function judgeCopies(run: Run, files: Map<string, string>): string | null {
   // was a refused read of an earlier copy of the same bytes: it could not know them
   const made = meddler.events.filter((event) => {
     const isWritten = event.who === 'window' && event.op === 'writeBytes' && !event.hasFailed;
-    const isForeignCopy = event.path.endsWith('.bak.json') && foreign.has(event.after!);
+    const isForeignCopy = isContractsCopy(event.path) && foreign.has(event.after!);
 
     return isWritten && isForeignCopy && files.has(event.path);
   });

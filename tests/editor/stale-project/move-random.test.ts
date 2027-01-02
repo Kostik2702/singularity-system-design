@@ -6,6 +6,7 @@ import {
   CHANGED_COPIED,
   EDITED_OVER,
   GIVEN_UP,
+  KNOWN_NOT_COPIED,
   LAGGING,
   LAG_LEFT,
   LAG_UNRECORDED,
@@ -16,11 +17,13 @@ import {
   REFUSED_FOREIGN,
   REFUSED_NEWER,
   RETURNED_STAYS,
+  SHEET_COPIED,
   TAKEN_FOR_OWN,
   UNSEEN,
   UNSEEN_CONTRACTS,
+  UNSEEN_SHEET,
 } from './move-random/counts';
-import { draw, drawHands, drawRefusal, drawScene } from './move-random/draw';
+import { draw, drawForeign, drawHands, drawRefusal, drawScene } from './move-random/draw';
 import { run } from './move-random/run';
 import { shorten } from './move-random/shorten';
 
@@ -32,6 +35,8 @@ const SEED = Number(process.env.ACC_SEED ?? 798);
 const SCENES = Math.ceil(RUNS / 4);
 /** And after them the runs with `drawRefusal`, of a generator of their own. */
 const REFUSALS = Math.ceil(RUNS / 5);
+/** And after them the runs with `drawForeign`. */
+const FOREIGN = Math.ceil(RUNS * 0.15);
 const ONLY = process.env.ACC_ONLY?.split(',').map(Number);
 /** What the runs are for, and how often 400 of them reach it at the least; the rare ones once, however many runs. */
 const REACHED: readonly (readonly [string, number, 'rare'?])[] = [
@@ -55,6 +60,19 @@ const REACHED: readonly (readonly [string, number, 'rare'?])[] = [
   [`${OUTLIVES}: sheet`, 9],
   [`${OUTLIVES}: contracts`, 8],
   [RETURNED_STAYS, 10],
+  ['S is foreign', 13],
+  ['S has marks of git', 13],
+  ['S in other indents', 13],
+  ['S has another name', 13],
+  ['refused before: the read of the sheet', 13],
+  ['refused before: the copy', 13],
+  ['refused before: the sheet', 13],
+  ['refused before: the record', 13],
+  ['refused after: the copy', 7],
+  ['refused after: the sheet', 13],
+  ['refused after: the record', 7],
+  [SHEET_COPIED, 100],
+  [KNOWN_NOT_COPIED, 100],
 ];
 /** With contracts of an edge that no sheet has, on top of those above. */
 const REACHED_LYING: typeof REACHED = [['a lying edge, copied', 400]];
@@ -74,8 +92,10 @@ const LET_AT_MOST: readonly (readonly [string, number])[] = [
   [LAGGING, 15],
   [LAG_LEFT, 3],
   [LAG_UNRECORDED, 4],
-  [EDITED_OVER, 20],
+  // The sheets of `drawForeign` are among them; each lies in a copy, which `copy-rules.ts` asks
+  [EDITED_OVER, 25],
   [GIVEN_UP, 1],
+  [UNSEEN_SHEET, 5],
 ];
 
 /** The steps of a run by its number; the runs are drawn in order, played or not. */
@@ -84,6 +104,7 @@ function drawerOf(isMeanwhile: boolean) {
   const randomHands = seededRandom(SEED + 1);
   const randomScenes = seededRandom(SEED + 2);
   const randomRefusals = seededRandom(SEED + 3);
+  const randomForeign = seededRandom(SEED + 4);
 
   return (i: number) => {
     const steps = Array.from({ length: 9 }, () => draw(random));
@@ -100,7 +121,11 @@ function drawerOf(isMeanwhile: boolean) {
       steps.splice(Math.floor(randomScenes() * 2), 0, ...drawScene(randomScenes));
     }
 
-    if (i >= RUNS + SCENES) {
+    if (i >= RUNS + SCENES + REFUSALS) {
+      const foreign = drawForeign(randomForeign, { autosave });
+
+      steps.splice(0, foreign.length, ...foreign);
+    } else if (i >= RUNS + SCENES) {
       const refusal = drawRefusal(randomRefusals, { isMeanwhile, autosave });
 
       steps.splice(0, refusal.length, ...refusal);
@@ -116,7 +141,7 @@ async function playAll({ isMeanwhile, isLying }: Plan, counts: Counts) {
   const failed: string[] = [];
   const most = process.env.ACC_ALL ? 40 : 1;
 
-  for (let i = 0; i < RUNS + SCENES + REFUSALS && failed.length < most; i += 1) {
+  for (let i = 0; i < RUNS + SCENES + REFUSALS + FOREIGN && failed.length < most; i += 1) {
     const { steps, autosave } = drawRun(i);
 
     if (ONLY !== undefined && !ONLY.includes(i)) {

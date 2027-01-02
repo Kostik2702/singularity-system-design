@@ -11,6 +11,7 @@ import { noteLag } from './lag-rules';
 import { act, erase } from './other-program';
 import { isSheetNewer, isSheetOwn, noteOutlived, noteRefusals, noteReturned } from './sheet-rules';
 import type { Sheet, Doc, Turn, Run } from './shapes';
+import { judgeSheetCopies } from './copy-rules';
 import { follow, hand, rest, sheetInWindow, isUnedited, wait, windowFile } from './watch';
 import { judgeEvents } from './write-rules';
 
@@ -50,6 +51,7 @@ export async function prepare(run: Run, step: Step, i: number): Promise<Turn> {
   const session = stage.open();
   const isPressed = run.bare !== null && isUnedited(run);
 
+  run.landings.next = step.landing ?? null;
   meddler.arm(
     [
       ...step.mid.map(({ callNumber: at, act: what }) => [at, () => act(run, what)] as const),
@@ -177,7 +179,8 @@ export async function judgeAfter(run: Run, turn: Turn): Promise<string | null> {
   noteRefusals(run, turn);
   noteOutlived(run, turn);
   noteReturned(run, turn);
-  const wrong = await judgeEvents(run, turn);
+  run.landings.next = null;
+  const wrong = (await judgeEvents(run, turn)) ?? (await judgeSheetCopies(run, turn));
 
   if (wrong !== null) {
     return `${label}: ${wrong}`;

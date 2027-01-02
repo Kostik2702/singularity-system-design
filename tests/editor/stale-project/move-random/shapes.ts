@@ -5,6 +5,7 @@ import type { Stage } from '@tests/editor/stale-project/stage';
 import { docOf } from '@tests/editor/stale-project/move';
 import type { Counts } from './counts';
 import type { Kind, Step } from './draw';
+import type { Landings } from './landing';
 
 export interface Sheet {
   id: string;
@@ -55,6 +56,20 @@ export interface Pass {
   sheet: string;
   /** The clock when it ended; `Infinity` while it runs. */
   until: number;
+}
+
+/** What the window knows of the sheet of X, counted from its calls. */
+export interface SheetKnowledge {
+  /** How many events have been gone over. */
+  judgedCount: number;
+  /** The text X was opened with or the one written last. */
+  confirmed: string | null;
+  /** The text whose write landed and answered with an error. */
+  attempted: string | null;
+  /** What was confirmed before the last write, until `project.json` is written after it. */
+  beforeWrite: string | null;
+  /** The unknown sheets written over. */
+  erasures: { content: string; at: number; hasAnswered: boolean }[];
 }
 
 /** One run: the window, the other program, the counters, what was handed out and what was asked to be saved. */
@@ -115,6 +130,8 @@ export interface Run extends Setting {
    * so a half of a reversal of this window looks like a whole pair.
    */
   isHalfLoaded: boolean;
+  landings: Landings;
+  sheetKnowledge: SheetKnowledge;
 }
 
 export interface Scene {

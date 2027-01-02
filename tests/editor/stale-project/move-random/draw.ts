@@ -45,10 +45,17 @@ const OUTSIDE = [
 type OutsideRefusing =
   'S is of another schema' | 'S is newer' | 'S returns changed' | 'C is of Z' | 'C is newer';
 
-export type Outside = (typeof OUTSIDE)[number] | OutsideRefusing;
+/** Drawn by `drawForeign` alone, for the same reason. */
+type OutsideForeign =
+  'S is foreign' | 'S has marks of git' | 'S in other indents' | 'S has another name';
+
+export type Outside = (typeof OUTSIDE)[number] | OutsideRefusing | OutsideForeign;
 const HANDS = ['sheet', 'field', 'reverse', 'undo', 'save'] as const;
 
 export type Hand = (typeof HANDS)[number];
+
+/** The write that lands and answers with an error. */
+export type Landing = 'the sheet' | 'the copy' | 'the record';
 
 export interface Step {
   kind: Kind;
@@ -58,6 +65,7 @@ export interface Step {
   answer: 'save' | 'discard';
   /** What the user does right before the call number `callNumber` of the action. */
   hands?: { callNumber: number; act: Hand }[];
+  landing?: Landing;
 }
 
 function pickerOf(random: () => number) {
@@ -229,4 +237,44 @@ export function drawRefusal(random: () => number, setting: Refusing): Step[] {
   const callNumber = 1 + Math.floor(random() * 8);
 
   return [edit, { ...refused, hands: [{ callNumber, act: 'undo' }] }, ...next];
+}
+
+const FOREIGN_SHEETS = [
+  'S is foreign',
+  'S is foreign',
+  'S has marks of git',
+  'S in other indents',
+  'S has another name',
+  'S is of another schema',
+  'S is newer',
+  'S returns changed',
+] as const;
+const LANDINGS: readonly Landing[] = ['the sheet', 'the copy', 'the record'];
+/** The calls of a save over an unknown sheet: two reads, the list, the copy, a read, the sheet, then `project.json`. */
+const FOREIGN_CALLS = [2, 4, 4, 4, 5, 6, 6, 8] as const;
+const ROUNDS = 4;
+
+/** The disk refuses a call of the save or lets it land with an error, or does neither. */
+function drawTrouble(random: () => number): Pick<Step, 'failures' | 'landing'> {
+  const pick = pickerOf(random);
+  const way = random();
+
+  if (way < 0.35) {
+    return { failures: [pick(FOREIGN_CALLS)] };
+  }
+
+  return way < 0.65 ? { failures: [], landing: pick(LANDINGS) } : { failures: [] };
+}
+
+/** `ROUNDS` in a row: an edit over a sheet of another program, written by the autosave or by the save after it. */
+export function drawForeign(random: () => number, { autosave }: { autosave: boolean }): Step[] {
+  const pick = pickerOf(random);
+
+  return Array.from({ length: ROUNDS }, () => {
+    const edit = plainStep('sheet', pick(FOREIGN_SHEETS));
+    const save = plainStep('save');
+    const trouble = drawTrouble(random);
+
+    return autosave ? [{ ...edit, ...trouble }, save] : [edit, { ...save, ...trouble }];
+  }).flat();
 }

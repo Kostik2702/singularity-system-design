@@ -1,6 +1,7 @@
 // How a run is brought to an end and what is expected there.
 import { expect } from 'vitest';
-import { calm } from '@tests/editor/turn/support';
+import { isSheetCopy } from '@tests/editor/stale-project/sheet-copies';
+import { DIR, calm } from '@tests/editor/turn/support';
 import { releaseAll } from './actions';
 import { onDisk, isFree } from './expectations';
 import { answer } from './sheets';
@@ -24,6 +25,20 @@ export async function settleRun(sim: Sim) {
   }
 
   await calm();
+}
+
+/** No other program is here, so the window takes none of its own sheets for a changed one. */
+async function expectNoSheetCopies(sim: Sim) {
+  const { disk, seen } = sim.world;
+  const names = (await disk.inner.list(`${DIR}/schemas`)).map(({ name }) => name);
+
+  expect(
+    {
+      copies: names.filter((name) => isSheetCopy(name)),
+      bars: seen.filter(({ sheetAside }) => sheetAside !== null).length,
+    },
+    say(sim, 'a copy of a sheet'),
+  ).toEqual({ copies: [], bars: 0 });
 }
 
 function expectLatestChoiceDone(sim: Sim) {
@@ -72,6 +87,7 @@ export async function expectEnd(sim: Sim) {
   expect((await world.onDisk()).sort(), say(sim, 'the disk')).toEqual(
     [...sim.model.values()].sort(),
   );
+  await expectNoSheetCopies(sim);
   expectLatestChoiceDone(sim);
   expectStillSheet(sim);
 }
