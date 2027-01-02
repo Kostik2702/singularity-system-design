@@ -4,6 +4,7 @@ import { SCHEMA_Z } from '@tests/storage/stale-project/support';
 import { CONTRACTS_PATH_X, createCall, fileOf } from '@tests/editor/stale-project/orphan/room';
 import type { Edges } from '@tests/editor/stale-project/orphan/room';
 import type { Journal } from './journal';
+import { TWICE_MARK } from './meaning';
 import type { Dice } from './dice';
 
 type Make = () => Promise<string | null> | string | null;
@@ -30,6 +31,9 @@ export class OtherProgram {
     const isThere = await this.world.has(CONTRACTS_PATH_X);
 
     return isThere ? this.world.get(CONTRACTS_PATH_X) : null;
+  }
+  copyAt(path: string): Promise<string> {
+    return this.world.inner.readText(path);
   }
   async change(kind: ChangeKind = 'any'): Promise<void> {
     const [name, make] = this.dice.pick(this.changesOf(kind));
@@ -58,6 +62,8 @@ export class OtherProgram {
       ['another edge', () => this.version({ e3: [createCall('c3')] })],
       ['an earlier content', () => this.putBack()],
       ['the same in other words', () => this.respelled()],
+      ['the same with an entry written twice', () => this.twice()],
+      ['another contract with an entry written twice', () => this.twice(this.version())],
     ];
     const damaged: [string, Make][] = [['a damaged file', () => `<<<<<<< ${this.next()}`]];
 
@@ -86,6 +92,14 @@ export class OtherProgram {
     this.journal.met.putBack += 1;
 
     return this.dice.pick(this.earlier);
+  }
+  /** `text`, else what lies there, with an entry of `e1` before the one it has. */
+  async twice(text: string | null = null): Promise<string> {
+    const lies = text ?? (await this.lies()) ?? '';
+    const lost = `"e1": [{ "id": "lost", "title": "${TWICE_MARK} ${this.next()}" }],`;
+    const isOwn = /"schemaId": "sch_x"/.test(lies) && lies.includes('"e1":');
+
+    return (isOwn ? lies : this.version()).replace('"e1":', () => `${lost} "e1":`);
   }
   private async respelled(): Promise<string> {
     const text = await this.lies();

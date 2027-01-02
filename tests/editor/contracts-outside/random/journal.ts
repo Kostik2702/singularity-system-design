@@ -1,6 +1,13 @@
-import { meaningOf } from './meaning';
+import { isWrittenTwice, meaningOf } from './meaning';
 import type { WatchedFile } from './meaning';
 import type { Met } from './met';
+
+/** What a bar about a copy says. */
+export interface ToldCopy {
+  content: string;
+  hasRepeatedKey: boolean;
+  hasDropped: boolean;
+}
 
 /** What the window may know and what it was owed, told by the calls of the storage alone. */
 export class Journal {
@@ -21,6 +28,8 @@ export class Journal {
   /** It changed between a write and the mark after it: that mark is taken for the one of the write. */
   private isMissed = false;
   private isMarkOwed = false;
+  /** Contents that came between the mark and the read: a window that owes a copy takes them unparsed. */
+  private unasked: string[] = [];
 
   constructor(
     readonly file: WatchedFile,
@@ -49,6 +58,10 @@ export class Journal {
   }
   /** Read before a write: what is known of it is known from now on, the rest is not. */
   noteRead(content: string): void {
+    if (this.isBlind) {
+      this.unasked.push(content);
+    }
+
     const meaning = meaningOf(content, this.file);
 
     if (meaning === this.confirmed || meaning === this.attempted) {
@@ -97,10 +110,23 @@ export class Journal {
     this.know(meaningOf(text, this.file));
   }
 
+  /** The reason is that of the copy the bar names. */
+  judgeTold({ content, hasRepeatedKey, hasDropped }: ToldCopy): void {
+    const isTwice = isWrittenTwice(content);
+    const isTakenUnparsed = hasDropped && this.unasked.includes(content);
+
+    this.met.twiceTold += hasRepeatedKey ? 1 : 0;
+
+    if (isTwice !== hasRepeatedKey && !(isTwice && isTakenUnparsed)) {
+      this.faults.push(`the bar says ${hasRepeatedKey ? 'twice' : 'not twice'}: ${content}`);
+    }
+  }
+
   private judgeLost(lay: string, written: string): void {
     if (this.spare.includes(lay)) {
       this.met.copiedOver += 1;
       this.met.orphanCopied += lay.includes('"e_lost"') ? 1 : 0;
+      this.met.twiceCopied += isWrittenTwice(lay) ? 1 : 0;
 
       return;
     }

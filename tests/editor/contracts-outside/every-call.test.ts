@@ -25,6 +25,7 @@ import {
   theirs,
 } from './support';
 import type { Edges, Room } from './support';
+import { TWICE } from './repeated/files';
 
 afterEach(cleanUp);
 
@@ -39,10 +40,24 @@ const CASES = [
     owed: [fileOf(WITH_ORPHAN)],
     reasons: ['dropped edges'],
   },
+  {
+    what: 'an entry written twice before the entry into the view',
+    file: TWICE,
+    comes: null,
+    owed: [TWICE],
+    reasons: ['repeated key'],
+  },
+  {
+    what: 'an entry written twice by another program',
+    file: OWN,
+    comes: TWICE,
+    owed: [TWICE],
+    reasons: ['repeated key'],
+  },
 ];
 
 interface Prepared {
-  file: Edges;
+  file: Edges | string;
   comes: string | null;
 }
 

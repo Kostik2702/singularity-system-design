@@ -14,6 +14,12 @@ export interface Met {
   /** An earlier content laid in its place again. */
   putBack: number;
   orphanCopied: number;
+  /** Files with an entry written twice, copied and written over. */
+  twiceCopied: number;
+  /** Such files read at an entry. */
+  twiceEntered: number;
+  /** Bars that gave the entry written twice as the reason. */
+  twiceTold: number;
   /** Files that came after the last look: no window can know of them. */
   unguarded: number;
 }
@@ -29,6 +35,9 @@ export function nothingMet(): Met {
     reversed: 0,
     putBack: 0,
     orphanCopied: 0,
+    twiceCopied: 0,
+    twiceEntered: 0,
+    twiceTold: 0,
     unguarded: 0,
   };
 }

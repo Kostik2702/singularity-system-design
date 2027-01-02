@@ -20,6 +20,7 @@ import {
   theirs,
 } from './support';
 import type { Room } from './support';
+import { TWICE } from './repeated/files';
 
 beforeAll(() => initI18n('en'));
 
@@ -36,6 +37,12 @@ const CHANGED: Words = {
   ru: 'Файл контрактов изменили вне приложения, пока схема была открыта. Изменённый файл сохранён рядом как {{path}}; записаны контракты из приложения.',
   en: 'The contracts file was changed outside the app while the diagram was open. The changed file has been kept next to it as {{path}}; the contracts from the app were saved.',
   uk: 'Файл контрактів змінили поза застосунком, поки схема була відкрита. Змінений файл збережено поруч як {{path}}; записано контракти із застосунку.',
+};
+
+const REPEATED: Words = {
+  ru: 'В файле контрактов одна и та же запись повторялась, приложение прочитало только последнюю. Прежний файл сохранён рядом как {{path}}; записаны контракты из приложения.',
+  en: 'The contracts file had the same entry more than once, and the app read only the last one. The previous file has been kept next to it as {{path}}; the contracts from the app were saved.',
+  uk: 'У файлі контрактів один і той самий запис повторювався, застосунок прочитав лише останній. Попередній файл збережено поруч як {{path}}; записано контракти із застосунку.',
 };
 
 const TOO_NEW: Words = {
@@ -138,15 +145,21 @@ describe('a refused save names the file and the reason in three languages', () =
   });
 });
 
-it('the bar about a changed file says so in three languages, with the path of the copy', async () => {
-  const room = await enterRoom();
+it.each([
+  ['a changed file', theirs(), CHANGED],
+  ['a file with a key twice', TWICE, REPEATED],
+])(
+  'the bar about %s says so in three languages, with the path of the copy',
+  async (_what, file, words) => {
+    const room = await enterRoom();
 
-  await putTheirs(room);
-  await saveTitle(room, 'mine');
-  const path = room.world.path((await room.copyNames())[0] ?? 'no copy');
-  const said = await inEveryLanguage(() =>
-    noticeText(i18n.t as TFunction, room.notice() as EditorNotice),
-  );
+    await putTheirs(room, file);
+    await saveTitle(room, 'mine');
+    const path = room.world.path((await room.copyNames())[0] ?? 'no copy');
+    const said = await inEveryLanguage(() =>
+      noticeText(i18n.t as TFunction, room.notice() as EditorNotice),
+    );
 
-  expect(said).toEqual(wordsOf(CHANGED, path));
-});
+    expect(said).toEqual(wordsOf(words, path));
+  },
+);

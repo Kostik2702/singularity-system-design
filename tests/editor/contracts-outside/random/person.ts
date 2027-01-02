@@ -7,9 +7,16 @@ import { SCHEMA_X } from '@tests/storage/stale-project/support';
 import { createCall, waitUntil } from '@tests/editor/stale-project/orphan/room';
 import type { OtherProgram } from './changes';
 import type { Journal } from './journal';
-import { enteredOf } from './meaning';
+import { enteredOf, isWrittenTwice } from './meaning';
 
 type Session = ReturnType<typeof createProjectSession>;
+
+interface CopyBar {
+  kind: string;
+  path: string;
+  hasRepeatedKey?: boolean;
+  hasDropped?: boolean;
+}
 
 export async function openWindow(world: World, storage: StorageAdapter): Promise<Session> {
   const { project } = await world.open();
@@ -28,12 +35,16 @@ export async function openWindow(world: World, storage: StorageAdapter): Promise
 
 export class Person {
   private count = 0;
+  private last: unknown = null;
+  private bars: CopyBar[] = [];
 
   constructor(
     private readonly session: Session,
     private readonly other: OtherProgram,
     private readonly journal: Journal,
-  ) {}
+  ) {
+    session.subscribe(() => this.look());
+  }
 
   get phase(): string {
     return this.editor.contracts.kind;
@@ -132,6 +143,26 @@ export class Person {
     await this.save();
   }
 
+  /** What the bars since the last time say of the copies they name. */
+  async judgeBars(): Promise<void> {
+    for (const { path, hasRepeatedKey = false, hasDropped = false } of this.bars.splice(0)) {
+      const content = await this.other.copyAt(path);
+
+      this.journal.judgeTold({ content, hasRepeatedKey, hasDropped });
+    }
+  }
+
+  /** "Start over" gives the path of the copy it makes and not why: its bars are not judged. */
+  private look(): void {
+    const { notice } = this.session.getSnapshot();
+    const isNew = notice !== this.last && notice?.kind === 'contractsAside';
+
+    this.last = notice;
+
+    if (isNew && !this.journal.isStartingOver) {
+      this.bars.push(notice as CopyBar);
+    }
+  }
   private get open() {
     const { session } = this.session.getSnapshot();
 
@@ -154,6 +185,7 @@ export class Person {
     if (this.phase === 'unloaded') {
       this.journal.know(null);
     } else if (lastRead !== undefined && this.phase === 'ready') {
+      this.journal.met.twiceEntered += isWrittenTwice(lastRead ?? '') ? 1 : 0;
       this.journal.know(enteredOf(lastRead, this.journal.file));
     }
 

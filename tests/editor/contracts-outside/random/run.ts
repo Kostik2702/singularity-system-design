@@ -95,7 +95,8 @@ export async function createRun(seed: number) {
     return refusal;
   };
 
-  const start = other.version(dice.roll() < 0.3 ? { e_lost: [createCall('c2')] } : {});
+  const first = other.version(dice.roll() < 0.3 ? { e_lost: [createCall('c2')] } : {});
+  const start = dice.roll() < 0.3 ? await other.twice(first) : first;
 
   other.earlier.push(start);
   await world.put(SCHEMA_X.file, sheetOf(EDGES));
@@ -117,10 +118,12 @@ export async function createRun(seed: number) {
       story.push(`${name} (${person.phase})`);
       await act();
       isMeddling = false;
+      await person.judgeBars();
     },
     async finish() {
       story.push('finish');
       await finish(person, other, journal);
+      await person.judgeBars();
       session.dispose();
     },
   };

@@ -113,17 +113,22 @@ interface ShownBar {
   path?: string;
   hasDropped?: boolean;
   isChanged?: boolean;
+  hasRepeatedKey?: boolean;
   other?: 'unknown' | { owner: string };
 }
 
 /** Why the bar says the copy was made. */
-function reasonOf({ hasDropped, isChanged, other }: ShownBar): string {
+function reasonOf({ hasDropped, isChanged, hasRepeatedKey, other }: ShownBar): string {
   if (other === 'unknown') {
     return 'other file';
   }
 
   if (other !== undefined) {
     return `of ${other.owner}`;
+  }
+
+  if (hasRepeatedKey) {
+    return 'repeated key';
   }
 
   if (hasDropped) {

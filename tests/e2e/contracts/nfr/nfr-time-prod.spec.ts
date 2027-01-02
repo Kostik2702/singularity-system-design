@@ -256,6 +256,8 @@ interface Outside {
   /** Null: nobody writes. */
   lay: ((own: string) => string) | null;
   isCopied: boolean;
+  /** What the bar says of the copy. */
+  told?: string;
   hasOrphan?: boolean;
   limit?: { longest: number; busy?: number };
 }
@@ -289,7 +291,25 @@ const OUTSIDE: Outside[] = [
     lay: (own) => own.replace('NFR-973', 'theirs'),
     isCopied: true,
   },
+  {
+    id: 'twice',
+    title: 'a key written twice in the last contract, numbers without a threshold',
+    lay: withLastIdTwice,
+    isCopied: true,
+    told: 'The contracts file had the same entry more than once',
+  },
 ];
+
+/** The application reads the very content it knows, and the file holds one more value. */
+function withLastIdTwice(own: string): string {
+  const at = own.lastIndexOf('"id": "c_');
+
+  if (at < 0) {
+    throw new Error('no contract in the file');
+  }
+
+  return `${own.slice(0, at)}"id": "lost", ${own.slice(at)}`;
+}
 
 /** The field "Behavior" is stored as the description. */
 function withBehavior(contracts: string, behavior: string): string {
@@ -305,7 +325,7 @@ function withBehavior(contracts: string, behavior: string): string {
   return `${JSON.stringify(doc, null, 2)}\n`;
 }
 
-for (const { id, title, lay, isCopied, hasOrphan, limit } of OUTSIDE) {
+for (const { id, title, lay, isCopied, told, hasOrphan, limit } of OUTSIDE) {
   test(`a contract edit on PERF500-C (prod), ${title}`, async ({ page }) => {
     const { pair, contractsPath } = await putPair(page, 'PERF500-C');
     const contracts = pair.contracts ?? '';
@@ -333,6 +353,10 @@ for (const { id, title, lay, isCopied, hasOrphan, limit } of OUTSIDE) {
       if (index >= WARMUP) {
         keepSample(out, sample);
       }
+    }
+
+    if (told !== undefined) {
+      await expect(page.getByRole('status').filter({ hasText: told })).toBeVisible();
     }
 
     printSummary(`PERF500-C ${id}`, out);

@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Random orders of edits, saves, entries, exits, changes of another program and refusals of the storage, checked by a
-// journal of its own: a version the window did not know is never written over without a copy, and what the window knows
-// is never copied.
+// journal of its own: a version the window did not know is never written over without a copy, what the window knows is
+// never copied, and the bar says whether the copy has an entry written twice.
 import { describe, expect, it } from 'vitest';
 import { createRun } from './random/run';
 import { nothingMet } from './random/met';
@@ -22,6 +22,9 @@ const MET_AT_LEAST: Met = {
   reversed: 600,
   putBack: 350,
   orphanCopied: 200,
+  twiceCopied: 200,
+  twiceEntered: 100,
+  twiceTold: 200,
   unguarded: 100,
 };
 

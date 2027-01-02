@@ -1,3 +1,10 @@
+/** In the lost entry of every file that has an entry written twice: once parsed, the file does not hold it. */
+export const TWICE_MARK = 'written twice';
+
+export function isWrittenTwice(content: string): boolean {
+  return content.includes(TWICE_MARK);
+}
+
 export interface WatchedFile {
   path: string;
   schemaId: string;
@@ -53,8 +60,15 @@ function meaningWith(
   return JSON.stringify(sorted({ ...parsed, edges: Object.fromEntries(kept) }));
 }
 
-/** What the content on the disk says: spaces, the order of keys and empty lists of other edges aside. */
+/**
+ * What the content on the disk says: spaces, the order of keys and empty lists of other edges aside. An entry written
+ * twice says more than any window can read.
+ */
 export function meaningOf(content: string, { schemaId, edges }: WatchedFile): string {
+  if (isWrittenTwice(content)) {
+    return `twice ${content}`;
+  }
+
   return meaningWith(content, schemaId, (id, list) => edges.has(id) || list.length > 0);
 }
 
