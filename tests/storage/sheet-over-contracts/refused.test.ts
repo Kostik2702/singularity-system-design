@@ -394,15 +394,15 @@ describe('the disk changes around the read', () => {
   });
 
   it('the entry is brought back by a save of another diagram: refused, then written in place', async () => {
-    const { world, one } = await openOver(PAYMENT_CONTRACTS);
+    const { world, one } = await openOver(ORDER_CONTRACTS);
 
     await world.edit((all) => all.filter(({ id }) => id !== SCHEMA_A.id));
-    ok(await one.save(SCHEMA_B.id, 'other'));
+    expect(await one.save(SCHEMA_B.id, 'other')).toMatchObject({ restored: [SCHEMA_A.id] });
     const before = await world.snap();
 
     expect(await one.save(SCHEMA_A.id, 'edit')).toEqual({
       ok: false,
-      error: refusalOf(world, SCHEMA_B.id),
+      error: refusalOf(world, SCHEMA_A.id),
     });
     expect(await world.snap()).toEqual(before);
     await world.remove(SHEET);
@@ -414,6 +414,27 @@ describe('the disk changes around the read', () => {
     }).toEqual({ file: SHEET, mark: 'edit' });
     expect(await world.has('schemas/a-2.json')).toBe(false);
   });
+
+  it.each([
+    ['of B', PAYMENT_CONTRACTS],
+    ['of a diagram outside the project', CONTRACTS_NOBODY],
+  ])(
+    'the contracts %s keep the entry gone after a save of another diagram: written beside them',
+    async (_, content) => {
+      const { world, one } = await openOver(content);
+
+      await world.edit((all) => all.filter(({ id }) => id !== SCHEMA_A.id));
+      expect(await one.save(SCHEMA_B.id, 'other')).toMatchObject({ gone: [SCHEMA_A.id] });
+      const answer = await one.save(SCHEMA_A.id, 'edit');
+
+      expect(answer).toMatchObject({ ok: true });
+      expect({
+        file: await world.fileOf(SCHEMA_A.id),
+        mark: await world.markIn(SCHEMA_A.id),
+        lying: await world.get(SHEET),
+      }).toEqual({ file: 'schemas/a-2.json', mark: 'edit', lying: content });
+    },
+  );
 });
 
 describe('several reasons at once', () => {

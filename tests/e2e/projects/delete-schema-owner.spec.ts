@@ -1,7 +1,8 @@
-// Schema files of A and B were swapped outside; deleting A must keep the file that holds B. The control: with files in
-// place the same clicks remove it.
+// The sheet of A was replaced outside with the sheet of B or with contracts of a diagram the project does not have;
+// deleting A must keep that file. The control: with files in place the same clicks remove it.
 import { expect, test, type Page } from '@playwright/test';
-import { say } from '@tests/storage/foreign-file/texts';
+import type { Language } from '@/common/types/i18n/languages';
+import { LANGUAGES, say } from '@tests/storage/foreign-file/texts';
 import { schemaItem } from '@tests/e2e/save/support';
 import { rows, byTestId, schemaText } from './support';
 
@@ -10,6 +11,16 @@ const DIR = '/projects/shop';
 
 const TEXT_A = schemaText('sch_a', 'Заказы');
 const TEXT_B = schemaText('sch_b', 'Оплата');
+/** Of a diagram the project does not have. */
+const ORPHAN = `${JSON.stringify(
+  {
+    formatVersion: 1,
+    schemaId: 'sch_gone',
+    edges: { e_1: [{ id: 'c_1', form: 'http', method: 'GET', path: '/of/gone' }] },
+  },
+  null,
+  2,
+)}\n`;
 const PROJECT = JSON.stringify({
   formatVersion: 1,
   id: 'prj_shop',
@@ -79,11 +90,12 @@ function onDisk(page: Page): Promise<Record<string, string>> {
   );
 }
 
-async function openShop(page: Page, left: string, right: string): Promise<void> {
+/** `sheets`: what lies in a.json and in b.json. */
+async function openProject(page: Page, language: Language, [left, right]: [string, string]) {
   await seed(page, {
     '/settings.json': JSON.stringify({
       formatVersion: 1,
-      language: 'ru',
+      language,
       theme: 'dark',
       autosave: true,
       projectsRoot: null,
@@ -96,6 +108,10 @@ async function openShop(page: Page, left: string, right: string): Promise<void> 
   await page.goto('/?storage=session');
   await rows(page).filter({ hasText: 'Магазин' }).click();
   await expect(byTestId(page, 'schema-item')).toHaveCount(2);
+}
+
+async function openShop(page: Page, left: string, right: string): Promise<void> {
+  await openProject(page, 'ru', [left, right]);
   await schemaItem(page, 'Заказы').click();
 }
 
@@ -152,3 +168,43 @@ test('control: with the files in place the same clicks remove the file of the sc
   expect((await onDisk(page))['b.json']).toBe(TEXT_B);
   await expect(byTestId(page, 'title-block')).toContainText('Оплата');
 });
+
+const WORDS: Record<Language, { remove: string; confirm: string }> = {
+  ru: { remove: 'Удалить схему', confirm: 'Удалить' },
+  en: { remove: 'Delete diagram', confirm: 'Delete' },
+  uk: { remove: 'Видалити схему', confirm: 'Видалити' },
+};
+
+for (const language of LANGUAGES) {
+  // The sheet of B is the specimen: there the same look finds the bar
+  for (const { what, content, isTold } of [
+    {
+      what: 'a file with contracts of a diagram outside the project',
+      content: ORPHAN,
+      isTold: false,
+    },
+    { what: 'a file with the sheet of another diagram', content: TEXT_B, isTold: true },
+  ]) {
+    test(`${language}: ${what} stays, ${isTold ? 'the bar tells' : 'nothing is told'}`, async ({
+      page,
+    }) => {
+      const { remove, confirm } = WORDS[language];
+      const path = `${DIR}/schemas/a.json`;
+      const values = { name: 'Заказы', owner: 'Оплата', path, file: 'b.json' };
+
+      await openProject(page, language, [content, TEXT_B]);
+      await schemaItem(page, 'Оплата').click();
+      await expect(byTestId(page, 'title-block')).toContainText('Оплата');
+      await schemaItem(page, 'Заказы').hover();
+      await schemaItem(page, 'Заказы').getByRole('button', { name: remove }).click();
+      await page.getByRole('dialog').getByRole('button', { name: confirm, exact: true }).click();
+      await expect(schemaItem(page, 'Заказы')).toHaveCount(0);
+
+      await expect(byTestId(page, 'warning-bars').getByRole('status')).toHaveText(
+        isTold ? [say('deletedFileKept', language, values)] : [],
+      );
+      await expect(page.getByRole('alert')).toHaveCount(0);
+      expect(await onDisk(page)).toEqual({ 'a.json': content, 'b.json': TEXT_B });
+    });
+  }
+}

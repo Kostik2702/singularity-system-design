@@ -1,5 +1,5 @@
 // @vitest-environment node
-// The operations that judge a contracts file in place of a sheet as before: the saves of other diagrams, the opening of
+// What the other operations make of a contracts file in place of a sheet: the saves of other diagrams, the opening of
 // the project, a creation, a renaming, a deletion, and the save of a diagram that is gone. Outcomes are typed in.
 import { describe, expect, it } from 'vitest';
 import { openProject, renameSchema } from '@/storage/projects';
@@ -29,7 +29,11 @@ const OF_BOTH: [string, string][] = [
   ['contracts of A', ORDER_CONTRACTS],
 ];
 const ANY: [string, string][] = [...OF_BOTH, ...OWNERLESS];
-const ANY_AND_NOBODY: [string, string][] = [...ANY, ['contracts of nobody', CONTRACTS_NOBODY]];
+const OF_OTHERS: [string, string][] = [
+  ['contracts of B', PAYMENT_CONTRACTS],
+  ['contracts of nobody', CONTRACTS_NOBODY],
+];
+const OWN_OR_OWNERLESS: [string, string][] = [['contracts of A', ORDER_CONTRACTS], ...OWNERLESS];
 
 describe('the entry of A is gone', () => {
   it.each(ANY)('%s: its save goes under the next name', async (_, content) => {
@@ -46,7 +50,21 @@ describe('the entry of A is gone', () => {
     }).toEqual({ file: NEXT, mark: 'edit', lying: content });
   });
 
-  it.each(ANY_AND_NOBODY)('%s: a save of B brings it back', async (_, content) => {
+  it.each(OF_OTHERS)('%s: a save of B does not bring it back', async (_, content) => {
+    const { world, one } = await openOver(content);
+
+    await dropEntry(world);
+    const answer = await one.save(SCHEMA_B.id, 'edit');
+
+    expect(answer).toMatchObject({ ok: true, gone: [SCHEMA_A.id] });
+    expect(answer).not.toHaveProperty('restored');
+    expect({ file: await world.fileOf(SCHEMA_A.id), lying: await world.get(SHEET) }).toEqual({
+      file: undefined,
+      lying: content,
+    });
+  });
+
+  it.each(OWN_OR_OWNERLESS)('%s: a save of B brings it back', async (_, content) => {
     const { world, one } = await openOver(content);
 
     await dropEntry(world);
@@ -145,7 +163,7 @@ describe('a deletion of A', () => {
   it.each([
     ['contracts of B', { content: PAYMENT_CONTRACTS, pair: null, left: PAYMENT_CONTRACTS }],
     ['contracts of A', { content: ORDER_CONTRACTS, pair: null, left: null }],
-    ['contracts of nobody', { content: CONTRACTS_NOBODY, pair: null, left: null }],
+    ['contracts of nobody', { content: CONTRACTS_NOBODY, pair: null, left: CONTRACTS_NOBODY }],
     ['no owner, the pair is of A', { content: '', pair: ORDER_CONTRACTS, left: null }],
     ['no owner, the pair is of B', { content: '', pair: PAYMENT_CONTRACTS, left: '' }],
     [

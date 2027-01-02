@@ -6,6 +6,7 @@ import {
   GIT_SHEET,
   OTHER_CONTRACTS,
   OTHER_SHEET,
+  OWN_CONTRACTS,
   PLACES,
   SAVED,
   SCHEMA_X,
@@ -16,6 +17,8 @@ import {
   editPart,
   enterRoom,
   expectAsksToClose,
+  fileOf,
+  createCall,
   guardedWindow,
   latin,
   lay,
@@ -31,6 +34,8 @@ import {
 import type { EditedPart, Room } from './support';
 
 afterEach(cleanUp);
+
+const ORPHAN_CONTRACTS = fileOf({ z1: [createCall('z')] }, 'sch_gone');
 
 const FOREIGN: Record<EditedPart, string> = { sheet: OTHER_SHEET, contracts: OTHER_CONTRACTS };
 const PARTS: EditedPart[] = ['sheet', 'contracts'];
@@ -273,8 +278,8 @@ describe('the reason changes around the making of a new diagram', () => {
     expect(await room.disk(SHEET)).toBe(latin(OTHER_CONTRACTS));
   });
 
-  it('the last try failed at the disk: X stays with its error, the new one opens from the list', async () => {
-    const room = await refuseThenUndo({ part: 'sheet', files: { [SHEET]: OTHER_CONTRACTS } });
+  it('the last try failed at the disk over contracts of X: X stays with its error, the new one opens from the list', async () => {
+    const room = await refuseThenUndo({ part: 'sheet', files: { [SHEET]: OWN_CONTRACTS } });
 
     room.calls.failNext('readBytes', SHEET);
     await room.save();
@@ -287,6 +292,27 @@ describe('the reason changes around the making of a new diagram', () => {
     await askedOn(room, id);
     room.session.answerLeave('discard');
     await waitUntil(() => expect(room.open().schemaId).toBe(id));
-    expect(await room.disk(SHEET)).toBe(latin(OTHER_CONTRACTS));
+    expect(await room.disk(SHEET)).toBe(latin(OWN_CONTRACTS));
   });
+
+  it.each([
+    ['another diagram', OTHER_CONTRACTS],
+    ['a diagram outside the project', ORPHAN_CONTRACTS],
+  ])(
+    'the last try failed at the disk over contracts of %s: the new one is open, X is gone',
+    async (_, content) => {
+      const room = await refuseThenUndo({ part: 'sheet', files: { [SHEET]: content } });
+
+      room.calls.failNext('readBytes', SHEET);
+      await room.save();
+      expect(room.error()).toBe('io');
+      const id = await createDiscarding(room, { isBroken: false });
+
+      expect(room.open().schemaId).toBe(id);
+      expect({
+        entry: await room.world.fileOf(SCHEMA_X.id),
+        lying: await room.disk(SHEET),
+      }).toEqual({ entry: undefined, lying: latin(content) });
+    },
+  );
 });
