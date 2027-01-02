@@ -105,7 +105,8 @@ const CASES: Record<string, Case> = {
 
 /**
  * Per call the swap came before: the outcome and the files that differ. Accepted: the file about to be written,
- * project.json after its last reading, files of a deleted schema (its contracts name another schema and stay).
+ * project.json after its last reading, a file of a deleted schema already read as its own (one read after the swap
+ * names another schema and stays).
  */
 const UNDER_WAY: Record<string, Record<string, string[]>> = {
   'saves X': {
@@ -131,15 +132,13 @@ const UNDER_WAY: Record<string, Record<string, string[]>> = {
     'writeText project.json': ['ok', 'project.json'],
   },
   'deletes X': {
-    'writeText project.json': ['ok', 'project.json', 'schemas/x.json'],
-    'readBytes schemas/x.json': ['ok', 'schemas/x.json'],
+    'writeText project.json': ['ok', 'project.json'],
     'readBytes schemas/x.contracts.json': ['ok', 'schemas/x.json'],
     'remove schemas/x.json': ['ok', 'schemas/x.contracts.json', 'schemas/x.json'],
     'remove schemas/x.contracts.json': ['ok', 'schemas/x.contracts.json'],
   },
   'deletes Z': {
-    'writeText project.json': ['ok', 'project.json', 'schemas/z.json'],
-    'readBytes schemas/z.json': ['ok', 'schemas/z.json'],
+    'writeText project.json': ['ok', 'project.json'],
     'readBytes schemas/z.contracts.json': ['ok', 'schemas/z.json'],
     'remove schemas/z.json': ['ok', 'schemas/z.contracts.json', 'schemas/z.json'],
     'remove schemas/z.contracts.json': ['ok', 'schemas/z.contracts.json'],

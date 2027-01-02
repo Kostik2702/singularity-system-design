@@ -1,8 +1,7 @@
 // The session of a project over a storage in memory, with files changed past the window after it has opened the
 // project.
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { EditorNotice } from '@/common/types/features/editor/screen/screen-notices';
-import { createProjectSession } from '@/features/editor/screen/project-session';
 import { deferred } from '@/features/app-context/test-support';
 import type { World } from '@tests/storage/stale-project/support';
 import {
@@ -11,47 +10,9 @@ import {
   SCHEMA_D,
   broken,
   contracts,
-  shop,
   whole,
 } from '@tests/storage/foreign-file/support';
-
-const PATH = '/work/proj/schemas/a.json';
-
-function until(check: () => void) {
-  return vi.waitFor(check, { timeout: 6000, interval: 5 });
-}
-
-async function start(prepare?: (world: World) => Promise<unknown>) {
-  const world = await shop();
-
-  await prepare?.(world);
-  const { storage, project } = await world.open();
-  const session = createProjectSession({
-    storage,
-    initial: project,
-    isAutosaveOn: () => false,
-    onLeave: vi.fn(),
-  });
-
-  session.start();
-  const openId = () => session.getSnapshot().session?.schemaId ?? null;
-
-  await until(() => expect(openId()).toBe(SCHEMA_A.id));
-
-  return {
-    world,
-    storage,
-    session,
-    openId,
-    notice: () => session.getSnapshot().notice,
-    async choose(id: string) {
-      session.select(id);
-      await until(() => expect(openId()).toBe(id));
-    },
-    list: () => session.getSnapshot().project.manifest.schemas.map((entry) => entry.id),
-    remove: (id: string) => session.remove(id),
-  };
-}
+import { PATH, start } from './session-room';
 
 function kept(file = 'b.json', owner = 'Оплата'): EditorNotice {
   return {
@@ -62,6 +23,11 @@ function kept(file = 'b.json', owner = 'Оплата'): EditorNotice {
     path: PATH,
     file,
   };
+}
+
+/** The message about a sheet of a schema that is not in the project: no name to give back. */
+function keptOutsider(ownerId: string, owner: string): EditorNotice {
+  return { kind: 'deletedFileKept', name: 'Заказы', ownerId, owner, path: PATH };
 }
 
 type Prep = (world: World) => Promise<unknown>;
@@ -134,10 +100,43 @@ describe('after A is deleted the message is about the file that was left', () =>
   });
 });
 
+describe('a sheet of a schema that is not in the project', () => {
+  it.each<[string, { prepare: Prep; ownerId: string }]>([
+    [
+      'a whole outsider',
+      {
+        prepare: (world) => world.put(SCHEMA_A.file, whole('sch_z', 'Чужая')),
+        ownerId: 'sch_z',
+      },
+    ],
+    [
+      'the record of B and b.json removed outside',
+      {
+        prepare: async (world) => {
+          await world.put(SCHEMA_A.file, whole(SCHEMA_B.id, 'Чужая'));
+          await without(SCHEMA_B.id)(world);
+          await world.remove(SCHEMA_B.file);
+        },
+        ownerId: SCHEMA_B.id,
+      },
+    ],
+  ])('%s: the file stays and the message names it', async (_name, { prepare, ownerId }) => {
+    const stage = await start();
+
+    await stage.choose(SCHEMA_D.id);
+    await prepare(stage.world);
+    const left = await stage.world.get(SCHEMA_A.file);
+
+    expect(await stage.remove(SCHEMA_A.id)).toEqual({ ok: true });
+    expect(stage.notice()).toStrictEqual(keptOutsider(ownerId, 'Чужая'));
+    expect(stage.list()).not.toContain(SCHEMA_A.id);
+    expect(await stage.world.get(SCHEMA_A.file)).toBe(left);
+  });
+});
+
 describe('no message', () => {
   it.each<[string, Prep, string | null]>([
     ['files in place', async () => undefined, null],
-    ['a whole outsider', (world) => world.put(SCHEMA_A.file, whole('sch_z', 'Чужая')), null],
     [
       'contracts of B at the place of a.json',
       (world) => world.put(SCHEMA_A.file, contracts(SCHEMA_B.id)),
@@ -157,15 +156,6 @@ describe('no message', () => {
             .filter((entry) => entry.id !== SCHEMA_A.id)
             .map((entry) => (entry.id === SCHEMA_B.id ? { ...entry, file: SCHEMA_A.file } : entry)),
         );
-      },
-      'kept',
-    ],
-    [
-      'B record and b.json removed outside',
-      async (world) => {
-        await world.put(SCHEMA_A.file, whole(SCHEMA_B.id, SCHEMA_B.name));
-        await without(SCHEMA_B.id)(world);
-        await world.remove(SCHEMA_B.file);
       },
       'kept',
     ],
@@ -200,7 +190,7 @@ describe('no message', () => {
 });
 
 describe('the owner deleted right after', () => {
-  it('B confirmed while A was being deleted: no message is left', async () => {
+  it('B confirmed while A was being deleted: the message is about the second file', async () => {
     const stage = await start();
 
     await stage.choose(SCHEMA_D.id);
@@ -214,7 +204,13 @@ describe('the owner deleted right after', () => {
     gate.release();
     await Promise.all([first, second]);
     expect(stage.list()).toEqual([SCHEMA_D.id]);
-    expect(stage.notice()).toBeNull();
+    expect(stage.notice()).toStrictEqual({
+      kind: 'deletedFileKept',
+      name: 'Оплата',
+      ownerId: SCHEMA_A.id,
+      owner: 'Заказы',
+      path: '/work/proj/schemas/b.json',
+    });
   });
 });
 

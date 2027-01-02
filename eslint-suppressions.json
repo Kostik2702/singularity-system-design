@@ -2249,11 +2249,6 @@
       "count": 6
     }
   },
-  "tests/editor/foreign-file/screen.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    }
-  },
   "tests/editor/foreign-project/create-dialog.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1

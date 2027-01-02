@@ -3,6 +3,7 @@
 // a deleted schema never opens, X is read once by itself and once per ordinary opening, and everything ends.
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { createProjectSession } from '@/features/editor/screen/project-session';
+import { warmDeletionCode } from '@/features/editor/screen/testing/warm-deletion';
 import { createSchema, deleteSchema, openProject } from '@/storage/projects';
 import { putProject } from '@tests/editor/reopen/support';
 import { seededRandom } from '@/model/fixtures-random';
@@ -29,6 +30,8 @@ beforeAll(async () => {
   await import('@/features/editor/screen/session-contracts');
   await import('@/storage/projects/contracts/contracts');
 });
+
+beforeAll(warmDeletionCode);
 
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);

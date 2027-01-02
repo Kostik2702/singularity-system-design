@@ -609,10 +609,10 @@ describe.each(KINDS)('[%s]', (kind) => {
   it.each<[string, (world: World) => Promise<unknown>]>([
     ['the entry is there', async () => {}],
     ['no project.json', (world) => world.remove('project.json')],
-  ])('is as it was but for the contracts of others, %s', async (_, arrange) => {
+  ])('only what names another schema stays, %s', async (_, arrange) => {
     const rows: [string, string, boolean, boolean][] = [
-      // The contracts of a schema that is not in the project stay
-      [third, toJsonText(contractsOf('sch_third')), false, true],
+      // The sheet and the contracts of a schema that is not in the project stay
+      [third, toJsonText(contractsOf('sch_third')), true, true],
       ['{oops', '{oops', false, false],
       [toJsonText(schemaOf(SCHEMA_X.id, 'x')), toJsonText(contractsOf(SCHEMA_X.id)), false, false],
       [toJsonText(schemaOf(SCHEMA_Z.id, 'z')), toJsonText(contractsOf(SCHEMA_X.id)), true, false],

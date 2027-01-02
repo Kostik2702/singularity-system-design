@@ -1,5 +1,6 @@
 // What lies under the two names of a deleted schema, put there past the application, and what became of it. Whose the
 // file is, and its fate, are typed from the requirement beside the bytes, never read from them.
+import type { KeptFile } from '@/common/types/storage/projects/project';
 import { deleteSchema } from '@/storage/projects';
 import { isNamedByOwnId } from '@/storage/projects/contracts/sweep';
 import { unwrap } from '@/storage/testing/results';
@@ -20,9 +21,10 @@ import {
 } from '@tests/storage/contracts/delete-schema-owner/world';
 import { ID_A } from './contents';
 
-/** Why the application cannot read the file under the name of the sheet, or may not. */
+/** Why the application cannot read the file under the name of the sheet, or may not, or cannot remove it. */
 export type Obstacle =
   | 'the read fails'
+  | 'the removal fails'
   | 'a folder with a file inside'
   | 'B holds the path as A.json'
   | 'B holds the same file by its id';
@@ -49,7 +51,10 @@ export interface Deleted {
   fate: { sheet: Fate; contracts: Fate };
   /** The names that were not there before, a copy among them. */
   extra: string[];
-  kept: unknown[];
+  kept: KeptFile[];
+  /** The names of the two files of A. */
+  sheetName: string;
+  contractsName: string;
 }
 
 const OWN_FILE = 'schemas/a-sch-a.json';
@@ -77,6 +82,10 @@ async function hinder(world: World, name: string, obstacle?: Obstacle): Promise<
 
   if (obstacle === 'the read fails') {
     world.storage.failOn('readBytes', { match: path, times: Infinity });
+  }
+
+  if (obstacle === 'the removal fails') {
+    world.storage.failOn('remove', { match: path, times: Infinity });
   }
 
   if (obstacle === 'a folder with a file inside') {
@@ -150,7 +159,7 @@ export async function runDeletion(deletion: Deletion): Promise<Deleted> {
   }
 
   const before = await world.names();
-  const kept: unknown[] = [];
+  const kept: KeptFile[] = [];
 
   world.storage.log.length = 0;
   unwrap(
@@ -170,5 +179,7 @@ export async function runDeletion(deletion: Deletion): Promise<Deleted> {
     },
     extra: (await world.names()).filter((name) => !before.includes(name)),
     kept,
+    sheetName,
+    contractsName,
   };
 }

@@ -1,10 +1,13 @@
 // A button held on the sheet while a key confirms a name, a deletion of another schema or a creation, through the
 // session. X is open; Y and Beta are the other schemas, Zulu is created.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { warmDeletionCode } from '@/features/editor/screen/testing/warm-deletion';
 import { A, CONTRACTS_PATH_X, calm, createWorld, type World, nodeNamesOnSheet } from './support';
 import { mountMouse, type Mouse } from './sheet-press';
 
 let mouse: Mouse;
+
+beforeAll(warmDeletionCode);
 
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);

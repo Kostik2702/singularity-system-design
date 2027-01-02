@@ -1,6 +1,6 @@
 import type { Language } from '@/common/types/i18n/languages';
 
-// The four texts the owner approved, copied by hand and never taken from the locales of the product.
+// The texts the owner approved, copied by hand and never taken from the locales of the product.
 export const APPROVED = {
   schemaFileForeign: {
     ru: 'В файле {{path}} лежит другая схема, «{{owner}}». Похоже, файлы схем переставили или скопировали вне приложения. Не удаляйте этот файл: верните файлы на свои места, например из git, и попробуйте ещё раз.',
@@ -21,6 +21,16 @@ export const APPROVED = {
     ru: 'Схема «{{name}}» удалена, а файл {{path}} оставлен: в нём лежит схема «{{owner}}». Если схема «{{owner}}» не открывается, верните этому файлу имя {{file}}.',
     en: 'The diagram “{{name}}” was deleted, but the file {{path}} was kept: it holds the diagram “{{owner}}”. If “{{owner}}” does not open, rename this file back to {{file}}.',
     uk: 'Схему «{{name}}» видалено, а файл {{path}} залишено: у ньому лежить схема «{{owner}}». Якщо схема «{{owner}}» не відкривається, поверніть цьому файлу ім’я {{file}}.',
+  },
+  deletedFileKeptOutsider: {
+    ru: 'Схема «{{name}}» удалена, а файл {{path}} оставлен: в нём лежит другая схема, «{{owner}}», и в этом проекте её нет.',
+    en: 'The diagram “{{name}}” was deleted, but the file {{path}} was kept: it holds another diagram, “{{owner}}”, which is not in this project.',
+    uk: 'Схему «{{name}}» видалено, а файл {{path}} залишено: у ньому лежить інша схема, «{{owner}}», і в цьому проєкті її немає.',
+  },
+  deletedFileKeptNameless: {
+    ru: 'Схема «{{name}}» удалена, а файл {{path}} оставлен: в нём лежит не эта схема.',
+    en: 'The diagram “{{name}}” was deleted, but the file {{path}} was kept: it does not hold this diagram.',
+    uk: 'Схему «{{name}}» видалено, а файл {{path}} залишено: у ньому лежить не ця схема.',
   },
 } as const;
 

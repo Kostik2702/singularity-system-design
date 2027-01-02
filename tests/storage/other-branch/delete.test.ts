@@ -117,8 +117,10 @@ describe('every pair of `schemaId` and `id` in the contracts file', () => {
       JSON.stringify({ formatVersion: 1, schemaId: VALUES[schemaId], id: VALUES[id], edges: {} }),
     );
     ok(await (await world.open()).drop(SCHEMA_M.id));
-    // A `schemaId` of another schema, or an `id` of a live one, keeps the file; the rest is told by the file name
-    const isStaying = schemaId === 'F' || schemaId === 'O' || id === 'O';
+    // A `schemaId` of another schema, or an `id` of a live one, keeps the file; so does an `id` of any other schema
+    // when `schemaId` cannot be read; the rest is told by the file name
+    const isOfAnother = ['F', 'O'].includes(schemaId) || id === 'O';
+    const isStaying = isOfAnother || (id === 'F' && schemaId !== 'M');
 
     expect(await world.has(PLACE)).toBe(isStaying);
     expect(await world.has(SHEET)).toBe(false);
@@ -127,7 +129,7 @@ describe('every pair of `schemaId` and `id` in the contracts file', () => {
   const owners = [
     ['of O, the contracts of F', SCHEMA_O.id, SCHEMA_F.id, true, true],
     ['of O, the contracts of M', SCHEMA_O.id, SCHEMA_M.id, true, false],
-    ['of F, the contracts of F', SCHEMA_F.id, SCHEMA_F.id, false, true],
+    ['of F, the contracts of F', SCHEMA_F.id, SCHEMA_F.id, true, true],
   ] as const;
 
   it.each(

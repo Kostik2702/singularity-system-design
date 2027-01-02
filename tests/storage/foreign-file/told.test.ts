@@ -328,7 +328,6 @@ describe('the old words stay where there is no other owner or a stronger reason'
 describe('nothing to say, and the handler of a kept file stays silent', () => {
   const rows: [string, (world: World) => Promise<unknown>, string | null][] = [
     ['files in place', async () => undefined, null],
-    ['a whole outsider in a.json', inSchemaA(whole('sch_z', 'Чужая')), null],
     [
       'contracts of B at the place of a.json',
       inSchemaA(contracts(SCHEMA_B.id)),
@@ -348,15 +347,6 @@ describe('nothing to say, and the handler of a kept file stays silent', () => {
             .filter((entry) => entry.id !== SCHEMA_A.id)
             .map((entry) => (entry.id === SCHEMA_B.id ? { ...entry, file: SCHEMA_A.file } : entry)),
         );
-      },
-      whole(SCHEMA_B.id, SCHEMA_B.name),
-    ],
-    [
-      'B record and b.json both removed outside',
-      async (world) => {
-        await world.put(SCHEMA_A.file, whole(SCHEMA_B.id, SCHEMA_B.name));
-        await world.edit((entries) => entries.filter((entry) => entry.id !== SCHEMA_B.id));
-        await world.remove(SCHEMA_B.file);
       },
       whole(SCHEMA_B.id, SCHEMA_B.name),
     ],
@@ -432,6 +422,38 @@ describe('nothing to say, and the handler of a kept file stays silent', () => {
 });
 
 describe('what the handler is told (storage half)', () => {
+  it.each<[string, { prepare: (world: World) => Promise<unknown>; ownerId: string }]>([
+    [
+      'a whole outsider in a.json',
+      { prepare: inSchemaA(whole('sch_z', 'Чужая')), ownerId: 'sch_z' },
+    ],
+    [
+      'the record of B and b.json both removed outside',
+      {
+        prepare: async (world) => {
+          await world.put(SCHEMA_A.file, whole(SCHEMA_B.id, 'Чужая'));
+          await world.edit((entries) => entries.filter((entry) => entry.id !== SCHEMA_B.id));
+          await world.remove(SCHEMA_B.file);
+        },
+        ownerId: SCHEMA_B.id,
+      },
+    ],
+  ])('%s: the file stays, its own name is told and no name to give back', async (_name, row) => {
+    const world = await shop();
+    const { storage, project } = await world.open();
+
+    await row.prepare(world);
+    const left = await world.get(SCHEMA_A.file);
+    const onKept = vi.fn();
+
+    ok(await deleteSchema({ adapter: storage, project }, SCHEMA_A.id, { ...at, onKept }));
+
+    expect(onKept.mock.calls).toStrictEqual([
+      [{ ownerId: row.ownerId, owner: 'Чужая', path: PATH }],
+    ]);
+    expect(await world.get(SCHEMA_A.file)).toBe(left);
+  });
+
   it('a is a copy of B, the record of B removed, b.json whole: the deletion brings B back and says so', async () => {
     const world = await shop();
     const { storage, project } = await world.open();

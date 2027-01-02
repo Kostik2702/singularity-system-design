@@ -234,10 +234,10 @@ describe('the pair under the name of the deleted schema', () => {
       'schema sch_gone | contracts B',
       sheetOf('sch_gone'),
       contractsOf('sch_b'),
-      [CONTRACTS_PATH_A],
+      [SHEET_FILE_A, CONTRACTS_PATH_A],
     ],
-    ['schema sch_gone | contracts A', sheetOf('sch_gone'), contractsOf('sch_a'), []],
-    ['schema sch_gone | not JSON', sheetOf('sch_gone'), NOT_JSON, []],
+    ['schema sch_gone | contracts A', sheetOf('sch_gone'), contractsOf('sch_a'), [SHEET_FILE_A]],
+    ['schema sch_gone | not JSON', sheetOf('sch_gone'), NOT_JSON, [SHEET_FILE_A]],
     ['not JSON | contracts A', NOT_JSON, contractsOf('sch_a'), []],
     ['not JSON | contracts sch_gone', NOT_JSON, contractsOf('sch_gone'), [CONTRACTS_PATH_A]],
     ['not JSON | not JSON', NOT_JSON, NOT_JSON, []],
@@ -248,7 +248,7 @@ describe('the pair under the name of the deleted schema', () => {
     ['contracts A | contracts B', contractsOf('sch_a'), contractsOf('sch_b'), [CONTRACTS_PATH_A]],
     ['schema B | schema A', sheetOf('sch_b'), sheetOf('sch_a'), [SHEET_FILE_A]],
   ])(
-    'only what is of a live schema and the contracts of another one stay: %s',
+    'what names another schema stays, what is of the deleted one or of nobody goes: %s',
     async (_label, ...row) => {
       await pair(row);
     },
@@ -317,7 +317,7 @@ describe.each<Kind>(['memory', 'tauri adapter', 'disk'])('[%s] a live owner is s
   });
 });
 
-describe('a file without a live owner goes with the schema', () => {
+describe('a file of the schema itself or of nobody goes with it', () => {
   it.each<[string, Content]>([
     ['schema A, formatVersion 99', sheetOf('sch_a', { formatVersion: 99 })],
     ['schema A, a node has the id sch_b', sheetOf('sch_a', { nodes: [{ id: 'sch_b' }] })],
@@ -331,11 +331,6 @@ describe('a file without a live owner goes with the schema', () => {
     ['id is an array', sheetOf(['sch_b'])],
     ['id is empty', sheetOf('')],
     ['id with a byte that is not UTF-8', concat('{"id":"sch_', [0xff], '"}')],
-    ['SCH_B', sheetOf('SCH_B')],
-    ['sch_b and a space', sheetOf('sch_b ')],
-    ['constructor', sheetOf('constructor')],
-    ['__proto__', sheetOf('__proto__')],
-    ['sch_gone', sheetOf('sch_gone')],
   ])('%s', async (_label, content) => {
     const world = await createWorld('memory', [SCHEMA_A, SCHEMA_B], {
       ...OWN_FILE_B,
@@ -348,6 +343,23 @@ describe('a file without a live owner goes with the schema', () => {
     await world.expectOnly(OWN_FILE_B);
   });
 });
+
+it.each(['SCH_B', 'sch_b ', 'constructor', '__proto__', 'sch_gone'])(
+  'the id %j is compared exactly: neither of A nor of B, the sheet stays',
+  async (id) => {
+    const files = {
+      ...OWN_FILE_B,
+      [SHEET_FILE_A]: sheetOf(id),
+      [CONTRACTS_PATH_A]: contractsOf('sch_a'),
+    };
+    const world = await createWorld('memory', [SCHEMA_A, SCHEMA_B], files);
+
+    await world.drop();
+
+    expect(await world.entries()).toEqual([SCHEMA_B]);
+    await world.expectOnly(pick(files, [SHEET_FILE_A, ...Object.keys(OWN_FILE_B)]));
+  },
+);
 
 it('the live schema comes back from the file that was left', async () => {
   const world = await createWorld('memory', [SCHEMA_A, SCHEMA_B], SWAPPED);

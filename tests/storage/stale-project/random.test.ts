@@ -117,6 +117,26 @@ describe('random runs', () => {
   }, 120_000);
 });
 
+it.each([
+  ['the sheet of a schema that is in no project', 'schemas/x.json', schemaOf('sch_alien', 'x')],
+  ['its contracts', 'schemas/x.contracts.json', contractsOf('sch_alien')],
+  ['its sheet under the contracts name', 'schemas/x.contracts.json', schemaOf('sch_alien', 'x')],
+])('control: the check sees that a deletion took %s', async (_, file, content) => {
+  const world = await memoryWorld();
+  const one = await world.open();
+
+  await world.put(file, toJsonText(content));
+  const before = await world.snap();
+
+  await world.edit((all) => all.filter((entry) => entry.id !== 'sch_x'));
+  await world.remove('schemas/x.json');
+  await world.remove('schemas/x.contracts.json');
+  const did = { kind: 'delete' as const, target: 'sch_x', ok: true, mark: 'm', name: 'x' };
+  const wrong = broken({ before, after: await world.snap(), did }, one, new Map());
+
+  expect(wrong).toBe(`${file} of sch_alien is lost by "delete" of sch_x`);
+});
+
 it('control: the check sees a file that was overwritten, a doubled entry and an edit that is not there', async () => {
   const world = await memoryWorld();
   const one = await world.open();

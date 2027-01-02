@@ -293,6 +293,15 @@ function ownerOf(content: string | null, isContractsPath: boolean) {
   return isContractsPath ? json<Doc>(content)?.schemaId : json<Sheet>(content)?.id;
 }
 
+function isDeletionOfX(event: Event, kind: Kind | undefined) {
+  return kind === 'delete X' && event.op === 'remove';
+}
+
+/** All that a deletion of X may take of what another program laid: a file that names X, a newer one too. */
+function isOfDeletedX(event: Event, isContractsPath: boolean) {
+  return ownerOf(event.before, isContractsPath) === SCHEMA_X.id;
+}
+
 function judgeForeign(run: Run, event: Event, { kind, isSettled, files }: Judging): string | null {
   if (event.path.endsWith('.bak.json')) {
     return 'a copy was changed';
@@ -302,8 +311,9 @@ function judgeForeign(run: Run, event: Event, { kind, isSettled, files }: Judgin
   const owner = ownerOf(event.before, isContractsPath);
   const isNewer = json<{ formatVersion: number }>(event.before)?.formatVersion === 99;
 
-  // The user deleted X here: its files go, and so does one of no schema that the deletion knows
-  if (kind === 'delete X' && event.op === 'remove') {
+  const isDeletion = isDeletionOfX(event, kind);
+
+  if (isDeletion && isOfDeletedX(event, isContractsPath)) {
     return null;
   }
 
@@ -320,6 +330,11 @@ function judgeForeign(run: Run, event: Event, { kind, isSettled, files }: Judgin
     note(run, isContractsPath ? UNSEEN_CONTRACTS : 'limit: not seen');
 
     return null;
+  }
+
+  // A copy of it does not excuse the deletion: a file of another schema stays where it lies, in the project or not
+  if (isDeletion) {
+    return `${event.path} of ${owner} went with X`;
   }
 
   return judgeChange(run, event, { owner, isNewer, isContractsPath, isSettled, files });

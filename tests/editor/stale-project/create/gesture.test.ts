@@ -1,6 +1,7 @@
 // A palette type, a link or a field worked on by the very press that began a creation; X is open, Z is new.
 // The rest needs the real mouse: tests/e2e/save/create/gesture/.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { warmDeletionCode } from '@/features/editor/screen/testing/warm-deletion';
 import { advanceTime } from '@/storage/testing/tasks';
 import { OF_SCHEMA_Z, guardOf, takeOut } from '@tests/editor/stale-project/move';
 import { CONTRACTS_PATH_X, edited } from '@tests/editor/stale-project/stage';
@@ -21,6 +22,8 @@ import {
   unsaved,
 } from './edit';
 import type { Stage } from './edit';
+
+beforeAll(warmDeletionCode);
 
 function send(type: string) {
   return document.dispatchEvent(new Event(type, { bubbles: true }));

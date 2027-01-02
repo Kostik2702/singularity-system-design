@@ -292,15 +292,10 @@ const SWEEPS: Record<string, { act: WindowAct; destroyed: string[] }> = {
   'start over Y': { act: (one) => one.startOver(SCHEMA_Y.id), destroyed: [] },
   'create N': { act: (one) => one.create('N'), destroyed: [] },
   'delete Z': { act: (one) => one.drop(SCHEMA_Z.id), destroyed: [] },
-  // The risk: X comes after the last look at the shared file and before the removal of it
+  // The risk: X comes after the deletion has read the shared file and before the removal of it
   'delete Y': {
     act: (one) => one.drop(SCHEMA_Y.id),
-    destroyed: [
-      'writeText project.json',
-      `readBytes ${SHARED}`,
-      `readBytes ${PLACE}`,
-      `remove ${SHARED}`,
-    ],
+    destroyed: [`readBytes ${PLACE}`, `remove ${SHARED}`],
   },
 };
 

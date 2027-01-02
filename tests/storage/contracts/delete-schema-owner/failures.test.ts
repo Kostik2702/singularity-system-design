@@ -138,17 +138,18 @@ describe('project.json, failures and repeats', () => {
     await world.expectOnly(left);
   });
 
-  it.each<[string, string, string]>([
-    ['sch_a', 'sch_b', SHEET_FILE_A],
-    ['sch_b', 'sch_a', 'b.json'],
-  ])('%s, then %s are deleted: one whole file is left, %s', async (first, second, stays) => {
+  it.each([
+    ['sch_a', 'sch_b'],
+    ['sch_b', 'sch_a'],
+  ])('%s, then %s are deleted: both sheets are left whole', async (first, second) => {
     const world = await createWorld('memory', [SCHEMA_A, SCHEMA_B], SWAPPED);
+    const left = pick(SWAPPED, [SHEET_FILE_A, 'b.json']);
     const project = await world.drop(first);
 
     await world.drop(second, project);
-    await world.expectOnly(pick(SWAPPED, [stays]));
+    await world.expectOnly(left);
     expect((await world.open()).manifest.schemas).toEqual([]);
-    await world.expectOnly(pick(SWAPPED, [stays]));
+    await world.expectOnly(left);
   });
 
   it('A is deleted once more, from the old project and from the new one', async () => {
@@ -168,17 +169,28 @@ describe('project.json, failures and repeats', () => {
     await world.expectOnly(left);
   });
 
-  it('the last schema of a project goes with both files; nobody is live, so a file of B goes too', async () => {
-    for (const files of [
-      { [SHEET_FILE_A]: sheetOf('sch_a'), [CONTRACTS_PATH_A]: contractsOf('sch_a') },
-      { [SHEET_FILE_A]: sheetOf('sch_b'), [CONTRACTS_PATH_A]: NOT_JSON },
-    ]) {
-      const world = await createWorld('memory', [SCHEMA_A], files);
+  it.each<[string, { files: Files; left: string[] }]>([
+    [
+      'its own files go',
+      {
+        files: { [SHEET_FILE_A]: sheetOf('sch_a'), [CONTRACTS_PATH_A]: contractsOf('sch_a') },
+        left: [],
+      },
+    ],
+    [
+      'a sheet of B stays, a file of nobody goes',
+      {
+        files: { [SHEET_FILE_A]: sheetOf('sch_b'), [CONTRACTS_PATH_A]: NOT_JSON },
+        left: [SHEET_FILE_A],
+      },
+    ],
+  ])('the only schema of a project: %s', async (_label, { files, left }) => {
+    const world = await createWorld('memory', [SCHEMA_A], files);
 
-      await world.drop();
-      await world.expectOnly({});
-      expect((await world.open()).manifest.schemas).toEqual([]);
-    }
+    await world.drop();
+
+    await world.expectOnly(pick(files, left));
+    expect((await world.open()).manifest.schemas).toEqual([]);
   });
 
   it('two deletions in a row, the second does not wait for the first: B keeps its content', async () => {

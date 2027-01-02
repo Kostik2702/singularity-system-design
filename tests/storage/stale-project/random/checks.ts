@@ -168,19 +168,25 @@ interface Owners {
   did: Did;
   now: RawEntry[];
   live: Set<string>;
-  listedIds: Set<string>;
+}
+
+/** A deletion takes what is of the deleted schema or of nobody: a file of any other one stays. */
+function isRightlyRemoved({ name, content }: SnapFile, target?: string): boolean {
+  const { id, schemaId } = keysIn(content);
+  const owner = isContractsPath(name) ? (schemaId ?? id) : (id ?? schemaId);
+
+  return owner === undefined || owner === target;
 }
 
 function isRightlyChanged(name: string, owner: string | undefined, owners: Owners): boolean {
-  const { did, live, listedIds } = owners;
+  const { did, live } = owners;
+
+  if (did.kind === 'delete') {
+    return false;
+  }
 
   // The remnant of a deleted schema
   if (owner !== undefined && !live.has(owner) && isContractsPath(name)) {
-    return true;
-  }
-
-  // A deletion removes what is of no schema of project.json or of this window
-  if (did.kind === 'delete' && !live.has(owner ?? '') && !listedIds.has(owner ?? '')) {
     return true;
   }
 
@@ -202,30 +208,34 @@ function isCopied({ before, after }: Change, content: string): boolean {
   );
 }
 
-function lostFile(change: Change, one: Window): string | null {
+/** Whether the action may write over the file, or take it away, without a copy. */
+function isRightlyLost({ name, content }: SnapFile, owners: Owners): boolean {
+  const { did } = owners;
+  const { id, schemaId } = keysIn(content);
+  const owner = isContractsPath(name) ? schemaId : id;
+  const isOwnRemoval = did.kind === 'delete' && isRightlyRemoved({ name, content }, did.target);
+
+  return owner === did.target || isOwnRemoval || isRightlyChanged(name, owner, owners);
+}
+
+function lostFile(change: Change): string | null {
   const { before, after, did } = change;
   const now = entriesIn(after);
-  const live = new Set(now.map((entry) => entry.id));
-  const listedIds = new Set(one.project.manifest.schemas.map((entry) => entry.id));
-  const owners: Owners = { did, now, live, listedIds };
+  const owners: Owners = { did, now, live: new Set(now.map((entry) => entry.id)) };
 
   for (const [name, content] of Object.entries(before)) {
     if (name === 'project.json' || after[name] === content) {
       continue;
     }
 
-    const { id, schemaId } = keysIn(content);
-    const owner = isContractsPath(name) ? schemaId : id;
-
     if (isBackup(name)) {
       return `a copy changed: ${name}`;
     }
 
-    if (owner === did.target || isRightlyChanged(name, owner, owners)) {
-      continue;
-    }
+    if (!isRightlyLost({ name, content }, owners) && !isCopied(change, content)) {
+      const { id, schemaId } = keysIn(content);
+      const owner = (isContractsPath(name) ? schemaId : id) ?? id ?? schemaId;
 
-    if (!isCopied(change, content)) {
       return `${name} of ${owner} is lost by "${did.kind}" of ${did.target}`;
     }
   }
@@ -341,7 +351,7 @@ function wrongAnyway(change: Change, one: Window): string | null {
 function wrongSuccess(change: Change, one: Window, bases: Map<string, ContractsBase>) {
   return (
     changedEntry(change) ??
-    lostFile(change, one) ??
+    lostFile(change) ??
     foreignWrite(change) ??
     wrongTarget(change, one, bases)
   );

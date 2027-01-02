@@ -3,21 +3,13 @@
 import { act, cleanup, configure, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { App } from '@/app/App';
 import { stubSheetDom } from '@/canvas/testing/fixtures-dom';
-import type { Platform } from '@/common/types/app/platform';
 import { AppContextProvider } from '@/features/app-context';
-import {
-  SETTINGS_DIR,
-  SETTINGS_PATH,
-  fakeAppContext,
-  makePlatform,
-} from '@/features/app-context/test-support';
+import { fakeAppContext } from '@/features/app-context/test-support';
 import { ExportDialog } from '@/features/export';
 import { initI18n, setLanguage } from '@/i18n';
 import { loadSchema } from '@/storage/projects';
-import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
-import { Tap, ok } from '@tests/storage/stale-project/support';
+import { ok } from '@tests/storage/stale-project/support';
 import type { World } from '@tests/storage/stale-project/support';
 import {
   SCHEMA_A,
@@ -30,6 +22,7 @@ import {
 } from '@tests/storage/foreign-file/support';
 import { say } from '@tests/storage/foreign-file/texts';
 import type { Language } from '@/common/types/i18n/languages';
+import { PATH, alerts, item, remove, start, statuses } from './screen-room';
 
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
@@ -41,8 +34,6 @@ afterAll(() => {
 
 afterEach(cleanup);
 
-const PATH = '/work/proj/schemas/a.json';
-
 function keptText(language: Language) {
   return say('deletedFileKept', language, {
     name: 'Заказы',
@@ -50,55 +41,6 @@ function keptText(language: Language) {
     path: PATH,
     file: 'b.json',
   });
-}
-
-function statuses() {
-  return within(screen.getByTestId('warning-bars'))
-    .queryAllByRole('status')
-    .map((element) => element.textContent);
-}
-
-function alerts() {
-  return screen.queryAllByRole('alert').map((element) => element.textContent);
-}
-
-function item(name: string) {
-  return screen
-    .getAllByTestId('schema-item')
-    .find((element) => element.textContent?.includes(name))!;
-}
-
-async function start(language: Language = 'ru') {
-  window.history.replaceState({}, '', '/');
-  const world = await shop();
-
-  await world.inner.mkdir(SETTINGS_DIR);
-  await saveSettings(world.inner, SETTINGS_PATH, {
-    ...DEFAULT_SETTINGS,
-    autosave: false,
-    language,
-    projectsRoot: world.root,
-  });
-  const platform: Platform = {
-    ...makePlatform(new Tap(world.inner)),
-    onCloseRequested: async () => () => undefined,
-  };
-
-  render(<App platform={async () => platform} />);
-  const user = userEvent.setup();
-
-  await user.click((await screen.findAllByTestId('project-row'))[0]!);
-  await waitFor(() => expect(screen.getByTestId('title-block').textContent).toContain('Заказы'));
-
-  return { world, user };
-}
-
-type Stage = Awaited<ReturnType<typeof start>>;
-
-async function remove({ user }: Stage, name: string): Promise<void> {
-  await user.click(within(item(name)).getByRole('button', { name: 'Удалить схему' }));
-  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить' }));
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 }
 
 async function swappedAndDeleted() {
@@ -189,11 +131,19 @@ describe('what happens to the bar afterwards', () => {
     expect(await stage.world.get(SCHEMA_A.file)).toBe(stage.left);
   });
 
-  it('B is deleted afterwards: no bar is left', async () => {
+  it('B is deleted afterwards: the one bar tells of the second file', async () => {
     const stage = await swappedAndDeleted();
+    const told = say('deletedFileKeptOutsider', 'ru', {
+      name: 'Оплата',
+      owner: 'Заказы',
+      path: '/work/proj/schemas/b.json',
+    });
 
     await remove(stage, 'Оплата');
-    expect(statuses()).toEqual([]);
+
+    await waitFor(() => expect(statuses()).toEqual([told]));
+    expect(alerts()).toEqual([]);
+    expect(await stage.world.get(SCHEMA_A.file)).toBe(stage.left);
   });
 });
 

@@ -266,15 +266,22 @@ function drawTrouble(random: () => number): Pick<Step, 'failures' | 'landing'> {
   return way < 0.65 ? { failures: [], landing: pick(LANDINGS) } : { failures: [] };
 }
 
-/** `ROUNDS` in a row: an edit over a sheet of another program, written by the autosave or by the save after it. */
+/**
+ * `ROUNDS` in a row: an edit over a sheet of another program, written by the autosave or by the save after it. When the
+ * last sheet is of another schema, X is deleted over such a one: chance alone hardly ever does it.
+ */
 export function drawForeign(random: () => number, { autosave }: { autosave: boolean }): Step[] {
   const pick = pickerOf(random);
-
-  return Array.from({ length: ROUNDS }, () => {
+  const steps = Array.from({ length: ROUNDS }, () => {
     const edit = plainStep('sheet', pick(FOREIGN_SHEETS));
     const save = plainStep('save');
     const trouble = drawTrouble(random);
 
     return autosave ? [{ ...edit, ...trouble }, save] : [edit, { ...save, ...trouble }];
   }).flat();
+  const lastSheet = steps.findLast(({ between }) => between !== undefined)?.between;
+
+  return lastSheet === 'S is of another schema'
+    ? [...steps, plainStep('delete X', lastSheet)]
+    : steps;
 }
