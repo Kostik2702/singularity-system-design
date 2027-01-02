@@ -87,7 +87,7 @@ export interface ForeignContractsLoad {
  */
 export type ForeignFileOwner = NamedFileOwner | typeof SCHEMA_OWNER.unknown;
 
-export type NamedFileOwner = Pick<KeptFile, 'owner' | 'file'>;
+export type NamedFileOwner = Required<Pick<KeptFile, 'owner' | 'file'>>;
 
 /** What is said of a copy besides its path: both are of the very bytes that were copied. */
 export interface AsideMarks {

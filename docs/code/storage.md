@@ -168,13 +168,20 @@ left behind (the removals are best effort and independent) is harmless, an entry
 behind stays in the folder for good.
 
 Whose the two files are is said by the ids inside them, not by the name: a file of a schema that stays is not removed,
-nor are contracts of another schema under either name, that schema in the project or not, nor a file that cannot be read
-(`removeFilesOfDeleted`). When `project.json` has lost the entry already, or the file is named by the id of the schema
-(`isNamedByOwnId`), only a file that says it is of this schema goes. When another writer deleted the schema first, what
-lies under its names by now may be all there is of another schema.
+nor are contracts or a sheet of another schema under either name, that schema in the project or not, nor a file that
+cannot be read (`removeFilesOfDeleted`). When `project.json` has lost the entry already, or the file is named by the id
+of the schema (`isNamedByOwnId`), only a file that says it is of this schema goes. When another writer deleted the schema
+first, what lies under its names by now may be all there is of another schema.
 
-`onKept`: the file of the deleted schema was left because it holds another schema, one that `project.json` keeps under
-another file.
+`onKept` is called at most once, for a sheet of another schema that was left (`KeptFile`); the one under the name of the
+schema file goes first. A schema of `project.json`, under the name of the schema file, comes with `file`, the name to give
+back. A schema that is not in `project.json` (one held in memory only, of `gone`, too) comes under either name without
+`file`, and `owner` is the `name` the file itself gives, `''` without one. A sheet of a schema of the project under the
+contracts name, and contracts that stay, are not told of.
+
+All that the deletion does in its place in the write queue is a chunk of its own (`deleteInPlace` in
+`contracts/sweep/deletion.ts`), loaded by `import()` inside that place. When it does not load, the deletion is refused
+(`io`), nothing is read or written, and the next one tries again.
 
 ### `renameSchema`
 
@@ -407,13 +414,16 @@ Best-effort removal of the schema file and the contracts file of a schema that w
 - A failure leaves the file.
 - With `isOwnOnly` (the entry was gone from `project.json` before this deletion, or the name is from the id) only a
   file with the deleted id inside goes: `id` of the schema file, `schemaId` of the contracts file.
-- The value is the id of the live schema whose schema file lies under the name of the deleted one and was left there.
+- The value is the sheet of another schema that was left: its path, `id` and `name` in the file; the one under the name
+  of the schema file, else the one under the contracts name.
 
 `shouldStayAfterDeletion` takes the first rule that fits. A file that was not read (its path is held by a live schema,
 or the read failed) stays and says nothing about the other. Contracts of another schema stay, in the project or not:
 under the contracts name their `schemaId` tells them, under the name of the schema file a file with no `id` and that
-`schemaId` does (`contractsOwnerOf`). A file of a live schema stays, by either key. A file of a known owner that is not
-live goes. A file that does not say whose it is goes by the name, unless the other file shows that the name lies (the
+`schemaId` does (`contractsOwnerOf`). A file of a live schema stays, by either key. A sheet of another schema (its `id`
+names an owner that is not the deleted one) stays too, in the project or not: under the name of the schema file `id`
+alone decides, under the contracts name `id` is asked only when `schemaId` names no owner. Any other file that names an
+owner goes. A file that does not say whose it is goes by the name, unless the other file shows that the name lies (the
 two moved together). The id of the deleted schema tells the owner even with U+FFFD in it.
 
 `sameFileAsLive` asks the file system for `fileId`, because the keys of `pathKey` fold names less than APFS does (`ᾷ`
@@ -432,7 +442,8 @@ they were made. A failure is not kept. Once the code is loaded this is a plain c
 still a task of its own in the browser, and a frame fits between the click that asks for an export and its result.
 
 The part that the operations on schemas and the writes of `project.json` need (`contracts/sweep/`: the naming of the
-files, whose a file is, the removal of the files of a deleted schema) stays in the first load.
+files, whose a file is) stays in the first load; the deletion of a schema (`contracts/sweep/deletion.ts`) comes with the
+first deletion.
 
 ### `loadContracts`
 

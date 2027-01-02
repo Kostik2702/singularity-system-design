@@ -76,7 +76,24 @@ export interface DeletedSchema {
   isOwnOnly: boolean;
 }
 
-/** One of the two files under the name of a deleted schema. */
+/** One of the two files under the name of a deleted schema, as it was read. */
+export interface ReadUnderDeletedName {
+  path: string;
+  /** `null`: it was not read. */
+  keys: FileOwnerKeys | null;
+}
+
+/** A sheet of another schema, left under one of those names. */
+export interface KeptSheet {
+  path: string;
+  id: string;
+  /** `name` of the file without blanks at the ends, `''` without one. */
+  name: string;
+  /** It lies under the name of the sheet, not of the contracts. */
+  isUnderSheetName: boolean;
+}
+
+/** One of the two files under the name of a deleted schema, asked whether it stays. */
 export interface FileUnderDeletedName {
   /** `null`: it was not read. */
   keys: FileOwnerKeys | null;

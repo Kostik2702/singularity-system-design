@@ -4,6 +4,7 @@ import type {
   ContractsAsideNotice,
   ContractsNotice,
   ContractsStartedOverNotice,
+  DeletedFileKeptNotice,
   EditNotice,
   EditorNotice,
   PlainNotice,
@@ -152,6 +153,21 @@ function sheetAsideText(t: TFunction, { name, path, hasRepeatedKey }: SheetAside
   return t(`editor.screen.alerts.${key}`, { name, path });
 }
 
+// Without a name to give the file back its schema is not in the project
+function deletedFileKeptText(t: TFunction, notice: DeletedFileKeptNotice): string {
+  const { name, path, owner, file } = notice;
+
+  if (file !== undefined) {
+    return t('editor.screen.alerts.deletedFileKept', { name, path, owner, file });
+  }
+
+  if (owner === '') {
+    return t('editor.screen.alerts.deletedFileKeptNameless', { name, path });
+  }
+
+  return t('editor.screen.alerts.deletedFileKeptOutsider', { name, path, owner });
+}
+
 function schemaNoticeText(t: TFunction, notice: SchemaNotice): string {
   switch (notice.kind) {
     case NOTICE_KIND.load:
@@ -160,12 +176,8 @@ function schemaNoticeText(t: TFunction, notice: SchemaNotice): string {
     case NOTICE_KIND.rename:
     case NOTICE_KIND.delete:
       return `${t(`editor.screen.alerts.${notice.kind}`)} ${projectErrorText(t, notice.error, PROJECT_ERROR_PHASE.write)}`;
-    case NOTICE_KIND.deletedFileKept: {
-      const { name, path, owner, file } = notice;
-
-      return t('editor.screen.alerts.deletedFileKept', { name, path, owner, file });
-    }
-
+    case NOTICE_KIND.deletedFileKept:
+      return deletedFileKeptText(t, notice);
     case NOTICE_KIND.sheetAside:
       return sheetAsideText(t, notice);
   }

@@ -327,7 +327,11 @@ describe('deleteSchema removes only what the ids inside the two files do not giv
     ],
     [
       'schema of a gone one, contracts of B',
-      { schema: schemaOf('sch_gone'), contracts: contractsText('sch_1'), left: [contractsPath] },
+      {
+        schema: schemaOf('sch_gone'),
+        contracts: contractsText('sch_1'),
+        left: [contractsPath, sheetPathA],
+      },
     ],
     [
       'contracts of B as the schema file',
@@ -358,7 +362,7 @@ describe('deleteSchema removes only what the ids inside the two files do not giv
     // Contracts that name another schema stay, in the project or not
     [
       'both of a gone schema',
-      { schema: schemaOf('sch_gone'), contracts: ORPHAN, left: [contractsPath] },
+      { schema: schemaOf('sch_gone'), contracts: ORPHAN, left: [contractsPath, sheetPathA] },
     ],
     [
       'contracts of a gone schema with the id of A as `id`',
@@ -508,7 +512,7 @@ describe('deleteSchema removes only what the ids inside the two files do not giv
       { sheet: json({ id: 'sch_\uFFFD', schemaId: 'sch_1' }), ...STAYS },
     ],
     ['contracts of Z', { sheet: orphanOf(), ...STAYS }],
-    ['the sheet of Z', { sheet: schemaOf('sch_gone'), ...STAYS_IN_OWN_ONLY }],
+    ['the sheet of Z', { sheet: schemaOf('sch_gone'), ...STAYS }],
     [
       'a U+FFFD id with schemaId of A',
       { sheet: json({ id: 'sch_\uFFFD', schemaId: 'sch_0' }), ...STAYS_IN_OWN_ONLY },
@@ -585,6 +589,7 @@ describe('deleteSchema removes only what the ids inside the two files do not giv
     async (id) => {
       expect(await deleteSchemaA(await setup(schemaOf(id), contractsText('sch_1')))).toEqual([
         contractsPath,
+        sheetPathA,
       ]);
     },
   );

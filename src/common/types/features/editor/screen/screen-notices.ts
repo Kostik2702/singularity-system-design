@@ -49,7 +49,7 @@ export interface UnsavedNotice {
   windowOnlyPart?: WindowOnlyPart;
 }
 
-/** The schema `name` is deleted, and its file was left: it holds another schema of the project. */
+/** The schema `name` is deleted, and its file was left: it holds another schema, of the project or not. */
 export interface DeletedFileKeptNotice extends KeptFile {
   kind: typeof NOTICE_KIND.deletedFileKept;
   name: string;

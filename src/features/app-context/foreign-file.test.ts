@@ -268,19 +268,7 @@ describe('a file of a deleted schema that was kept', () => {
 
   it.each<[string, (stage: Stage) => Promise<unknown>]>([
     ['its own file', async () => {}],
-    [
-      'a stranger',
-      async (stage) => stage.put('orders.json', outsider(await stage.text('orders.json'), 'Чужая')),
-    ],
     ['contracts of another', (stage) => stage.put('orders.json', contractsOf(stage.secondId))],
-    [
-      'a schema whose record was taken out of project.json',
-      async (stage) => {
-        await stage.put('orders.json', await stage.text('payments.json'));
-        await stage.storage.inner.remove(stage.path('payments.json'));
-        await stage.manifest((json) => json.schemas.pop());
-      },
-    ],
     [
       'the file of the record of its owner',
       async (stage) => {
@@ -298,5 +286,39 @@ describe('a file of a deleted schema that was kept', () => {
     await arrange(stage);
 
     expect(await remove(stage)).toEqual([]);
+  });
+
+  it.each([
+    [
+      'a stranger',
+      {
+        owner: 'Чужая',
+        ownerIdOf: () => 'sch_stranger',
+        arrange: async (stage: Stage) =>
+          stage.put('orders.json', outsider(await stage.text('orders.json'), 'Чужая')),
+      },
+    ],
+    [
+      'a schema whose record was taken out of project.json',
+      {
+        owner: 'Payments',
+        ownerIdOf: (stage: Stage) => stage.secondId,
+        arrange: async (stage: Stage) => {
+          await stage.put('orders.json', await stage.text('payments.json'));
+          await stage.storage.inner.remove(stage.path('payments.json'));
+          await stage.manifest((json) => json.schemas.pop());
+        },
+      },
+    ],
+  ])('is told of %s, with no file name to give back', async (_, { owner, ownerIdOf, arrange }) => {
+    const stage = await createStage();
+
+    await arrange(stage);
+
+    const kept = await remove(stage);
+
+    expect(kept).toStrictEqual([
+      { ownerId: ownerIdOf(stage), owner, path: stage.path('orders.json') },
+    ]);
   });
 });

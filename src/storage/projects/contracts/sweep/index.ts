@@ -1,9 +1,8 @@
 /**
- * Naming, ownership and removal of schema files stay in the first load; reading and writing a
- * contracts file (`../contracts`) comes with the first entry into the contracts view.
+ * Naming and ownership of schema files stay in the first load; reading and writing a contracts file
+ * (`../contracts`) comes with the first entry into the contracts view, `./deletion` with the first deletion.
  */
 
-export { removeFilesOfDeleted } from './deletion';
 export { freeFileFor, nextFreeFile } from './free-file';
 export { fileByOwnId, freeSchemaStem, heldBySchema, isNamedByOwnId } from './held-names';
 export {

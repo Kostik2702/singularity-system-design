@@ -142,15 +142,18 @@ export interface OrphanLayoutNote {
   orphanLayout?: number;
 }
 
-/** A file of a deleted schema that was left because another schema of the project lies in it. */
+/** A file of a deleted schema that was left because a sheet of another schema lies in it. */
 export interface KeptFile {
   /** The schema inside. */
   ownerId: string;
-  /** Its name, as `ownerTitle` gives it. */
+  /**
+   * Its name, as `ownerTitle` gives it. Of a schema that is not in the project, the name the file itself gives,
+   * `''` without one.
+   */
   owner: string;
   path: string;
-  /** The name to give it back, as `nameToRestore` gives it. */
-  file: string;
+  /** The name to give it back, as `nameToRestore` gives it; none for a schema that is not in the project. */
+  file?: string;
 }
 
 /** A schema file that several entries of `project.json` named: which stayed, which were left out. */

@@ -565,3 +565,38 @@ describe('the messages about a copy of a sheet file', () => {
     expect(said).toEqual({ changed, repeated });
   });
 });
+
+describe('the message about a kept sheet of a schema that is not in the project', () => {
+  const notice = { kind: 'deletedFileKept', name: 'Orders', path: '/p/a.json' } as const;
+  const owner = '{{path}} $t(errors.fileTooNew) "<b>"';
+
+  it.each([
+    [
+      'ru',
+      'Схема «Orders» удалена, а файл /p/a.json оставлен: в нём лежит другая схема, «{{path}} $t(errors.fileTooNew) "<b>"», и в этом проекте её нет.',
+      'Схема «Orders» удалена, а файл /p/a.json оставлен: в нём лежит не эта схема.',
+    ],
+    [
+      'en',
+      'The diagram “Orders” was deleted, but the file /p/a.json was kept: it holds another diagram, “{{path}} $t(errors.fileTooNew) "<b>"”, which is not in this project.',
+      'The diagram “Orders” was deleted, but the file /p/a.json was kept: it does not hold this diagram.',
+    ],
+    [
+      'uk',
+      'Схему «Orders» видалено, а файл /p/a.json залишено: у ньому лежить інша схема, «{{path}} $t(errors.fileTooNew) "<b>"», і в цьому проєкті її немає.',
+      'Схему «Orders» видалено, а файл /p/a.json залишено: у ньому лежить не ця схема.',
+    ],
+  ] as const)(
+    'says in %s whose the file is, as written, or that it is not this one',
+    async (language, named, nameless) => {
+      await setLanguage(language);
+
+      const said = {
+        named: text({ ...notice, ownerId: 'sch_z', owner }),
+        nameless: text({ ...notice, ownerId: 'sch_z', owner: '' }),
+      };
+
+      expect(said).toEqual({ named, nameless });
+    },
+  );
+});

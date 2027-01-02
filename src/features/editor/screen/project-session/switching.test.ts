@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   ProjectSession,
   ReversalEnd,
@@ -9,6 +9,7 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema } from '@/storage/projects';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { sessionState } from '@/features/editor/screen/test-support';
+import { warmDeletionCode } from '@/features/editor/screen/testing/warm-deletion';
 import { createProjectSession, somethingBegun } from '@/features/editor/screen/project-session';
 
 function settle() {
@@ -18,6 +19,8 @@ function settle() {
 function mouse(type: string, buttons: number, target: Element | Document = document) {
   return target.dispatchEvent(new MouseEvent(type, { bubbles: true, buttons }));
 }
+
+beforeAll(warmDeletionCode);
 
 beforeEach(() => vi.useFakeTimers());
 

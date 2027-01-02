@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ProjectSession } from '@/common/types/features/editor/session/project-session';
 import { nextTask } from '@/storage/testing/tasks';
 import { ProjectOpError } from '@/features/editor/screen/errors';
@@ -9,6 +9,9 @@ import {
   opened,
   edit,
 } from '@/features/editor/screen/testing/opened-project';
+import { warmDeletionCode } from '@/features/editor/screen/testing/warm-deletion';
+
+beforeAll(warmDeletionCode);
 
 afterEach(() => vi.restoreAllMocks());
 
