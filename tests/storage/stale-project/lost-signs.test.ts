@@ -391,12 +391,16 @@ describe('`restored`: every operation that writes project.json names the entries
   ];
   const idsOf = async (world: World) => (await world.places()).map(([id]) => id);
 
-  /** A write of the contracts also answers with what the window knows from now on. */
+  /** A write of the contracts and a new schema also answer with what the window knows of the file from now on. */
   function answerKeys(label: string, keys: string[]): string[] {
     const isOfContracts = label.includes('contracts') || label.startsWith('starts');
 
     if (isOfContracts) {
       return ['base', ...keys];
+    }
+
+    if (label.startsWith('creates')) {
+      return [...keys, 'sheet'].sort();
     }
 
     return keys;
