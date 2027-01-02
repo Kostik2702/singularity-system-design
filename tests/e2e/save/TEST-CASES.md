@@ -375,3 +375,18 @@
 | S-6, S-7                                            | `tests/editor/only-copy-question/former.test.ts`                                                                  | сессия            |
 | S-1, S-4, S-5, S-9, S-10                            | `tests/e2e/save/only-copy-question/edited.spec.ts`; S-1 в двух темах ещё в `sheet-over-contracts/refused.spec.ts` | e2e               |
 | смена языка, имена, «Вернуть», новая и вторая схема | `words.test.tsx`, `beyond.test.ts`                                                                                | компонент, сессия |
+
+## SSD-1228: полоса после отказа «Сохранить» и окно после ухода называют схему или контракты
+
+Источник: таблицы 1 и 2 и сценарии S-1…S-9 тикета SSD-1228. Тексты набраны руками, экран в браузере роняет `fall` из `unsaved-words/support.ts`.
+
+| Сценарий                                                                              | Где                                                                                                   | Уровень     |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ----------- |
+| S-2, S-3 (полоса), S-6, S-7, S-8                                                      | `tests/editor/unsaved-notice/words.test.ts`                                                           | сессия      |
+| S-3 (окно), S-5                                                                       | `tests/editor/unsaved-notice/left.test.tsx`; две строки ещё в `unsaved-words/left.spec.ts`            | сессия, e2e |
+| S-1                                                                                   | `tests/e2e/save/unsaved-words/bar.spec.ts`                                                            | e2e         |
+| S-4                                                                                   | `tests/e2e/save/unsaved-words/left.spec.ts`                                                           | e2e         |
+| S-9                                                                                   | `tests/e2e/save/unsaved-words/same.spec.ts`: журнал диска, метки и фокус сняты со сборки до изменения | e2e         |
+| смена языка, вторая схема, переименование, два падения, дописанная половина разворота | `words.test.ts`, `left.test.tsx`, `bar.spec.ts`, `left.spec.ts`                                       | сессия, e2e |
+
+Предел: лист записан на пустое место, а `project.json` нет, - полоса говорит о контрактах, хотя их файл лежит: окно помечает их на всякий случай и на диск ради слов не смотрит.
