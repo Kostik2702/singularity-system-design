@@ -166,10 +166,10 @@ left behind (the removals are best effort and independent) is harmless, an entry
 behind stays in the folder for good.
 
 Whose the two files are is said by the ids inside them, not by the name: a file of a schema that stays is not removed,
-nor are contracts whose `schemaId` names another schema, nor a file that cannot be read (`removeFilesOfDeleted`). When
-`project.json` has lost the entry already, or the file is named by the id of the schema (`isNamedByOwnId`), only a file
-that says it is of this schema goes. When another writer deleted the schema first, what lies under its names by now may
-be all there is of another schema.
+nor are contracts of another schema under either name, that schema in the project or not, nor a file that cannot be read
+(`removeFilesOfDeleted`). When `project.json` has lost the entry already, or the file is named by the id of the schema
+(`isNamedByOwnId`), only a file that says it is of this schema goes. When another writer deleted the schema first, what
+lies under its names by now may be all there is of another schema.
 
 `onKept`: the file of the deleted schema was left because it holds another schema, one that `project.json` keeps under
 another file.
@@ -286,8 +286,10 @@ have, `gone` the lost ones of those that stay in `kept` alone.
 
 `missingEntry` says what the file of an entry that is gone from `project.json` tells about it: `back` (it is written
 again: its own id inside, or none can be told, or the file cannot be read), `gone` (there is no file), `foreign`
-(another's). Nothing outside `schemas/` is read. A name given by the id (`isNamedByOwnId`) proves nothing: such an entry
-comes back only with its own file.
+(another's: a sheet with another `id`, or the contracts of another schema, that schema in the project or not). Contracts
+of another schema are told as the save of a schema tells them: no `id`, and a `schemaId` that is readable and not the id
+of the entry. Nothing outside `schemas/` is read. A name given by the id (`isNamedByOwnId`) proves nothing: such an
+entry comes back only with its own file.
 
 `lostSchemas` gives the ids of the entries that are lost by the `project.json` as it lies now. It is for a refusal: a
 write that passes is told by `merge`.
@@ -393,11 +395,12 @@ Best-effort removal of the schema file and the contracts file of a schema that w
   file with the deleted id inside goes: `id` of the schema file, `schemaId` of the contracts file.
 - The value is the id of the live schema whose schema file lies under the name of the deleted one and was left there.
 
-`shouldStayAfterDeletion` takes the first rule that fits. A file that was not read (its path is held by a live schema, or
-the read failed) stays and says nothing about the other. Contracts whose `schemaId` names another schema stay, in the
-project or not. A file of a live schema stays, by either key. A file of a known owner that is not live goes. A file
-that does not say whose it is goes by the name, unless the other file shows that the name lies (the two moved
-together). The id of the deleted schema tells the owner even with U+FFFD in it.
+`shouldStayAfterDeletion` takes the first rule that fits. A file that was not read (its path is held by a live schema,
+or the read failed) stays and says nothing about the other. Contracts of another schema stay, in the project or not:
+under the contracts name their `schemaId` tells them, under the name of the schema file a file with no `id` and that
+`schemaId` does (`contractsOwnerOf`). A file of a live schema stays, by either key. A file of a known owner that is not
+live goes. A file that does not say whose it is goes by the name, unless the other file shows that the name lies (the
+two moved together). The id of the deleted schema tells the owner even with U+FFFD in it.
 
 `sameFileAsLive` asks the file system for `fileId`, because the keys of `pathKey` fold names less than APFS does (`ᾷ`
 U+1FB7 and `Α` U+0342 U+0345 are one file there), so a file the keys call dead can be a live one. Without `fileId` in

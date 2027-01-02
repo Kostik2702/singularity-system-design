@@ -3,6 +3,7 @@ import type { StorageAdapter } from '@/common/types/storage/adapter';
 import type { MissingEntryState } from '@/common/types/storage/projects/manifest-merge';
 import type { ProjectError, ProjectResult } from '@/common/types/storage/projects/project';
 import type { ProjectPlace } from '@/common/types/storage/projects/project-place';
+import type { SchemaOwner } from '@/common/types/storage/projects/contracts/sweep';
 import { MANIFEST_ENTRY_STATE } from '@/common/constants/storage/manifest-entry-state';
 import { SCHEMA_OWNER } from '@/common/constants/storage/schema-owner';
 import { heldBySchema, isNamedByOwnId, schemaFileOwner } from '@/storage/projects/contracts/sweep';
@@ -62,9 +63,19 @@ export function withLost<Result extends ProjectResult<unknown>>(
   return fail(error);
 }
 
+/** A file of the contracts of another schema: an entry of `schemaId` would point at a sheet that does not open. */
+function isOthersContracts(owner: SchemaOwner, schemaId: string): boolean {
+  if (owner.kind !== SCHEMA_OWNER.unknown || owner.contractsOf === undefined) {
+    return false;
+  }
+
+  return owner.contractsOf !== schemaId;
+}
+
 /**
  * What the file of an entry that is gone from `project.json` says about it: `back` - it is written again (its own id
- * inside, or none can be told, or the file cannot be read), `gone` - there is no file, `foreign` - another's.
+ * inside, or none can be told, or the file cannot be read), `gone` - there is no file, `foreign` - another's sheet or
+ * contracts.
  */
 export async function missingEntry(
   adapter: StorageAdapter,
@@ -92,7 +103,8 @@ export async function missingEntry(
     return MANIFEST_ENTRY_STATE.foreign;
   }
 
-  return owner.value.kind === SCHEMA_OWNER.foreign
-    ? MANIFEST_ENTRY_STATE.foreign
-    : MANIFEST_ENTRY_STATE.back;
+  const isForeign =
+    owner.value.kind === SCHEMA_OWNER.foreign || isOthersContracts(owner.value, entry.id);
+
+  return isForeign ? MANIFEST_ENTRY_STATE.foreign : MANIFEST_ENTRY_STATE.back;
 }

@@ -11,6 +11,7 @@ import {
   saveSchema,
   setAsideContracts,
 } from '@/storage/projects';
+import { fileByOwnId } from '@/storage/projects/contracts/sweep';
 
 /** A project with the schemas X, Y and Z, all as the window holds them. */
 async function createStage() {
@@ -491,5 +492,84 @@ describe('rename of a schema whose entry is gone: the file read last decides', (
     expect(
       before.filter((call) => call.op === 'readBytes' && call.path === stage.file('x')),
     ).toHaveLength(reads);
+  });
+});
+
+describe('a contracts file in place of the sheet of a schema whose entry is gone', () => {
+  type Stage = Awaited<ReturnType<typeof createStage>>;
+  const contracts = (keys: object) => JSON.stringify({ formatVersion: 1, edges: {}, ...keys });
+
+  async function saveOverY(stage: Stage, text: string) {
+    await stage.drop(stage.ids.idY);
+    await stage.storage.inner.writeText(stage.file('y'), text);
+
+    return saveSchema({ adapter: stage.storage, project: stage.project }, stage.createdX.schema);
+  }
+
+  async function entryIds(stage: Stage) {
+    const raw = await stage.read();
+
+    return raw.schemas.map((entry) => entry.id);
+  }
+
+  it.each<[string, (stage: Stage) => string]>([
+    ['of another schema of the project', (stage) => contracts({ schemaId: stage.ids.idZ })],
+    ['of a schema outside the project', () => contracts({ schemaId: 'sch_gone' })],
+    ['with a numeric id', () => contracts({ id: 1, schemaId: 'sch_gone' })],
+  ])('the entry stays removed and the file untouched: contracts %s', async (_, textOf) => {
+    const stage = await createStage();
+    const text = textOf(stage);
+
+    const saved = await saveOverY(stage, text);
+
+    expect(saved).toMatchObject({ ok: true, gone: [stage.ids.idY] });
+    expect(saved).not.toHaveProperty('restored');
+    expect(await entryIds(stage)).not.toContain(stage.ids.idY);
+    expect(await stage.storage.inner.readText(stage.file('y'))).toBe(text);
+  });
+
+  it.each<[string, (stage: Stage) => string]>([
+    ['contracts of the schema itself', (stage) => contracts({ schemaId: stage.ids.idY })],
+    ['a file without an owner', () => 'not json'],
+    ['an id with U+FFFD', () => contracts({ id: 'sch_\uFFFD', schemaId: 'sch_gone' })],
+    ['a schemaId with U+FFFD', () => contracts({ schemaId: 'sch_\uFFFD' })],
+  ])('the entry comes back over %s', async (_, textOf) => {
+    const stage = await createStage();
+
+    const saved = await saveOverY(stage, textOf(stage));
+
+    expect(saved).toMatchObject({ ok: true, restored: [stage.ids.idY] });
+    expect(await entryIds(stage)).toContain(stage.ids.idY);
+  });
+
+  it('the entry comes back over a file that cannot be read', async () => {
+    const stage = await createStage();
+
+    stage.storage.failOn('readBytes', { match: stage.file('y') });
+    const saved = await saveOverY(stage, contracts({ schemaId: 'sch_gone' }));
+
+    expect(saved).toMatchObject({ ok: true, restored: [stage.ids.idY] });
+  });
+
+  it.each<[string, (stage: Stage) => string]>([
+    ['of another schema', () => 'sch_gone'],
+    ['of the schema itself', (stage) => stage.ids.idY],
+  ])('a name made of the id does not bring the entry back over contracts %s', async (_, owner) => {
+    const stage = await createStage();
+    const { schemas } = stage.project.manifest;
+    const file = fileByOwnId({ id: stage.ids.idY, file: 'schemas/y.json' }, schemas);
+    const renamed = schemas.map((schema) =>
+      schema.id === stage.ids.idY ? { ...schema, file } : schema,
+    );
+    const project = { ...stage.project, manifest: { ...stage.project.manifest, schemas: renamed } };
+
+    await stage.drop(stage.ids.idY);
+    await stage.storage.inner.writeText(
+      `${stage.project.dir}/${file}`,
+      contracts({ schemaId: owner(stage) }),
+    );
+    const saved = await saveSchema({ adapter: stage.storage, project }, stage.createdX.schema);
+
+    expect(saved).toMatchObject({ ok: true, gone: [stage.ids.idY] });
   });
 });

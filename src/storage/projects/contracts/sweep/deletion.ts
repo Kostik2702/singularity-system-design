@@ -9,7 +9,7 @@ import type { ProjectInStorage } from '@/common/types/storage/projects/project-p
 import { attempt } from '@/storage/projects/result';
 import { heldBySchema } from './held-names';
 import { contractsFileOf } from './names';
-import { canNameOwner, ownerKeysIn } from './owners';
+import { canNameOwner, contractsOwnerOf, ownerKeysIn } from './owners';
 
 /**
  * The keys of `pathKey` fold names less than APFS does, so a file they call dead can be a live one:
@@ -85,8 +85,12 @@ function shouldStayAfterDeletion(
     return true;
   }
 
-  // Contracts of another schema, in the project or not: their `schemaId` alone says so.
-  if (key === 'schemaId' && canNameOwner(file.schemaId) && file.schemaId !== deletedId) {
+  // Under the contracts name `schemaId` alone says whose the contracts are; under the name of the sheet the file must
+  // have no `id` besides.
+  const contractsOf = key === 'schemaId' ? file.schemaId : (contractsOwnerOf(file) ?? '');
+
+  // Contracts of another schema stay under either name, that schema in the project or not.
+  if (canNameOwner(contractsOf) && contractsOf !== deletedId) {
     return true;
   }
 

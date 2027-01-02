@@ -71,7 +71,7 @@ export function otherFileIn(
 }
 
 /** The `schemaId` of a file that is of contracts and not of a schema (it has no `id`); `null`: no such file. */
-function contractsOwnerOf({ id, schemaId }: FileOwnerKeys): string | null {
+export function contractsOwnerOf({ id, schemaId }: FileOwnerKeys): string | null {
   return id === '' && canNameOwner(schemaId) ? schemaId : null;
 }
 

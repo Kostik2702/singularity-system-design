@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - When the diagram or its contracts exist only in the window, the question before leaving or closing now says so, with or without unsaved changes; when only the contracts are missing from disk and the diagram has unsaved changes too, it speaks of both.
 - A contracts file changed outside the app (git, sync, an edit by hand) while its diagram is open is no longer overwritten without a copy: the changed file is copied next to it before the save, and a yellow bar names the copy.
 - When the contracts file was meanwhile replaced by one from a newer version of the app or by that of another diagram of the project, the save no longer overwrites it: it fails and says why.
+- Deleting a diagram no longer erases a contracts file that lies where the file of that diagram should be when it belongs to a diagram that is not in the project (left there by git, for example). The file that stays does not bring the deleted diagram back.
 - A contracts file that lies where the file of a diagram should be is no longer overwritten by the save of that diagram: the save fails and names the file, and the edit stays in the window.
 - After a save that failed because a foreign or newer file lies in place of the diagram or its contracts, Undo no longer shows “Saved”: the diagram or the contracts stay unsaved until they are on disk, and leaving or closing asks first.
 

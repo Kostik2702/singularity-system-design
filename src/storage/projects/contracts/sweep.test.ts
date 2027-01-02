@@ -33,6 +33,12 @@ interface SweepCase {
   left: readonly string[];
 }
 
+interface SheetRow {
+  sheet: string;
+  isLeftByOrdinary: boolean;
+  isLeftByOwnOnly: boolean;
+}
+
 // The file system wins over the string key: a file it takes for the file of a live entry (APFS folds `ᾷ` U+1FB7 and `Α`
 // U+0342 U+0345 into one name, `pathKey` does not) is never removed.
 
@@ -416,6 +422,121 @@ describe('deleteSchema removes only what the ids inside the two files do not giv
     if (left.includes(contractsPath)) {
       expect(await made.inner.readText(pathOf(contractsPath))).toBe(contracts);
     }
+  });
+
+  const orphanOf = (keys: object = {}): string => contractsText('sch_gone', keys);
+
+  it.each<[string, string]>([
+    ['as written', orphanOf({ edges: { e1: {} } })],
+    ['of a newer format', orphanOf({ formatVersion: 9 })],
+    ['with a BOM', `\uFEFF${orphanOf()}`],
+    ['without edges', json({ schemaId: 'sch_gone' })],
+    ['with an empty id', orphanOf({ id: '' })],
+    ['with a numeric id', orphanOf({ id: 1 })],
+  ])(
+    'contracts of another schema in place of the sheet stay as they are: %s',
+    async (_label, text) => {
+      const made = await setup(text, contractsText('sch_0'));
+
+      expect(await deleteSchemaA(made)).toEqual([sheetPathA]);
+
+      // Bytes, not text: reading a text drops the BOM
+      expect(await made.inner.readBytes(pathOf(sheetPathA))).toEqual(
+        new TextEncoder().encode(text),
+      );
+      expect(calls(made.storage).filter((call) => !/^(list|exists) /.test(call))).toEqual([
+        'readText project.json',
+        'writeText project.json',
+        `readBytes schemas/${sheetPathA}`,
+        `readBytes schemas/${contractsPath}`,
+        `remove schemas/${contractsPath}`,
+      ]);
+    },
+  );
+
+  it.each<[string, SweepCase]>([
+    ['of A', { schema: orphanOf(), contracts: contractsText('sch_0'), left: [sheetPathA] }],
+    [
+      'of B',
+      { schema: orphanOf(), contracts: contractsText('sch_1'), left: [contractsPath, sheetPathA] },
+    ],
+    ['of Z', { schema: orphanOf(), contracts: ORPHAN, left: [contractsPath, sheetPathA] }],
+    ['without an owner', { schema: orphanOf(), contracts: NOT_JSON, left: [sheetPathA] }],
+  ])(
+    'the second file does not change that: contracts %s',
+    async (_label, { schema, contracts, left }) => {
+      expect(await deleteSchemaA(await setup(schema, contracts))).toEqual(left);
+    },
+  );
+
+  it('the sheet stays when the second file cannot be read or is not there', async () => {
+    const unread = await setup(orphanOf(), contractsText('sch_0'));
+
+    unread.storage.failOn('readBytes', { match: pathOf(contractsPath) });
+    expect(await deleteSchemaA(unread)).toEqual([contractsPath, sheetPathA]);
+
+    const alone = await setup(orphanOf(), '');
+
+    await alone.inner.remove(pathOf(contractsPath));
+    expect(await deleteSchemaA(alone)).toEqual([sheetPathA]);
+  });
+
+  // What lies under the name of the sheet; `isLeftBy…` say whether it stays after each kind of deletion
+  const GOES = { isLeftByOrdinary: false, isLeftByOwnOnly: false };
+  const STAYS = { isLeftByOrdinary: true, isLeftByOwnOnly: true };
+  const STAYS_IN_OWN_ONLY = { isLeftByOrdinary: false, isLeftByOwnOnly: true };
+
+  const rows: [string, SheetRow][] = [
+    ['the sheet of A', { sheet: schemaOf('sch_0'), ...GOES }],
+    [
+      'id of A and schemaId of B',
+      {
+        sheet: json({ id: 'sch_0', schemaId: 'sch_1' }),
+        isLeftByOrdinary: true,
+        isLeftByOwnOnly: false,
+      },
+    ],
+    ['contracts of A', { sheet: contractsText('sch_0'), ...STAYS_IN_OWN_ONLY }],
+    ['the sheet of B', { sheet: schemaOf('sch_1'), ...STAYS }],
+    ['contracts of B', { sheet: contractsText('sch_1'), ...STAYS }],
+    [
+      'schemaId of B with the id of Z',
+      { sheet: json({ id: 'sch_gone', schemaId: 'sch_1' }), ...STAYS },
+    ],
+    [
+      'schemaId of B with a U+FFFD id',
+      { sheet: json({ id: 'sch_\uFFFD', schemaId: 'sch_1' }), ...STAYS },
+    ],
+    ['contracts of Z', { sheet: orphanOf(), ...STAYS }],
+    ['the sheet of Z', { sheet: schemaOf('sch_gone'), ...STAYS_IN_OWN_ONLY }],
+    [
+      'a U+FFFD id with schemaId of A',
+      { sheet: json({ id: 'sch_\uFFFD', schemaId: 'sch_0' }), ...STAYS_IN_OWN_ONLY },
+    ],
+    [
+      'a U+FFFD id with schemaId of Z',
+      { sheet: json({ id: 'sch_\uFFFD', schemaId: 'sch_gone' }), ...STAYS_IN_OWN_ONLY },
+    ],
+    ['a file without an owner', { sheet: NOT_JSON, ...STAYS_IN_OWN_ONLY }],
+  ];
+
+  it.each(rows)('under the name of the sheet, an ordinary deletion: %s', async (_label, row) => {
+    const made = await setup(row.sheet, contractsText('sch_0'));
+
+    const left = await deleteSchemaA(made);
+
+    expect(left).toEqual(row.isLeftByOrdinary ? [sheetPathA] : []);
+  });
+
+  it.each(rows)('under the name of the sheet, the entry already gone: %s', async (_label, row) => {
+    const made = await setup(row.sheet, contractsText('sch_0'));
+    const { manifest } = made.project;
+    const schemas = manifest.schemas.filter((entry) => entry.id !== 'sch_0');
+
+    await made.inner.writeText(`${DIR}/project.json`, serializeProject({ ...manifest, schemas }));
+    const left = await deleteSchemaA(made);
+
+    expect(left).toEqual(row.isLeftByOwnOnly ? [sheetPathA] : []);
   });
 
   describe.each([
