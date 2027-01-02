@@ -146,16 +146,16 @@ function tellStartedOver(
   copy: AsideCopy,
 ): void {
   const { onAside } = context;
-  const { path, hasDropped, isChanged, other } = copy;
-  // A known owner is named whatever the panel was; `hasDropped` and `isChanged` are the reasons of an
-  // earlier write's copy
-  const isOfEarlierWrite = hasDropped || isChanged;
+  const { path, hasDropped, isChanged, hasRepeatedKey, other } = copy;
+  // A known owner is named whatever the panel was; `hasDropped`, `isChanged` and `hasRepeatedKey` are
+  // the reasons of an earlier write's copy
+  const isOfEarlierWrite = hasDropped || isChanged || hasRepeatedKey;
   const hasAppeared =
     isOfEarlierWrite ||
     (block.code === CONTRACTS_READ_FAILURE.missing && typeof other !== 'object');
 
   if (hasAppeared) {
-    onAside({ path, hasDropped, isChanged }, CONTRACTS_ASIDE_CAUSE.appeared);
+    onAside({ path, hasDropped, isChanged, hasRepeatedKey }, CONTRACTS_ASIDE_CAUSE.appeared);
   } else {
     onAside(copy, CONTRACTS_ASIDE_CAUSE.startedOver);
   }

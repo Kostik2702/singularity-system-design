@@ -85,8 +85,13 @@ function contractsAsideText(t: TFunction, notice: ContractsAsideNotice): string 
   return t(`editor.screen.alerts.${asideReasonKey(notice)}`, { path });
 }
 
-// The loss of the contracts of other edges is named first: it is the more exact of the two
-function asideReasonKey({ hasDropped, isChanged }: ContractsAsideNotice) {
+// A repeated key is named first: whoever puts the copy back loses the earlier entry again. Then the
+// contracts of other edges, the more exact of the two left
+function asideReasonKey({ hasRepeatedKey, hasDropped, isChanged }: ContractsAsideNotice) {
+  if (hasRepeatedKey) {
+    return 'contractsAsideRepeated';
+  }
+
   if (hasDropped) {
     return 'contractsAsideDropped';
   }

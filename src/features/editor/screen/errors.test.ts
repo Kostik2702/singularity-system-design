@@ -386,6 +386,46 @@ describe('the message about contracts of edges that are not in the schema', () =
   });
 });
 
+describe('the message about a contracts file that had an entry twice', () => {
+  const path = '/p/schemas/a.contracts.20261218T102030Z.bak.json';
+  const repeated = { kind: 'contractsAside', path, hasRepeatedKey: true } as const;
+
+  it.each([
+    [
+      'ru',
+      `В файле контрактов одна и та же запись повторялась, приложение прочитало только последнюю. Прежний файл сохранён рядом как ${path}; записаны контракты из приложения.`,
+    ],
+    [
+      'en',
+      `The contracts file had the same entry more than once, and the app read only the last one. The previous file has been kept next to it as ${path}; the contracts from the app were saved.`,
+    ],
+    [
+      'uk',
+      `У файлі контрактів один і той самий запис повторювався, застосунок прочитав лише останній. Попередній файл збережено поруч як ${path}; записано контракти із застосунку.`,
+    ],
+  ] as const)('%s: the words of the reason with the path', async (language, words) => {
+    await setLanguage(language);
+
+    expect(text(repeated)).toBe(words);
+  });
+
+  it('is named before the lost edges and the change outside the app', async () => {
+    await setLanguage('en');
+
+    const out = text({ ...repeated, hasDropped: true, isChanged: true });
+
+    expect(out).toBe(text(repeated));
+  });
+
+  it('gives way to the owner of another file', async () => {
+    await setLanguage('en');
+
+    const out = text({ ...repeated, other: 'unknown' });
+
+    expect(out).toBe(text({ kind: 'contractsAside', path, other: 'unknown' }));
+  });
+});
+
 describe('the one-time message about "Start over" of a corrupt or foreign file', () => {
   it.each(['en', 'ru', 'uk'] as const)(
     '%s: the path of the copy, no raw key or placeholder',

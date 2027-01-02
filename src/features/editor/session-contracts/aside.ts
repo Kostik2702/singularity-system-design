@@ -6,8 +6,10 @@ import type { SessionContractsContext } from '@/common/types/features/editor/ses
 import { CONTRACTS_ASIDE_CAUSE } from '@/common/constants/features/editor/contracts-aside-cause';
 
 // The reason is kept with its copy
-function copyAt(path: string, { hasDropped, other, isChanged }: MadeCopy): AsideCopy {
-  return { path, hasDropped, other, isChanged };
+function copyAt(path: string, made: MadeCopy): AsideCopy {
+  const { hasDropped, other, isChanged, hasRepeatedKey } = made;
+
+  return { path, hasDropped, other, isChanged, hasRepeatedKey };
 }
 
 /**

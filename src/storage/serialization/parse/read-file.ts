@@ -46,5 +46,11 @@ export function readFile<Model>(text: string, format: FileFormat<Model>): Format
     keepNumbersOfText(parsed.data as object, read.body, format.isOwnNumber);
   }
 
-  return parsed;
+  const answer: FormatResult<Model> = { ok: true, data: parsed.data, warnings: parsed.warnings };
+
+  if (read.hasRepeatedKey) {
+    answer.hasRepeatedKey = true;
+  }
+
+  return answer;
 }

@@ -1,3 +1,4 @@
+import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
 import type {
   ContractsLoad,
@@ -65,13 +66,7 @@ export async function loadContracts(
   const doc = parsed.data;
 
   if (doc.schemaId === schemaId) {
-    const ours: OwnContractsLoad = { kind: CONTRACTS_OWNERSHIP.ours, doc };
-
-    if (mark !== undefined) {
-      ours.mark = mark;
-    }
-
-    return ok(ours);
+    return ok(ownLoad(doc, mark, parsed.hasRepeatedKey));
   }
 
   const isLive = project.manifest.schemas.some((entry) => entry.id === doc.schemaId);
@@ -80,6 +75,22 @@ export async function loadContracts(
     kind: isLive ? CONTRACTS_OWNERSHIP.foreign : CONTRACTS_OWNERSHIP.leftover,
     ownerId: doc.schemaId,
   });
+}
+
+/** `mark` undefined: it was not asked. */
+function ownLoad(
+  doc: ContractsFile,
+  mark: string | null | undefined,
+  hasRepeatedKey: true | undefined,
+): OwnContractsLoad {
+  const ours: OwnContractsLoad = { kind: CONTRACTS_OWNERSHIP.ours, doc };
+
+  if (mark !== undefined) {
+    // No mark with a repeated key: the first write has to read the file, and it copies it
+    ours.mark = hasRepeatedKey ? null : mark;
+  }
+
+  return ours;
 }
 
 /** The text of a file, or null when it is not there. */

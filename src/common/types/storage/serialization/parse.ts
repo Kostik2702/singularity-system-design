@@ -13,6 +13,13 @@ export interface RawReadSuccess {
   raw: RawFile;
   body: string;
   version: number;
+  /** One object of the contracts file writes a key twice: only the last entry was read. */
+  hasRepeatedKey?: true;
+}
+
+export interface RawTree {
+  tree: RawFile;
+  hasRepeatedKey: boolean;
 }
 
 /** The walk over a text that `JSON.parse` refused: `at` is the next character to look at. */

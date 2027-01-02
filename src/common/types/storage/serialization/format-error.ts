@@ -26,6 +26,8 @@ export interface FormatSuccess<Value> {
   ok: true;
   data: Value;
   warnings: ModelIssue[];
+  /** Of the contracts file only: one object writes a key twice, and only the last entry was read. */
+  hasRepeatedKey?: true;
 }
 
 export interface FormatFailure {

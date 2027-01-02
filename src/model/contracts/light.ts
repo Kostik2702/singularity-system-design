@@ -8,6 +8,7 @@ export {
   keepExactNumbers,
   markExactNumbers,
   ownMarkPath,
+  scanJsonText,
   unmarkExactNumbers,
 } from './exact-number';
 export {

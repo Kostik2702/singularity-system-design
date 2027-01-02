@@ -227,7 +227,7 @@ The save of an unedited schema that the window holds as removed. Only what the d
 
 What the window knows of the contracts file. It decides whether a write reads the file first and whether it copies it. Each kind may carry `attempted`: the document of the last write that got no confirmation, which the file may hold.
 
-- `ours`: the window read or wrote the file. `file` is its path relative to the project folder (a write to another path reads first), `mark` its `fileMark` then (null: unknown, every write reads), `doc` the last confirmed content as the store holds it, `hasDropped` that the file held contracts of edges the session never had when it was last read.
+- `ours`: the window read or wrote the file. `file` is its path relative to the project folder (a write to another path reads first), `mark` its `fileMark` then (null: unknown, or the file read at the entry wrote a key twice; every write reads), `doc` the last confirmed content as the store holds it, `hasDropped` that the file held contracts of edges the session never had when it was last read.
 - `absent`: no file was read. It is also the base after the document is released.
 - `leftover`: the file of a schema that is not in the project was read; `ownerId` is its schema.
 
@@ -241,6 +241,8 @@ A write of the contracts that did not finish.
 - `base`: what the window knows from now on, on a success too; absent when the call learnt nothing.
 - `aside`: the path of the copy made before the failure, null when none was made.
 - `hasDropped`: the copied file held contracts of edges that are not in `known`.
+- `hasRepeatedKey`: the copied file was this schema's and one of its objects wrote a key twice: only the last entry was
+  read. A success of `saveContracts` says `aside`, `hasDropped`, `other`, `isChanged` and `hasRepeatedKey` too.
 - `other`: the copied file was not this schema's: the schema of the project it belongs to and the name to give it back, or `unknown`.
 - `isChanged`: the copied file was this schema's, changed outside the app since the window read or wrote it.
 - `isRepeated`: the call was run once more (`writeContracts`) and failed, so another writer had a hand in the files while it ran.

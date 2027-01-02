@@ -65,8 +65,18 @@ a read for an export leave it. A released document makes it `absent`, so the ses
 
 - `isUntouched`: the document has no edits of its own. An empty one is then not written at all.
   Another one leaves a file that says the same as it is, and copies one that says otherwise, unless that content
-  is one the window knows (`base.doc`, `base.attempted`).
+  is one the window knows (`base.doc`, `base.attempted`). A file with a key written twice is left only when it says the
+  same as the document, and is not taken for known.
 - `shouldKeep`: nothing at all is edited, and the sheet on the disk was left as it lay. Any file of this
   schema is left as it is, and an empty document is not written either.
 - The write resolves with `isSchemaLost` when the file was written for a schema that has no record in
   `project.json`. A refusal may carry `isSchemaLost` as well.
+
+## The bar about a copy
+
+The reason stays with its copy (`pendingAside`) until a write or "Start over" that lands tells it. One reason is named,
+the first that fits: the copy holds the contracts of another diagram or another file (`other`); an entry written twice
+(`hasRepeatedKey`); contracts of edges not in the diagram (`hasDropped`); the file was changed outside the app
+(`isChanged`); else it appeared after the read. "Start over" names one of these three for the copy of an earlier failed
+write. Its own copy is told as a start over, except for a `missing` file, where a copy that is not of another diagram is
+told as a file that appeared.

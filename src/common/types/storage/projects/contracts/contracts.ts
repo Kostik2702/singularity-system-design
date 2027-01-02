@@ -95,6 +95,8 @@ export interface AsideMarks {
   other?: ForeignFileOwner;
   /** This schema's file, changed outside the app since the window read or wrote it. */
   isChanged?: true;
+  /** This schema's file, with a key written twice: only the last entry was read. */
+  hasRepeatedKey?: true;
 }
 
 export type ContractsWriteResult<Value> = ContractsWriteSuccess<Value> | ContractsWriteFailure;

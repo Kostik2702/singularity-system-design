@@ -424,7 +424,8 @@ files, whose a file is, the removal of the files of a deleted schema) stays in t
 
 Reads the contracts file of a schema. It waits for the writes of the project started before the call, as `loadSchema`.
 Outcomes: `ours`, `absent`, `leftover` (file of a schema that is gone), `foreign` (file of another live schema). With
-`shouldAskMark` the answer `ours` carries `mark`, the `fileMark` of the file asked before it was read. Errors:
+`shouldAskMark` the answer `ours` carries `mark`, the `fileMark` of the file asked before it was read; it is `null` for
+a file in which one object writes a key twice, so that the first write reads the file. Errors:
 `corrupt`, `newer_version`, `io`, `schema_not_found`, `unsafe_path`, `contracts_path_conflict`. Nothing is ever written.
 
 ### `placeOf`, `placeWithDiskEntries`, `checkSchemaFile`
@@ -476,11 +477,15 @@ In every other case the file is read and judged (`judge.ts`):
   is copied. Neither is copied when refused.
 - A file of no known schema, or one that does not parse, is copied; `other` says whose it is. One of this schema that
   does not parse says `isChanged` when the base is `ours`.
-- A file of this schema: with `shouldKeep` it is left as it is. With contracts of an edge outside `options.known` it is
-  copied and the answer says `hasDropped`. Else it is compared with the same three documents, the empty lists of other
-  edges dropped: equal to one of them is known, anything else is copied, with `isChanged` when the base is `ours`.
+- A file of this schema: with `shouldKeep` it is left as it is. With a key written twice in one object (`JSON.parse`
+  read only the last entry) it is copied and the answer says `hasRepeatedKey`, whatever it says otherwise. With
+  contracts of an edge outside `options.known` it is copied and the answer says `hasDropped`. Else it is compared with
+  the same three documents, the empty lists of other edges dropped: equal to one of them is known, anything else is
+  copied, with `isChanged` when the base is `ours`.
 - With `isUntouched` a file that says the same as `doc` is left as it is when `project.json` has the entry: nothing is
-  written. With no entry, a file left as it is answers `isLost`, so that the schema brings its record back.
+  written. With no entry, a file left as it is answers `isLost`, so that the schema brings its record back. A file with
+  a repeated key is left under the same condition, compared with `doc` only, and is not taken for known: the next write
+  reads it again and copies it.
 
 A file that was read is asked its mark again right before the write, unless the first answer was unknown. Another mark
 means one more round of reading and judging, after which the write goes through without asking. The mark is asked once
@@ -582,7 +587,9 @@ own target version, which the reader passes explicitly. The tables are empty unt
 `migrateToCurrent` gives a step a deep copy, so nothing reachable from the input is changed, and stamps `formatVersion`
 itself after each step.
 
-`parseContractsFile` checks only the envelope (JSON, shape, version, migrations, `__proto__`). A contract is checked
+`parseContractsFile` answers `hasRepeatedKey` when one object of the text writes a key twice: the key-value pairs,
+counted in the pass that marks exact numbers, outnumber the keys of what `JSON.parse` answered
+(`parse/repeated-key.ts`). It is not a refusal. `parseContractsFile` checks only the envelope (JSON, shape, version, migrations, `__proto__`). A contract is checked
 later, when it is shown, so one broken contract never blocks the file.
 
 ### Serialization

@@ -1,4 +1,5 @@
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
+import type { FormatSuccess } from '@/common/types/storage/serialization/format-error';
 import type {
   AsideMarks,
   ContractsSaveResult,
@@ -61,7 +62,7 @@ export async function judgeLying(
     return { copyWhy: foreignWhy(saving, run.place, onDisk.bytes) };
   }
 
-  return judgeOwn(saving, run, parsed.data);
+  return judgeOwn(saving, run, parsed);
 }
 
 /** A file of a newer version, and in doubt one of another schema of the project, is neither written nor copied. */
@@ -91,12 +92,16 @@ export function refusalOfLying(
 async function judgeOwn(
   saving: ContractsSaving,
   run: ContractsSaveRun,
-  own: ContractsFile,
+  { data: own, hasRepeatedKey }: FormatSuccess<ContractsFile>,
 ): Promise<LyingVerdict> {
   const known = saving.options?.known;
 
   if (saving.shouldKeep) {
     return { end: leftAsItIs(saving, run.place) };
+  }
+
+  if (hasRepeatedKey) {
+    return judgeRepeated(saving, run, own);
   }
 
   if (known && hasOrphans(own, known)) {
@@ -109,6 +114,39 @@ async function judgeOwn(
   const same = await knownText(saving, text, run.text);
 
   return same ? knownVerdict(saving, run, same) : { copyWhy: changedWhy(saving) };
+}
+
+// Left only when the window has nothing to say, and not taken for known: the next edit reads it again
+async function judgeRepeated(
+  saving: ContractsSaving,
+  run: ContractsSaveRun,
+  own: ContractsFile,
+): Promise<LyingVerdict> {
+  const copy: LyingVerdict = { copyWhy: { hasRepeatedKey: true } };
+  const known = saving.options?.known;
+
+  // The second text is not made for a window with edits: the answer is clear without it
+  if (!saving.isUntouched || (known && hasOrphans(own, known))) {
+    return copy;
+  }
+
+  const text = await serializeContractsSliced(known ? dropOrphans(own, known) : own);
+  const isWanted = await sameText(text, run.text);
+
+  return isNothingToSay(saving, run.place, isWanted)
+    ? { end: leftAsItIs(saving, run.place) }
+    : copy;
+}
+
+// A window with no edits of its own has nothing to say to a file of the same content, when the entry is there
+function isNothingToSay(
+  { isUntouched }: ContractsSaving,
+  { hasSeenEntry, isUnrecorded }: UnrecordedWritePlace,
+  isWanted: boolean,
+): boolean {
+  const isEntrySettled = hasSeenEntry || isUnrecorded === true;
+
+  return isWanted && isUntouched === true && isEntrySettled;
 }
 
 // The text to write, else that of the last write without an answer, else the last confirmed one
@@ -142,17 +180,14 @@ async function knownText(
   return null;
 }
 
-// A window with no edits of its own leaves a file that says what it has, when the entry is there
 function knownVerdict(
   saving: ContractsSaving,
   run: ContractsSaveRun,
   { isWanted, found }: KnownText,
 ): LyingVerdict {
   const { place } = run;
-  const isEntrySettled = place.hasSeenEntry || place.isUnrecorded;
-  const isNothingToSay = isWanted && saving.isUntouched && isEntrySettled;
 
-  if (saving.shouldKeep || isNothingToSay) {
+  if (saving.shouldKeep || isNothingToSay(saving, place, isWanted)) {
     return { isKnown: true, end: leftAsItIs(saving, place) };
   }
 

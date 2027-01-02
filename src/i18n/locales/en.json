@@ -160,6 +160,7 @@
         "contractsAside": "The contracts file appeared on disk after the contracts were read. It has been kept next to it as {{path}}; the contracts from the app were saved.",
         "contractsAsideChanged": "The contracts file was changed outside the app while the diagram was open. The changed file has been kept next to it as {{path}}; the contracts from the app were saved.",
         "contractsAsideDropped": "The contracts file had contracts of edges that are not in the open diagram. The previous file has been kept next to it as {{path}}; the contracts from the app were saved.",
+        "contractsAsideRepeated": "The contracts file had the same entry more than once, and the app read only the last one. The previous file has been kept next to it as {{path}}; the contracts from the app were saved.",
         "contractsAsideOwner": "The contracts file held the contracts of another diagram, “{{owner}}”. They have been kept next to it as {{path}}; the contracts from the app were saved. To give them back to “{{owner}}”, rename the copy to {{file}}, unless that file already exists.",
         "contractsAsideOther": "Another file was in place of the contracts file. It has been kept next to it as {{path}}; the contracts from the app were saved.",
         "contractsStartedOver": "Contracts started over. The previous file has been kept next to it as {{path}}.",

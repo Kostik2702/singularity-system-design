@@ -1,4 +1,4 @@
-import type { MarkSearchEntry } from '@/common/types/model/contracts/exact-number';
+import type { MarkSearchEntry, ScannedJsonText } from '@/common/types/model/contracts/exact-number';
 import type { RawRecord } from '@/common/types/shared/raw-record';
 import { formatPath } from '@/model/schema/parse';
 
@@ -52,12 +52,19 @@ const QUOTE_CODE = 34;
 const MINUS_CODE = 45;
 const ZERO_CODE = 48;
 const NINE_CODE = 57;
+const COLON_CODE = 58;
 const BACKSLASH_CODE = 92;
 
 /** `json` must be valid. */
 export function markExactNumbers(json: string): string {
+  return scanJsonText(json).marked;
+}
+
+/** `json` must be valid. Every pair has exactly one colon outside the strings. */
+export function scanJsonText(json: string): ScannedJsonText {
   let marked = '';
   let done = 0;
+  let pairCount = 0;
 
   // By character codes: `json[i]` makes a string of each character, several times slower in JavaScriptCore
   for (let i = 0; i < json.length; i++) {
@@ -74,10 +81,12 @@ export function markExactNumbers(json: string): string {
       }
 
       i += token.length - 1;
+    } else if (code === COLON_CODE) {
+      pairCount++;
     }
   }
 
-  return done === 0 ? json : marked + json.slice(done);
+  return { marked: done === 0 ? json : marked + json.slice(done), pairCount };
 }
 
 function requireNumberToken(json: string, from: number): string {

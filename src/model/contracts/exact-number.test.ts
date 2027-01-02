@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { ContractFormKey } from '@/common/types/model/contracts/contract';
-import { isExactNumber, markExactNumbers, ownMarkPath, unmarkExactNumbers } from './exact-number';
+import {
+  isExactNumber,
+  markExactNumbers,
+  ownMarkPath,
+  scanJsonText,
+  unmarkExactNumbers,
+} from './exact-number';
 import { CONTRACT_FORM_KEYS, CONTRACT_FORM_WRITE_KEYS } from './keys';
 import { readContract } from './read';
 
@@ -107,5 +113,13 @@ describe('a number in the place of a known part', () => {
     const raw = { ...contractOf('http'), request: mark('1e400'), future: mark('-0') };
 
     expect(readContract(raw).isKnown).toBe(true);
+  });
+});
+
+describe('scanJsonText', () => {
+  it('counts the key-value pairs of the text, a colon inside a string not among them', () => {
+    const json = String.raw`{"a:":":", "b": [{"c\":": 1}, ":"], "a:": -0}`;
+
+    expect(scanJsonText(json)).toEqual({ marked: markExactNumbers(json), pairCount: 4 });
   });
 });
