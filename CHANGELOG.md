@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Deleting a diagram no longer erases a contracts file that lies where the file of that diagram should be when it belongs to a diagram that is not in the project (left there by git, for example). The file that stays does not bring the deleted diagram back.
 - A contracts file that lies where the file of a diagram should be is no longer overwritten by the save of that diagram: the save fails and names the file, and the edit stays in the window.
 - After a save that failed because a foreign or newer file lies in place of the diagram or its contracts, Undo no longer shows “Saved”: the diagram or the contracts stay unsaved until they are on disk, and leaving or closing asks first.
+- When the diagram or its contracts exist only in the window, the red bar after a failed “Save” on leaving and the message after the editor screen crashed now name them instead of speaking of unsaved changes.
 
 ## [0.1.1] - 2026-12-29
 

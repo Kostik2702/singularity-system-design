@@ -11,7 +11,9 @@ import type {
   SchemaNotice,
 } from '@/common/types/features/editor/screen/screen-notices';
 import type { Project, ProjectError } from '@/common/types/storage/projects/project';
+import type { WindowOnlyPart } from '@/common/types/editor/window-only-part';
 import { NOTICE_KIND } from '@/common/constants/features/editor/notice-kind';
+import { WINDOW_ONLY_PART } from '@/common/constants/editor/window-only-part';
 import { PROJECT_ERROR_PHASE } from '@/common/constants/features/project-error-phase';
 import { SCHEMA_OWNER } from '@/common/constants/storage/schema-owner';
 import { MODEL_OP_ERROR } from '@/common/constants/model/model-op-error';
@@ -32,6 +34,13 @@ const PLAIN_TEXT_KEYS = {
   [NOTICE_KIND.reverseNewerVersion]: 'editor.screen.alerts.reverseNewerVersion',
   [NOTICE_KIND.reverseUnknownForm]: 'editor.screen.alerts.reverseUnknownForm',
 } as const satisfies Record<PlainNotice['kind'], string>;
+
+// What the "unsaved" notice says of a part that is nowhere but in this window
+const WINDOW_ONLY_UNSAVED_KEYS = {
+  [WINDOW_ONLY_PART.schema]: 'editor.screen.alerts.unsavedSchema',
+  [WINDOW_ONLY_PART.contracts]: 'editor.screen.alerts.unsavedContracts',
+  [WINDOW_ONLY_PART.contractsWithSheetEdit]: 'editor.screen.alerts.unsavedContracts',
+} as const satisfies Record<WindowOnlyPart, string>;
 
 const EDIT_NOTICE_KINDS: Record<EditNotice['kind'], true> = {
   [NOTICE_KIND.rejected]: true,
@@ -152,6 +161,10 @@ function schemaNoticeText(t: TFunction, notice: SchemaNotice): string {
 }
 
 export function noticeText(t: TFunction, notice: EditorNotice): string {
+  if (notice.kind === NOTICE_KIND.unsaved && notice.windowOnlyPart) {
+    return t(WINDOW_ONLY_UNSAVED_KEYS[notice.windowOnlyPart]);
+  }
+
   if (isPlainNotice(notice)) {
     return t(PLAIN_TEXT_KEYS[notice.kind]);
   }

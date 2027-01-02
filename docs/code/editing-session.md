@@ -75,6 +75,8 @@ old one stays open, without a question.
 
 The question about leaving and the one about closing name what is nowhere but in the window (`Persistence.windowOnlyPart`, SSD-1225; `docs/code/core-types.md`): the diagram or its contracts, with an edit left in the window or without one (SSD-1233). When only the contracts are missing and the sheet has an edit of its own, they speak of the changes and then of the contracts. The words follow a save that ran under the question; while the window of the close shows "Saving…", and after the question of a long write, they stay as they were answered.
 
+The same mark is read by the `unsaved` bar of a refused "Save" on leaving and by the dialog shown after a screen has gone (SSD-1228). The bar takes its words when it appears and each time a save has ended (`onSaveEnd`, as a refusal after a refusal leaves the status as it was), while something is still unsaved; an edit, Undo and Redo without a save keep them, and an update neither brings back a closed bar nor replaces another message. The dialog reads the mark once, after the last write.
+
 A chosen schema is awaited (`awaited`) until it opens, is deleted or is called off by a failure. A
 later choice replaces it.
 

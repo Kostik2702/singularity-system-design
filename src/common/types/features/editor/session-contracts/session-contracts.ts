@@ -60,8 +60,7 @@ export interface SessionContractsOptions {
   /** False once the session is gone: a late result is dropped. */
   isCurrent: () => boolean;
   /**
-   * `appeared`: by a write; `startedOver`: by "Start over". `hasDropped`: the file held contracts of
-   * edges the schema never had here; `other`: it was not a file of this schema.
+   * `appeared`: by a write; `startedOver`: by "Start over". Why the file was copied: see `AsideCopy`.
    */
   onAside: (copy: AsideCopy, cause: ValueOf<typeof CONTRACTS_ASIDE_CAUSE>) => void;
 }

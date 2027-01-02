@@ -27,7 +27,15 @@ export function useUnsavedWorkRegistry(): UnsavedWorkRegistry {
         return;
       }
 
-      setLeftover({ error: gone.failure?.()?.error ?? error });
+      const left: LeftoverWork = { error: gone.failure?.()?.error ?? error };
+      // After `hasUnsavedChanges()`, which commits the drafts
+      const windowOnlyPart = gone.windowOnlyPart?.();
+
+      if (windowOnlyPart) {
+        left.windowOnlyPart = windowOnlyPart;
+      }
+
+      setLeftover(left);
     })();
 
     departing.current.add(final);

@@ -77,6 +77,64 @@ describe('texts of note_edge, quoted', () => {
   });
 });
 
+describe('the unsaved notice of a part that is only in the window', () => {
+  const cases = [
+    {
+      language: 'ru',
+      windowOnlyPart: 'schema',
+      expected: 'Схема остаётся открытой: она есть только в этом окне, на диск не записана.',
+    },
+    {
+      language: 'ru',
+      windowOnlyPart: 'contracts',
+      expected:
+        'Схема остаётся открытой: её контракты есть только в этом окне, на диск не записаны.',
+    },
+    {
+      language: 'en',
+      windowOnlyPart: 'schema',
+      expected:
+        'The diagram stays open: it exists only in this window and has not been written to disk.',
+    },
+    {
+      language: 'en',
+      windowOnlyPart: 'contracts',
+      expected:
+        'The diagram stays open: its contracts exist only in this window and have not been written to disk.',
+    },
+    {
+      language: 'uk',
+      windowOnlyPart: 'schema',
+      expected: 'Схема залишається відкритою: вона є лише в цьому вікні, на диск її не записано.',
+    },
+    {
+      language: 'uk',
+      windowOnlyPart: 'contracts',
+      expected:
+        'Схема залишається відкритою: її контракти є лише в цьому вікні, на диск їх не записано.',
+    },
+    {
+      language: 'en',
+      windowOnlyPart: 'contracts_with_sheet_edit',
+      expected:
+        'The diagram stays open: its contracts exist only in this window and have not been written to disk.',
+    },
+    {
+      language: 'en',
+      windowOnlyPart: undefined,
+      expected: 'Unsaved changes could not be saved. The current diagram stays open.',
+    },
+  ] as const;
+
+  for (const { language, windowOnlyPart, expected } of cases) {
+    it(`reads in ${language} for ${windowOnlyPart ?? 'no part'}`, async () => {
+      await setLanguage(language);
+
+      expect(text({ kind: 'unsaved', windowOnlyPart })).toBe(expected);
+    });
+  }
+});
+
 describe('the plural of the dropped edges text', () => {
   it.each([
     ['en', 1, 'removed 1 edge attached'],

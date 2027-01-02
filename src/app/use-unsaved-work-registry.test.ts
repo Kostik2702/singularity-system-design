@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import type { WindowOnlyPart } from '@/common/types/editor/window-only-part';
 import { useUnsavedWorkRegistry } from './use-unsaved-work-registry';
 import { makeUnsavedWork, createGate } from './test-support';
 
@@ -130,5 +131,42 @@ describe('useUnsavedWorkRegistry', () => {
     });
 
     expect(result.current.leftover).toEqual({ error: sheet });
+  });
+
+  it('names the part that is only in the window as the last write left it', async () => {
+    const { result } = renderHook(() => useUnsavedWorkRegistry());
+    const error = new Error('disk full');
+    let part: WindowOnlyPart = 'schema';
+    const failed = failedWork({
+      error,
+      flush: async () => {
+        part = 'contracts';
+      },
+    });
+
+    act(() => result.current.setUnsavedWork({ ...failed, windowOnlyPart: () => part }));
+
+    await act(async () => {
+      result.current.setUnsavedWork(null);
+      await Promise.all(result.current.getDeparting());
+    });
+
+    expect(result.current.leftover).toStrictEqual({ error, windowOnlyPart: 'contracts' });
+  });
+
+  it('carries no part when nothing is only in the window', async () => {
+    const { result } = renderHook(() => useUnsavedWorkRegistry());
+    const error = new Error('disk full');
+
+    act(() =>
+      result.current.setUnsavedWork({ ...failedWork({ error }), windowOnlyPart: () => null }),
+    );
+
+    await act(async () => {
+      result.current.setUnsavedWork(null);
+      await Promise.all(result.current.getDeparting());
+    });
+
+    expect(result.current.leftover).toStrictEqual({ error });
   });
 });

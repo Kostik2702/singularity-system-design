@@ -5,7 +5,9 @@ import type {
   ContractsAsideNotice,
   ContractsStartedOverNotice,
   EditorNotice,
+  UnsavedNotice,
 } from '@/common/types/features/editor/screen/screen-notices';
+import type { WindowOnlyPart } from '@/common/types/editor/window-only-part';
 import type { Persistence } from '@/common/types/editor/persistence';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
@@ -72,6 +74,8 @@ export function makeSession(
   // The "unsaved" notice holds only while something is unsaved. Follows the state, not the end of a
   // write: an undo to what is written writes nothing. `dispose` drops the listener.
   persistence.subscribe(() => dropUnsavedNotice(context, persistence));
+  // Not `subscribe`: a refused write after a refused one leaves the status as it was
+  persistence.onSaveEnd(() => retellUnsavedNotice(context, { key, persistence }));
   const { contracts } = parts;
 
   return {
@@ -139,6 +143,34 @@ function dropUnsavedNotice(context: SessionContext, persistence: Persistence): v
     context.state.notice?.kind === NOTICE_KIND.unsaved
   ) {
     setState(context, { notice: null });
+  }
+}
+
+export function unsavedNoticeOf(windowOnlyPart: WindowOnlyPart | null | undefined): UnsavedNotice {
+  const notice: UnsavedNotice = { kind: NOTICE_KIND.unsaved };
+
+  if (windowOnlyPart) {
+    notice.windowOnlyPart = windowOnlyPart;
+  }
+
+  return notice;
+}
+
+// A closed notice is not brought back, and another message is not replaced
+function retellUnsavedNotice(
+  context: SessionContext,
+  { key, persistence }: Pick<Session, 'key' | 'persistence'>,
+): void {
+  const { notice, session } = context.state;
+
+  if (session?.key !== key || notice?.kind !== NOTICE_KIND.unsaved) {
+    return;
+  }
+
+  const retold = unsavedNoticeOf(persistence.windowOnlyPart);
+
+  if (persistence.hasUnsavedChanges() && retold.windowOnlyPart !== notice.windowOnlyPart) {
+    setState(context, { notice: retold });
   }
 }
 

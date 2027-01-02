@@ -8,9 +8,9 @@ import type {
 } from '@/common/types/features/editor/session/session-departure';
 import type { Persistence } from '@/common/types/editor/persistence';
 import { LEAVE_ANSWER } from '@/common/constants/features/editor/leave-answer';
-import { NOTICE_KIND } from '@/common/constants/features/editor/notice-kind';
 import { callOff, stopAwaiting } from '@/features/editor/session/awaited-schema';
 import { askLeave, hasHalfSaved } from '@/features/editor/session/leave-question';
+import { unsavedNoticeOf } from '@/features/editor/session/open-session/make-session';
 import { attempt } from '@/features/editor/session/operations';
 import { tellRefusalSince } from '@/features/editor/session/pending-reversal';
 import { setState } from '@/features/editor/session/session-context';
@@ -164,7 +164,9 @@ function keepUnsaved(context: SessionContext, askAgain: () => null): null {
     return askAgain();
   }
 
-  setState(context, { notice: { kind: NOTICE_KIND.unsaved } });
+  const windowOnlyPart = context.state.session?.persistence.windowOnlyPart;
+
+  setState(context, { notice: unsavedNoticeOf(windowOnlyPart) });
 
   return null;
 }

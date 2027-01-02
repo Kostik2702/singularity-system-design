@@ -58,7 +58,7 @@ A lag says that the disk holds what the window has moved from, so adding only wh
 
 ### `WriterContext.isSheetOnlyHere`, `isContractsOnlyHere` and `PartsWriter.windowOnlyPart`
 
-`windowOnlyPart` is what a question names before the window is left or closed (SSD-1225): `'schema'`, `'contracts'`, `'contracts_with_sheet_edit'` or null (`WindowOnlyPart`). It reads the store and these two marks; no write depends on them, and nothing is asked of the disk.
+`windowOnlyPart` is what a question names before the window is left or closed (SSD-1225), and what the `unsaved` bar and the dialog after a screen has gone name (SSD-1228): `'schema'`, `'contracts'`, `'contracts_with_sheet_edit'` or null (`WindowOnlyPart`). It reads the store and these two marks; no write depends on them, and nothing is asked of the disk.
 
 | Mark                  | Set by                                                                                                                                                                                                                        | Dropped by                                                                                                                             |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |

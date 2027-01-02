@@ -1,4 +1,5 @@
 import type { ModelError } from '@/model/ops';
+import type { WindowOnlyPart } from '@/common/types/editor/window-only-part';
 import type { ForeignFileOwner } from '@/common/types/storage/projects/contracts/contracts';
 import type { KeptFile, ProjectError } from '@/common/types/storage/projects/project';
 import type { NOTICE_KIND } from '@/common/constants/features/editor/notice-kind';
@@ -43,6 +44,7 @@ export type SchemaNotice = DeletedFileKeptNotice | LoadFailureNotice | Operation
 
 export interface UnsavedNotice {
   kind: typeof NOTICE_KIND.unsaved;
+  windowOnlyPart?: WindowOnlyPart;
 }
 
 /** The schema `name` is deleted, and its file was left: it holds another schema of the project. */

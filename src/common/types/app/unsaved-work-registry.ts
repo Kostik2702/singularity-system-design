@@ -1,3 +1,4 @@
+import type { WindowOnlyPart } from '@/common/types/editor/window-only-part';
 import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
 
 export interface UnsavedWorkRegistry {
@@ -14,4 +15,5 @@ export interface UnsavedWorkRegistry {
 
 export interface LeftoverWork {
   error: Error;
+  windowOnlyPart?: WindowOnlyPart;
 }

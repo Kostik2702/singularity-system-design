@@ -91,7 +91,9 @@ export type NamedFileOwner = Pick<KeptFile, 'owner' | 'file'>;
 
 /** What is said of a copy besides its path: both are of the very bytes that were copied. */
 export interface AsideMarks {
+  /** It held contracts of edges the schema never had here. */
   hasDropped?: true;
+  /** It was not a file of this schema. */
   other?: ForeignFileOwner;
   /** This schema's file, changed outside the app since the window read or wrote it. */
   isChanged?: true;
