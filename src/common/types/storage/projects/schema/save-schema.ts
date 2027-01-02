@@ -7,6 +7,7 @@ import type {
   ProjectResult,
   SaveSchemaOptions,
 } from '@/common/types/storage/projects/project';
+import type { SheetWatch } from '@/common/types/storage/projects/schema/sheet';
 
 /** What one call of `saveSchema` holds, through its repeat. */
 export interface SchemaSave {
@@ -24,6 +25,8 @@ export interface SchemaSave {
   isFilled: boolean;
   /** The file of the schema was left as it lay: asked anew by every run. */
   isKept: boolean;
+  /** `null` without `options.known`: the sheet is not compared with anything. */
+  readonly watch: SheetWatch | null;
 }
 
 export interface SaveRun {
@@ -53,6 +56,8 @@ export interface SaveTarget extends AimedRun {
   file: string;
   /** There is no file of this schema yet. */
   isAbsent: boolean;
+  /** What was read at `file`, `null` without a file. */
+  lying: Uint8Array | null;
   /** The file of the schema lies there and only its entry is to be written. */
   isRecordOnly: boolean;
   /** `project.json` had an entry of the schema at this read (`ManifestChange.own.hasSeenEntry`). */

@@ -9,7 +9,7 @@ import type {
 import { freeFileFor, removeIfOwnedBy } from '@/storage/projects/contracts/sweep';
 import { timestamp, touched, writeChangedManifest } from '@/storage/projects/manifest/manifest';
 import { ok } from '@/storage/projects/result';
-import { writeSchema } from './schema-file';
+import { writeSheet } from './sheet-write';
 
 /** The schema file (unless only the entry is missing), then `project.json`. */
 export async function writeTarget(
@@ -23,7 +23,7 @@ export async function writeTarget(
   save.isKept = isRecordOnly;
 
   if (!isRecordOnly) {
-    const written = await writeSchema(adapter, path, schema);
+    const written = await writeSheet(save, { file, bytes: target.lying });
 
     if (!written.ok) {
       return written;
@@ -94,17 +94,22 @@ async function retakeName(
   { known, isRecordOnly, path }: RetakenTarget,
   fresh: Project['manifest'],
 ): Promise<ProjectResult<string>> {
-  const { adapter, project, schema } = save;
+  const { adapter, schema } = save;
 
   save.isLost = true;
+
+  // The sheet written under the taken path is not where this schema now goes
+  if (save.watch) {
+    save.watch.isLaid = false;
+  }
+
   const free = await freeFileOf(save, fresh, known);
 
   if (!free.ok) {
     return free;
   }
 
-  const freePath = adapter.join(project.dir, free.value.file);
-  const moved = await writeSchema(adapter, freePath, schema);
+  const moved = await writeSheet(save, { file: free.value.file, bytes: free.value.lying });
 
   if (!moved.ok) {
     return moved;

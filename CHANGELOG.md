@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A diagram file changed outside the app (git, sync, an edit by hand) while the diagram is open is no longer overwritten without a copy: the changed file is copied next to it before the save, and a yellow bar names the copy.
 - A contracts file with an entry written twice (both sides kept in a git merge) no longer loses one of them silently: before the first save the previous file is copied next to it, and a yellow bar names the copy.
 - When the diagram or its contracts exist only in the window, the question before leaving or closing now says so, with or without unsaved changes; when only the contracts are missing from disk and the diagram has unsaved changes too, it speaks of both.
 - A contracts file changed outside the app (git, sync, an edit by hand) while its diagram is open is no longer overwritten without a copy: the changed file is copied next to it before the save, and a yellow bar names the copy.

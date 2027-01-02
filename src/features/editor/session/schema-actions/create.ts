@@ -2,6 +2,7 @@ import type { SessionContext } from '@/common/types/features/editor/session/sess
 import type { SchemaOperationResult } from '@/common/types/features/editor/session/project-session';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { ProjectResult } from '@/common/types/storage/projects/project';
+import type { CreatedSheetResult, KnownSheet } from '@/common/types/storage/projects/schema/sheet';
 import { NOTICE_KIND } from '@/common/constants/features/editor/notice-kind';
 import { DOC_PART } from '@/common/constants/model/doc-part';
 import { createSchema } from '@/storage/projects';
@@ -54,7 +55,7 @@ async function runCreation(
   isDiscarding: boolean,
 ): Promise<SchemaOperationResult> {
   const { storage, queue, operations } = context;
-  const result = await queue.change(
+  const result: CreatedSheetResult = await queue.change(
     (current) => createSchema({ adapter: storage, project: current }, name),
     (value) => value.project,
   );
@@ -87,7 +88,7 @@ async function runCreation(
   }
 
   if (isFree) {
-    installCreated(context, result.value.schema);
+    installCreated(context, result.value.schema, result.sheet);
   }
 
   return { ok: true };
@@ -134,9 +135,9 @@ function releaseOfPress(context: SessionContext): Promise<void> {
     : laterPressesReleased(context.operations.pressesAtCreate);
 }
 
-function installCreated(context: SessionContext, schema: SchemaFile): void {
+function installCreated(context: SessionContext, schema: SchemaFile, sheet?: KnownSheet): void {
   if (!isOpenKept(context)) {
-    install(context, makeSession(context, schema));
+    install(context, makeSession(context, schema, { sheet }));
   }
 
   hand(context);

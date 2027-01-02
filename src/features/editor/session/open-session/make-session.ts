@@ -1,4 +1,6 @@
 import type { SessionContext } from '@/common/types/features/editor/session/session-context';
+import type { SessionOrigin } from '@/common/types/features/editor/session/schema-opening';
+import type { SheetMemory } from '@/common/types/features/editor/session/sheet-memory';
 import type { Session } from '@/common/types/features/editor/session/project-session';
 import type { AsideCopy } from '@/common/types/features/editor/session-contracts/session-contracts';
 import type {
@@ -35,13 +37,14 @@ const REMOVALS: ReadonlySet<string> = new Set([
 export function makeSession(
   context: SessionContext,
   schema: SchemaFile,
-  opened?: Session['opened'],
+  { opened, sheet }: SessionOrigin = {},
 ): Session {
   const { storage, queue, sessions } = context;
   const store = freezable(context, createEditorStore(schema));
 
   sessions.keyCounter += 1;
   const key = sessions.keyCounter;
+  const memory: SheetMemory = { known: sheet ?? { confirmed: null, attempted: null } };
   // `persistence` needs the contracts write, and the contracts need `persistence.hasSettledContracts`
   // (read at a `leave`, long after `persistence` is made)
   const parts = createLazySessionContracts({
@@ -56,7 +59,7 @@ export function makeSession(
   const persistence = createPersistence({
     store,
     saveSchema: (written, shouldWriteOnlyMissing) =>
-      writeSchema(context, written, shouldWriteOnlyMissing),
+      writeSchema(context, { schema: written, memory, shouldWriteOnlyMissing }),
     saveContracts: parts.write,
     isAutosaveOn: () => !sessions.discarded.has(key) && context.callbacks.isAutosaveOn(),
     // "Save" of the header and of the keys is the button of the bar while nothing is edited

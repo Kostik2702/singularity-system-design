@@ -4,6 +4,7 @@ import type { PROJECT_ERROR } from '@/common/constants/storage/project-error';
 import type { DOC_PART } from '@/common/constants/model/doc-part';
 import type { StorageErrorCode } from '@/common/types/storage/errors';
 import type { FormatError } from '@/common/types/storage/serialization/format-error';
+import type { KnownSheet } from '@/common/types/storage/projects/schema/sheet';
 
 /**
  * What each code means, and what the writers and the contracts functions add, is tabled in
@@ -202,4 +203,9 @@ export interface SaveSchemaOptions extends ClockOptions {
    * written. Each case: docs/code/core-types.md.
    */
   shouldWriteOnlyMissing?: boolean;
+  /**
+   * The texts of the sheet the window knows: any other lying where the sheet goes is copied first. Without it the
+   * sheet is written as it is. The answer then carries `sheet` (`SheetOutcome`).
+   */
+  known?: KnownSheet;
 }

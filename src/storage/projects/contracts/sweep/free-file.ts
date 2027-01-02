@@ -9,7 +9,7 @@ import { attempt, ok } from '@/storage/projects/result';
 import { SCHEMAS_DIR } from '@/storage/projects/schema/schema-path';
 import { heldBySchema, stemsNotHeld } from './held-names';
 import { CONTRACTS_SUFFIX, SCHEMA_EXTENSION, contractsFileOf, pathKey, stemOf } from './names';
-import { contractsLeaveName, ownerOfCandidate } from './owners';
+import { contractsLeaveName, readCandidate } from './owners';
 
 /**
  * The first free name after `previous` in `schemas/`: no entry holds it, and no file of another or
@@ -17,8 +17,17 @@ import { contractsLeaveName, ownerOfCandidate } from './owners';
  */
 export async function nextFreeFile(
   place: ProjectPlace,
-  { previous, schemas, schemaId }: FreeFileQuery,
+  query: FreeFileQuery,
 ): Promise<ProjectResult<string>> {
+  const found = await searchFreeFile(place, query);
+
+  return found.ok ? ok(found.value.file) : found;
+}
+
+async function searchFreeFile(
+  place: ProjectPlace,
+  { previous, schemas, schemaId }: FreeFileQuery,
+): Promise<ProjectResult<FreeSchemaFile>> {
   const { adapter, dir } = place;
   const schemasDir = adapter.join(dir, SCHEMAS_DIR);
   const listed = await attempt(schemasDir, () => adapter.list(schemasDir));
@@ -36,28 +45,28 @@ export async function nextFreeFile(
     const file = `${SCHEMAS_DIR}/${stem}${SCHEMA_EXTENSION}`;
 
     if (onDisk.has(pathKey(`${stem}${SCHEMA_EXTENSION}`))) {
-      const owner = await ownerOfCandidate(place, file, schemaId);
+      const found = await readCandidate(place, file, schemaId);
 
-      if (!owner.ok) {
-        return owner;
+      if (!found.ok) {
+        return found;
       }
 
-      if (owner.value.kind === SCHEMA_OWNER.own) {
-        return ok(file);
+      if (found.value.owner.kind === SCHEMA_OWNER.own) {
+        return ok({ file, isOwn: false, lying: found.value.bytes });
       }
 
       continue;
     }
 
     if (!onDisk.has(pathKey(`${stem}${CONTRACTS_SUFFIX}`))) {
-      return ok(file);
+      return ok({ file, isOwn: false, lying: null });
     }
 
     const contracts = adapter.join(dir, contractsFileOf(file));
     const isLeft = await contractsLeaveName(adapter, contracts, schemaId);
 
     if (isLeft) {
-      return ok(file);
+      return ok({ file, isOwn: false, lying: null });
     }
   }
 }
@@ -73,30 +82,29 @@ export async function freeFileFor(
 ): Promise<ProjectResult<FreeSchemaFile>> {
   const { adapter, dir } = place;
   const { previous, schemas, schemaId } = query;
-  const owner = await ownerOfCandidate(place, previous, schemaId);
+  const found = await readCandidate(place, previous, schemaId);
 
-  if (!owner.ok) {
-    return owner;
+  if (!found.ok) {
+    return found;
   }
 
+  const { owner, bytes } = found.value;
   const held = heldBySchema(schemas);
 
   if (!held(previous)) {
-    if (owner.value.kind === SCHEMA_OWNER.own) {
-      return ok({ file: previous, isOwn: true });
+    if (owner.kind === SCHEMA_OWNER.own) {
+      return ok({ file: previous, isOwn: true, lying: bytes });
     }
 
-    if (owner.value.kind === SCHEMA_OWNER.absent && !held(contractsFileOf(previous))) {
+    if (owner.kind === SCHEMA_OWNER.absent && !held(contractsFileOf(previous))) {
       const contracts = adapter.join(dir, contractsFileOf(previous));
       const isLeft = await contractsLeaveName(adapter, contracts, schemaId);
 
       if (isLeft) {
-        return ok({ file: previous, isOwn: false });
+        return ok({ file: previous, isOwn: false, lying: null });
       }
     }
   }
 
-  const free = await nextFreeFile(place, query);
-
-  return free.ok ? ok({ file: free.value, isOwn: false }) : free;
+  return searchFreeFile(place, query);
 }

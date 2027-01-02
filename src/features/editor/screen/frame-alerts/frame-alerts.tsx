@@ -21,7 +21,7 @@ function warningOf(notice: EditorNotice | null): EditorNotice | null {
 /** The red bars do not scroll, unlike the yellow area above them. */
 export function FrameAlerts({ model, session }: FrameAlertsProps) {
   const { t } = useTranslation();
-  const { notice, report } = model;
+  const { notice, report, sheetAside, closeSheetAside } = model;
   const { saveState, saveText } = useSaveFailure(session.persistence, t);
   // A warning, not an error: it stands with the other yellow bars
   const warning = warningOf(notice);
@@ -29,6 +29,7 @@ export function FrameAlerts({ model, session }: FrameAlertsProps) {
   return (
     <>
       <ProjectBars store={session.store} opened={session.opened}>
+        {sheetAside ? <NoticeBar notice={sheetAside} onDismiss={closeSheetAside} /> : null}
         {warning ? <NoticeBar notice={warning} onDismiss={() => report(null)} /> : null}
       </ProjectBars>
       {notice && !warning ? (

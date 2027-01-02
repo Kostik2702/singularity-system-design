@@ -112,6 +112,7 @@ function createInitialState(initial: Project): ProjectSessionState {
     isLoading: initial.manifest.schemas.length > 0,
     isBusy: false,
     notice: null,
+    sheetAside: null,
     leaveQuestion: null,
     removed: new Set(),
     returned: [],

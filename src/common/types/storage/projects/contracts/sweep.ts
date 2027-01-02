@@ -38,6 +38,20 @@ export interface ForeignSchemaOwner {
 export interface FreeSchemaFile {
   file: string;
   isOwn: boolean;
+  /** The bytes of the schema's own file that lies at `file`; `null`: there is no file. */
+  lying: Uint8Array | null;
+}
+
+/** A place of a schema file as one read saw it; `bytes` is `null` without a file. */
+export interface CandidateFile {
+  owner: SchemaOwner;
+  bytes: Uint8Array | null;
+}
+
+/** `madeAt`: the ISO instant for the name; `reuse`: the copy of an earlier failed write. */
+export interface CopyOptions {
+  madeAt: string;
+  reuse: string | null;
 }
 
 /** The key of a file that names its owner: `id` of a schema file, `schemaId` of a contracts file. */

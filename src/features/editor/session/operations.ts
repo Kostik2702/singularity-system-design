@@ -8,7 +8,10 @@ import type {
   OperationPress,
   OperationRun,
 } from '@/common/types/features/editor/session/session-operation';
-import type { SchemaOperationResult } from '@/common/types/features/editor/session/project-session';
+import type {
+  ProjectSessionState,
+  SchemaOperationResult,
+} from '@/common/types/features/editor/session/project-session';
 import type { ProjectError } from '@/common/types/storage/projects/project';
 import { NOTICE_KIND } from '@/common/constants/features/editor/notice-kind';
 import { ProjectOpError } from '@/features/editor/screen/errors';
@@ -69,7 +72,7 @@ export async function attempt<Result>(
 function beginOperation(context: SessionContext, options: AttemptOptions): OperationRun {
   const { operations, later } = context;
   const { postpones, isSchemaKept = postpones !== undefined } = options;
-  const notice = operations.isFollowing ? context.state.notice : null;
+  const messages = keptMessages(context);
 
   operations.isFollowing = true;
   operations.isUnasked = false;
@@ -85,10 +88,22 @@ function beginOperation(context: SessionContext, options: AttemptOptions): Opera
   const isInHand = isSchemaKept && !isPressed && isHeldOnSheet();
   const run: OperationRun = { postpones, held, isFinished: false, thrown: null };
 
-  setState(context, { isBusy: true, isUnlocked: isPressed || isInHand, notice });
+  setState(context, { isBusy: true, isUnlocked: isPressed || isInHand, ...messages });
   unlockWhileHeld(context, run, { isPressed, isInHand });
 
   return run;
+}
+
+/** A confirmed operation that follows another keeps what that one said. */
+function keptMessages({
+  state,
+  operations,
+}: SessionContext): Pick<ProjectSessionState, 'notice' | 'sheetAside'> {
+  if (!operations.isFollowing) {
+    return { notice: null, sheetAside: null };
+  }
+
+  return { notice: state.notice, sheetAside: state.sheetAside };
 }
 
 function notePress({ operations }: SessionContext, isPressed: boolean): void {

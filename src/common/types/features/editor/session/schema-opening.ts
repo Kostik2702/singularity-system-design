@@ -1,3 +1,4 @@
+import type { KnownSheet } from '@/common/types/storage/projects/schema/sheet';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { Session } from './project-session';
 
@@ -21,4 +22,8 @@ export interface FirstTurn {
 export interface CleanedSchema {
   schema: SchemaFile;
   opened: NonNullable<Session['opened']>;
+  sheet?: KnownSheet;
 }
+
+/** Where the schema of a new session came from; both are absent for a schema made by hand. */
+export type SessionOrigin = Partial<Pick<CleanedSchema, 'opened' | 'sheet'>>;

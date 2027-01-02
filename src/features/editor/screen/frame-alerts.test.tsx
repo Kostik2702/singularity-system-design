@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { EditorSession } from '@/common/types/features/editor/session/editor-session';
 import type { Session } from '@/common/types/features/editor/session/project-session';
@@ -474,5 +474,32 @@ describe('the bars of what opening a schema took out of it', () => {
     close(2);
     expect(model.report).toHaveBeenCalledWith(null);
     expect(texts()).toEqual([notes, records]);
+  });
+});
+
+describe('the bar of the copy of a sheet', () => {
+  it('stands above the bar of the contracts, and each closes by itself', () => {
+    const session = {
+      store: createEditorStore(blankSchema({ id: 's', name: 'S' })),
+      persistence: { status: 'saved', lastError: null, subscribe: () => () => {} },
+    } as unknown as Session;
+    const report = vi.fn();
+    const closeSheetAside = vi.fn();
+    const model = {
+      notice: { kind: 'contractsAside', path: '/p/a.contracts.bak.json' },
+      sheetAside: { kind: 'sheetAside', name: 'S', path: '/p/a.bak.json' },
+      report,
+      closeSheetAside,
+    } as unknown as EditorSession;
+
+    render(<FrameAlerts model={model} session={session} />);
+    const [sheet, contracts] = screen.getAllByRole('status');
+
+    fireEvent.click(within(screen.getAllByRole('status')[0] as HTMLElement).getByRole('button'));
+
+    expect(sheet?.textContent).toContain('/p/a.bak.json');
+    expect(contracts?.textContent).toContain('/p/a.contracts.bak.json');
+    expect(closeSheetAside).toHaveBeenCalledOnce();
+    expect(report).not.toHaveBeenCalled();
   });
 });

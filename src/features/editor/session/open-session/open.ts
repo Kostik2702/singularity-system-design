@@ -10,6 +10,7 @@ import type {
   ProjectError,
   ProjectSuccess,
 } from '@/common/types/storage/projects/project';
+import type { KnownSheetNote } from '@/common/types/storage/projects/schema/sheet';
 import { NOTICE_KIND } from '@/common/constants/features/editor/notice-kind';
 import { dropNoteEdges } from '@/model';
 import { loadSchema } from '@/storage/projects';
@@ -137,13 +138,16 @@ function tellLoadFailure(
 
 // An old file edited by hand may hold an edge at a note. The cleaned schema is the opened state,
 // not an edit: no history, no dirty flag; the next ordinary save rewrites the file.
-function cleanSchema(result: ProjectSuccess<SchemaFile> & OrphanLayoutNote): CleanedSchema {
+function cleanSchema(
+  result: ProjectSuccess<SchemaFile> & OrphanLayoutNote & KnownSheetNote,
+): CleanedSchema {
   const { schema, removed } = dropNoteEdges(result.value);
   const orphanLayout = result.orphanLayout ?? 0;
 
-  return { schema, opened: { noteEdgesDropped: removed, orphanLayout } };
+  // The text on disk is what is known, not the cleaned document
+  return { schema, opened: { noteEdgesDropped: removed, orphanLayout }, sheet: result.sheet };
 }
 
-function installCleaned(context: SessionContext, { schema, opened }: CleanedSchema): void {
-  install(context, makeSession(context, schema, opened));
+function installCleaned(context: SessionContext, { schema, opened, sheet }: CleanedSchema): void {
+  install(context, makeSession(context, schema, { opened, sheet }));
 }

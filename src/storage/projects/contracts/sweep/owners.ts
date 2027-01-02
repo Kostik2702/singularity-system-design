@@ -1,6 +1,7 @@
 import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
 import type {
+  CandidateFile,
   FileOwnerKeys,
   OwnerMark,
   SchemaOwner,
@@ -94,19 +95,31 @@ export function schemaOwnerOf(bytes: Uint8Array, schemaId: string): SchemaOwner 
     : { kind: SCHEMA_OWNER.unknown, contractsOf };
 }
 
+async function readOwner(
+  adapter: StorageAdapter,
+  path: string,
+  schemaId: string,
+): Promise<ProjectResult<CandidateFile>> {
+  const read = await attempt(path, () => adapter.readBytes(path));
+
+  if (read.ok) {
+    return ok({ owner: schemaOwnerOf(read.value, schemaId), bytes: read.value });
+  }
+
+  return read.error.code === PROJECT_ERROR.notFound
+    ? ok({ owner: { kind: SCHEMA_OWNER.absent }, bytes: null })
+    : read;
+}
+
 /** `SchemaOwner` of the file at `path`; any failure to read it, but for a file that is not there, is the error. */
 export async function schemaFileOwner(
   adapter: StorageAdapter,
   path: string,
   schemaId: string,
 ): Promise<ProjectResult<SchemaOwner>> {
-  const read = await attempt(path, () => adapter.readBytes(path));
+  const found = await readOwner(adapter, path, schemaId);
 
-  if (read.ok) {
-    return ok(schemaOwnerOf(read.value, schemaId));
-  }
-
-  return read.error.code === PROJECT_ERROR.notFound ? ok({ kind: SCHEMA_OWNER.absent }) : read;
+  return found.ok ? ok(found.value.owner) : found;
 }
 
 /**
@@ -150,20 +163,31 @@ export async function contractsLeaveName(
   return keysOf(read.value).schemaId === schemaId;
 }
 
-/** `schemaFileOwner` of a candidate for the file of the schema: a file of the schema in a newer format is refused. */
-export async function ownerOfCandidate(
+/** A candidate for the file of the schema: a file of the schema in a newer format is refused. */
+export async function readCandidate(
   { adapter, dir }: ProjectPlace,
   file: string,
   schemaId: string,
-): Promise<ProjectResult<SchemaOwner>> {
+): Promise<ProjectResult<CandidateFile>> {
   const path = adapter.join(dir, file);
-  const owner = await schemaFileOwner(adapter, path, schemaId);
+  const found = await readOwner(adapter, path, schemaId);
 
-  if (owner.ok && owner.value.kind === SCHEMA_OWNER.newer) {
+  if (found.ok && found.value.owner.kind === SCHEMA_OWNER.newer) {
     return fail({ code: PROJECT_ERROR.newerVersion, path });
   }
 
-  return owner;
+  return found;
+}
+
+/** `readCandidate` for the owner alone. */
+export async function ownerOfCandidate(
+  place: ProjectPlace,
+  file: string,
+  schemaId: string,
+): Promise<ProjectResult<SchemaOwner>> {
+  const found = await readCandidate(place, file, schemaId);
+
+  return found.ok ? ok(found.value.owner) : found;
 }
 
 /** Whether the contracts file of these bytes names the schema, readable as a document or not. */

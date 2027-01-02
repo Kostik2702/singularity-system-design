@@ -24,6 +24,7 @@ export type EditorNotice =
   | ViewFailedNotice
   | ContractsAsideNotice
   | ContractsStartedOverNotice
+  | SheetAsideNotice
   | ReverseBlockedNotice
   | ReverseNewerVersionNotice
   | ReverseUnknownFormNotice;
@@ -40,7 +41,8 @@ export type ContractsNotice =
 
 export type EditNotice = RejectedEditNotice | OpeningRemovalNotice | DuplicateEdgeNotice;
 
-export type SchemaNotice = DeletedFileKeptNotice | LoadFailureNotice | OperationFailureNotice;
+export type SchemaNotice =
+  DeletedFileKeptNotice | LoadFailureNotice | OperationFailureNotice | SheetAsideNotice;
 
 export interface UnsavedNotice {
   kind: typeof NOTICE_KIND.unsaved;
@@ -101,6 +103,17 @@ export interface ContractsAsideNotice {
   hasDropped?: true;
   other?: ForeignFileOwner;
   isChanged?: true;
+  hasRepeatedKey?: true;
+}
+
+/**
+ * The sheet of the diagram `name` was written over a version from outside the app, or over one that
+ * wrote a key twice (`hasRepeatedKey`): its copy is at `path`. Shown once.
+ */
+export interface SheetAsideNotice {
+  kind: typeof NOTICE_KIND.sheetAside;
+  name: string;
+  path: string;
   hasRepeatedKey?: true;
 }
 

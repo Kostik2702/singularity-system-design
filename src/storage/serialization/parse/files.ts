@@ -91,6 +91,7 @@ export function parseSchemaFile(
     target: SCHEMA_FORMAT_VERSION,
     parseModel: parseSchemaModel,
     isOwnNumber: isSchemaNumber,
+    isRepeatCounted: true,
   });
 
   if (!read.ok) {

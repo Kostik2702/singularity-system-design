@@ -13,13 +13,16 @@ export interface RawReadSuccess {
   raw: RawFile;
   body: string;
   version: number;
-  /** One object of the contracts file writes a key twice: only the last entry was read. */
+  /** One object of the file writes a key twice: only the last entry was read. Contracts and schema files only. */
   hasRepeatedKey?: true;
+  /** The text with its exact numbers marked, when the read of a schema file has made it. */
+  marked?: string;
 }
 
 export interface RawTree {
   tree: RawFile;
   hasRepeatedKey: boolean;
+  marked?: string;
 }
 
 /** The walk over a text that `JSON.parse` refused: `at` is the next character to look at. */
@@ -48,6 +51,8 @@ export interface RawFormat {
   readonly migrations: MigrationTable;
   readonly target: number;
   readonly isOwnNumber: IsOwnNumber | null;
+  /** A schema file; the contracts file is counted without it. */
+  readonly isRepeatCounted?: true;
 }
 
 export interface FileFormat<Model> extends RawFormat {

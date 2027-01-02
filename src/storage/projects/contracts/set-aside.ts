@@ -19,7 +19,8 @@ import { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-owners
 import { emptyContractsFile } from '@/model';
 import { parseContractsFile, serializeContracts } from '@/storage/serialization';
 import { attempt } from '@/storage/projects/result';
-import { holdsBytes, otherFile, writeAside } from './aside';
+import { otherFile, writeAside } from './aside';
+import { holdsBytes } from './sweep/aside-copy';
 import { placeOf, placeWithDiskEntries } from './place';
 import { askMark, newerVersion, readFileIfPresent, unread } from './read';
 import { isOtherSchema, notWritten, stampSchema, writeContracts } from './write';

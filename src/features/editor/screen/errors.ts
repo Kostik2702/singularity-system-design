@@ -9,6 +9,7 @@ import type {
   PlainNotice,
   RejectedEditNotice,
   SchemaNotice,
+  SheetAsideNotice,
 } from '@/common/types/features/editor/screen/screen-notices';
 import type { Project, ProjectError } from '@/common/types/storage/projects/project';
 import type { WindowOnlyPart } from '@/common/types/editor/window-only-part';
@@ -144,6 +145,13 @@ function editNoticeText(t: TFunction, notice: EditNotice): string {
   }
 }
 
+// A repeated key is named first: whoever puts the copy back loses the earlier entry again
+function sheetAsideText(t: TFunction, { name, path, hasRepeatedKey }: SheetAsideNotice): string {
+  const key = hasRepeatedKey ? 'schemaAsideRepeated' : 'schemaAsideChanged';
+
+  return t(`editor.screen.alerts.${key}`, { name, path });
+}
+
 function schemaNoticeText(t: TFunction, notice: SchemaNotice): string {
   switch (notice.kind) {
     case NOTICE_KIND.load:
@@ -157,6 +165,9 @@ function schemaNoticeText(t: TFunction, notice: SchemaNotice): string {
 
       return t('editor.screen.alerts.deletedFileKept', { name, path, owner, file });
     }
+
+    case NOTICE_KIND.sheetAside:
+      return sheetAsideText(t, notice);
   }
 }
 

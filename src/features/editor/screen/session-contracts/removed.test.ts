@@ -159,9 +159,10 @@ describe('the save of a removed schema with nothing edited only adds what the di
     expect(await stage.read('sheet')).not.toContain('"Returned"');
     // The contracts of the window replace those that came back, after a copy of those is taken
     expect(await stage.read('contracts')).not.toContain('/returned');
+    // Five: the sheet that came back is not one the window knows, so it is copied too
     expect(
       (await stage.disk.list(`${stage.world.session.getSnapshot().project.dir}/schemas`)).length,
-    ).toBe(4);
+    ).toBe(5);
   });
 
   it('an edit undone to the pressed state is no edit', async () => {

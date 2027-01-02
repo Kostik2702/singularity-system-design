@@ -161,6 +161,18 @@ One write cycle of the open schema (`startCycle`):
 A cycle of the contracts alone leaves the error of a refused schema standing while the schema is
 unsaved.
 
+## What the session knows of its sheet
+
+Each session holds one `SheetMemory` in the closure of `makeSession`: not in the context and not in the state, so it
+goes with the session. It starts from the text `loadSchema` read or `createSchema` wrote; a read for the export or of an
+opening that was called off makes nothing known, and a rename leaves it as it was. `sendSchema` gives it to every save
+when the write reaches its turn, and `answerWriter` takes the answer back before it throws a refusal
+(`docs/code/storage.md`, `saveSchema`).
+
+A copy of a foreign sheet is told by `ProjectSessionState.sheetAside`, apart from `notice`, as one `git pull` changes
+both files of a schema. `closeSheetAside` closes it alone; the next operation clears it by the same rule as `notice`;
+installing another schema leaves it, so the write on the way out is still told.
+
 ## Why the contracts code and file are read late (`createLazySessionContracts`)
 
 The first load does not carry the contracts code. It comes with the first `enter`, `startOver`,

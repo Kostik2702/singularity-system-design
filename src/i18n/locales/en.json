@@ -159,6 +159,8 @@
         "noteEdgesDropped_other": "Opening the diagram removed {{count}} edges attached to notes: notes cannot have edges.",
         "duplicateEdge": "This edge already exists: {{from}} → {{to}}, type “{{type}}”. Change the type of the existing edge before adding a second one.",
         "duplicateEdgeRetyped": "Nodes {{from}} and {{to}} now have two identical edges of type “{{type}}”.",
+        "schemaAsideChanged": "The file of diagram “{{name}}” was changed outside the app while the diagram was open. The changed file has been kept next to it as {{path}}; the diagram from the app was saved.",
+        "schemaAsideRepeated": "The file of diagram “{{name}}” had the same entry more than once, and the app read only the last one. The previous file has been kept next to it as {{path}}; the diagram from the app was saved.",
         "contractsAside": "The contracts file appeared on disk after the contracts were read. It has been kept next to it as {{path}}; the contracts from the app were saved.",
         "contractsAsideChanged": "The contracts file was changed outside the app while the diagram was open. The changed file has been kept next to it as {{path}}; the contracts from the app were saved.",
         "contractsAsideDropped": "The contracts file had contracts of edges that are not in the open diagram. The previous file has been kept next to it as {{path}}; the contracts from the app were saved.",

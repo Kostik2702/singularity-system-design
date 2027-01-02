@@ -3,7 +3,8 @@ import type { StorageAdapter } from '@/common/types/storage/adapter';
 import { serializeSchema } from '@/storage/serialization';
 import { unwrap } from '@/storage/testing/results';
 import { LATER_DAY, clockAt } from '@/storage/testing/clock';
-import { asideName, isAsideTailKey, pathKey } from './sweep';
+import { isAsideTailKey, pathKey } from './sweep';
+import { asideName } from './sweep/aside-copy';
 import {
   contractsFileOf,
   isReservedContractsName,

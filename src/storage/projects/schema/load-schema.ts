@@ -1,8 +1,9 @@
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
-import type { FileReadResult, Project } from '@/common/types/storage/projects/project';
+import type { Project } from '@/common/types/storage/projects/project';
+import type { KnownSheet, LoadedSheetResult } from '@/common/types/storage/projects/schema/sheet';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
-import { parseSchemaFile } from '@/storage/serialization';
+import { parseSchemaFile, serializeSchema } from '@/storage/serialization';
 import { lostSchemas, readManifestOnDisk, withLost } from '@/storage/projects/manifest/manifest';
 import { fail, readParsed } from '@/storage/projects/result';
 import { writesInProgress } from '@/storage/projects/write-queue';
@@ -17,7 +18,7 @@ export async function loadSchema(
   adapter: StorageAdapter,
   project: Project,
   schemaId: string,
-): Promise<FileReadResult<SchemaFile>> {
+): Promise<LoadedSheetResult> {
   // Taken before the first await: a write queued after this call is not this read's business
   const pending = writesInProgress(adapter, project.dir);
   const located = locate(adapter, project, schemaId);
@@ -28,10 +29,16 @@ export async function loadSchema(
 
   await pending;
   let content: string | undefined;
+  let repeated: SchemaFile | undefined;
   const read = await readParsed(adapter, located.value.path, (text) => {
     content = text;
+    const parsed = parseSchemaFile(text);
 
-    return parseSchemaFile(text);
+    if (parsed.ok && parsed.hasRepeatedKey) {
+      repeated = parsed.data;
+    }
+
+    return parsed;
   });
   // A save finds the entry by the id inside the file; a mismatch would make it overwrite another schema's file.
   const result =
@@ -40,7 +47,7 @@ export async function loadSchema(
       : read;
 
   if (result.ok) {
-    return result;
+    return { ...result, sheet: knownSheet(content, repeated) };
   }
 
   // A file of another project is not one to repair or delete: that the folder holds it is told
@@ -68,4 +75,11 @@ export async function loadSchema(
   const gone = await lostSchemas({ adapter, dir: project.dir }, project.manifest, manifest);
 
   return withLost(told, gone, schemaId);
+}
+
+// A text with a key written twice is never known, only what was read from it
+function knownSheet(content: string | undefined, repeated: SchemaFile | undefined): KnownSheet {
+  const confirmed = repeated ? serializeSchema(repeated) : (content ?? null);
+
+  return { confirmed, attempted: null };
 }

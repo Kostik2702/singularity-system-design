@@ -1,6 +1,10 @@
 import type { ModelErrorCode, ModelIssue } from '@/common/types/model/schema/parse-result';
 import type { FormatError, FormatResult } from '@/common/types/storage/serialization/format-error';
-import type { FileFormat, IsOwnNumber } from '@/common/types/storage/serialization/parse';
+import type {
+  FileFormat,
+  IsOwnNumber,
+  RawReadSuccess,
+} from '@/common/types/storage/serialization/parse';
 import { keepExactNumbers, markExactNumbers } from '@/model';
 import { readRaw } from './read-raw';
 
@@ -15,9 +19,11 @@ function fromModelIssue(issue: ModelIssue<ModelErrorCode>): FormatError {
 }
 
 /** Gives `data` the marks of the text at the places the format has no number of its own. */
-function keepNumbersOfText(data: object, body: string, isOwnNumber: IsOwnNumber): void {
-  const marked = markExactNumbers(body);
-
+function keepNumbersOfText(
+  data: object,
+  { body, marked = markExactNumbers(body) }: RawReadSuccess,
+  isOwnNumber: IsOwnNumber,
+): void {
   if (marked !== body) {
     keepExactNumbers(data, JSON.parse(marked) as object, isOwnNumber);
   }
@@ -43,7 +49,7 @@ export function readFile<Model>(text: string, format: FileFormat<Model>): Format
   // Limit: a schema or project file of an older version keeps no marks. A step of SCHEMA_MIGRATIONS or
   // PROJECT_MIGRATIONS may move a value, so the places of the text are not the places of the model any more.
   if (format.isOwnNumber && read.version === format.target) {
-    keepNumbersOfText(parsed.data as object, read.body, format.isOwnNumber);
+    keepNumbersOfText(parsed.data as object, read, format.isOwnNumber);
   }
 
   const answer: FormatResult<Model> = { ok: true, data: parsed.data, warnings: parsed.warnings };

@@ -12,6 +12,7 @@ import type { NOTICE_KIND } from '@/common/constants/features/editor/notice-kind
 import type {
   OpeningRemoval,
   EditorNotice,
+  SheetAsideNotice,
 } from '@/common/types/features/editor/screen/screen-notices';
 import type { SessionContracts } from '@/common/types/features/editor/session-contracts/session-contracts';
 
@@ -122,6 +123,8 @@ export interface ProjectSessionState {
    */
   isMissed?: boolean;
   notice: EditorNotice | null;
+  /** Apart from `notice`: one `git pull` changes both files of a schema, and each has its bar. */
+  sheetAside: SheetAsideNotice | null;
   /** Open while the user decides what happens to the unsaved changes of a schema about to be left. */
   leaveQuestion: LeaveQuestion | null;
   /**
@@ -142,6 +145,8 @@ export interface ProjectSessionState {
 
 export interface ProjectSessionCommands {
   report(notice: EditorNotice | null): void;
+  /** Closes the bar of the copy of a sheet. */
+  closeSheetAside(): void;
   select(id: string): void;
   create(name: string): Promise<SchemaOperationResult>;
   rename(id: string, name: string): Promise<SchemaOperationResult>;

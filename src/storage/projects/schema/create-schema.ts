@@ -11,6 +11,10 @@ import type {
   ProjectResult,
   ProjectSuccess,
 } from '@/common/types/storage/projects/project';
+import type {
+  CreatedSheetResult,
+  KnownSheetNote,
+} from '@/common/types/storage/projects/schema/sheet';
 import type { ProjectInStorage } from '@/common/types/storage/projects/project-place';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
 import { ID_PREFIX, emptySchema, newId } from '@/model';
@@ -29,6 +33,7 @@ import {
 import { cleanName, slugify } from '@/storage/projects/naming';
 import { attempt, fail, invalidName, ok } from '@/storage/projects/result';
 import { enqueueWrite } from '@/storage/projects/write-queue';
+import { serializeSchema } from '@/storage/serialization';
 import { writeSchema } from './schema-file';
 import { SCHEMAS_DIR } from './schema-path';
 
@@ -42,13 +47,13 @@ export function createSchema(
   { adapter, project }: ProjectInStorage,
   name: string,
   options?: ClockOptions,
-): Promise<ProjectResult<CreatedSchema>> {
+): Promise<CreatedSheetResult> {
   const creation: SchemaCreation = { adapter, project, name, options };
 
   return enqueueWrite(adapter, project.dir, () => addSchema(creation));
 }
 
-async function addSchema(creation: SchemaCreation): Promise<ProjectResult<CreatedSchema>> {
+async function addSchema(creation: SchemaCreation): Promise<CreatedSheetResult> {
   const { adapter, project } = creation;
   const title = cleanName(creation.name);
 
@@ -83,7 +88,7 @@ async function writeNewSchema(
   creation: SchemaCreation,
   title: string,
   disk: Project['manifest'] | null,
-): Promise<ProjectResult<CreatedSchema>> {
+): Promise<CreatedSheetResult> {
   const { adapter, project } = creation;
   const schemasDir = adapter.join(project.dir, SCHEMAS_DIR);
   const onDisk = await attempt(schemasDir, async () => {
@@ -170,16 +175,14 @@ function unusedSchemaId(project: Project): string {
   return id;
 }
 
-function createdAnswer(
-  saved: ProjectSuccess<Project>,
-  schema: SchemaFile,
-): ProjectResult<CreatedSchema> {
+function createdAnswer(saved: ProjectSuccess<Project>, schema: SchemaFile): CreatedSheetResult {
   // The new schema is not one that came back
   const restored = saved.restored?.filter((other) => other !== schema.id);
 
-  const answer: ProjectSuccess<CreatedSchema> = {
+  const answer: ProjectSuccess<CreatedSchema> & KnownSheetNote = {
     ok: true,
     value: { project: saved.value, schema },
+    sheet: { confirmed: serializeSchema(schema), attempted: null },
   };
 
   if (restored?.length) {

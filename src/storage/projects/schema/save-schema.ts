@@ -1,10 +1,8 @@
 import type { SchemaFile } from '@/common/types/model/schema/schema';
-import type { SchemaOwner } from '@/common/types/storage/projects/contracts/sweep';
 import type { MovedFileRefusal } from '@/common/types/storage/projects/manifest';
 import type {
   Project,
   ProjectError,
-  ProjectFailure,
   ProjectResult,
   ProjectSuccess,
   SaveSchemaOptions,
@@ -17,15 +15,18 @@ import type {
   SaveRun,
   SchemaSave,
 } from '@/common/types/storage/projects/schema/save-schema';
+import type { SheetSaveResult } from '@/common/types/storage/projects/schema/sheet';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
 import { DOC_PART } from '@/common/constants/model/doc-part';
 import { SCHEMA_OWNER } from '@/common/constants/storage/schema-owner';
-import { ownerOfCandidate } from '@/storage/projects/contracts/sweep';
+import { readCandidate } from '@/storage/projects/contracts/sweep';
 import { readManifestOnDisk } from '@/storage/projects/manifest/manifest';
 import { fail, ok } from '@/storage/projects/result';
 import { freeFileOf, writeTarget } from './save-schema-write';
 import { onSchemaFile } from './schema-file';
 import { isSchemaPath, locate } from './schema-path';
+import { markNewerSheet, refusalOfSheetFile } from './sheet-refusal';
+import { sheetOutcome } from './sheet-write';
 
 /**
  * The schema file first, then `project.json`. A failure of the second rolls nothing back: the
@@ -36,7 +37,7 @@ export async function saveSchema(
   { adapter, project }: ProjectInStorage,
   schema: SchemaFile,
   options?: SaveSchemaOptions,
-): Promise<ProjectResult<Project>> {
+): Promise<SheetSaveResult> {
   const save: SchemaSave = {
     adapter,
     project,
@@ -47,12 +48,23 @@ export async function saveSchema(
     isLost: false,
     isFilled: false,
     isKept: false,
+    watch: options?.known ? { known: options.known, copies: [], sent: null, isLaid: false } : null,
   };
   const saved = await onSchemaFile({ adapter, dir: project.dir }, schema.id, (moved) =>
     runSchemaSave(save, moved),
   );
 
-  return saved.ok ? passedAnswer(save, saved) : failedAnswer(save, saved.error);
+  const answer = saved.ok ? passedAnswer(save, saved) : failedAnswer(save, saved.error);
+
+  return withSheet(save, answer);
+}
+
+function withSheet({ watch, isMovedAway }: SchemaSave, answer: ProjectResult<Project>) {
+  if (watch === null) {
+    return answer;
+  }
+
+  return { ...answer, sheet: sheetOutcome(watch, !answer.ok && isMovedAway) };
 }
 
 async function runSchemaSave(
@@ -64,6 +76,12 @@ async function runSchemaSave(
   save.isLost = false;
   save.isFilled = false;
   save.isKept = false;
+
+  // A sheet the earlier run laid says nothing of the file this run finds
+  if (save.watch) {
+    save.watch.isLaid = false;
+  }
+
   const located = locate(adapter, project, schema.id);
 
   if (!located.ok) {
@@ -137,6 +155,7 @@ async function saveIntoFree(
     file: free.value.file,
     isAbsent: save.isLost,
     isRecordOnly,
+    lying: free.value.lying,
     hasSeenEntry: false,
   });
 }
@@ -149,23 +168,24 @@ async function saveIntoKnown(
 ): Promise<ProjectResult<Project>> {
   const { adapter, project, schema } = save;
   const { known } = run;
-  const owner = await ownerOfCandidate({ adapter, dir: project.dir }, known, schema.id);
+  const found = await readCandidate({ adapter, dir: project.dir }, known, schema.id);
 
-  if (!owner.ok) {
-    return markNewerSheet(owner);
+  if (!found.ok) {
+    return markNewerSheet(found);
   }
 
-  const refusal = refusalOfSheetFile(owner.value, adapter.join(project.dir, known));
+  const { owner, bytes } = found.value;
+  const refusal = refusalOfSheetFile(owner, adapter.join(project.dir, known));
 
   // With `project.json` unreadable that is the error told, and nothing is written for it either
   if (refusal !== null) {
     return before.ok ? fail(refusal) : fail({ ...before.error, foreignAt: DOC_PART.schema });
   }
 
-  const isAbsent = owner.value.kind === SCHEMA_OWNER.absent;
+  const isAbsent = owner.kind === SCHEMA_OWNER.absent;
   let isRecordOnly = false;
 
-  if (save.options?.shouldWriteOnlyMissing && owner.value.kind === SCHEMA_OWNER.own) {
+  if (save.options?.shouldWriteOnlyMissing && owner.kind === SCHEMA_OWNER.own) {
     save.isKept = true;
 
     if (!before.ok) {
@@ -180,38 +200,14 @@ async function saveIntoKnown(
     isRecordOnly = true;
   }
 
-  return writeTarget(save, { ...run, file: known, isAbsent, isRecordOnly, hasSeenEntry: hasEntry });
-}
-
-/**
- * The refusal of a write by what lies at `path`, the place of the schema file: another schema or a
- * contracts file, whoever its owner. `null`: nothing there is kept from a write.
- */
-export function refusalOfSheetFile(owner: SchemaOwner, path: string): ProjectError | null {
-  const found = { code: PROJECT_ERROR.schemaMismatch, path, foreignAt: DOC_PART.schema };
-
-  if (owner.kind === SCHEMA_OWNER.foreign) {
-    return { ...found, schemaId: owner.id };
-  }
-
-  if (owner.kind !== SCHEMA_OWNER.unknown || owner.contractsOf === undefined) {
-    return null;
-  }
-
-  const holds = { name: '', isListed: false };
-
-  return { ...found, schemaId: owner.contractsOf, holds };
-}
-
-/** A newer version of the schema found where its file goes is foreign to this window too. */
-export function markNewerSheet(failure: ProjectFailure): ProjectFailure {
-  const { error } = failure;
-
-  if (error.code !== PROJECT_ERROR.newerVersion) {
-    return failure;
-  }
-
-  return fail({ ...error, foreignAt: DOC_PART.schema });
+  return writeTarget(save, {
+    ...run,
+    file: known,
+    isAbsent,
+    isRecordOnly,
+    lying: bytes,
+    hasSeenEntry: hasEntry,
+  });
 }
 
 // Not when a run of this save wrote the file that is left

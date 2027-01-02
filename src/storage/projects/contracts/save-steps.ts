@@ -8,7 +8,8 @@ import type {
 import { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-ownership';
 import { parseContractsFile } from '@/storage/serialization';
 import { attempt } from '@/storage/projects/result';
-import { isSameBytes, writeAside } from './aside';
+import { writeAside } from './aside';
+import { isSameBytes } from './sweep/aside-copy';
 import { judgeLying, refusalOfLying } from './judge';
 import { askMark, readFileIfPresent, unread } from './read';
 import { notWritten, stampSchema } from './write';

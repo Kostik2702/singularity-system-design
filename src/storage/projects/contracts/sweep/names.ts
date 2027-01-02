@@ -2,7 +2,7 @@ import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-fil
 
 export const SCHEMA_EXTENSION = '.json';
 export const CONTRACTS_SUFFIX = '.contracts.json';
-const ASIDE_EXTENSION = '.bak.json';
+export const ASIDE_EXTENSION = '.bak.json';
 // What follows `<stem>.` in the name of a copy: the stamp as `compactStamp` writes it, the `-n` of a clash (one number,
 // n >= 2 without a leading zero, as `asideName` builds it) and the extension.
 // Matched on `pathKey` of the name, which is lower case.
@@ -10,15 +10,6 @@ const ASIDE_TAIL = new RegExp(
   `^\\d{8}t\\d{6}z(-(?:[2-9]|[1-9]\\d+))?${ASIDE_EXTENSION.replace(/\./g, '\\.')}$`,
 );
 const CONTRACTS_INFIX = '.contracts.';
-
-/**
- * The one naming rule of a contracts copy, `<stem>.<stamp>[-n].bak.json` ("Start over" and the first write of an unseen
- * file leave it): built here (`ordinal` = 1 is the first try, no number; a clash counts from 2), recognised by
- * `isAsideTailKey` for `isAsideOf` and `isReservedContractsName`. `stamp` is `YYYYMMDDTHHmmssZ`.
- */
-export function asideName(stem: string, stamp: string, ordinal: number): string {
-  return `${stem}.${stamp}${ordinal === 1 ? '' : `-${ordinal}`}${ASIDE_EXTENSION}`;
-}
 
 /** `tailKey` is the part of `pathKey(name)` after `<stem>.`. */
 export function isAsideTailKey(tailKey: string): boolean {

@@ -42,7 +42,7 @@ export function LoadedEditorScreen({ project: initial, onBack }: LoadedEditorScr
   const isAutosaveOn = useCallback(() => autosave.current, []);
 
   const model = useEditorSession({ storage, initial, isAutosaveOn, onLeave: onBack });
-  const { session, report, unsavedWork } = model;
+  const { session, report, sheetAside, closeSheetAside, unsavedWork } = model;
 
   // The guard of the window flushes by itself: unmounting the screen only disposes the persistence.
   useEffect(() => {
@@ -107,6 +107,7 @@ export function LoadedEditorScreen({ project: initial, onBack }: LoadedEditorScr
           alerts={
             <>
               <ProjectBars>
+                {sheetAside ? <NoticeBar notice={sheetAside} onDismiss={closeSheetAside} /> : null}
                 {kept ? <NoticeBar notice={kept} onDismiss={() => report(null)} /> : null}
               </ProjectBars>
               {model.notice && !kept ? (

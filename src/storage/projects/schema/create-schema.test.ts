@@ -199,3 +199,15 @@ describe('createSchema', () => {
     expect(await names(storage, '/projects/chat-app/schemas')).toEqual([]);
   });
 });
+
+describe('what the window knows of a new sheet', () => {
+  it('is the very text that was written', async () => {
+    const { storage, project } = await setup(new MemoryStorage());
+
+    const created = await createSchema({ adapter: storage, project }, 'Overview');
+
+    const written = await storage.readText('/projects/chat-app/schemas/overview.json');
+
+    expect(created.sheet).toEqual({ confirmed: written, attempted: null });
+  });
+});

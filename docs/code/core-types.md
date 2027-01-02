@@ -221,6 +221,14 @@ The save of an unedited schema that the window holds as removed. Only what the d
 - Both answers, passed or failed, carry `isSheetKept`: the file stays as it lay.
 - A file that does not say whose it is is not its own: the schema is saved as without `shouldWriteOnlyMissing`.
 
+### `SaveSchemaOptions.known` and `KnownSheet` (`storage/projects/schema/sheet.ts`)
+
+What the window knows of the sheet file: `confirmed`, the text last read or written; `attempted`, the text of the last
+refused write; `aside`, a copy made by a save that did not lay the sheet. `loadSchema` and `createSchema` give the
+first one as `sheet`, every `saveSchema` with `known` answers with the next one in `sheet.known`, on a refusal too.
+`sheet.copy` (`SheetCopy`: `path`, `hasRepeatedKey`) is a copy to name now. A session keeps the knowledge in its own
+closure (`SheetMemory`) and takes it when the write reaches its turn in the project queue.
+
 ## `storage/projects/contracts/contracts.ts`
 
 ### `ContractsBase`

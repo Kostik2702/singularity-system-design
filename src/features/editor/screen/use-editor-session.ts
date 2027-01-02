@@ -33,6 +33,7 @@ export function useEditorSession({
     () => ({
       ...state,
       report: controller.report,
+      closeSheetAside: controller.closeSheetAside,
       select: controller.select,
       create: controller.create,
       rename: controller.rename,

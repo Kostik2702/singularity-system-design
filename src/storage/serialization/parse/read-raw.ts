@@ -99,14 +99,25 @@ function migrationFailure(migrated: MigrateFailure): FormatFailure {
   });
 }
 
-/** The contracts file, from one pass over its text: the marks, and whether a key was written twice. */
-function contractsTree(body: string, root: RawFile): RawTree {
+/**
+ * From one pass over the text: the marks, and whether a key was written twice. The contracts file takes its marks
+ * here, a schema file after the model; `project.json` is not scanned here.
+ */
+function scannedTree(body: string, root: RawFile, format: RawFormat): RawTree {
+  const isContracts = format.isOwnNumber === null;
+
+  if (!isContracts && !format.isRepeatCounted) {
+    return { tree: root, hasRepeatedKey: false };
+  }
+
   const { marked, pairCount } = scanJsonText(body);
 
   // By the answer of `JSON.parse`: a mark adds a key, and a migration may add or drop one
   const hasRepeatedKey = hasMorePairsThanKeys(pairCount, root);
 
-  return { tree: markedTree(body, marked, root), hasRepeatedKey };
+  return isContracts
+    ? { tree: markedTree(body, marked, root), hasRepeatedKey }
+    : { tree: root, hasRepeatedKey, marked };
 }
 
 /**
@@ -130,8 +141,7 @@ export function readRaw(text: string, format: RawFormat): RawReadResult {
   }
 
   const { root, version } = envelope;
-  const { tree, hasRepeatedKey } =
-    format.isOwnNumber === null ? contractsTree(body, root) : { tree: root, hasRepeatedKey: false };
+  const { tree, hasRepeatedKey, marked } = scannedTree(body, root, format);
   const migrated = migrateToCurrent(tree, version, {
     table: format.migrations,
     target: format.target,
@@ -148,7 +158,7 @@ export function readRaw(text: string, format: RawFormat): RawReadResult {
     return failure({ code: MODEL_ERROR.reservedKey, path: reservedPath, message: 'Reserved key' });
   }
 
-  const read: RawReadSuccess = { ok: true, raw: migrated.data, body, version };
+  const read: RawReadSuccess = { ok: true, raw: migrated.data, body, version, marked };
 
   if (hasRepeatedKey) {
     read.hasRepeatedKey = true;

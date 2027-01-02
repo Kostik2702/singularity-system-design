@@ -17,4 +17,5 @@ export const NOTICE_KIND = {
   reverseBlocked: 'reverseBlocked',
   reverseNewerVersion: 'reverseNewerVersion',
   reverseUnknownForm: 'reverseUnknownForm',
+  sheetAside: 'sheetAside',
 } as const;

@@ -1,7 +1,12 @@
 import type { SessionContext } from '@/common/types/features/editor/session/session-context';
-import type { PendingSchemaWrite } from '@/common/types/features/editor/session/pending-schema-write';
-import type { SchemaFile } from '@/common/types/model/schema/schema';
-import type { Project, ProjectResult } from '@/common/types/storage/projects/project';
+import type {
+  PendingSchemaWrite,
+  SchemaWriteRequest,
+} from '@/common/types/features/editor/session/pending-schema-write';
+import type { SheetAsideNotice } from '@/common/types/features/editor/screen/screen-notices';
+import type { Project } from '@/common/types/storage/projects/project';
+import type { SheetCopy, SheetSaveResult } from '@/common/types/storage/projects/schema/sheet';
+import { NOTICE_KIND } from '@/common/constants/features/editor/notice-kind';
 import { saveSchema } from '@/storage/projects';
 import { settleLost } from './lost-schemas';
 import { SchemaWriteError } from './schema-write-error';
@@ -9,11 +14,12 @@ import { setState } from './session-context';
 
 export function writeSchema(
   context: SessionContext,
-  schema: SchemaFile,
-  shouldWriteOnlyMissing?: true,
+  { schema, memory, shouldWriteOnlyMissing }: SchemaWriteRequest,
 ) {
   const write: PendingSchemaWrite = {
     schema,
+    memory,
+    name: schema.name,
     options: { shouldWriteOnlyMissing },
     isSilent: false,
     given: null,
@@ -36,15 +42,21 @@ function sendSchema(context: SessionContext, write: PendingSchemaWrite, current:
   // Read before the answer is taken in (`learn`), which forgets it
   write.isSilent = context.lost.savingId === schema.id;
   write.given = current;
+  write.name = named.name;
 
-  return saveSchema({ adapter: context.storage, project: current }, named, options);
+  // The knowledge is taken now, not when the write was queued
+  return saveSchema({ adapter: context.storage, project: current }, named, {
+    ...options,
+    known: write.memory.known,
+  });
 }
 
-function answerWriter(
-  context: SessionContext,
-  { schema, isSilent, given }: PendingSchemaWrite,
-  result: ProjectResult<Project>,
-) {
+function answerWriter(context: SessionContext, write: PendingSchemaWrite, result: SheetSaveResult) {
+  const { schema, isSilent, given } = write;
+
+  // A refusal too: the sheet may have landed, and a copy made waits in what is known
+  takeSheet(context, write, result.sheet);
+
   // The writer reads the flags: the file is on disk (maybe not the one `project.json` names), the
   // next cycle repeats it with the stamp
   if (!result.ok) {
@@ -75,6 +87,32 @@ function answerWriter(
     hasSchemaReturned: result.restored?.includes(schema.id) === true,
     isSheetKept,
   };
+}
+
+function takeSheet(
+  context: SessionContext,
+  { memory, name }: PendingSchemaWrite,
+  outcome: SheetSaveResult['sheet'],
+): void {
+  if (outcome === undefined) {
+    return;
+  }
+
+  memory.known = outcome.known;
+
+  if (outcome.copy !== undefined) {
+    setState(context, { sheetAside: sheetAsideNotice(name, outcome.copy) });
+  }
+}
+
+function sheetAsideNotice(name: string, { path, hasRepeatedKey }: SheetCopy): SheetAsideNotice {
+  const notice: SheetAsideNotice = { kind: NOTICE_KIND.sheetAside, name, path };
+
+  if (hasRepeatedKey) {
+    notice.hasRepeatedKey = hasRepeatedKey;
+  }
+
+  return notice;
 }
 
 function noteFound(context: SessionContext, schemaId: string): void {

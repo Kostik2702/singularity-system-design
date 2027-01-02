@@ -534,3 +534,34 @@ describe('the messages about a copy of another file', () => {
     expect(nobody).not.toBe(text({ kind: 'contractsAside', path }));
   });
 });
+
+describe('the messages about a copy of a sheet file', () => {
+  const notice = { kind: 'sheetAside', name: 'Orders', path: '/p/schemas/a.bak.json' } as const;
+
+  it.each([
+    [
+      'ru',
+      'Файл схемы «Orders» изменили вне приложения, пока она была открыта. Изменённый файл сохранён рядом как /p/schemas/a.bak.json; записана схема из приложения.',
+      'В файле схемы «Orders» одна и та же запись повторялась, приложение прочитало только последнюю. Прежний файл сохранён рядом как /p/schemas/a.bak.json; записана схема из приложения.',
+    ],
+    [
+      'en',
+      'The file of diagram “Orders” was changed outside the app while the diagram was open. The changed file has been kept next to it as /p/schemas/a.bak.json; the diagram from the app was saved.',
+      'The file of diagram “Orders” had the same entry more than once, and the app read only the last one. The previous file has been kept next to it as /p/schemas/a.bak.json; the diagram from the app was saved.',
+    ],
+    [
+      'uk',
+      'Файл схеми «Orders» змінили поза застосунком, поки вона була відкрита. Змінений файл збережено поруч як /p/schemas/a.bak.json; записано схему із застосунку.',
+      'У файлі схеми «Orders» один і той самий запис повторювався, застосунок прочитав лише останній. Попередній файл збережено поруч як /p/schemas/a.bak.json; записано схему із застосунку.',
+    ],
+  ])('%s: the change and the repeated key', async (language, changed, repeated) => {
+    await setLanguage(language as 'en' | 'ru' | 'uk');
+
+    const said = {
+      changed: text(notice),
+      repeated: text({ ...notice, hasRepeatedKey: true }),
+    };
+
+    expect(said).toEqual({ changed, repeated });
+  });
+});

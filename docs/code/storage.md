@@ -126,7 +126,8 @@ right now loses its temporary file and fails with an error (no silent loss); acc
 
 Reads and checks a schema file. It waits for every write of this project that was started before the call, so a session
 that opens right after another one closed sees what the closing one wrote. A write started later is not waited for.
-Other projects are not waited for.
+Other projects are not waited for. A success also gives `sheet` (`KnownSheet`): the text read, which the next save of
+this session takes as known; of a text with a key written twice, what was read from it is known instead.
 
 ### `listProjects`
 
@@ -157,7 +158,8 @@ folder was deleted or renamed, and `mkdir` would bring a ghost project back.
 
 The name of the file is none that the project in memory or the one on disk gives to a schema, whether that file is
 there or not. A new schema also takes no name whose contracts file is held by another schema or lies on disk. When
-`project.json` has given the name away by the time of its own write, the file moves to the next free name.
+`project.json` has given the name away by the time of its own write, the file moves to the next free name. A success
+gives `sheet` too: the text written.
 
 ### `deleteSchema`
 
@@ -238,6 +240,16 @@ Writes the schema into its file, then sets `updatedAt` (of the project and of th
   whose it is. Looking for a free name does not refuse such a file: a taken name is only skipped.
 - A refusal by what lies on disk names the part it lies in place of (`ProjectError.foreignAt`), also behind
   `manifest_unreadable`. The window keeps that part unsaved until a write of it passes, also after an undo.
+- With `options.known` (SSD-1212) the sheet that is there is compared before it is written over, in every place the
+  sheet goes to (`writeSheet`). Known are the text being written, `known.confirmed` and `known.attempted`, as strings
+  or by what is read from them (`judgeSheet`; the name the window writes is no difference). Any other content is first
+  copied byte for byte, also one that does not parse or does not say whose it is; a text with a key written twice is
+  never known by its parsed form. After the copy the file is read once more, and what came meanwhile is judged too,
+  with no third round. A copy that fails, or a sheet that cannot be read, leaves the file as it is. The code of the copy
+  is loaded by `import()` (`sheet-aside.ts`).
+- The answer then carries `sheet` (`SheetOutcome`), passed or failed: `known` for the next save, and `copy` to name
+  once the sheet has landed. Of a refused save the copy waits in `known.aside`, and a repeat reuses it while it holds
+  the same bytes. Without `known` the sheet is written as it is.
 
 The write of the entry alone takes no `moved`: its repeat would remove the file of the first run, which this save did
 not write.
@@ -335,8 +347,10 @@ safe side: deletion removes less, a new schema avoids more, and two live entries
 
 ### `asideName`, `isAsideTailKey`
 
-The one rule of the name of a copy of a contracts file, `<stem>.<stamp>[-n].bak.json`: the copy that "Start over" and
-the first write of an unseen file leave. `n` = 1 is the first try and has no number; a clash counts from 2. `stamp` is
+The one rule of the name of a copy, `<stem>.<stamp>[-n].bak.json` (`sweep/aside-copy.ts`). The copy of a contracts
+file that "Start over" and the first write of an unseen file leave has the stem `<x>.contracts`. The copy of a sheet
+(SSD-1212) is named by the whole name of its file without `.json`, whatever the case of that ending; it is not listed
+as a schema and stays when the schema is deleted. `n` = 1 is the first try and has no number; a clash counts from 2. `stamp` is
 `YYYYMMDDTHHmmssZ`. `isAsideOf` and `isReservedContractsName` recognise the name without case, as `pathKey` compares
 names: a new schema errs to the side of avoiding more.
 
@@ -559,7 +573,8 @@ A copy of the present contracts file next to it (if there is one; never over an 
 
 ### `writeAside`, `holdsBytes`, `readFileIfPresent`
 
-`writeAside` copies the bytes as read, parsed or not, to a free copy name; the copy is the only thing it does. The path
+`writeAside` is the contracts face of `writeCopy`, which the sheet uses too: it copies the bytes as read, parsed or
+not, to a free copy name; the copy is the only thing it does. The path
 `reuse` names is returned as it is, and nothing is written, when it is a copy of this file (`isAsideOf`) that already
 holds these very bytes; any other path is neither read nor written. A file that cannot be read is not the same
 (`holdsBytes`).

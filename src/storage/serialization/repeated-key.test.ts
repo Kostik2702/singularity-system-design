@@ -109,11 +109,27 @@ describe('the other files of a project', () => {
     schemas: [],
   });
 
+  it('project.json is read as before, with no word of the repeat', () => {
+    const result = parseProjectFile(project.replace('{', '{"name":"lost",'));
+
+    expect(result).toMatchObject({ ok: true });
+    expect(result).not.toHaveProperty('hasRepeatedKey');
+  });
+
+  it('a schema file tells that a key is written twice', () => {
+    const result = parseSchemaFile(schema.replace('{', '{"name":"lost",'));
+
+    expect(result).toMatchObject({ ok: true, hasRepeatedKey: true });
+  });
+
   it.each([
-    ['a schema file', () => parseSchemaFile(schema.replace('{', '{"name":"lost",'))],
-    ['project.json', () => parseProjectFile(project.replace('{', '{"name":"lost",'))],
-  ])('%s is read as before, with no word of the repeat', (_name, parse) => {
-    const result = parse();
+    ['as the app writes it', schema],
+    [
+      'one key in two objects and a repeat inside a string',
+      schema.replace('{', '{"x-a":{"name":1.0},"x-b":"{\\"a\\":1,\\"a\\":2}",'),
+    ],
+  ])('a schema file %s has no repeat', (_name, text) => {
+    const result = parseSchemaFile(text);
 
     expect(result).toMatchObject({ ok: true });
     expect(result).not.toHaveProperty('hasRepeatedKey');

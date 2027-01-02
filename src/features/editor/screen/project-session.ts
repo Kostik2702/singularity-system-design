@@ -49,6 +49,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     start: () => openFirst(context),
     dispose: () => dispose(context),
     report: (notice) => setState(context, { notice }),
+    closeSheetAside: () => setState(context, { sheetAside: null }),
     select: (id) => select(context, id),
     create: (name) => create(context, name),
     rename: (id, name) => renameInTurn(context, id, name),

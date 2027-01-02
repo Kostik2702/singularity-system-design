@@ -9,7 +9,6 @@ export { fileByOwnId, freeSchemaStem, heldBySchema, isNamedByOwnId } from './hel
 export {
   CONTRACTS_SUFFIX,
   SCHEMA_EXTENSION,
-  asideName,
   contractsFileOf,
   isAsideTailKey,
   isReservedContractsName,
@@ -22,6 +21,7 @@ export {
   hasSchemaId,
   otherFileIn,
   ownerOfCandidate,
+  readCandidate,
   removeIfOwnedBy,
   schemaFileOwner,
   schemaOwnerOf,

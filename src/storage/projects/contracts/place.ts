@@ -23,7 +23,7 @@ import { SCHEMA_OWNER } from '@/common/constants/storage/schema-owner';
 import { parseContractsFile } from '@/storage/serialization';
 import { lostSchemas, readManifestOnDisk, withLost } from '@/storage/projects/manifest/manifest';
 import { fail, ok } from '@/storage/projects/result';
-import { markNewerSheet, refusalOfSheetFile } from '@/storage/projects/schema/save-schema';
+import { markNewerSheet, refusalOfSheetFile } from '@/storage/projects/schema/sheet-refusal';
 import { locate, requireEntry } from '@/storage/projects/schema/schema-path';
 import { newerVersion, readFileIfPresent } from './read';
 import { contractsFileOf, hasSchemaId, ownerOfCandidate, pathKey } from './sweep';
