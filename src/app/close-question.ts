@@ -7,7 +7,7 @@ import type {
   UsualQuestion,
   PatientWait,
 } from '@/common/types/app/close-guard';
-import type { DocPart } from '@/common/types/editor/doc-part';
+import type { WindowOnlyPart } from '@/common/types/editor/window-only-part';
 import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
 import { CLOSE_QUESTION } from '@/common/constants/app/close-question';
 import { CLOSE_ANSWER } from '@/common/constants/app/close-answer';
@@ -34,7 +34,7 @@ export function setState(context: CloseGuardContext, next: CloseGuardState): voi
 export function usualState(
   failure: UnsavedFailure,
   hasHalfSaved: boolean,
-  windowOnlyPart: DocPart | null,
+  windowOnlyPart: WindowOnlyPart | null,
 ): CloseGuardState {
   const state: CloseGuardState = { open: true, isBusy: false, error: failure?.error ?? null };
 
@@ -54,7 +54,10 @@ export function usualState(
 }
 
 /** The words stay those of the answered question until the write ends. */
-export function busyState(hasHalfSaved: boolean, windowOnlyPart: DocPart | null): CloseGuardState {
+export function busyState(
+  hasHalfSaved: boolean,
+  windowOnlyPart: WindowOnlyPart | null,
+): CloseGuardState {
   return { ...usualState(null, hasHalfSaved, windowOnlyPart), isBusy: true };
 }
 
@@ -73,7 +76,7 @@ export function isHalfSaved(work: UnsavedWork): boolean {
   return work.hasHalfSavedLink?.() === true;
 }
 
-export function windowOnlyPartOf(work: UnsavedWork): DocPart | null {
+export function windowOnlyPartOf(work: UnsavedWork): WindowOnlyPart | null {
   return work.windowOnlyPart?.() ?? null;
 }
 

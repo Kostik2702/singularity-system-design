@@ -49,7 +49,7 @@ export function positionsOf(history: History) {
     isDirty: history.isDirty,
     hasUnsavedSchema: history.isDirtyPart(DOC_PART.schema),
     hasUnsavedContracts: history.isDirtyPart(DOC_PART.contracts),
-    hasUnsavedEdit: history.hasUnsavedEdit(),
+    hasUnsavedSchemaEdit: history.hasUnsavedSchemaEdit(),
     hasUnsavedLink:
       history.hasLinkedStep(DOC_PART.schema) || history.hasLinkedStep(DOC_PART.contracts),
     hasHalfSavedLink: history.hasHalfSavedLink(),

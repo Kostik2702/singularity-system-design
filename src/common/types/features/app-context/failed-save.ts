@@ -1,8 +1,8 @@
-import type { DocPart } from '@/common/types/editor/doc-part';
+import type { WindowOnlyPart } from '@/common/types/editor/window-only-part';
 
 /** What a question about leaving or closing knows of the save that was refused. */
 export interface FailedSave {
-  windowOnlyPart?: DocPart;
+  windowOnlyPart?: WindowOnlyPart;
   hasRefusedContracts?: boolean;
   hasHalfSavedLink?: boolean;
 }

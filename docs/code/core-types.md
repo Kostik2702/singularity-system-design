@@ -58,21 +58,20 @@ A lag says that the disk holds what the window has moved from, so adding only wh
 
 ### `WriterContext.isSheetOnlyHere`, `isContractsOnlyHere` and `PartsWriter.windowOnlyPart`
 
-`windowOnlyPart` is what a question names before the window is left or closed (SSD-1225): `'schema'`, `'contracts'` or null. It reads the store and these two marks; no write depends on them, and nothing is asked of the disk.
+`windowOnlyPart` is what a question names before the window is left or closed (SSD-1225): `'schema'`, `'contracts'`, `'contracts_with_sheet_edit'` or null (`WindowOnlyPart`). It reads the store and these two marks; no write depends on them, and nothing is asked of the disk.
 
-| Mark                  | Set by                                                                                                                      | Dropped by                                                                                                                             |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `isSheetOnlyHere`     | what owes the sheet (`isSheetOwed`), `demand`, a passed write of the contracts with `isSchemaLost` unless with `shouldKeep` | a write of the sheet that passes, or is refused with `isSchemaWritten` or `isSheetKept` (with `hasSchemaMoved` too); a replaced schema |
-| `isContractsOnlyHere` | a foreign file in place of the contracts, `holdContracts`, `markContractsUnsaved`                                           | a write of the contracts that passes or is refused with `hasWrittenContracts`; a replaced schema, a document that is not `ready`       |
+| Mark                  | Set by                                                                                                                                                                                                                        | Dropped by                                                                                                                             |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `isSheetOnlyHere`     | what owes the sheet (`isSheetOwed`), `demand`, a passed write of the contracts with `isSchemaLost` unless with `shouldKeep`, a write of the sheet refused with `isSchemaLost` and neither `isSchemaWritten` nor `isSheetKept` | a write of the sheet that passes, or is refused with `isSchemaWritten` or `isSheetKept` (with `hasSchemaMoved` too); a replaced schema |
+| `isContractsOnlyHere` | a foreign file in place of the contracts, `holdContracts`, `markContractsUnsaved`                                                                                                                                             | a write of the contracts that passes or is refused with `hasWrittenContracts`; a replaced schema, a document that is not `ready`       |
 
 The answer is null:
 
-- with an edit of any part (`hasUnsavedEdit`: a revision differs from the saved one; the unrecorded mark of the writer is no edit);
 - with half of a reversal on disk (`hasHalfSavedLink`);
 - for a part that is not unsaved, and after a lag alone;
 - for the contracts, when the document is not `ready` or holds no contract.
 
-The sheet outweighs the contracts. A lag does not set a mark: the disk holds a write of this window until something foreign or a loss is seen there.
+The sheet outweighs the contracts. An edit does not make the answer null: when only the contracts are here and the sheet has an edit of its own (`hasUnsavedSchemaEdit`: its revision differs from the saved one; the unrecorded mark of the writer is no edit), the answer is `'contracts_with_sheet_edit'`. A lag does not set a mark: the disk holds a write of this window until something foreign or a loss is seen there.
 
 ## `editor/persistence.ts`
 

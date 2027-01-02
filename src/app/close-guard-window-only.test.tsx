@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DocPart } from '@/common/types/editor/doc-part';
+import type { WindowOnlyPart } from '@/common/types/editor/window-only-part';
 import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
 import { initI18n } from '@/i18n';
 import { CLOSE_WAIT_LIMIT_MS, createCloseGuard } from './close-guard';
@@ -17,13 +17,17 @@ const SCHEMA_ONLY = 'Открытая схема есть только в это
 const CONTRACTS_ONLY = 'Контракты открытой схемы есть только в этом окне: на диск они не записаны.';
 
 /** `write` ends a save that ran under the question; `save` of the work never ends. */
-function unsavedPart(part: DocPart | null) {
+function unsavedPart(part: WindowOnlyPart | null) {
   const disk = { part, error: null as Error | null };
   let endWrites = () => {};
   const work: UnsavedWork = {
     hasUnsavedChanges: () => true,
     lastError: () => disk.error,
-    failure: () => disk.error && { error: disk.error, isContractsOnly: disk.part === 'contracts' },
+    failure: () =>
+      disk.error && {
+        error: disk.error,
+        isContractsOnly: disk.part?.startsWith('contracts') === true,
+      },
     windowOnlyPart: () => disk.part,
     onWritesEnd: (listener) => {
       endWrites = listener;
@@ -36,7 +40,7 @@ function unsavedPart(part: DocPart | null) {
     unfreeze: () => {},
   };
 
-  function write(left: DocPart | null) {
+  function write(left: WindowOnlyPart | null) {
     disk.part = left;
     disk.error = new Error('refused');
     act(() => endWrites());
@@ -109,6 +113,50 @@ describe('the close question for a part that is only in the window', () => {
     await openQuestion(unsavedPart(part).work);
 
     expect(shown()).toEqual({ title, text, error: null });
+  });
+
+  it.each([
+    {
+      language: 'ru',
+      title: 'Закрыть окно?',
+      text: `В открытой схеме есть несохранённые правки. ${CONTRACTS_ONLY}`,
+    },
+    {
+      language: 'en',
+      title: 'Close the window?',
+      text: 'You have unsaved changes in the open diagram. The contracts of the open diagram exist only in this window: they have not been written to disk.',
+    },
+    {
+      language: 'uk',
+      title: 'Закрити вікно?',
+      text: 'У відкритій схемі є незбережені зміни. Контракти відкритої схеми є лише в цьому вікні: на диск їх не записано.',
+    },
+  ] as const)('tells of the changes and the contracts in $language', async (expected) => {
+    await initI18n(expected.language);
+
+    await openQuestion(unsavedPart('contracts_with_sheet_edit').work);
+
+    expect(shown()).toEqual({ title: expected.title, text: expected.text, error: null });
+  });
+
+  it('keeps the words of the changes in the error line beside the contracts', async () => {
+    const { work, write } = unsavedPart(null);
+
+    await openQuestion(work);
+
+    write('contracts_with_sheet_edit');
+
+    expect(shown().error).toBe(
+      'Не удалось сохранить контракты схемы. Правки остались несохранёнными.',
+    );
+  });
+
+  it('keeps the two sentences while saving', async () => {
+    const guard = await openQuestion(unsavedPart('contracts_with_sheet_edit').work);
+
+    await act(async () => guard.answer('save'));
+
+    expect(shown().text).toBe(`В открытой схеме есть несохранённые правки. ${CONTRACTS_ONLY}`);
   });
 
   it('changes its words when a save under it leaves another part', async () => {

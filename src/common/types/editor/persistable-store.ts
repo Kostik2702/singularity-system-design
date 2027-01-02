@@ -11,10 +11,10 @@ export interface PersistableState {
   hasUnsavedSchema: boolean;
   hasUnsavedContracts: boolean;
   /**
-   * A revision of a part differs from the saved one; a mark the writer puts is no edit. Absent: the store cannot
-   * tell, nothing counts as edited.
+   * The revision of the sheet differs from the saved one; a mark the writer puts is no edit. Absent: the store cannot
+   * tell, the sheet counts as not edited.
    */
-  hasUnsavedEdit?: boolean;
+  hasUnsavedSchemaEdit?: boolean;
   /** Grows only when the schema is replaced (loaded): unequal reads mean a replacement in between. */
   schemaEpoch: number;
   /**

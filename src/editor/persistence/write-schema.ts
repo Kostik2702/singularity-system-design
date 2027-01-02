@@ -98,6 +98,9 @@ function noteRefusedSheet(
 ): void {
   if (isSheetOnDisk(refused.error)) {
     context.isSheetOnlyHere = false;
+  } else if (hasSign(refused.error, SAVE_SIGN.isSchemaLost)) {
+    // Only the words of the question read this: nothing is owed and no write is added
+    context.isSheetOnlyHere = true;
   }
 
   if (hasSign(refused.error, SAVE_SIGN.isSchemaWritten)) {

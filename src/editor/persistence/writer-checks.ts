@@ -1,8 +1,8 @@
-import type { DocPart } from '@/common/types/editor/doc-part';
 import type { PersistableState } from '@/common/types/editor/persistable-store';
 import type { SaveSign, WriterContext } from '@/common/types/editor/persistence-writer';
+import type { WindowOnlyPart } from '@/common/types/editor/window-only-part';
 import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
-import { DOC_PART } from '@/common/constants/model/doc-part';
+import { WINDOW_ONLY_PART } from '@/common/constants/editor/window-only-part';
 
 export function asError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
@@ -47,20 +47,27 @@ export function isAnyUnsaved(context: WriterContext): boolean {
 }
 
 /** See `PartsWriter.windowOnlyPart`. */
-export function findWindowOnlyPart(context: WriterContext): DocPart | null {
-  const { hasUnsavedEdit, hasHalfSavedLink } = context.store.getState();
+export function findWindowOnlyPart(context: WriterContext): WindowOnlyPart | null {
+  const { hasUnsavedSchemaEdit, hasHalfSavedLink } = context.store.getState();
 
-  // With an edit, or with half of a reversal on disk, the question speaks of the changes
-  if (hasUnsavedEdit || hasHalfSavedLink) {
+  // With half of a reversal on disk the question speaks of the changes
+  if (hasHalfSavedLink) {
     return null;
   }
 
   // The sheet outweighs the contracts: they do not open without it
   if (context.isSheetOnlyHere && isSchemaUnsaved(context)) {
-    return DOC_PART.schema;
+    return WINDOW_ONLY_PART.schema;
   }
 
-  return hasContractsOnlyHere(context) ? DOC_PART.contracts : null;
+  if (!hasContractsOnlyHere(context)) {
+    return null;
+  }
+
+  // The edit of the sheet is lost too, so the question speaks of both
+  return hasUnsavedSchemaEdit
+    ? WINDOW_ONLY_PART.contractsWithSheetEdit
+    : WINDOW_ONLY_PART.contracts;
 }
 
 // With every list of the document empty there is nothing to lose

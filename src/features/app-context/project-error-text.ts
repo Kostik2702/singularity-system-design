@@ -7,6 +7,7 @@ import type {
 } from '@/common/types/features/app-context/project-error-text';
 import type { FormatError } from '@/common/types/storage/serialization/format-error';
 import type { ProjectError } from '@/common/types/storage/projects/project';
+import { WINDOW_ONLY_PART } from '@/common/constants/editor/window-only-part';
 import { MODEL_ERROR } from '@/common/constants/model/model-error';
 import { PROJECT_ERROR_PHASE } from '@/common/constants/features/project-error-phase';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
@@ -193,8 +194,9 @@ export function errorReason(t: TFunction, error: unknown): string {
 
 /** The first sentence of the error line of a question: of the part whose write was refused. */
 export function failedSaveText(t: TFunction, save: FailedSave): string {
-  // A part that is only in the window is lost whole, so nothing is said of changes
-  if (save.windowOnlyPart) {
+  // A part that is only in the window is lost whole, so nothing is said of changes, unless the sheet
+  // has an edit of its own
+  if (save.windowOnlyPart && save.windowOnlyPart !== WINDOW_ONLY_PART.contractsWithSheetEdit) {
     return t(save.hasRefusedContracts ? 'closing.notSavedContracts' : 'closing.notSavedSchema');
   }
 

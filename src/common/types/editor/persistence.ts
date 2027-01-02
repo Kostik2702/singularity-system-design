@@ -1,6 +1,6 @@
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
-import type { DocPart } from './doc-part';
+import type { WindowOnlyPart } from './window-only-part';
 import type { PersistableStore } from './persistable-store';
 import type { PersistenceStatus } from './persistence-status';
 import type { SaveFailure } from './persistence-writer';
@@ -51,8 +51,8 @@ export interface Persistence {
   readonly hasRefusedContracts: boolean;
   /** The error to show and whether it is of the contracts alone (`PartsWriter.failure`). */
   readonly failure: SaveFailure | null;
-  /** The part that is nowhere but in this window (`PartsWriter.windowOnlyPart`). */
-  readonly windowOnlyPart: DocPart | null;
+  /** What is nowhere but in this window (`PartsWriter.windowOnlyPart`). */
+  readonly windowOnlyPart: WindowOnlyPart | null;
   /**
    * Writes the unsaved changes now (also when autosave is off) and resolves when no write is left
    * to do. Never rejects: read `status` / `lastError` for the result. Nothing unsaved: no write.

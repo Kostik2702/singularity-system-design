@@ -73,6 +73,38 @@ describe('the leave question for a part that is only in the window', () => {
     expect(screen.getByRole('alert').textContent).toBe(`${failed} ${errorReason(i18n.t, error)}`);
   });
 
+  it.each([
+    {
+      language: 'ru',
+      title: 'Сохранить изменения?',
+      text: 'В схеме «Alpha» есть несохранённые правки. Контракты схемы «Alpha» есть только в этом окне: на диск они не записаны.',
+    },
+    {
+      language: 'en',
+      title: 'Save changes?',
+      text: 'Diagram “Alpha” has unsaved changes. The contracts of diagram “Alpha” exist only in this window: they have not been written to disk.',
+    },
+    {
+      language: 'uk',
+      title: 'Зберегти зміни?',
+      text: 'У схемі «Alpha» є незбережені зміни. Контракти схеми «Alpha» є лише в цьому вікні: на диск їх не записано.',
+    },
+  ] as const)('tells of the changes and the contracts in $language', async (expected) => {
+    await initI18n(expected.language);
+
+    showLeaveDialog({
+      name: 'Alpha',
+      error,
+      windowOnlyPart: 'contracts_with_sheet_edit',
+      hasRefusedContracts: true,
+    });
+
+    expect(shown()).toEqual({ title: expected.title, text: expected.text });
+    expect(screen.getByRole('alert').textContent).toBe(
+      `${i18n.t('closing.failedContracts')} ${errorReason(i18n.t, error)}`,
+    );
+  });
+
   it('has no error line without an error', async () => {
     await initI18n('ru');
 

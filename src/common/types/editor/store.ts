@@ -124,8 +124,8 @@ export interface EditorState {
   isDirty: boolean;
   hasUnsavedSchema: boolean;
   hasUnsavedContracts: boolean;
-  /** A revision of a part differs from the saved one: unlike the two above, no mark of the writer counts. */
-  hasUnsavedEdit: boolean;
+  /** The revision of the sheet differs from the saved one: unlike the two above, no mark of the writer counts. */
+  hasUnsavedSchemaEdit: boolean;
   /**
    * A reversal step lies between the saved and current state of a part: the writer writes the contracts
    * first, the schema only after that succeeds. Read from the history, so an undo to the saved state

@@ -1,8 +1,8 @@
 import type { TFunction } from 'i18next';
 import type { LeaveDialogProps } from '@/common/types/features/editor/screen/leave-dialog';
 import type { LeaveQuestion } from '@/common/types/features/editor/session/project-session';
+import { WINDOW_ONLY_PART } from '@/common/constants/editor/window-only-part';
 import { LEAVE_ANSWER } from '@/common/constants/features/editor/leave-answer';
-import { DOC_PART } from '@/common/constants/model/doc-part';
 import { useTranslation } from '@/i18n';
 import { Button } from '@/ui/components/button';
 import { Dialog } from '@/ui/components/dialog';
@@ -11,17 +11,22 @@ import { LeaveDiscardButton } from './leave-discard-button';
 
 const USUAL_TEXTS = {
   title: 'closing.leaveTitle',
-  description: 'closing.leaveDescription',
+  descriptions: ['closing.leaveDescription'],
 } as const;
 
+// The sentences of `descriptions` are said one after another
 const WINDOW_ONLY_TEXTS = {
-  [DOC_PART.schema]: {
+  [WINDOW_ONLY_PART.schema]: {
     title: 'closing.leaveSchemaTitle',
-    description: 'closing.leaveSchemaDescription',
+    descriptions: ['closing.leaveSchemaDescription'],
   },
-  [DOC_PART.contracts]: {
+  [WINDOW_ONLY_PART.contracts]: {
     title: 'closing.leaveContractsTitle',
-    description: 'closing.leaveContractsDescription',
+    descriptions: ['closing.leaveContractsDescription'],
+  },
+  [WINDOW_ONLY_PART.contractsWithSheetEdit]: {
+    title: 'closing.leaveTitle',
+    descriptions: ['closing.leaveDescription', 'closing.leaveContractsDescription'],
   },
 } as const;
 
@@ -40,6 +45,8 @@ export function LeaveDialog({ question, onAnswer }: LeaveDialogProps) {
   const isHalfSaved = question?.hasHalfSavedLink === true;
   const part = question?.windowOnlyPart;
   const texts = part ? WINDOW_ONLY_TEXTS[part] : USUAL_TEXTS;
+  const name = question?.name ?? '';
+  const description = texts.descriptions.map((key) => t(key, { name })).join(' ');
 
   // Esc and a click outside mean "Cancel"
   function handleOpenChange(isOpen: boolean) {
@@ -55,9 +62,7 @@ export function LeaveDialog({ question, onAnswer }: LeaveDialogProps) {
       title={t(texts.title)}
       description={
         <>
-          <span data-testid="leave-dialog-text">
-            {t(texts.description, { name: question?.name ?? '' })}
-          </span>
+          <span data-testid="leave-dialog-text">{description}</span>
           {isHalfSaved ? (
             <span className="mt-2 block" data-testid="leave-dialog-linked">
               {t('closing.linkedHalfSavedDescription')}

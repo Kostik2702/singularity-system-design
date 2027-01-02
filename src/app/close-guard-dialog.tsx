@@ -9,15 +9,22 @@ import type {
 } from '@/common/types/app/close-guard';
 import { CLOSE_QUESTION } from '@/common/constants/app/close-question';
 import { CLOSE_ANSWER } from '@/common/constants/app/close-answer';
-import { DOC_PART } from '@/common/constants/model/doc-part';
+import { WINDOW_ONLY_PART } from '@/common/constants/editor/window-only-part';
 import { errorReason, failedSaveText } from '@/features/app-context';
 import { useTranslation } from '@/i18n';
 import { Button } from '@/ui/components/button';
 import { Dialog } from '@/ui/components/dialog';
 
+const USUAL_DESCRIPTION = ['closing.description'] as const;
+
+// The sentences of each are said one after another
 const WINDOW_ONLY_DESCRIPTIONS = {
-  [DOC_PART.schema]: 'closing.schemaOnlyDescription',
-  [DOC_PART.contracts]: 'closing.contractsOnlyDescription',
+  [WINDOW_ONLY_PART.schema]: ['closing.schemaOnlyDescription'],
+  [WINDOW_ONLY_PART.contracts]: ['closing.contractsOnlyDescription'],
+  [WINDOW_ONLY_PART.contractsWithSheetEdit]: [
+    'closing.description',
+    'closing.contractsOnlyDescription',
+  ],
 } as const;
 
 function closingDescription(t: TFunction, { kind, windowOnlyPart }: CloseGuardState): string {
@@ -29,7 +36,9 @@ function closingDescription(t: TFunction, { kind, windowOnlyPart }: CloseGuardSt
     return t('closing.operationDescription');
   }
 
-  return t(windowOnlyPart ? WINDOW_ONLY_DESCRIPTIONS[windowOnlyPart] : 'closing.description');
+  const keys = windowOnlyPart ? WINDOW_ONLY_DESCRIPTIONS[windowOnlyPart] : USUAL_DESCRIPTION;
+
+  return keys.map((key) => t(key)).join(' ');
 }
 
 function closingError(kind: CloseQuestion | undefined, failed: string, reason: string): string {

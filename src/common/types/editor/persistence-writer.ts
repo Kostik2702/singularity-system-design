@@ -2,6 +2,7 @@ import type { ContractsFile } from '@/common/types/model/contracts/contracts-fil
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { SAVE_SIGN } from '@/common/constants/editor/save-sign';
 import type { DocPart } from './doc-part';
+import type { WindowOnlyPart } from './window-only-part';
 import type { PersistableState, PersistableStore } from './persistable-store';
 
 export interface WriterOptions {
@@ -73,11 +74,11 @@ export interface PartsWriter extends Writer {
    */
   readonly failure: SaveFailure | null;
   /**
-   * The part that is nowhere but in this window: unsaved with no edit of the window, and no write has said that its
-   * file lies on disk. The sheet outweighs the contracts. Null otherwise, and always with an edit of any part, with
-   * half of a reversal on disk or, for the contracts, with no contract in the document.
+   * What is nowhere but in this window: an unsaved part that no write has said to lie on disk. The sheet outweighs the
+   * contracts; beside an edit of the sheet those have a value of their own. Null otherwise, and always with half of
+   * a reversal on disk or, for the contracts, with no contract in the document.
    */
-  readonly windowOnlyPart: DocPart | null;
+  readonly windowOnlyPart: WindowOnlyPart | null;
   /**
    * Some part is unsaved: dirty in the store, or stale on disk. A contracts document that is not `ready` is not a part.
    */
@@ -141,7 +142,7 @@ export interface WriterContext extends Readonly<WriterOptions> {
   hasLaggingSchema: boolean;
   hasLaggingContracts: boolean;
   /**
-   * The part is owed, demanded, refused, held or brought back, and no write since has said that its file is on disk.
+   * The part is owed, demanded, refused, lost, held or brought back, and no write has said since that it is on disk.
    * Read by `windowOnlyPart` alone, no write depends on it.
    */
   isSheetOnlyHere: boolean;

@@ -5,7 +5,7 @@ import {
   countSteps,
   hasDifferentSteps,
   isDirtyPart,
-  hasUnsavedEdit,
+  hasUnsavedSchemaEdit,
   markLinkedWritten,
   markSaved,
   resetHistory,
@@ -29,7 +29,7 @@ export function createHistory(options: HistoryOptions): History {
     reset: () => resetHistory(state),
     revision: (part) => state.current[part],
     isDirtyPart: (part) => isDirtyPart(state, part),
-    hasUnsavedEdit: () => hasUnsavedEdit(state),
+    hasUnsavedSchemaEdit: () => hasUnsavedSchemaEdit(state),
     steps: (part) => countSteps(state, part),
     hasLinkedStep: (part) => hasDifferentSteps(state.applied, state.savedApplied[part]),
     hasHalfSavedLink: () =>

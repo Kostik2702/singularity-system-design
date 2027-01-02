@@ -105,14 +105,14 @@ function markLinkedWritten(
 /** The history position stays. */
 function publishSaveFlags(context: EditorStoreContext): void {
   const positions = positionsOf(context.history);
-  const { isDirty, hasUnsavedSchema, hasUnsavedContracts, hasUnsavedEdit } = positions;
+  const { isDirty, hasUnsavedSchema, hasUnsavedContracts, hasUnsavedSchemaEdit } = positions;
   const { hasUnsavedLink, hasHalfSavedLink } = positions;
 
   context.set({
     isDirty,
     hasUnsavedSchema,
     hasUnsavedContracts,
-    hasUnsavedEdit,
+    hasUnsavedSchemaEdit,
     hasUnsavedLink,
     hasHalfSavedLink,
   });

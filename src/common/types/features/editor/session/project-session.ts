@@ -1,4 +1,4 @@
-import type { DocPart } from '@/common/types/editor/doc-part';
+import type { WindowOnlyPart } from '@/common/types/editor/window-only-part';
 import type { Point } from '@/common/types/canvas/point';
 import type { Persistence } from '@/common/types/editor/persistence';
 import type { EditorStore } from '@/common/types/editor/store';
@@ -72,7 +72,7 @@ export interface LeaveQuestion {
   /** `error` is of a write of the contracts alone. Absent counts as false. */
   hasRefusedContracts?: boolean;
   /** The part that is nowhere but in this window: the question names it. Absent: it speaks of the changes. */
-  windowOnlyPart?: DocPart;
+  windowOnlyPart?: WindowOnlyPart;
 }
 
 /**

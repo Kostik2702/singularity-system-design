@@ -1,4 +1,4 @@
-import type { DocPart } from '@/common/types/editor/doc-part';
+import type { WindowOnlyPart } from '@/common/types/editor/window-only-part';
 import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
 import type { ValueOf } from '@/common/types/shared/value-of';
 import type { CLOSE_ANSWER } from '@/common/constants/app/close-answer';
@@ -24,7 +24,7 @@ export interface CloseGuardState {
   /** Present (true) only when `error` is of a write of the contracts alone. */
   hasRefusedContracts?: true;
   /** Set only on the usual question: the part that is nowhere but in this window, which the text names. */
-  windowOnlyPart?: DocPart;
+  windowOnlyPart?: WindowOnlyPart;
 }
 
 export interface CloseGuardOptions {
@@ -102,5 +102,5 @@ export interface UsualQuestion {
   /** What the question says now of half of a linked step on disk. */
   hasHalfSaved: boolean;
   /** What the question says now is nowhere but in this window. */
-  windowOnlyPart: DocPart | null;
+  windowOnlyPart: WindowOnlyPart | null;
 }

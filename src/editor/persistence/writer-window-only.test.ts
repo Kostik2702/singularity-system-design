@@ -111,11 +111,23 @@ describe('the part that is nowhere but in the window', () => {
   });
 
   it.each([
-    ['the sheet refused, an edit of the sheet', { part: 'schema', edit: editSheet }],
-    ['the sheet refused, an edit of the contracts', { part: 'schema', edit: editContractTitle }],
-    ['the contracts refused, an edit of them', { part: 'contracts', edit: editContractTitle }],
-    ['the contracts refused, an edit of the sheet', { part: 'contracts', edit: editSheet }],
-  ] as const)('is none with an edit left: %s', async (_case, { part, edit }) => {
+    [
+      'the sheet refused, an edit of the sheet',
+      { part: 'schema', edit: editSheet, after: 'schema' },
+    ],
+    [
+      'the sheet refused, an edit of the contracts',
+      { part: 'schema', edit: editContractTitle, after: 'schema' },
+    ],
+    [
+      'the contracts refused, an edit of them',
+      { part: 'contracts', edit: editContractTitle, after: 'contracts' },
+    ],
+    [
+      'the contracts refused, an edit of the sheet',
+      { part: 'contracts', edit: editSheet, after: 'contracts_with_sheet_edit' },
+    ],
+  ] as const)('is named with an edit left: %s', async (_case, { part, edit, after }) => {
     const stage = setup();
 
     if (part === 'schema') {
@@ -126,12 +138,43 @@ describe('the part that is nowhere but in the window', () => {
       await saveAndUndo(stage, editContractTitle);
     }
 
-    const before = stage.writer.windowOnlyPart;
-
     edit(stage.store);
-    const after = stage.writer.windowOnlyPart;
 
-    expect({ before, after }).toEqual({ before: part, after: null });
+    expect(stage.writer.windowOnlyPart).toBe(after);
+  });
+
+  it('is the contracts beside the sheet edit when both parts are edited', async () => {
+    const stage = setup();
+
+    stage.contracts.push(FOREIGN_CONTRACTS);
+    editContractTitle(stage.store);
+    await stage.cycle();
+    editSheet(stage.store);
+
+    expect(stage.writer.windowOnlyPart).toBe('contracts_with_sheet_edit');
+  });
+
+  it('is the sheet after a disk failure of a write that says the sheet is lost', async () => {
+    const stage = setup();
+
+    stage.schema.push({ fail: { isSchemaLost: true } });
+    editSheet(stage.store);
+    await stage.cycle();
+
+    expect(stage.writer.windowOnlyPart).toBe('schema');
+  });
+
+  it.each([
+    ['the sheet was written', { isSchemaWritten: true }, 'contracts_with_sheet_edit'],
+    ['the sheet was found where it lay', { isSheetKept: true }, null],
+  ] as const)('is not the sheet when its record is lost and %s', async (_case, sign, part) => {
+    const stage = setup();
+
+    stage.schema.push({ fail: { isSchemaLost: true, ...sign } });
+    editSheet(stage.store);
+    await stage.cycle();
+
+    expect(stage.writer.windowOnlyPart).toBe(part);
   });
 
   it('is the sheet after `demand`, also when its write fails', async () => {
@@ -212,6 +255,21 @@ describe('the part that is nowhere but in the window', () => {
 });
 
 describe('no part is named when the window knows that the file lies on disk', () => {
+  it.each([
+    ['the sheet', editSheet],
+    ['the contracts', editContractTitle],
+  ])('after a disk failure over an edit of %s', async (_case, edit) => {
+    const stage = setup();
+
+    stage.schema.push(DISK_ERROR);
+    stage.contracts.push(DISK_ERROR);
+    edit(stage.store);
+    await stage.cycle();
+
+    expect(stage.writer.hasUnsavedChanges).toBe(true);
+    expect(stage.writer.windowOnlyPart).toBeNull();
+  });
+
   it('after a lag alone', async () => {
     const stage = setup();
 
@@ -270,7 +328,7 @@ describe('no part is named when the window knows that the file lies on disk', ()
     await stage.cycle();
     await stage.cycle();
 
-    expect(stage.store.getState().hasUnsavedEdit).toBe(false);
+    expect(stage.store.getState().hasUnsavedSchemaEdit).toBe(false);
     expect(stage.store.getState().hasHalfSavedLink).toBe(true);
     expect(stage.writer.windowOnlyPart).toBeNull();
   });
